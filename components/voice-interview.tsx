@@ -14,6 +14,7 @@ import {
   INTERVIEW_QUESTION_COUNT,
   type InterviewReport,
 } from '@/lib/interview/prompts'
+import { buildLiveSetup, type InterviewPace } from '@/lib/interview/live-config'
 
 interface VoiceInterviewProps {
   applicationId: string
@@ -21,6 +22,7 @@ interface VoiceInterviewProps {
   company: string
   difficulty: InterviewDifficulty
   language?: ResumeOutputLanguage
+  pace?: InterviewPace
   onComplete: () => void
 }
 
@@ -59,6 +61,7 @@ export function VoiceInterview({
   company,
   difficulty,
   language = 'en',
+  pace = 'normal',
   onComplete,
 }: VoiceInterviewProps) {
   const { t } = useLanguage()
@@ -470,12 +473,24 @@ export function VoiceInterview({
       websocketUrl: string
       systemInstruction: string
       model: string
+      language: ResumeOutputLanguage
+      pace: InterviewPace
       stream: MediaStream
       audioContext: AudioContext
       remainingModels: string[]
     }
   ) => {
-    const { apiKey, websocketUrl, systemInstruction, model, stream, audioContext, remainingModels } = args
+    const {
+      apiKey,
+      websocketUrl,
+      systemInstruction,
+      model,
+      language,
+      pace,
+      stream,
+      audioContext,
+      remainingModels,
+    } = args
     intentionalCloseRef.current = false
     setActiveModel(model)
 
@@ -510,19 +525,16 @@ export function VoiceInterview({
       ws.onopen = () => {
         // Live API supports ONLY one response modality. Use AUDIO + transcriptions + progress tools.
         ws.send(JSON.stringify({
-          setup: {
-            model: model.startsWith('models/') ? model : `models/${model}`,
-            generationConfig: {
-              responseModalities: ['AUDIO'],
-              speechConfig: {
-                voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Aoede' } },
-              },
-            },
-            systemInstruction: { parts: [{ text: systemInstruction }] },
+          setup: buildLiveSetup({
+            model,
+            systemInstruction,
+            language,
+            pace,
+            jobTitle: jobRole,
+            company,
+            skills: [],
             tools: INTERVIEW_LIVE_TOOLS,
-            inputAudioTranscription: {},
-            outputAudioTranscription: {},
-          },
+          }),
         }))
       }
 
@@ -597,6 +609,8 @@ export function VoiceInterview({
           websocketUrl,
           systemInstruction,
           model: next,
+          language,
+          pace,
           stream,
           audioContext,
           remainingModels: rest,
@@ -604,7 +618,7 @@ export function VoiceInterview({
       }
       throw err instanceof Error ? err : new Error(message)
     })
-  }, [handleServerPayload])
+  }, [company, handleServerPayload, jobRole])
 
   const startSession = useCallback(async () => {
     setStatus('connecting')
@@ -629,14 +643,22 @@ export function VoiceInterview({
       const res = await fetch('/api/interview/voice-session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ applicationId, difficulty, language }),
+        body: JSON.stringify({ applicationId, difficulty, language, pace }),
       })
       if (!res.ok) {
         const err = await res.json()
         throw new Error(err.error || 'Failed to create session')
       }
       const data = await res.json()
-      const { apiKey, model, systemInstruction, websocketUrl, sessionId: newSessionId } = data
+      const {
+        apiKey,
+        model,
+        systemInstruction,
+        websocketUrl,
+        sessionId: newSessionId,
+        language: sessionLanguage = language,
+        pace: sessionPace = pace,
+      } = data
       setSessionId(newSessionId)
       if (typeof data.questionCount === 'number') {
         setQuestionCount(data.questionCount)
@@ -671,6 +693,8 @@ export function VoiceInterview({
         websocketUrl,
         systemInstruction,
         model: candidates[0],
+        language: sessionLanguage,
+        pace: sessionPace,
         stream,
         audioContext,
         remainingModels: candidates.slice(1),
@@ -682,7 +706,7 @@ export function VoiceInterview({
       setStatus('error')
       cleanup()
     }
-  }, [applicationId, clearAudioPlayback, connectWithModel, difficulty, language])
+  }, [applicationId, clearAudioPlayback, connectWithModel, difficulty, language, pace])
 
   function endSession() {
     finishInterview()

@@ -28,7 +28,7 @@ export async function POST(request: Request) {
       )
     }
 
-    const { applicationId, difficulty, language: languageOverride } = parsed.data
+    const { applicationId, difficulty, language: languageOverride, pace } = parsed.data
     const supabase = await createSupabaseServerClient()
 
     const { data: application, error: appError } = await supabase
@@ -50,6 +50,7 @@ export async function POST(request: Request) {
       resumeText: application.resume_text,
       language,
       difficulty,
+      pace,
       companyResearch: application.company_research as CompanyResearch | null,
     })
 
@@ -79,6 +80,7 @@ export async function POST(request: Request) {
       questionCount: INTERVIEW_QUESTION_COUNT[difficulty],
       durationMinutes: INTERVIEW_DURATION_MINUTES[difficulty],
       language,
+      pace,
     })
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to create voice session'

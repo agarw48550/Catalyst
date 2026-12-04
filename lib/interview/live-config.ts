@@ -36,3 +36,45 @@ export function buildCustomVocabulary(
 ): string[] {
   return [...new Set([jobTitle, company, ...skills].map((term) => term.trim()).filter(Boolean))]
 }
+
+export function buildLiveSetup(params: {
+  model: string
+  systemInstruction: string
+  language: ResumeOutputLanguage
+  pace: InterviewPace
+  jobTitle: string
+  company: string
+  skills: string[]
+  tools: unknown
+}) {
+  const {
+    model,
+    systemInstruction,
+    language,
+    pace,
+    jobTitle,
+    company,
+    skills,
+    tools,
+  } = params
+
+  return {
+    model: model.startsWith('models/') ? model : `models/${model}`,
+    generationConfig: {
+      responseModalities: ['AUDIO'],
+      speechConfig: {
+        language_code: toBcp47(language),
+        voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Aoede' } },
+      },
+    },
+    realtimeInputConfig: {
+      automaticActivityDetection: paceToVad(pace),
+    },
+    systemInstruction: { parts: [{ text: systemInstruction }] },
+    tools,
+    inputAudioTranscription: {
+      customVocabulary: buildCustomVocabulary(jobTitle, company, skills),
+    },
+    outputAudioTranscription: {},
+  }
+}

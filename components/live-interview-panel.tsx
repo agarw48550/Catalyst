@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label'
 import { VoiceInterview } from '@/components/voice-interview'
 import { LANG_CYCLE, LANG_LABELS, useLanguage } from '@/lib/i18n/context'
 import { INTERVIEW_DURATION_MINUTES, INTERVIEW_QUESTION_COUNT } from '@/lib/interview/prompts'
+import type { InterviewPace } from '@/lib/interview/live-config'
 import type { InterviewDifficulty, ResumeOutputLanguage } from '@/lib/validations'
 import type { TranslationKey } from '@/lib/i18n/translations'
 import { Clock, MessageCircleQuestion } from 'lucide-react'
@@ -15,6 +16,7 @@ interface LiveInterviewPanelProps {
   jobTitle: string
   company: string
   defaultLanguage?: ResumeOutputLanguage
+  pace?: InterviewPace
 }
 
 const DIFFICULTY_OPTIONS: { value: InterviewDifficulty; labelKey: TranslationKey; descKey: TranslationKey }[] = [
@@ -28,6 +30,7 @@ export function LiveInterviewPanel({
   jobTitle,
   company,
   defaultLanguage = 'en',
+  pace = 'normal',
 }: LiveInterviewPanelProps) {
   const { t } = useLanguage()
   const [difficulty, setDifficulty] = useState<InterviewDifficulty>('normal')
@@ -49,6 +52,7 @@ export function LiveInterviewPanel({
         company={company}
         difficulty={difficulty}
         language={language}
+        pace={pace}
         onComplete={() => setStarted(false)}
       />
     )

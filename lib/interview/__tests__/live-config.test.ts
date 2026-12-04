@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { buildCustomVocabulary, paceToVad, toBcp47 } from '../live-config'
+import {
+  buildCustomVocabulary,
+  buildLiveSetup,
+  paceToVad,
+  toBcp47,
+} from '../live-config'
 
 describe('toBcp47', () => {
   it.each([
@@ -34,5 +39,33 @@ describe('buildCustomVocabulary', () => {
         'React',
       ]),
     ).toEqual(['Software Engineer', 'Acme', 'TypeScript', 'React'])
+  })
+})
+
+describe('buildLiveSetup', () => {
+  it.each([
+    ['en', 'en-IN'],
+    ['or', 'or-IN'],
+  ] as const)('configures normal VAD and %s speech recognition', (language, languageCode) => {
+    const setup = buildLiveSetup({
+      model: 'gemini-live',
+      systemInstruction: 'Interview instructions',
+      language,
+      pace: 'normal',
+      jobTitle: 'Software Engineer',
+      company: 'Acme',
+      skills: [],
+      tools: [{ functionDeclarations: [] }],
+    })
+
+    expect(setup.realtimeInputConfig.automaticActivityDetection).toEqual({
+      silenceDurationMs: 1000,
+      prefixPaddingMs: 300,
+    })
+    expect(setup.generationConfig.speechConfig.language_code).toBe(languageCode)
+    expect(setup.inputAudioTranscription.customVocabulary).toEqual([
+      'Software Engineer',
+      'Acme',
+    ])
   })
 })

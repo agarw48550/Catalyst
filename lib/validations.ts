@@ -49,6 +49,7 @@ export const interviewSessionSchema = z.object({
     applicationId: z.string().uuid(),
     difficulty: interviewDifficultySchema.optional().default('normal'),
     language: resumeOutputLanguageSchema.optional(),
+    pace: z.enum(['slow', 'normal', 'fast']).optional().default('normal'),
 })
 export type InterviewSessionInput = z.infer<typeof interviewSessionSchema>
 
