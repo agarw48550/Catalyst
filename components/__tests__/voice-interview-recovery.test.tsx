@@ -210,6 +210,39 @@ describe('VoiceInterview session recovery', () => {
     expect(MockWebSocket.instances).toHaveLength(3)
   })
 
+  it('retries reconnect setup errors twice, then finishes through the report path', async () => {
+    renderInterview()
+    const first = await startAndConnect()
+    act(() => {
+      first.message({
+        serverContent: {
+          outputTranscription: { text: 'My answer should be included in the report.' },
+          turnComplete: true,
+        },
+      })
+      first.disconnect()
+    })
+
+    await waitFor(() => expect(MockWebSocket.instances).toHaveLength(2))
+    act(() => {
+      MockWebSocket.instances[1].open()
+      MockWebSocket.instances[1].message({ error: { message: 'Reconnect setup failed' } })
+    })
+
+    await waitFor(() => expect(MockWebSocket.instances).toHaveLength(3))
+    act(() => {
+      MockWebSocket.instances[2].open()
+      MockWebSocket.instances[2].message({ error: { message: 'Reconnect setup failed again' } })
+    })
+
+    await screen.findByText('Interview complete')
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/interview/report',
+      expect.objectContaining({ method: 'POST' }),
+    )
+    expect(MockWebSocket.instances).toHaveLength(3)
+  })
+
   it('does not reconnect when the user ends the interview', async () => {
     renderInterview()
     const ws = await startAndConnect()

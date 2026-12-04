@@ -516,6 +516,7 @@ export function VoiceInterview({
       const ws = new WebSocket(`${websocketUrl}?key=${encodeURIComponent(apiKey)}`)
       wsRef.current = ws
       let settled = false
+      let suppressCloseRecovery = false
 
       const settleOk = () => {
         if (settled) return
@@ -526,18 +527,18 @@ export function VoiceInterview({
       const settleErr = (message: string) => {
         if (settled) return
         settled = true
+        suppressCloseRecovery = true
         clearTimeout(timeoutId)
         reject(new Error(message))
       }
 
       const timeoutId = window.setTimeout(() => {
-        intentionalCloseRef.current = true
-        try { ws.close() } catch { /* ignore */ }
         if (remainingModels.length > 0) {
           settleErr(`MODEL_RETRY:timeout:${model}`)
         } else {
           settleErr(`Timed out connecting to ${model}. Check that GEMINI_API_KEY is a valid Google AI Studio key with Live API access.`)
         }
+        try { ws.close() } catch { /* ignore */ }
       }, 12000)
 
       ws.onopen = () => {
@@ -579,9 +580,8 @@ export function VoiceInterview({
                 settleOk()
               },
               (message) => {
-                intentionalCloseRef.current = true
-                try { ws.close() } catch { /* ignore */ }
                 settleErr(message)
+                try { ws.close() } catch { /* ignore */ }
               },
             )
           } catch {
@@ -619,6 +619,8 @@ export function VoiceInterview({
           settleErr(`Interview connection closed before start (${detail}). Check GEMINI_API_KEY and Live model access.`)
           return
         }
+
+        if (suppressCloseRecovery) return
 
         if (intentionalCloseRef.current) {
           cleanup()
