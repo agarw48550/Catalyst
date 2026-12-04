@@ -34,7 +34,21 @@ interface InterviewProgressState {
   statusNote: string
 }
 
-type ConnectionStatus = 'idle' | 'connecting' | 'connected' | 'speaking' | 'listening' | 'thinking' | 'error' | 'ended'
+type ConnectionStatus = 'idle' | 'connecting' | 'reconnecting' | 'connected' | 'speaking' | 'listening' | 'thinking' | 'error' | 'ended'
+
+interface LiveConnectionArgs {
+  apiKey: string
+  websocketUrl: string
+  systemInstruction: string
+  model: string
+  language: ResumeOutputLanguage
+  pace: InterviewPace
+  customVocabulary: string[]
+  stream: MediaStream
+  audioContext: AudioContext
+  remainingModels: string[]
+  reconnectAttempt?: number
+}
 
 const LIVE_MODEL_FALLBACKS = [
   'gemini-4-live',
@@ -53,6 +67,16 @@ function appendTranscript(
     return [...prev.slice(0, -1), { role, text: last.text + text }]
   }
   return [...prev, { role, text }]
+}
+
+function buildResumePrompt(entries: { role: 'user' | 'model'; text: string }[]) {
+  const summary = entries
+    .slice(-8)
+    .map((entry) => `${entry.role === 'model' ? 'Interviewer' : 'Candidate'}: ${entry.text.trim()}`)
+    .join('\n')
+    .slice(-2000)
+
+  return `Resume the interview after a brief connection interruption. Do not repeat the opening or restart completed questions. Continue naturally from this transcript summary:\n${summary || 'No transcript was captured before the interruption.'}`
 }
 
 export function VoiceInterview({
@@ -105,6 +129,7 @@ export function VoiceInterview({
   const intentionalCloseRef = useRef(false)
   const mutedRef = useRef(false)
   const sessionIdRef = useRef<string | null>(null)
+  const recoverConnectionRef = useRef<(args: LiveConnectionArgs, nextAttempt: number) => void>(() => undefined)
 
   useEffect(() => { statusRef.current = status }, [status])
   useEffect(() => { transcriptRef.current = transcript }, [transcript])
@@ -470,20 +495,7 @@ export function VoiceInterview({
     }
   }, [clearAudioPlayback, handleToolCalls, playAudioQueue, releaseMicIfIdle, startAudioCapture])
 
-  const connectWithModel = useCallback(async (
-    args: {
-      apiKey: string
-      websocketUrl: string
-      systemInstruction: string
-      model: string
-      language: ResumeOutputLanguage
-      pace: InterviewPace
-      customVocabulary: string[]
-      stream: MediaStream
-      audioContext: AudioContext
-      remainingModels: string[]
-    }
-  ) => {
+  const connectWithModel = useCallback(async (args: LiveConnectionArgs) => {
     const {
       apiKey,
       websocketUrl,
@@ -495,6 +507,7 @@ export function VoiceInterview({
       stream,
       audioContext,
       remainingModels,
+      reconnectAttempt = 0,
     } = args
     intentionalCloseRef.current = false
     setActiveModel(model)
@@ -551,7 +564,20 @@ export function VoiceInterview({
               ws,
               audioContext,
               stream,
-              settleOk,
+              () => {
+                if (reconnectAttempt > 0 && ws.readyState === WebSocket.OPEN) {
+                  ws.send(JSON.stringify({
+                    clientContent: {
+                      turns: [{
+                        role: 'user',
+                        parts: [{ text: buildResumePrompt(transcriptRef.current) }],
+                      }],
+                      turnComplete: true,
+                    },
+                  }))
+                }
+                settleOk()
+              },
               (message) => {
                 intentionalCloseRef.current = true
                 try { ws.close() } catch { /* ignore */ }
@@ -600,7 +626,7 @@ export function VoiceInterview({
         }
 
         if (statusRef.current !== 'error' && statusRef.current !== 'ended') {
-          finishInterviewRef.current()
+          recoverConnectionRef.current(args, reconnectAttempt + 1)
         } else {
           cleanup()
         }
@@ -625,6 +651,34 @@ export function VoiceInterview({
       throw err instanceof Error ? err : new Error(message)
     })
   }, [company, handleServerPayload, jobRole])
+
+  const recoverConnection = useCallback(async (args: LiveConnectionArgs, nextAttempt: number) => {
+    if (finishingRef.current || intentionalCloseRef.current) return
+    if (nextAttempt > 2) {
+      finishInterviewRef.current()
+      return
+    }
+
+    stopAudioCapture()
+    clearAudioPlayback()
+    setStatus('reconnecting')
+
+    try {
+      await connectWithModel({
+        ...args,
+        remainingModels: [],
+        reconnectAttempt: nextAttempt,
+      })
+    } catch {
+      if (finishingRef.current || intentionalCloseRef.current) return
+      if (nextAttempt < 2) {
+        recoverConnectionRef.current(args, nextAttempt + 1)
+      } else {
+        finishInterviewRef.current()
+      }
+    }
+  }, [clearAudioPlayback, connectWithModel])
+  recoverConnectionRef.current = recoverConnection
 
   const startSession = useCallback(async () => {
     setStatus('connecting')
@@ -752,6 +806,7 @@ export function VoiceInterview({
   const statusConfig: Record<ConnectionStatus, { label: string; color: string; dot: string }> = {
     idle: { label: 'Ready to start', color: 'text-muted-foreground', dot: 'bg-muted-foreground' },
     connecting: { label: 'Connecting...', color: 'text-amber-600 dark:text-amber-400', dot: 'bg-amber-500 animate-pulse' },
+    reconnecting: { label: 'Reconnecting...', color: 'text-amber-600 dark:text-amber-400', dot: 'bg-amber-500 animate-pulse' },
     connected: { label: 'Interview started', color: 'text-secondary', dot: 'bg-secondary' },
     speaking: { label: 'Interviewer speaking...', color: 'text-secondary', dot: 'bg-secondary animate-pulse' },
     listening: { label: 'Your turn — listening...', color: 'text-primary', dot: 'bg-primary animate-pulse' },
@@ -760,7 +815,7 @@ export function VoiceInterview({
     ended: { label: 'Interview complete', color: 'text-muted-foreground', dot: 'bg-muted-foreground' },
   }
 
-  const isLive = status === 'connected' || status === 'speaking' || status === 'listening' || status === 'thinking'
+  const isLive = status === 'reconnecting' || status === 'connected' || status === 'speaking' || status === 'listening' || status === 'thinking'
 
   return (
     <div className="space-y-4">
