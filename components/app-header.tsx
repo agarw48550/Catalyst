@@ -2,13 +2,14 @@
 
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
-import { LayoutDashboard } from 'lucide-react'
+import { Briefcase, LayoutDashboard } from 'lucide-react'
 import { SignInButton, SignUpButton, Show, UserButton } from '@clerk/nextjs'
 import { useLanguage, LanguageToggle } from '@/lib/i18n/context'
 import { ThemeToggle } from '@/components/theme-toggle'
 
 const navItems = [
   { href: '/dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard },
+  { href: '/jobs', labelKey: 'nav.jobs', icon: Briefcase },
 ] as const
 
 export function AppHeader() {
@@ -24,7 +25,7 @@ export function AppHeader() {
             </div>
             <span className="text-xl font-semibold tracking-tight text-foreground">Catalyst</span>
           </Link>
-          <nav className="hidden items-center gap-1 lg:flex">
+          <nav className="flex items-center gap-1">
             {navItems.map((item) => (
               <Link key={item.href} href={item.href}>
                 <Button

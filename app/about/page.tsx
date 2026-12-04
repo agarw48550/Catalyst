@@ -54,6 +54,7 @@ export default function AboutPage() {
                 <li>{t('about.includes.bullet2')}</li>
                 <li>{t('about.includes.bullet3')}</li>
                 <li>{t('about.includes.bullet4')}</li>
+                <li>{t('about.includes.bullet5')}</li>
               </ul>
               <div style={{ marginTop: 'var(--space-lg)' }}>
                 <SignUpButton mode="modal" forceRedirectUrl="/dashboard">
@@ -67,7 +68,6 @@ export default function AboutPage() {
             <article className="hm-card">
               <h2>{t('about.removed.title')}</h2>
               <ul>
-                <li>{t('home.roadmap.jobs')}</li>
                 <li>{t('home.roadmap.research')}</li>
                 <li>{t('dash.settings')}</li>
               </ul>

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { SignUpButton, useAuth } from '@clerk/nextjs'
 import { useLanguage } from '@/lib/i18n/context'
 import { MarketingFooter, MarketingNav } from '@/components/marketing-chrome'
+import { PaperStage } from '@/components/paper-stage'
 import '@/app/marketing.css'
 
 export default function HomePage() {
@@ -26,6 +27,7 @@ export default function HomePage() {
       <main id="main-content">
         <section className="hm-hero">
           <div className="hm-wrap">
+            <div className="hm-hero__layout">
             <div className="hm-hero__inner hm-reveal">
               <h1 style={{ ['--i' as string]: 0 }}>{t('home.title')}</h1>
               <p className="lead" style={{ ['--i' as string]: 1 }}>
@@ -38,12 +40,15 @@ export default function HomePage() {
                     {t('home.ctaPrimary')}
                   </button>
                 </SignUpButton>
-                <Link href="#live" className="hm-btn">
-                  {t('home.ctaSecondary')}
+                <Link href="/jobs" className="hm-btn">
+                  {t('jobs.search')}
                 </Link>
               </div>
+            </div>
+            <PaperStage />
+            </div>
 
-              <div className="hm-path" data-alive="true" style={{ ['--i' as string]: 3 }} aria-label={t('home.path.label')}>
+            <div className="hm-path" data-alive="true" aria-label={t('home.path.label')}>
                 <div className="hm-path__row">
                   <div className="hm-tile hm-tile--pear" style={{ animationDelay: '0.35s' }}>
                     <span>01</span>
@@ -56,12 +61,12 @@ export default function HomePage() {
                   </div>
                 </div>
                 <div className="hm-path__row">
-                  <span className="hm-path__join" aria-hidden="true">→</span>
+                  <span className="hm-path__join" aria-hidden="true" />
                   <div className="hm-tile hm-tile--blue" style={{ animationDelay: '0.62s' }}>
                     <span>02</span>
                     {t('home.path.tailor')}
                   </div>
-                  <span className="hm-path__join" aria-hidden="true">→</span>
+                  <span className="hm-path__join" aria-hidden="true" />
                   <div className="hm-tile" style={{ animationDelay: '0.76s' }}>
                     <span>03</span>
                     {t('home.path.interview')}
@@ -69,14 +74,6 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className="hm-garden" aria-hidden="true" style={{ ['--i' as string]: 4 }}>
-                <span className="hm-garden__plant">l</span>
-                <span className="hm-garden__plant">Y</span>
-                <span className="hm-garden__plant">{'}'}</span>
-                <span className="hm-garden__plant">f</span>
-                <span className="hm-garden__plant">l</span>
-              </div>
-            </div>
           </div>
         </section>
 
@@ -120,11 +117,19 @@ export default function HomePage() {
               </article>
 
               <article className="hm-card hm-bento__half">
-                <span className="hm-chip hm-chip--soon">{t('common.comingSoon')}</span>
-                <h3>{t('home.roadmap.title')}</h3>
-                <p>{t('home.footer.status.desc')}</p>
+                <span className="hm-chip">{t('common.liveNow')}</span>
+                <h3>{t('home.jobs.live')}</h3>
+                <p>{t('featuresPage.jobs.desc')}</p>
                 <div className="hm-roadmap">
-                  <Link href="/jobs">{t('home.roadmap.jobs')}</Link>
+                  <Link href="/jobs">{t('jobs.search')}</Link>
+                </div>
+              </article>
+
+              <article className="hm-card hm-bento__half">
+                <span className="hm-chip hm-chip--soon">{t('common.comingSoon')}</span>
+                <h3>{t('home.roadmap.research')}</h3>
+                <p>{t('featuresPage.roadmap.research.desc')}</p>
+                <div className="hm-roadmap">
                   <Link href="/research">{t('home.roadmap.research')}</Link>
                 </div>
               </article>

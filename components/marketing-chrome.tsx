@@ -23,6 +23,7 @@ export function MarketingNav({ active }: { active?: 'home' | 'about' | 'features
             <Link href="/features" aria-current={active === 'features' ? 'page' : undefined}>
               {t('nav.features')}
             </Link>
+            <Link href="/jobs">{t('nav.jobs')}</Link>
           </nav>
 
           <div className="hm-nav__actions">
@@ -55,6 +56,7 @@ export function MarketingFooter() {
           <Link href="/features">{t('nav.features')}</Link>
           <Link href="/about">{t('nav.about')}</Link>
           <Link href="/resume">{t('nav.resume')}</Link>
+          <Link href="/jobs">{t('nav.jobs')}</Link>
           <Link href="/auth/login">{t('nav.login')}</Link>
           <Link href="/auth/signup">{t('nav.getStarted')}</Link>
         </div>

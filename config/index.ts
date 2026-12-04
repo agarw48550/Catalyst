@@ -78,6 +78,10 @@ export const config = {
       appId: process.env.ADZUNA_APP_ID || '',
       apiKey: process.env.ADZUNA_API_KEY || '',
       apiUrl: process.env.ADZUNA_API_URL || 'https://api.adzuna.com/v1/api',
+      country: process.env.ADZUNA_COUNTRY || 'in',
+    },
+    jobicy: {
+      apiUrl: process.env.JOBICY_API_URL || 'https://jobicy.com/api/v2/remote-jobs',
     },
     // Fallback order for job APIs — Jooble first (most reliable), then Adzuna
     fallbackOrder: ['jooble', 'adzuna'] as const,
@@ -179,10 +183,9 @@ export function validateConfig(): { valid: boolean; errors: string[] } {
     console.warn('⚠️  No email service configured (MAILGUN_API_KEY or RESEND_API_KEY)')
   }
 
-  // Warn if no job APIs are configured (non-blocking)
-  const hasJobApi = config.jobs.ncs.apiKey || config.jobs.jooble.apiKey || config.jobs.adzuna.apiKey
-  if (!hasJobApi) {
-    console.warn('⚠️  No job API configured (NCS_API_KEY, JOOBLE_API_KEY, or ADZUNA_APP_ID/ADZUNA_API_KEY)')
+  // Remote search works without a key via Jobicy. Adzuna unlocks India filters.
+  if (!config.jobs.adzuna.apiKey || !config.jobs.adzuna.appId) {
+    console.warn('⚠️  ADZUNA_APP_ID / ADZUNA_API_KEY not set. Job search will use Jobicy remote listings only.')
   }
 
   return {

@@ -74,20 +74,23 @@ export default function DashboardPage() {
       <main id="main-content" className="container mx-auto px-4 py-12">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.2em] text-primary">
-              {t('apps.badge')}
-            </div>
-            <h1 className="mt-4 text-4xl font-black tracking-tight">
+            <p className="text-sm font-medium text-[var(--color-mint-deep)]">{t('apps.badge')}</p>
+            <h1 className="mt-3 text-4xl font-semibold tracking-tight">
               {t('dash.welcome')}, <span className="gradient-text">{displayName}</span>
             </h1>
             <p className="mt-3 max-w-2xl text-muted-foreground">{t('apps.dashboardDesc')}</p>
           </div>
-          <Button asChild size="lg" className="rounded-xl font-bold gap-2">
-            <Link href="/dashboard/new">
-              <Plus className="h-5 w-5" />
-              {t('apps.addApplication')}
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-3">
+            <Button asChild size="lg" variant="outline" className="rounded-xl font-semibold">
+              <Link href="/jobs">{t('jobs.search')}</Link>
+            </Button>
+            <Button asChild size="lg" className="rounded-xl font-semibold gap-2">
+              <Link href="/dashboard/new">
+                <Plus className="h-5 w-5" />
+                {t('apps.addApplication')}
+              </Link>
+            </Button>
+          </div>
         </div>
 
         {error && (
@@ -112,7 +115,7 @@ export default function DashboardPage() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {applications.map((app) => (
               <Link key={app.id} href={`/applications/${app.id}`}>
-                <Card className="h-full border-0 shadow-sm transition-shadow hover:shadow-md">
+                <Card className="h-full border border-[var(--color-rule)] bg-[var(--color-card)] shadow-[var(--shadow-card)]">
                   <CardHeader>
                     <div className="flex items-start justify-between gap-2">
                       <CardTitle className="text-lg">{app.job_title}</CardTitle>

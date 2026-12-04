@@ -60,13 +60,21 @@ export default function FeaturesPage() {
               </article>
 
               <article className="hm-card hm-bento__half">
-                <span className="hm-chip hm-chip--soon">{t('common.comingSoon')}</span>
-                <h3>{t('featuresPage.roadmap.title')}</h3>
+                <span className="hm-chip">{t('common.liveNow')}</span>
+                <h3>{t('featuresPage.jobs.title')}</h3>
+                <p>{t('featuresPage.jobs.desc')}</p>
                 <div className="hm-roadmap">
-                  <Link href="/jobs">{t('home.roadmap.jobs')}</Link>
+                  <Link href="/jobs">{t('jobs.search')}</Link>
+                </div>
+              </article>
+
+              <article className="hm-card hm-bento__half">
+                <span className="hm-chip hm-chip--soon">{t('common.comingSoon')}</span>
+                <h3>{t('home.roadmap.research')}</h3>
+                <p>{t('featuresPage.roadmap.research.desc')}</p>
+                <div className="hm-roadmap">
                   <Link href="/research">{t('home.roadmap.research')}</Link>
                 </div>
-                <p style={{ marginTop: 'var(--space-md)' }}>{t('featuresPage.roadmap.jobs.desc')}</p>
               </article>
             </div>
           </div>

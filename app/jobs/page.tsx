@@ -1,19 +1,16 @@
 'use client'
 
-import { FeatureComingSoon } from '@/components/feature-coming-soon'
-import { useLanguage } from '@/lib/i18n/context'
+import { AppHeader } from '@/components/app-header'
+import { JobResearch } from '@/components/job-research'
+import '@/app/marketing.css'
 
 export default function JobsPage() {
-  const { t } = useLanguage()
   return (
-    <FeatureComingSoon
-      featureName={t('home.roadmap.jobs')}
-      summary={t('comingSoon.jobs.summary')}
-      details={[
-        t('comingSoon.jobs.detail1'),
-        t('comingSoon.jobs.detail2'),
-        t('comingSoon.detail.resumeLive'),
-      ]}
-    />
+    <div className="hm-site">
+      <AppHeader />
+      <main id="main-content">
+        <JobResearch />
+      </main>
+    </div>
   )
 }

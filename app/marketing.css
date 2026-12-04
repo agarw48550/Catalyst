@@ -180,16 +180,46 @@
 
 /* ——— Hero · Corridor ——— */
 .hm-hero {
-  min-height: calc(100svh - 96px);
+  min-height: auto;
   display: grid;
-  align-content: center;
-  padding-block: var(--space-2xl) var(--space-xl);
+  align-content: start;
+  padding-block: var(--space-xl) var(--space-2xl);
+}
+
+@media (min-width: 64rem) {
+  .hm-hero {
+    min-height: calc(100svh - 96px);
+    align-content: start;
+    padding-top: var(--space-2xl);
+  }
+}
+
+.hm-hero__layout {
+  display: grid;
+  gap: var(--gap-columns);
+  align-items: center;
 }
 
 .hm-hero__inner {
   max-width: 44ch;
   margin-inline: auto;
   text-align: center;
+}
+
+@media (min-width: 64rem) {
+  .hm-hero__layout {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  }
+
+  .hm-hero__inner,
+  .hm-hero .lead {
+    margin-inline: 0;
+    text-align: left;
+  }
+
+  .hm-hero__actions {
+    justify-content: flex-start;
+  }
 }
 
 .hm-hero h1 {
@@ -280,6 +310,14 @@
   color: var(--color-muted);
   font-size: var(--text-sm);
   padding-inline: var(--space-3xs);
+}
+
+.hm-path__join:empty {
+  display: inline-block;
+  width: 1.5rem;
+  height: 1px;
+  padding: 0;
+  background: var(--color-rule);
 }
 
 /* Growth bed · Chillax glyph plants (Hum Range) */
@@ -641,4 +679,242 @@
 
 @media (min-width: 64rem) {
   .hm-split { grid-template-columns: 1.2fr 0.8fr; }
+}
+
+/* Focal moment: a folded resume. Scroll shifts it; the pointer only tilts. */
+.hm-stage {
+  --tilt-x: 8deg;
+  --tilt-y: -16deg;
+  min-height: 22rem;
+  perspective: 1200px;
+  display: grid;
+  place-items: center;
+}
+
+.hm-stage__rig {
+  position: relative;
+  width: min(100%, 22rem);
+  height: 20rem;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y));
+  transition: transform var(--dur-short) var(--ease-out);
+}
+
+.hm-sheet {
+  position: absolute;
+  inset: 12% 18%;
+  border-radius: var(--radius-stock);
+  background: var(--grain), var(--fibre), var(--color-card);
+  box-shadow: var(--shadow-card);
+  transform-style: preserve-3d;
+}
+
+.hm-sheet--back {
+  transform: translate3d(-8%, 4%, -40px) rotateZ(-7deg);
+  background: var(--color-paper-3);
+}
+
+.hm-sheet--mint {
+  inset: 18% 22% 16% 20%;
+  transform: translate3d(16%, -2%, 20px) rotateZ(6deg);
+  background: var(--grain), var(--fibre), var(--color-mint);
+}
+
+.hm-sheet--front {
+  transform: translate3d(0, 0, 48px);
+  padding: var(--space-lg);
+  display: grid;
+  align-content: start;
+  gap: var(--space-sm);
+}
+
+.hm-sheet--front span {
+  display: block;
+  height: 0.55rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-paper-3);
+}
+
+.hm-sheet--front span:first-child {
+  width: 46%;
+  background: var(--color-accent);
+}
+
+.hm-sheet--front span:nth-child(2) { width: 88%; }
+.hm-sheet--front span:nth-child(3) { width: 72%; }
+.hm-sheet--front span:nth-child(4) { width: 60%; }
+
+.hm-stage__mesh {
+  position: absolute;
+  inset: -8%;
+  transform: translateZ(8px);
+}
+
+.hm-stage__mesh canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.hm-stage__rig.is-live .hm-sheet {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .hm-stage__rig {
+      animation: hm-stage-drift linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 70vh;
+    }
+  }
+
+  @keyframes hm-stage-drift {
+    from { translate: 0 18px; }
+    to { translate: 0 -12px; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-stage__rig {
+    transform: none;
+  }
+}
+
+.hm-jobs {
+  padding-bottom: var(--space-3xl);
+}
+
+.hm-jobs__form,
+.hm-jobs__advice {
+  display: grid;
+  gap: var(--space-md);
+  margin-top: var(--space-xl);
+}
+
+.hm-jobs__primary,
+.hm-jobs__filters label,
+.hm-jobs__advice label {
+  display: grid;
+  gap: var(--space-2xs);
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+}
+
+.hm-jobs input,
+.hm-jobs select,
+.hm-jobs textarea {
+  width: 100%;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-input);
+  background: var(--color-card);
+  color: var(--color-ink);
+  min-height: 48px;
+  padding: 0 var(--space-sm);
+}
+
+.hm-jobs textarea {
+  min-height: 8rem;
+  padding: var(--space-sm);
+  resize: vertical;
+}
+
+.hm-jobs input:focus-visible,
+.hm-jobs select:focus-visible,
+.hm-jobs textarea:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.hm-jobs__filters {
+  display: grid;
+  gap: var(--space-md);
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 48rem) {
+  .hm-jobs__filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.hm-jobs__actions,
+.hm-jobs__pager,
+.hm-jobs__row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+}
+
+.hm-jobs__hint,
+.hm-jobs__source,
+.hm-jobs__saved {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.hm-jobs__notice {
+  margin-top: var(--space-lg);
+  padding: var(--space-md);
+  border-radius: var(--radius-stock);
+  background: var(--color-paper-2);
+  color: var(--color-ink-2);
+}
+
+.hm-jobs__results {
+  margin-top: var(--space-2xl);
+}
+
+.hm-jobs__results ol {
+  list-style: none;
+  margin: var(--space-md) 0 0;
+  padding: 0;
+}
+
+.hm-jobs__results article {
+  display: grid;
+  gap: var(--space-md);
+  padding-block: var(--space-lg);
+  border-bottom: 1px solid var(--color-rule);
+}
+
+.hm-jobs__results article.is-selected {
+  background: var(--color-paper-2);
+  border-radius: var(--radius-stock);
+  padding: var(--space-lg);
+}
+
+.hm-jobs__company {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.hm-jobs__results dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-lg);
+  margin: var(--space-sm) 0;
+}
+
+.hm-jobs__results dt {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+}
+
+.hm-jobs__results dd {
+  margin: 0;
+  color: var(--color-ink);
+}
+
+@media (min-width: 64rem) {
+  .hm-jobs__results article {
+    grid-template-columns: minmax(0, 1fr) 16rem;
+    align-items: start;
+  }
+}
+
+.hm-jobs__advice-copy {
+  white-space: pre-wrap;
+  color: var(--color-ink);
+  max-width: 68ch;
 }

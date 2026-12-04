@@ -18,6 +18,7 @@ vi.mock('@/lib/i18n/context', () => ({
       ({
         'nav.dashboard': 'Dashboard',
         'nav.resume': 'Resume',
+        'nav.jobs': 'Jobs',
         'nav.login': 'Login',
         'nav.signup': 'Sign Up',
       }[key] || key),
@@ -32,10 +33,11 @@ vi.mock('@/components/theme-toggle', () => ({
 import { AppHeader } from '../app-header'
 
 describe('AppHeader', () => {
-  it('renders only dashboard link in the main navigation', () => {
+  it('links the dashboard and live job search', () => {
     render(<AppHeader />)
 
     expect(screen.getByRole('link', { name: /dashboard/i })).toHaveAttribute('href', '/dashboard')
+    expect(screen.getByRole('link', { name: /^jobs$/i })).toHaveAttribute('href', '/jobs')
     expect(screen.queryByRole('link', { name: /resume/i })).not.toBeInTheDocument()
   })
 
@@ -43,8 +45,7 @@ describe('AppHeader', () => {
     render(<AppHeader />)
 
     expect(screen.queryByRole('link', { name: /interview/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /jobs/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /research/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^research$/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /settings/i })).not.toBeInTheDocument()
   })
 })

@@ -29,11 +29,12 @@ describe('coming soon product pages', () => {
     expect(screen.getByText(/coming soon/i)).toBeInTheDocument()
   })
 
-  it('renders the job search roadmap page', () => {
+  it('renders the live job search page', () => {
     render(<JobsPage />)
 
-    expect(screen.getByText(/job search is on the roadmap/i)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /open resume builder/i })).toHaveAttribute('href', '/resume')
+    expect(screen.getByRole('heading', { name: /job search/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /search roles/i })).toBeInTheDocument()
+    expect(screen.queryByText(/job search is on the roadmap/i)).not.toBeInTheDocument()
   })
 
   it('renders the career research roadmap page', () => {

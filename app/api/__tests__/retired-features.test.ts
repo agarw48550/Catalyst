@@ -15,12 +15,12 @@ describe('retired feature APIs', () => {
     })
   })
 
-  it('returns 410 for job search', async () => {
-    const response = await jobsSearch()
+  it('asks for a role before searching jobs', async () => {
+    const response = await jobsSearch(new Request('http://localhost/api/jobs/search'))
 
-    expect(response.status).toBe(410)
+    expect(response.status).toBe(400)
     await expect(response.json()).resolves.toEqual({
-      error: 'Job Search is coming soon and is not available in the current production release.',
+      error: 'Enter a role or a few keywords.',
     })
   })
 
