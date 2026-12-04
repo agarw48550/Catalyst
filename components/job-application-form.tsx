@@ -15,6 +15,8 @@ interface JobApplicationFormProps {
   onSuccess?: (applicationId: string) => void
 }
 
+type ResumePath = 'have' | 'build'
+
 export function JobApplicationForm({ onSuccess }: JobApplicationFormProps) {
   const { t, lang } = useLanguage()
   const router = useRouter()
@@ -24,6 +26,7 @@ export function JobApplicationForm({ onSuccess }: JobApplicationFormProps) {
   const [company, setCompany] = useState('')
   const [jobDescription, setJobDescription] = useState('')
   const [resumeText, setResumeText] = useState('')
+  const [resumePath, setResumePath] = useState<ResumePath | null>(null)
   const [language, setLanguage] = useState<JobApplicationLanguage>(lang)
   const [pdfFileName, setPdfFileName] = useState<string | null>(null)
   const [pdfLoading, setPdfLoading] = useState(false)
@@ -118,16 +121,46 @@ export function JobApplicationForm({ onSuccess }: JobApplicationFormProps) {
         <CardDescription>{t('apps.createDesc')}</CardDescription>
       </CardHeader>
       <CardContent>
-        {researching && (
-          <div className="mb-6">
-            <LoadingBar active estimatedTime={30} label={t('apps.researchingLabel')} />
-            <p className="mt-2 text-sm text-muted-foreground">{t('apps.researchingDesc')}</p>
+        {!resumePath && (
+          <div className="space-y-4">
+            <div>
+              <h2 className="text-lg font-semibold">{t('apps.resumePathTitle')}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">{t('apps.resumePathDesc')}</p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Button type="button" variant="outline" className="h-auto justify-start p-4 text-left" onClick={() => setResumePath('have')}>
+                {t('apps.haveResume')}
+              </Button>
+              <Button type="button" variant="outline" className="h-auto justify-start p-4 text-left" onClick={() => setResumePath('build')}>
+                {t('apps.buildResume')}
+              </Button>
+            </div>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        {resumePath === 'build' && (
+          <div className="rounded-lg border border-dashed p-6 text-center">
+            <FileText className="mx-auto h-8 w-8 text-muted-foreground" />
+            <h2 className="mt-3 text-lg font-semibold">{t('apps.buildResumePlaceholder')}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{t('apps.buildResumePlaceholderDesc')}</p>
+            <Button type="button" variant="outline" className="mt-4" onClick={() => setResumePath('have')}>
+              {t('apps.useExistingResume')}
+            </Button>
+          </div>
+        )}
+
+        {resumePath === 'have' && (
+          <>
+            {researching && (
+              <div className="mb-6">
+                <LoadingBar active estimatedTime={30} label={t('apps.researchingLabel')} />
+                <p className="mt-2 text-sm text-muted-foreground">{t('apps.researchingDesc')}</p>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="space-y-5">
           <div className="space-y-2">
-            <Label>{t('resume.inputLabel')} *</Label>
+            <Label>{t('resume.inputLabel')}</Label>
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
@@ -158,8 +191,33 @@ export function JobApplicationForm({ onSuccess }: JobApplicationFormProps) {
                 </span>
               )}
             </div>
-            <input ref={fileInputRef} type="file" accept="application/pdf" className="hidden" onChange={handlePdfUpload} />
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/pdf"
+              className="hidden"
+              aria-label={t('resume.uploadPdf')}
+              onChange={handlePdfUpload}
+            />
             {pdfLoading && <LoadingBar active estimatedTime={4} label={t('resume.parsingLabel')} />}
+          </div>
+
+          <div className="space-y-2">
+            <div>
+              <p className="text-sm font-medium">{t('apps.resumePreviewTitle')}</p>
+              <p className="text-xs text-muted-foreground">{t('apps.resumePreviewDesc')}</p>
+            </div>
+            <Label htmlFor="resumeText">{t('apps.resumeTextLabel')} *</Label>
+            <textarea
+              id="resumeText"
+              className="min-h-[220px] w-full resize-y rounded-md border bg-background p-3 text-sm"
+              value={resumeText}
+              onChange={(event) => setResumeText(event.target.value)}
+              placeholder={t('resume.resumePlaceholder')}
+              maxLength={RESUME_INPUT_MAX_CHARS}
+              required
+              disabled={pdfLoading || isLoading}
+            />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -204,10 +262,12 @@ export function JobApplicationForm({ onSuccess }: JobApplicationFormProps) {
 
           {error && <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</div>}
 
-          <Button type="submit" className="w-full font-bold" disabled={isLoading || !resumeText}>
-            {isLoading ? t('apps.creating') : t('apps.createSubmit')}
-          </Button>
-        </form>
+              <Button type="submit" className="w-full font-bold" disabled={isLoading || !resumeText}>
+                {isLoading ? t('apps.creating') : t('apps.createSubmit')}
+              </Button>
+            </form>
+          </>
+        )}
       </CardContent>
     </Card>
   )
