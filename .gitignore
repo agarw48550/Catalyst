@@ -1,56 +1,49 @@
-# Dependencies
-node_modules
-/.pnp
-.pnp.js
 
-# Testing
-/coverage
-
-# Next.js
-/.next/
-/out/
-.next
-
-# Production
+*~
 /build
-/dist
-
-# Misc
-.DS_Store
-*.pem
-
+.claude/
+/coverage
 # Debug
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# Local env files
+# Dependencies
+/dist
+.DS_Store
 .env
 .env*.local
 .env.production
-
-# Vercel
-.vercel
-
-# TypeScript
-*.tsbuildinfo
-next-env.d.ts
-
+# Git worktrees (local isolation)
 # IDE
-.vscode
 .idea
-*.swp
-*.swo
-*~
-
-# Temporary files
-/tmp
-*.tmp
-*.log
-
-# Supabase
-.supabase
-supabase/.temp
-
 # Local agent tooling
-.claude/
+# Local env files
+*.log
+# Misc
+.next
+/.next/
+next-env.d.ts
+# Next.js
+node_modules
+npm-debug.log*
+/out/
+*.pem
+playwright-report/
+/.pnp
+.pnp.js
+# Production
+.supabase
+# Supabase
+supabase/.temp
+*.swo
+*.swp
+# Temporary files
+# Testing
+test-results/
+*.tmp
+/tmp
+*.tsbuildinfo
+# TypeScript
+.vercel
+# Vercel
+.vscode
+.worktrees/
+yarn-debug.log*
+yarn-error.log*

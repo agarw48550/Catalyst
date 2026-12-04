@@ -1,4 +1,6 @@
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
+import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
 
 const isProtectedRoute = createRouteMatcher([
   '/dashboard(.*)',
@@ -8,15 +10,28 @@ const isProtectedRoute = createRouteMatcher([
   '/api/interview(.*)',
 ])
 
-export default clerkMiddleware(async (auth, req) => {
-  if (isProtectedRoute(req)) await auth.protect()
-})
+const bypassAuth = process.env.E2E_AUTH_BYPASS === '1'
 
+export default bypassAuth
+  ? function proxy(_req: NextRequest) {
+      return NextResponse.next()
+    }
+  : clerkMiddleware(async (auth, req) => {
+      if (isProtectedRoute(req)) await auth.protect()
+    })
+
+/**
+ * Clerk runs only on auth/app/API surfaces — not on marketing pages —
+ * so public Lighthouse Best Practices is not capped by *.clerk.accounts.dev cookies.
+ */
 export const config = {
   matcher: [
-    // Skip Next.js internals and static files
-    '/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)',
-    // Always run for API routes (required so auth() works in route handlers)
-    '/(api|trpc)(.*)',
+    '/dashboard(.*)',
+    '/applications(.*)',
+    '/resume(.*)',
+    '/auth(.*)',
+    '/check-email(.*)',
+    '/api(.*)',
+    '/trpc(.*)',
   ],
 }

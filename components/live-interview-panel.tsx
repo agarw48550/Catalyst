@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label'
 import { VoiceInterview } from '@/components/voice-interview'
 import { LANG_CYCLE, LANG_LABELS, useLanguage } from '@/lib/i18n/context'
 import { INTERVIEW_DURATION_MINUTES, INTERVIEW_QUESTION_COUNT } from '@/lib/interview/prompts'
+import type { InterviewPace } from '@/lib/interview/live-config'
 import type { InterviewDifficulty, ResumeOutputLanguage } from '@/lib/validations'
 import type { TranslationKey } from '@/lib/i18n/translations'
 import { Clock, MessageCircleQuestion } from 'lucide-react'
@@ -15,6 +16,7 @@ interface LiveInterviewPanelProps {
   jobTitle: string
   company: string
   defaultLanguage?: ResumeOutputLanguage
+  pace?: InterviewPace
 }
 
 const DIFFICULTY_OPTIONS: { value: InterviewDifficulty; labelKey: TranslationKey; descKey: TranslationKey }[] = [
@@ -23,15 +25,23 @@ const DIFFICULTY_OPTIONS: { value: InterviewDifficulty; labelKey: TranslationKey
   { value: 'hard', labelKey: 'apps.difficultyHard', descKey: 'apps.difficultyHardDesc' },
 ]
 
+const PACE_OPTIONS: { value: InterviewPace; labelKey: TranslationKey }[] = [
+  { value: 'slow', labelKey: 'apps.interviewPaceSlow' },
+  { value: 'normal', labelKey: 'apps.interviewPaceNormal' },
+  { value: 'fast', labelKey: 'apps.interviewPaceFast' },
+]
+
 export function LiveInterviewPanel({
   applicationId,
   jobTitle,
   company,
   defaultLanguage = 'en',
+  pace = 'normal',
 }: LiveInterviewPanelProps) {
   const { t } = useLanguage()
   const [difficulty, setDifficulty] = useState<InterviewDifficulty>('normal')
   const [language, setLanguage] = useState<ResumeOutputLanguage>(defaultLanguage)
+  const [selectedPace, setSelectedPace] = useState<InterviewPace>(pace)
   const [started, setStarted] = useState(false)
 
   useEffect(() => {
@@ -49,6 +59,7 @@ export function LiveInterviewPanel({
         company={company}
         difficulty={difficulty}
         language={language}
+        pace={selectedPace}
         onComplete={() => setStarted(false)}
       />
     )
@@ -99,6 +110,35 @@ export function LiveInterviewPanel({
           </select>
           <p className="text-xs text-muted-foreground">{t('apps.aiLanguageHint')}</p>
         </div>
+
+        <fieldset className="space-y-3">
+          <legend className="text-sm font-medium">{t('apps.interviewPaceLabel')}</legend>
+          <div className="grid grid-cols-3 gap-2">
+            {PACE_OPTIONS.map(({ value, labelKey }) => {
+              const selected = selectedPace === value
+              return (
+                <label
+                  key={value}
+                  className={`cursor-pointer rounded-xl border px-3 py-2.5 text-center text-sm font-semibold transition-all ${
+                    selected
+                      ? 'border-primary bg-primary/5 text-primary shadow-harbor ring-1 ring-primary/25'
+                      : 'border-border/80 text-muted-foreground hover:border-secondary/40 hover:bg-muted/40'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="interviewPace"
+                    value={value}
+                    checked={selected}
+                    onChange={() => setSelectedPace(value)}
+                    className="sr-only"
+                  />
+                  {t(labelKey)}
+                </label>
+              )
+            })}
+          </div>
+        </fieldset>
 
         <div className="space-y-3">
           <Label>{t('apps.difficultyLabel')}</Label>

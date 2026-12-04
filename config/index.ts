@@ -38,7 +38,7 @@ export const config = {
     apiKeyTertiary: process.env.GEMINI_API_KEY_TERTIARY || '',
     defaultModel: process.env.GEMINI_DEFAULT_MODEL || 'gemma-4-31b-it',
     flashModel: process.env.GEMINI_FLASH_MODEL || 'gemma-4-31b-it',
-    liveModel: process.env.GEMINI_LIVE_MODEL || 'gemini-3.1-flash-live-preview',
+    liveModel: process.env.GEMINI_LIVE_MODEL || 'gemini-4-live',
     embeddingModel: process.env.GEMINI_EMBEDDING_MODEL || 'text-embedding-004',
     // Fallback order for API keys
     fallbackOrder: ['primary', 'secondary', 'tertiary'] as const,
@@ -78,6 +78,10 @@ export const config = {
       appId: process.env.ADZUNA_APP_ID || '',
       apiKey: process.env.ADZUNA_API_KEY || '',
       apiUrl: process.env.ADZUNA_API_URL || 'https://api.adzuna.com/v1/api',
+      country: process.env.ADZUNA_COUNTRY || 'in',
+    },
+    jobicy: {
+      apiUrl: process.env.JOBICY_API_URL || 'https://jobicy.com/api/v2/remote-jobs',
     },
     // Fallback order for job APIs — Jooble first (most reliable), then Adzuna
     fallbackOrder: ['jooble', 'adzuna'] as const,
@@ -93,9 +97,7 @@ export const config = {
     openrouter: {
       apiKey: process.env.OPENROUTER_API_KEY || '',
       baseUrl: 'https://openrouter.ai/api/v1',
-      // Free models on OpenRouter
-      defaultModel: 'google/gemma-4-31b-it:free',
-      fallbackModel: 'meta-llama/llama-3.3-8b-instruct:free',
+      defaultModel: 'nvidia/nemotron-3.5-super-vl:free',
     },
     huggingface: {
       apiKey: process.env.HUGGINGFACE_API_KEY || '',
@@ -181,10 +183,9 @@ export function validateConfig(): { valid: boolean; errors: string[] } {
     console.warn('⚠️  No email service configured (MAILGUN_API_KEY or RESEND_API_KEY)')
   }
 
-  // Warn if no job APIs are configured (non-blocking)
-  const hasJobApi = config.jobs.ncs.apiKey || config.jobs.jooble.apiKey || config.jobs.adzuna.apiKey
-  if (!hasJobApi) {
-    console.warn('⚠️  No job API configured (NCS_API_KEY, JOOBLE_API_KEY, or ADZUNA_APP_ID/ADZUNA_API_KEY)')
+  // Remote search works without a key via Jobicy. Adzuna unlocks India filters.
+  if (!config.jobs.adzuna.apiKey || !config.jobs.adzuna.appId) {
+    console.warn('⚠️  ADZUNA_APP_ID / ADZUNA_API_KEY not set. Job search will use Jobicy remote listings only.')
   }
 
   return {

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { extractText, getDocumentProxy } from 'unpdf'
+import { apiErrorBody } from '@/lib/api/error-codes'
 import { generateGeminiOnlyWithContents, RESUME_MODEL_CANDIDATES } from '@/lib/ai/gemini'
 
 // Below this many characters, a "text" extraction is treated as a scanned/image-only
@@ -53,15 +54,15 @@ export async function POST(request: Request) {
     const file = formData.get('file') as File | null
 
     if (!file) {
-      return NextResponse.json({ error: 'No file uploaded' }, { status: 400 })
+      return NextResponse.json(apiErrorBody('NO_FILE', 'No file uploaded'), { status: 400 })
     }
 
     if (file.type !== 'application/pdf') {
-      return NextResponse.json({ error: 'Only PDF files are accepted' }, { status: 400 })
+      return NextResponse.json(apiErrorBody('NOT_PDF', 'Only PDF files are accepted'), { status: 400 })
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      return NextResponse.json({ error: 'File must be under 5MB' }, { status: 400 })
+      return NextResponse.json(apiErrorBody('FILE_TOO_LARGE', 'File must be under 5MB'), { status: 400 })
     }
 
     const arrayBuffer = await file.arrayBuffer()
@@ -81,7 +82,10 @@ export async function POST(request: Request) {
     }
 
     if (!text || text.trim().length === 0) {
-      return NextResponse.json({ error: 'Could not extract text from PDF. The file may be empty or corrupted.' }, { status: 422 })
+      return NextResponse.json(
+        apiErrorBody('PDF_EXTRACT_FAILED', 'Could not extract text from PDF. The file may be empty or corrupted.'),
+        { status: 422 },
+      )
     }
 
     return NextResponse.json(
@@ -90,6 +94,9 @@ export async function POST(request: Request) {
     )
   } catch (error: any) {
     console.error('PDF parse error:', error)
-    return NextResponse.json({ error: error.message || 'Failed to parse PDF' }, { status: 500 })
+    return NextResponse.json(
+      apiErrorBody('PDF_PARSE_FAILED', error.message || 'Failed to parse PDF'),
+      { status: 500 },
+    )
   }
 }

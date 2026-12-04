@@ -5,14 +5,19 @@ vi.mock('next/link', () => ({
   default: ({ href, children, ...props }: any) => <a href={href} {...props}>{children}</a>,
 }))
 
-vi.mock('@/components/app-header', () => ({
-  AppHeader: () => <div>Header</div>,
+vi.mock('@/components/marketing-chrome', () => ({
+  MarketingNav: () => <div>Nav</div>,
+  MarketingFooter: () => <div>Footer</div>,
 }))
 
 vi.mock('@/lib/i18n/context', async () => {
   const { translations } = await import('@/lib/i18n/translations')
   return {
-    useLanguage: () => ({ t: (key: string) => (translations.en as Record<string, string>)[key] || key }),
+    useLanguage: () => ({
+      t: (key: string) => (translations.en as Record<string, string>)[key] || key,
+      lang: 'en',
+    }),
+    LanguageToggle: () => <button type="button">Language</button>,
   }
 })
 
@@ -29,11 +34,12 @@ describe('coming soon product pages', () => {
     expect(screen.getByText(/coming soon/i)).toBeInTheDocument()
   })
 
-  it('renders the job search roadmap page', () => {
+  it('renders the live job search page', () => {
     render(<JobsPage />)
 
-    expect(screen.getByText(/job search is on the roadmap/i)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /open resume builder/i })).toHaveAttribute('href', '/resume')
+    expect(screen.getByRole('heading', { name: /job search/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /search roles/i })).toBeInTheDocument()
+    expect(screen.queryByText(/job search is on the roadmap/i)).not.toBeInTheDocument()
   })
 
   it('renders the career research roadmap page', () => {

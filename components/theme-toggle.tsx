@@ -3,16 +3,18 @@
 import { useTheme } from 'next-themes'
 import { useEffect, useState } from 'react'
 import { Sun, Moon, Monitor } from 'lucide-react'
+import { useLanguage } from '@/lib/i18n/context'
 
 export function ThemeToggle() {
     const { theme, setTheme } = useTheme()
+    const { t } = useLanguage()
     const [mounted, setMounted] = useState(false)
 
     useEffect(() => setMounted(true), [])
 
     if (!mounted) {
         return (
-            <button className="p-2 rounded-full border border-border/50 text-muted-foreground" aria-label="Toggle theme">
+            <button className="p-2 rounded-full border border-border/50 text-muted-foreground" aria-label={t('tooltip.toggleTheme')}>
                 <Monitor className="h-4 w-4" />
             </button>
         )
@@ -28,8 +30,8 @@ export function ThemeToggle() {
         <button
             onClick={cycleTheme}
             className="p-2 rounded-full border border-border/50 hover:bg-accent transition-colors"
-            aria-label={`Current theme: ${theme}. Click to change.`}
-            title={`Theme: ${theme}`}
+            aria-label={`${t('tooltip.currentTheme')}: ${theme}. ${t('tooltip.toggleTheme')}.`}
+            title={`${t('tooltip.currentTheme')}: ${theme}`}
         >
             {theme === 'dark' ? (
                 <Moon className="h-4 w-4" />

@@ -4,7 +4,7 @@ import { logApiCall } from '@/lib/logger'
 
 /**
  * Gemini AI Client with multi-key fallback support
- * Falls back to OpenRouter / DeepSeek when all Gemini quotas are exhausted
+ * Falls back to OpenRouter Nemotron when all Google candidates are exhausted
  */
 
 // Lazy client initialization — reads process.env at call time, not module-load time
@@ -28,7 +28,6 @@ export type GeminiModel =
   | 'gemini-2.5-pro'
   | 'gemini-2.0-flash'
   | 'gemini-2.0-flash-lite'
-  | 'gemini-3.1-flash-lite'
   | 'gemma-4-31b-it'
   | 'gemma-4-26b-a4b-it'
   | 'text-embedding-004'
@@ -73,20 +72,18 @@ interface GeminiContentsRequest {
 export const RESUME_MODEL_CANDIDATES = [
   'gemma-4-31b-it',
   'gemma-4-26b-a4b-it',
-  'gemini-3.1-flash-lite',
 ] as const satisfies readonly GeminiModel[]
 
 /**
  * Model fallback map: when a model fails, try these alternatives
- * Text models: Gemma 31B → Gemma 26B → Gemini 3.1 Flash Lite
+ * Product text models: Gemma 31B → Gemma 26B
  */
 const MODEL_FALLBACKS: Record<string, GeminiModel[]> = {
-  'gemma-4-31b-it': ['gemma-4-26b-a4b-it', 'gemini-3.1-flash-lite'],
-  'gemma-4-26b-a4b-it': ['gemini-3.1-flash-lite', 'gemma-4-31b-it'],
-  'gemini-3.1-flash-lite': ['gemma-4-26b-a4b-it', 'gemma-4-31b-it'],
-  'gemini-2.5-pro': ['gemini-3.1-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash'],
-  'gemini-2.5-flash': ['gemini-3.1-flash-lite', 'gemini-2.0-flash'],
-  'gemini-2.0-flash': ['gemini-3.1-flash-lite', 'gemini-2.5-flash'],
+  'gemma-4-31b-it': ['gemma-4-26b-a4b-it'],
+  'gemma-4-26b-a4b-it': ['gemma-4-31b-it'],
+  'gemini-2.5-pro': ['gemini-2.5-flash', 'gemini-2.0-flash'],
+  'gemini-2.5-flash': ['gemini-2.0-flash'],
+  'gemini-2.0-flash': ['gemini-2.5-flash'],
 }
 
 function is429Error(error: any): boolean {
@@ -219,7 +216,7 @@ export async function generateContent(
 }
 
 /**
- * Fallback to OpenRouter (free models like DeepSeek R1, Llama 3.3)
+ * Fallback to OpenRouter Nemotron
  * Used when all Gemini keys/models are rate-limited
  */
 async function callOpenRouter(request: GeminiRequest): Promise<GeminiResponse> {
@@ -275,101 +272,32 @@ async function callOpenRouter(request: GeminiRequest): Promise<GeminiResponse> {
 }
 
 /**
- * Fallback to DeepSeek API directly
- * Used when both Gemini and OpenRouter fail
+ * Product text generation: try the two locked Gemma candidates, then OpenRouter Nemotron.
  */
-async function callDeepSeek(request: GeminiRequest): Promise<GeminiResponse> {
-  const apiKey = process.env.DEEPSEEK_API_KEY || config.optional.deepseek.apiKey
-  if (!apiKey) throw new Error('DeepSeek API key not configured')
+export async function generateWithFallback(request: GeminiRequest): Promise<GeminiResponse> {
+  try {
+    return await generateGeminiOnly({
+      ...request,
+      modelCandidates: [...RESUME_MODEL_CANDIDATES],
+    })
+  } catch (geminiError: any) {
+    console.warn(`Gemini failed: ${geminiError.message?.slice(0, 150)}`)
 
-  const dsModel = config.optional.deepseek.defaultModel
-  const startTime = Date.now()
-
-  const response = await fetch(`${config.optional.deepseek.baseUrl}/chat/completions`, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model: dsModel,
-      messages: [
-        ...(request.systemInstruction ? [{ role: 'system', content: request.systemInstruction }] : []),
-        { role: 'user', content: request.prompt },
-      ],
-      temperature: request.temperature ?? 0.7,
-      max_tokens: request.maxTokens ?? 2048,
-    }),
-  })
-
-  if (!response.ok) {
-    const errBody = await response.text()
-    throw new Error(`DeepSeek error (${response.status}): ${errBody.slice(0, 300)}`)
-  }
-
-  const data = await response.json()
-  const text = data.choices?.[0]?.message?.content || ''
-
-  await logApiCall({
-    service: 'deepseek',
-    endpoint: dsModel,
-    method: 'POST',
-    statusCode: 200,
-    responseTime: Date.now() - startTime,
-    fallbackUsed: true,
-  })
-
-  return {
-    text,
-    model: `deepseek/${dsModel}`,
-    tokensUsed: data.usage?.total_tokens,
-    fallbackUsed: true,
-    keyUsed: 'deepseek',
+    try {
+      console.log('⚡ Falling back to OpenRouter...')
+      return await callOpenRouter(request)
+    } catch (orError: any) {
+      console.warn(`OpenRouter failed: ${orError.message?.slice(0, 150)}`)
+      throw new Error('All AI providers exhausted (Gemini, OpenRouter). Please try again later.')
+    }
   }
 }
 
 /**
- * Smart generate: tries Gemini (with model fallback) first, then OpenRouter, then DeepSeek
- * This is the main entry point — always use this instead of generateContent directly
+ * Backward-compatible product text entry point.
  */
 export async function smartGenerate(request: GeminiRequest): Promise<GeminiResponse> {
-  let result: GeminiResponse | null = null
-
-  // 1. Try Gemini (with key + model fallback)
-  try {
-    result = await generateContent(request)
-  } catch (geminiError: any) {
-    console.warn(`Gemini failed: ${geminiError.message?.slice(0, 150)}`)
-
-    // Only fallback to alternative providers on rate limit errors
-    if (!is429Error(geminiError)) {
-      throw geminiError
-    }
-
-    // 2. Try OpenRouter (free models)
-    try {
-      console.log('⚡ Falling back to OpenRouter...')
-      result = await callOpenRouter(request)
-    } catch (orError: any) {
-      console.warn(`OpenRouter failed: ${orError.message?.slice(0, 150)}`)
-
-      // 3. Try DeepSeek
-      try {
-        console.log('⚡ Falling back to DeepSeek...')
-        result = await callDeepSeek(request)
-      } catch (dsError: any) {
-        console.warn(`DeepSeek failed: ${dsError.message?.slice(0, 150)}`)
-        throw new Error('All AI providers exhausted (Gemini, OpenRouter, DeepSeek). Please try again later.')
-      }
-    }
-  }
-
-  // Strip DeepSeek R1 chain-of-thought <think> blocks from the response
-  if (result && result.text) {
-    result.text = result.text.replace(/<think>[\s\S]*?<\/think>/g, '').trim()
-  }
-
-  return result!
+  return generateWithFallback(request)
 }
 
 export async function generateGeminiOnly(

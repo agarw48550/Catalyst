@@ -1,14 +1,24 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { generateGeminiOnly, RESUME_MODEL_CANDIDATES } from '@/lib/ai/gemini'
+import { apiErrorBody } from '@/lib/api/error-codes'
+import { generateWithFallback } from '@/lib/ai/gemini'
 import { createSupabaseServerClient, requireClerkUserId } from '@/lib/supabase-clerk'
 import { buildInterviewReportPrompt, type InterviewReport } from '@/lib/interview/prompts'
+import { resumeOutputLanguageSchema } from '@/lib/validations'
+
+const LANGUAGE_NAMES = {
+  en: 'English',
+  hi: 'Hindi',
+  mr: 'Marathi',
+  or: 'Odia',
+} as const
 
 const reportRequestSchema = z.object({
   sessionId: z.string().uuid(),
   jobTitle: z.string().max(200).optional().default(''),
   company: z.string().max(200).optional().default(''),
   difficulty: z.string().max(20).optional().default('normal'),
+  language: resumeOutputLanguageSchema.optional().default('en'),
   transcript: z.array(z.object({
     role: z.enum(['user', 'model']),
     text: z.string(),
@@ -52,27 +62,27 @@ export async function POST(request: Request) {
     const parsed = reportRequestSchema.safeParse(raw)
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || 'Invalid input' },
-        { status: 400 }
+        apiErrorBody('INVALID_INPUT', parsed.error.issues[0]?.message || 'Invalid input'),
+        { status: 400 },
       )
     }
 
-    const { sessionId, jobTitle, company, difficulty, transcript } = parsed.data
+    const { sessionId, jobTitle, company, difficulty, language, transcript } = parsed.data
     const supabase = await createSupabaseServerClient()
 
     const prompt = buildInterviewReportPrompt({
       jobTitle: jobTitle || 'Candidate',
       company: company || 'Company',
       difficulty,
+      languageName: LANGUAGE_NAMES[language],
       transcript,
     })
 
     let report: InterviewReport
     try {
-      const result = await generateGeminiOnly({
+      const result = await generateWithFallback({
         prompt,
         maxTokens: 4096,
-        modelCandidates: [...RESUME_MODEL_CANDIDATES],
       })
       report = JSON.parse(cleanAIResponse(result.text)) as InterviewReport
       if (!report.summary || !Array.isArray(report.strengths)) {
@@ -102,6 +112,9 @@ export async function POST(request: Request) {
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to generate report'
     const status = message === 'Unauthorized' ? 401 : 500
-    return NextResponse.json({ error: message }, { status })
+    return NextResponse.json(
+      apiErrorBody(status === 401 ? 'UNAUTHORIZED' : 'REPORT_FAILED', message),
+      { status },
+    )
   }
 }
