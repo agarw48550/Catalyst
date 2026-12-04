@@ -22,6 +22,39 @@ function buildLongText(prefix: string, count: number) {
   return Array.from({ length: count }, (_, index) => `${prefix}-${index};`).join('')
 }
 
+function validCheckerResult(overrides: Record<string, unknown> = {}) {
+  return {
+    offTopic: false,
+    tailoredResume: 'Tailored resume',
+    atsScore: 86,
+    scoreBreakdown: {
+      keywords: 22,
+      impact: 20,
+      structure: 21,
+      relevance: 23,
+    },
+    matchedSkills: ['TypeScript'],
+    missingSkills: ['AWS'],
+    priorityFixes: [
+      {
+        priority: 1,
+        title: 'Add missing skill',
+        detail: 'Show truthful AWS experience if applicable.',
+      },
+    ],
+    bulletRewrites: [
+      {
+        before: 'Built APIs',
+        after: 'Built TypeScript APIs for internal workflows',
+        why: 'Adds action and scope without inventing a metric.',
+      },
+    ],
+    suggestions: ['Use role-specific keywords'],
+    summary: 'Improved ATS alignment.',
+    ...overrides,
+  }
+}
+
 describe('POST /api/resume/tailor', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -50,7 +83,7 @@ describe('POST /api/resume/tailor', () => {
 
   it('sends the full resume and job description to Gemini without truncating', async () => {
     mockGenerateWithFallback.mockResolvedValue({
-      text: '{"offTopic":false,"tailoredResume":"ok","atsScore":90,"matchedSkills":[],"missingSkills":[],"suggestions":[],"summary":"done"}',
+      text: JSON.stringify(validCheckerResult({ tailoredResume: 'ok', atsScore: 90 })),
       model: 'gemma-4-31b-it',
       fallbackUsed: false,
       keyUsed: 'primary',
@@ -78,7 +111,7 @@ describe('POST /api/resume/tailor', () => {
 
   it('instructs the model to write in the requested resume language', async () => {
     mockGenerateWithFallback.mockResolvedValue({
-      text: '{"offTopic":false,"tailoredResume":"ok","atsScore":90,"matchedSkills":[],"missingSkills":[],"suggestions":[],"summary":"done"}',
+      text: JSON.stringify(validCheckerResult({ tailoredResume: 'ok', atsScore: 90 })),
       model: 'gemma-4-31b-it',
       fallbackUsed: false,
       keyUsed: 'primary',
@@ -92,7 +125,7 @@ describe('POST /api/resume/tailor', () => {
 
   it('defaults resumeLanguage to English when not provided', async () => {
     mockGenerateWithFallback.mockResolvedValue({
-      text: '{"offTopic":false,"tailoredResume":"ok","atsScore":90,"matchedSkills":[],"missingSkills":[],"suggestions":[],"summary":"done"}',
+      text: JSON.stringify(validCheckerResult({ tailoredResume: 'ok', atsScore: 90 })),
       model: 'gemma-4-31b-it',
       fallbackUsed: false,
       keyUsed: 'primary',
@@ -106,7 +139,14 @@ describe('POST /api/resume/tailor', () => {
 
   it('parses fenced JSON responses from Gemini', async () => {
     mockGenerateWithFallback.mockResolvedValue({
-      text: '```json\n{"offTopic":false,"tailoredResume":"Tailored","atsScore":88,"matchedSkills":["SQL"],"missingSkills":["Python"],"suggestions":["Add metrics"],"summary":"Updated"}\n```',
+      text: `\`\`\`json\n${JSON.stringify(validCheckerResult({
+        tailoredResume: 'Tailored',
+        atsScore: 88,
+        matchedSkills: ['SQL'],
+        missingSkills: ['Python'],
+        suggestions: ['Add metrics'],
+        summary: 'Updated',
+      }))}\n\`\`\``,
       model: 'gemma-4-31b-it',
       fallbackUsed: false,
       keyUsed: 'primary',
@@ -123,7 +163,14 @@ describe('POST /api/resume/tailor', () => {
 
   it('strips think blocks before parsing JSON', async () => {
     mockGenerateWithFallback.mockResolvedValue({
-      text: '<think>hidden reasoning</think>\n{"offTopic":false,"tailoredResume":"Tailored","atsScore":77,"matchedSkills":[],"missingSkills":[],"suggestions":["Tighten bullets"],"summary":"Updated"}',
+      text: `<think>hidden reasoning</think>\n${JSON.stringify(validCheckerResult({
+        tailoredResume: 'Tailored',
+        atsScore: 77,
+        matchedSkills: [],
+        missingSkills: [],
+        suggestions: ['Tighten bullets'],
+        summary: 'Updated',
+      }))}`,
       model: 'gemma-4-26b-a4b-it',
       fallbackUsed: true,
       keyUsed: 'secondary',
@@ -140,7 +187,14 @@ describe('POST /api/resume/tailor', () => {
 
   it('extracts the JSON object when Gemini adds extra wrapper text', async () => {
     mockGenerateWithFallback.mockResolvedValue({
-      text: 'Here is the result:\n{"offTopic":false,"tailoredResume":"Tailored","atsScore":82,"matchedSkills":["React"],"missingSkills":[],"suggestions":[],"summary":"Updated"}\nThanks!',
+      text: `Here is the result:\n${JSON.stringify(validCheckerResult({
+        tailoredResume: 'Tailored',
+        atsScore: 82,
+        matchedSkills: ['React'],
+        missingSkills: [],
+        suggestions: [],
+        summary: 'Updated',
+      }))}\nThanks!`,
       model: 'gemma-4-31b-it',
       fallbackUsed: false,
       keyUsed: 'primary',
@@ -153,9 +207,65 @@ describe('POST /api/resume/tailor', () => {
     expect(payload.matchedSkills).toEqual(['React'])
   })
 
+  it('rejects a checker result without scoreBreakdown', async () => {
+    const result = validCheckerResult()
+    delete (result as Partial<typeof result>).scoreBreakdown
+    mockGenerateWithFallback.mockResolvedValue({
+      text: JSON.stringify(result),
+      model: 'gemma-4-31b-it',
+      fallbackUsed: false,
+      keyUsed: 'primary',
+    })
+
+    const response = await POST(makeRequest({ resumeText: 'Resume', jobDescription: 'Job description' }))
+
+    expect(response.status).toBe(500)
+  })
+
+  it('rejects a checker result without priorityFixes', async () => {
+    const result = validCheckerResult()
+    delete (result as Partial<typeof result>).priorityFixes
+    mockGenerateWithFallback.mockResolvedValue({
+      text: JSON.stringify(result),
+      model: 'gemma-4-31b-it',
+      fallbackUsed: false,
+      keyUsed: 'primary',
+    })
+
+    const response = await POST(makeRequest({ resumeText: 'Resume', jobDescription: 'Job description' }))
+
+    expect(response.status).toBe(500)
+  })
+
+  it('rejects a checker result without bulletRewrites', async () => {
+    const result = validCheckerResult()
+    delete (result as Partial<typeof result>).bulletRewrites
+    mockGenerateWithFallback.mockResolvedValue({
+      text: JSON.stringify(result),
+      model: 'gemma-4-31b-it',
+      fallbackUsed: false,
+      keyUsed: 'primary',
+    })
+
+    const response = await POST(makeRequest({ resumeText: 'Resume', jobDescription: 'Job description' }))
+
+    expect(response.status).toBe(500)
+  })
+
   it('returns 422 when the model flags the content as off-topic', async () => {
     mockGenerateWithFallback.mockResolvedValue({
-      text: '{"offTopic":true,"tailoredResume":"","atsScore":0,"matchedSkills":[],"missingSkills":[],"suggestions":[],"summary":""}',
+      text: JSON.stringify(validCheckerResult({
+        offTopic: true,
+        tailoredResume: '',
+        atsScore: 0,
+        scoreBreakdown: { keywords: 0, impact: 0, structure: 0, relevance: 0 },
+        matchedSkills: [],
+        missingSkills: [],
+        priorityFixes: [],
+        bulletRewrites: [],
+        suggestions: [],
+        summary: '',
+      })),
       model: 'gemma-4-31b-it',
       fallbackUsed: false,
       keyUsed: 'primary',
