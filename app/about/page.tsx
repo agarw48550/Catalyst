@@ -57,7 +57,7 @@ export default function AboutPage() {
                 <li>{t('about.includes.bullet5')}</li>
               </ul>
               <div style={{ marginTop: 'var(--space-lg)' }}>
-                <Link href="/auth/signup" className="hm-btn hm-btn--primary">
+                <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary">
                   {t('nav.getStarted')}
                 </Link>
               </div>

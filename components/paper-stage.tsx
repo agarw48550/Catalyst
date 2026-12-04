@@ -1,15 +1,43 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
-/** Layered resume card — clipped content, restrained tilt. */
+/** Layered resume card — tilt deferred until after first paint / LCP. */
 export function PaperStage() {
   const stageRef = useRef<HTMLDivElement>(null)
+  const [motionReady, setMotionReady] = useState(false)
 
   useEffect(() => {
+    const reduce =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduce) return
+
+    let cancelled = false
+    const enable = () => {
+      if (!cancelled) setMotionReady(true)
+    }
+
+    const ric = window.requestIdleCallback?.bind(window)
+    if (ric) {
+      const id = ric(enable, { timeout: 1800 })
+      return () => {
+        cancelled = true
+        window.cancelIdleCallback?.(id)
+      }
+    }
+
+    const timer = window.setTimeout(enable, 900)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!motionReady) return
     const stage = stageRef.current
     if (!stage) return
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
     const onScroll = () => {
       const progress = Math.min(1, window.scrollY / Math.max(1, window.innerHeight * 0.65))
@@ -19,9 +47,10 @@ export function PaperStage() {
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
-  }, [])
+  }, [motionReady])
 
   function tilt(event: React.PointerEvent<HTMLDivElement>) {
+    if (!motionReady) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const bounds = event.currentTarget.getBoundingClientRect()
     const x = (event.clientX - bounds.left) / bounds.width - 0.5
@@ -42,6 +71,7 @@ export function PaperStage() {
       onPointerMove={tilt}
       onPointerLeave={resetTilt}
       aria-hidden="true"
+      data-motion={motionReady ? 'ready' : 'pending'}
     >
       <div className="hm-stage__rig">
         <div className="hm-sheet hm-sheet--back" />

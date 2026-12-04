@@ -29,10 +29,10 @@ export function MarketingNav({ active }: { active?: 'home' | 'about' | 'features
 
           <div className="hm-nav__actions">
             <LanguageToggle />
-            <Link href="/auth/login" className="hm-btn hm-btn--ghost hm-nav__login">
+            <Link href="/auth/login" prefetch={false} className="hm-btn hm-btn--ghost hm-nav__login">
               {t('nav.login')}
             </Link>
-            <Link href="/auth/signup" className="hm-btn hm-btn--primary hm-nav__cta hm-nav__cta--desktop">
+            <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary hm-nav__cta hm-nav__cta--desktop">
               {t('nav.getStarted')}
             </Link>
           </div>
@@ -49,11 +49,11 @@ export function MarketingNav({ active }: { active?: 'home' | 'about' | 'features
             <Link href="/jobs" aria-current={active === 'jobs' ? 'page' : undefined}>
               {t('nav.jobs')}
             </Link>
-            <Link href="/auth/login" className="hm-nav__mobile-login">
+            <Link href="/auth/login" prefetch={false} className="hm-nav__mobile-login">
               {t('nav.login')}
             </Link>
           </nav>
-          <Link href="/auth/signup" className="hm-btn hm-btn--primary hm-nav__cta hm-nav__cta--phone">
+          <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary hm-nav__cta hm-nav__cta--phone">
             {t('nav.getStarted')}
           </Link>
         </div>
@@ -74,8 +74,8 @@ export function MarketingFooter() {
           <Link href="/about">{t('nav.about')}</Link>
           <Link href="/resume">{t('nav.resume')}</Link>
           <Link href="/jobs">{t('nav.jobs')}</Link>
-          <Link href="/auth/login">{t('nav.login')}</Link>
-          <Link href="/auth/signup">{t('nav.getStarted')}</Link>
+          <Link href="/auth/login" prefetch={false}>{t('nav.login')}</Link>
+          <Link href="/auth/signup" prefetch={false}>{t('nav.getStarted')}</Link>
         </div>
         <p className="hm-footer__meta">{t('footer.copyright')}</p>
       </div>

@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useEffect, useState } from 'react'
 import { useLanguage } from '@/lib/i18n/context'
 import { MarketingFooter, MarketingNav } from '@/components/marketing-chrome'
 import { PaperStage } from '@/components/paper-stage'
@@ -9,6 +10,34 @@ import '@/app/marketing.css'
 
 export default function HomePage() {
   const { t } = useLanguage()
+  const [pathAlive, setPathAlive] = useState(false)
+
+  useEffect(() => {
+    const reduce =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduce) {
+      setPathAlive(true)
+      return
+    }
+    let cancelled = false
+    const enable = () => {
+      if (!cancelled) setPathAlive(true)
+    }
+    const ric = window.requestIdleCallback?.bind(window)
+    if (ric) {
+      const id = ric(enable, { timeout: 1600 })
+      return () => {
+        cancelled = true
+        window.cancelIdleCallback?.(id)
+      }
+    }
+    const timer = window.setTimeout(enable, 700)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [])
 
   return (
     <div className="hm-site">
@@ -24,7 +53,7 @@ export default function HomePage() {
                   {t('home.subtitle')}
                 </p>
                 <div className="hm-hero__actions" style={{ ['--i' as string]: 2 }}>
-                  <Link href="/auth/signup" className="hm-btn hm-btn--primary">
+                  <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary">
                     {t('home.ctaPrimary')}
                   </Link>
                   <Link href="/jobs" className="hm-btn">
@@ -35,7 +64,7 @@ export default function HomePage() {
               <PaperStage />
             </div>
 
-            <ol className="hm-path" data-alive="true" aria-label={t('home.path.label')}>
+            <ol className="hm-path" data-alive={pathAlive ? 'true' : 'false'} aria-label={t('home.path.label')}>
               <li className="hm-tile hm-tile--pear">
                 <span>01</span>
                 {t('home.path.upload')}
@@ -78,7 +107,7 @@ export default function HomePage() {
                   <li>{t('home.live.bullet4')}</li>
                 </ul>
                 <div style={{ marginTop: 'var(--space-lg)' }}>
-                  <Link href="/auth/signup" className="hm-btn hm-btn--primary">
+                  <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary">
                     {t('home.live.cta')}
                   </Link>
                 </div>

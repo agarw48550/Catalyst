@@ -46,7 +46,7 @@ export default function FeaturesPage() {
                   </div>
                 </div>
                 <div style={{ marginTop: 'var(--space-lg)' }}>
-                  <Link href="/auth/signup" className="hm-btn hm-btn--primary">
+                  <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary">
                     {t('home.live.cta')}
                   </Link>
                 </div>

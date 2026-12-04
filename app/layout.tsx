@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Geist_Mono, Noto_Sans_Devanagari, Noto_Sans_Oriya } from 'next/font/google'
+import { chillax } from '@/app/fonts/chillax'
 import './globals.css'
 import { Toaster } from '@/components/ui/toaster'
 import { LanguageProvider } from '@/lib/i18n/context'
@@ -9,22 +10,26 @@ const geistMono = Geist_Mono({
   subsets: ['latin'],
   weight: ['500', '600'],
   variable: '--font-outlier-next',
+  display: 'swap',
+  preload: true,
 })
 
 const notoSansDevanagari = Noto_Sans_Devanagari({
   subsets: ['devanagari'],
-  weight: ['400', '500', '600', '700'],
+  weight: ['400', '600'],
   variable: '--font-devanagari',
   preload: false,
   display: 'swap',
+  adjustFontFallback: true,
 })
 
 const notoSansOriya = Noto_Sans_Oriya({
   subsets: ['oriya'],
-  weight: ['400', '500', '600', '700'],
+  weight: ['400', '600'],
   variable: '--font-oriya',
   preload: false,
   display: 'swap',
+  adjustFontFallback: true,
 })
 
 export const metadata: Metadata = {
@@ -59,18 +64,14 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="icon" href="/favicon.ico" sizes="any" />
-        <link rel="preconnect" href="https://api.fontshare.com" crossOrigin="" />
-        <link rel="preconnect" href="https://cdn.fontshare.com" crossOrigin="" />
-        <link
-          href="https://api.fontshare.com/v2/css?f[]=chillax@500,600&display=swap"
-          rel="stylesheet"
-        />
       </head>
       <body
-        className={`${geistMono.variable} ${notoSansDevanagari.variable} ${notoSansOriya.variable} antialiased`}
+        className={`${chillax.variable} ${geistMono.variable} ${notoSansDevanagari.variable} ${notoSansOriya.variable} antialiased`}
         style={{
           ['--font-outlier' as string]: 'var(--font-outlier-next), ui-monospace, monospace',
-          ['--font-sans' as string]: '"Chillax", ui-rounded, ui-sans-serif, sans-serif',
+          ['--font-sans' as string]: 'var(--font-chillax), ui-rounded, ui-sans-serif, sans-serif',
+          ['--font-display' as string]: 'var(--font-chillax), ui-rounded, ui-sans-serif, sans-serif',
+          ['--font-body' as string]: 'var(--font-chillax), ui-rounded, ui-sans-serif, sans-serif',
         }}
       >
         <a

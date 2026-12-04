@@ -1,6 +1,5 @@
 'use client'
 
-import { motion, useReducedMotion } from 'framer-motion'
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
@@ -18,6 +17,7 @@ import {
 import { computeKeywordFit, fitBand } from '@/lib/jobs/fit'
 import { useLanguage } from '@/lib/i18n/context'
 import type { TranslationKey } from '@/lib/i18n/translations'
+import { JobAdviceBlocks } from '@/components/job-advice-blocks'
 import { ScrollReveal } from '@/components/scroll-reveal'
 
 const PREFS_KEY = 'catalyst-job-preferences'
@@ -77,7 +77,6 @@ function workplaceLabel(job: JobListing, t: (key: TranslationKey) => string) {
 
 export function JobResearch() {
   const { t, lang } = useLanguage()
-  const reduce = useReducedMotion()
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const [ready, setReady] = useState(false)
   const [page, setPage] = useState(1)
@@ -379,17 +378,8 @@ export function JobResearch() {
 
           {!searching && scoredJobs.length > 0 ? (
             <ol>
-              {scoredJobs.map(({ job, fit, band }, index) => (
-                <motion.li
-                  key={job.id}
-                  initial={reduce ? false : { opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    duration: reduce ? 0.01 : 0.35,
-                    delay: reduce ? 0 : Math.min(index, 6) * 0.04,
-                    ease: [0.16, 1, 0.3, 1],
-                  }}
-                >
+              {scoredJobs.map(({ job, fit, band }) => (
+                <li key={job.id} className="hm-jobs__result">
                   <article className={`hm-jobs__card${selectedId === job.id ? ' is-selected' : ''}`}>
                     <div className="hm-jobs__card-top">
                       <div>
@@ -413,7 +403,7 @@ export function JobResearch() {
                         <div className="hm-jobs__inline-advice" aria-live="polite">
                           {advising ? <p>{t('jobs.adviceLoading')}</p> : null}
                           {adviceError ? <p role="alert">{adviceError}</p> : null}
-                          {advice ? <pre>{advice}</pre> : null}
+                          {advice ? <JobAdviceBlocks advice={advice} /> : null}
                           {!advising && !advice && !adviceError ? <p>{t('jobs.adviceEmpty')}</p> : null}
                         </div>
                       ) : null}
@@ -437,7 +427,7 @@ export function JobResearch() {
                       </p>
                     </div>
                   </article>
-                </motion.li>
+                </li>
               ))}
             </ol>
           ) : null}
@@ -471,7 +461,7 @@ export function JobResearch() {
           {resumeNote ? <p role="status">{resumeNote}</p> : null}
           {selected ? <p className="hm-jobs__company">{selected.title}</p> : null}
           {adviceError && selectedId ? null : adviceError ? <p role="alert">{adviceError}</p> : null}
-          {advice && !selectedId ? <div className="hm-jobs__advice-copy">{advice}</div> : null}
+          {advice && !selectedId ? <JobAdviceBlocks advice={advice} /> : null}
           <p className="hm-jobs__hint">{t('jobs.credit')}</p>
         </ScrollReveal>
       </div>
