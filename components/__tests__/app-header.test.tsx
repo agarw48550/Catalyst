@@ -38,6 +38,7 @@ describe('AppHeader', () => {
 
     expect(screen.getByRole('link', { name: /dashboard/i })).toHaveAttribute('href', '/dashboard')
     expect(screen.getByRole('link', { name: /^jobs$/i })).toHaveAttribute('href', '/jobs')
+    expect(screen.getByRole('button', { name: /sign up/i })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /resume/i })).not.toBeInTheDocument()
   })
 

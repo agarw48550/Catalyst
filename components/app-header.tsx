@@ -16,49 +16,58 @@ export function AppHeader() {
   const { t } = useLanguage()
 
   return (
-    <header className="sticky top-0 z-50 border-b bg-background/90 backdrop-blur-md">
-      <div className="container mx-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2 sm:gap-6">
-          <Link href="/dashboard" className="flex items-center gap-2 group">
-            <div className="grid h-8 w-8 place-items-center rounded-xl bg-[var(--color-mint)] text-[var(--color-mint-deep)] font-semibold">
+    <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur-md">
+      <div className="container mx-auto px-4 py-3">
+        <div className="flex items-center justify-between gap-3">
+          <Link href="/dashboard" className="flex min-w-0 items-center gap-2">
+            <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[var(--color-mint)] text-[var(--color-mint-deep)] font-semibold">
               C
             </div>
-            <span className="text-xl font-semibold tracking-tight text-foreground">Catalyst</span>
+            <span className="truncate text-lg font-semibold tracking-tight text-foreground sm:text-xl">
+              Catalyst
+            </span>
           </Link>
-          <nav className="flex items-center gap-1">
-            {navItems.map((item) => (
-              <Link key={item.href} href={item.href}>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="gap-1.5 transition-colors hover:bg-primary/10 hover:text-foreground"
-                >
-                  <item.icon className="h-4 w-4" />
-                  <span>{t(item.labelKey)}</span>
-                </Button>
-              </Link>
-            ))}
-          </nav>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <ThemeToggle />
-          <LanguageToggle />
-          <div className="mx-1 hidden h-6 w-px bg-border sm:block" />
-          <Show when="signed-out">
-            <div className="flex gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+            <ThemeToggle />
+            <LanguageToggle />
+            <Show when="signed-out">
               <SignInButton mode="modal" forceRedirectUrl="/dashboard">
-                <Button variant="ghost" size="sm">{t('nav.login')}</Button>
+                <Button variant="ghost" size="sm" className="hidden sm:inline-flex">
+                  {t('nav.login')}
+                </Button>
               </SignInButton>
               <SignUpButton mode="modal" forceRedirectUrl="/dashboard">
                 <Button size="sm">{t('nav.signup')}</Button>
               </SignUpButton>
-            </div>
-          </Show>
-          <Show when="signed-in">
-            <UserButton />
-          </Show>
+            </Show>
+            <Show when="signed-in">
+              <UserButton />
+            </Show>
+          </div>
         </div>
+
+        <nav className="mt-3 flex items-center gap-1 border-t border-border/60 pt-3 sm:mt-2 sm:border-0 sm:pt-2">
+          {navItems.map((item) => (
+            <Link key={item.href} href={item.href} className="min-w-0 flex-1 sm:flex-none">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-10 w-full justify-center gap-1.5 px-3 transition-colors hover:bg-primary/10 hover:text-foreground sm:w-auto sm:justify-start"
+              >
+                <item.icon className="h-4 w-4 shrink-0" />
+                <span>{t(item.labelKey)}</span>
+              </Button>
+            </Link>
+          ))}
+          <Show when="signed-out">
+            <SignInButton mode="modal" forceRedirectUrl="/dashboard">
+              <Button variant="ghost" size="sm" className="h-10 flex-1 sm:hidden">
+                {t('nav.login')}
+              </Button>
+            </SignInButton>
+          </Show>
+        </nav>
       </div>
     </header>
   )

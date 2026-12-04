@@ -71,20 +71,20 @@ export default function DashboardPage() {
     <div className="min-h-screen bg-background">
       <AppHeader />
 
-      <main id="main-content" className="container mx-auto px-4 py-12">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-          <div>
+      <main id="main-content" className="container mx-auto px-4 py-8 sm:py-12">
+        <div className="mb-8 flex flex-col gap-5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+          <div className="min-w-0">
             <p className="text-sm font-medium text-[var(--color-mint-deep)]">{t('apps.badge')}</p>
-            <h1 className="mt-3 text-4xl font-semibold tracking-tight">
+            <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
               {t('dash.welcome')}, <span className="gradient-text">{displayName}</span>
             </h1>
             <p className="mt-3 max-w-2xl text-muted-foreground">{t('apps.dashboardDesc')}</p>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <Button asChild size="lg" variant="outline" className="rounded-xl font-semibold">
+          <div className="grid w-full grid-cols-1 gap-3 sm:flex sm:w-auto sm:flex-wrap">
+            <Button asChild size="lg" variant="outline" className="w-full rounded-xl font-semibold sm:w-auto">
               <Link href="/jobs">{t('jobs.search')}</Link>
             </Button>
-            <Button asChild size="lg" className="rounded-xl font-semibold gap-2">
+            <Button asChild size="lg" className="w-full rounded-xl font-semibold gap-2 sm:w-auto">
               <Link href="/dashboard/new">
                 <Plus className="h-5 w-5" />
                 {t('apps.addApplication')}
