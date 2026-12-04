@@ -82,11 +82,13 @@ describe('JobApplicationForm resume path chooser', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('shows a clear placeholder for the build-resume path', () => {
+  it('opens the guided builder on the build-resume path', () => {
     render(<JobApplicationForm />)
     fireEvent.click(screen.getByRole('button', { name: 'I want to build one' }))
 
-    expect(screen.getByText('Resume builder coming next')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Contact' })).toBeInTheDocument()
+    expect(screen.getByText('Step 1 of 6')).toBeInTheDocument()
+    expect(screen.getByText('Example: Ananya Rao · ananya@example.com · +91 98765 43210')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Use an existing resume instead' })).toBeInTheDocument()
   })
 })
