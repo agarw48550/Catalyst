@@ -26,7 +26,7 @@ const notoSansOriya = Noto_Sans_Oriya({
 
 export const metadata: Metadata = {
   title: 'Project Catalyst',
-  description: 'Transform your job search with AI-powered resume building, interview preparation, and personalized job recommendations.',
+  description: 'Upload or build a resume, tailor it to a job, and practice live AI interviews in English, Hindi, Marathi, or Odia.',
   keywords: ['jobs', 'career', 'resume', 'interview', 'AI', 'India'],
 }
 
