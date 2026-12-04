@@ -38,7 +38,7 @@ export const config = {
     apiKeyTertiary: process.env.GEMINI_API_KEY_TERTIARY || '',
     defaultModel: process.env.GEMINI_DEFAULT_MODEL || 'gemma-4-31b-it',
     flashModel: process.env.GEMINI_FLASH_MODEL || 'gemma-4-31b-it',
-    liveModel: process.env.GEMINI_LIVE_MODEL || 'gemini-3.1-flash-live-preview',
+    liveModel: process.env.GEMINI_LIVE_MODEL || 'gemini-4-live',
     embeddingModel: process.env.GEMINI_EMBEDDING_MODEL || 'text-embedding-004',
     // Fallback order for API keys
     fallbackOrder: ['primary', 'secondary', 'tertiary'] as const,

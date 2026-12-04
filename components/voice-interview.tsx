@@ -35,9 +35,9 @@ interface InterviewProgressState {
 type ConnectionStatus = 'idle' | 'connecting' | 'connected' | 'speaking' | 'listening' | 'error' | 'ended'
 
 const LIVE_MODEL_FALLBACKS = [
+  'gemini-4-live',
   'gemini-3.1-flash-live-preview',
   'gemini-3-flash-live',
-  'gemini-2.5-flash-native-audio-preview-12-2025',
 ] as const
 
 function appendTranscript(
