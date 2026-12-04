@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { LoadingBar } from '@/components/ui/loading-bar'
 import { Progress } from '@/components/ui/progress'
 import { Mic, MicOff, Phone, PhoneOff, Loader2, Volume2, Clock, CheckCircle2, RotateCcw } from 'lucide-react'
+import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { useLanguage } from '@/lib/i18n/context'
 import type { InterviewDifficulty, ResumeOutputLanguage } from '@/lib/validations'
 import {
@@ -300,17 +301,18 @@ export function VoiceInterview({
           jobTitle: jobRole,
           company,
           difficulty,
+          language,
           transcript: currentTranscript,
         }),
       })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
-        throw new Error(err.error || 'Failed to generate report')
+        throw new Error(resolveApiError(err, t, 'apiError.REPORT_FAILED'))
       }
       const data = await res.json()
       setReport(data.report as InterviewReport)
     } catch (err: unknown) {
-      setReportError(err instanceof Error ? err.message : 'Failed to generate report')
+      setReportError(err instanceof Error ? err.message : t('apiError.REPORT_FAILED'))
     } finally {
       setReportLoading(false)
     }

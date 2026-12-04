@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label'
 import { Progress } from '@/components/ui/progress'
 import { LoadingBar } from '@/components/ui/loading-bar'
+import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { generateResumePdfHtml } from '@/lib/resume-pdf'
 import type { ResumeCheckerResult } from '@/lib/resume/checker-schema'
 import { RESUME_INPUT_MAX_CHARS, type ResumeOutputLanguage } from '@/lib/validations'
@@ -61,7 +62,7 @@ export function ResumeTailorPanel({
       const response = await fetch('/api/resume/parse-pdf', { method: 'POST', body: formData })
       if (!response.ok) {
         const payload = await response.json()
-        throw new Error(payload.error || t('resume.errorParseFailed'))
+        throw new Error(resolveApiError(payload, t, 'resume.errorParseFailed'))
       }
       const payload = await response.json()
       const text = payload.text.slice(0, RESUME_INPUT_MAX_CHARS)
@@ -98,12 +99,12 @@ export function ResumeTailorPanel({
 
       if (!response.ok) {
         const payload = await response.json()
-        throw new Error(payload.error || t('resume.errorTailorFailed'))
+        throw new Error(resolveApiError(payload, t, 'apiError.TAILOR_FAILED'))
       }
 
       setResult(await response.json())
     } catch (submitError: unknown) {
-      setError(submitError instanceof Error ? submitError.message : t('resume.errorTailorFailed'))
+      setError(submitError instanceof Error ? submitError.message : t('apiError.TAILOR_FAILED'))
     } finally {
       setLoading(false)
     }

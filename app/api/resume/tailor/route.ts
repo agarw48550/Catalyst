@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { apiErrorBody } from '@/lib/api/error-codes'
 import { generateWithFallback } from '@/lib/ai/gemini'
 import { resumeCheckerResultSchema } from '@/lib/resume/checker-schema'
 import { resumeTailorSchema, type ResumeOutputLanguage } from '@/lib/validations'
@@ -32,7 +33,10 @@ export async function POST(request: Request) {
     const raw = await request.json()
     const parsed = resumeTailorSchema.safeParse(raw)
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.issues[0]?.message || 'Invalid input' }, { status: 400 })
+      return NextResponse.json(
+        apiErrorBody('INVALID_INPUT', parsed.error.issues[0]?.message || 'Invalid input'),
+        { status: 400 },
+      )
     }
     const { resumeText, jobTitle, company, jobDescription, resumeLanguage, applicationId } = parsed.data
 
@@ -51,7 +55,7 @@ export async function POST(request: Request) {
         .single()
 
       if (appError || !app) {
-        return NextResponse.json({ error: 'Application not found' }, { status: 404 })
+        return NextResponse.json(apiErrorBody('APPLICATION_NOT_FOUND', 'Application not found'), { status: 404 })
       }
 
       resolvedJobTitle = app.job_title
@@ -60,7 +64,7 @@ export async function POST(request: Request) {
     }
 
     if (!resolvedJobDescription) {
-      return NextResponse.json({ error: 'Job description is required' }, { status: 400 })
+      return NextResponse.json(apiErrorBody('JOB_DESCRIPTION_REQUIRED', 'Job description is required'), { status: 400 })
     }
 
     const languageName = LANGUAGE_NAMES[resumeLanguage]
@@ -122,16 +126,20 @@ Return ONLY this JSON object:
       const validation = resumeCheckerResultSchema.safeParse(json)
       if (!validation.success) {
         console.error('Resume checker response validation failed:', validation.error.issues)
-        return NextResponse.json({
-          error: 'AI response did not match the resume checker format. Please try again.',
-        }, { status: 500 })
+        return NextResponse.json(
+          apiErrorBody('AI_INVALID_FORMAT', 'AI response did not match the resume checker format. Please try again.'),
+          { status: 500 },
+        )
       }
       const data = validation.data
 
       if (data.offTopic) {
         return NextResponse.json(
-          { error: "This doesn't look like a resume and job description. Please paste real resume and job description text." },
-          { status: 422 }
+          apiErrorBody(
+            'OFF_TOPIC',
+            "This doesn't look like a resume and job description. Please paste real resume and job description text.",
+          ),
+          { status: 422 },
         )
       }
 
@@ -146,12 +154,19 @@ Return ONLY this JSON object:
       console.error('Parse error:', parseError.message)
       console.error('First 500 chars:', text.slice(0, 500))
       console.error('Last 200 chars:', text.slice(-200))
-      return NextResponse.json({
-        error: `AI response was not valid JSON. Please try again with a shorter resume or job description.`,
-      }, { status: 500 })
+      return NextResponse.json(
+        apiErrorBody(
+          'AI_INVALID_JSON',
+          'AI response was not valid JSON. Please try again with a shorter resume or job description.',
+        ),
+        { status: 500 },
+      )
     }
   } catch (error: any) {
     console.error('Resume tailor error:', error)
-    return NextResponse.json({ error: error.message || 'Failed to tailor resume' }, { status: 500 })
+    return NextResponse.json(
+      apiErrorBody('TAILOR_FAILED', error.message || 'Failed to tailor resume'),
+      { status: 500 },
+    )
   }
 }

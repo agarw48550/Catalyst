@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { LoadingBar } from '@/components/ui/loading-bar'
 import { ResumeBuilderWizard } from '@/components/resume-builder-wizard'
+import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { RESUME_INPUT_MAX_CHARS, type JobApplicationLanguage } from '@/lib/validations'
 import { LANG_CYCLE, LANG_LABELS, useLanguage } from '@/lib/i18n/context'
 
@@ -60,7 +61,7 @@ export function JobApplicationForm({ onSuccess }: JobApplicationFormProps) {
       const response = await fetch('/api/resume/parse-pdf', { method: 'POST', body: formData })
       if (!response.ok) {
         const payload = await response.json()
-        throw new Error(payload.error || t('resume.errorParseFailed'))
+        throw new Error(resolveApiError(payload, t, 'resume.errorParseFailed'))
       }
       const payload = await response.json()
       setResumeText(payload.text.slice(0, RESUME_INPUT_MAX_CHARS))

@@ -40,7 +40,10 @@ describe('POST /api/resume/parse-pdf', () => {
     const response = await POST(makeRequest())
 
     expect(response.status).toBe(400)
-    await expect(response.json()).resolves.toEqual({ error: 'No file uploaded' })
+    await expect(response.json()).resolves.toEqual({
+      errorCode: 'NO_FILE',
+      error: 'No file uploaded',
+    })
   })
 
   it('returns 400 when a non-PDF file is uploaded', async () => {
@@ -49,7 +52,10 @@ describe('POST /api/resume/parse-pdf', () => {
     const response = await POST(makeRequest(file))
 
     expect(response.status).toBe(400)
-    await expect(response.json()).resolves.toEqual({ error: 'Only PDF files are accepted' })
+    await expect(response.json()).resolves.toEqual({
+      errorCode: 'NOT_PDF',
+      error: 'Only PDF files are accepted',
+    })
   })
 
   it('returns 400 when the PDF is larger than 5MB', async () => {
@@ -65,7 +71,10 @@ describe('POST /api/resume/parse-pdf', () => {
     } as unknown as Request)
 
     expect(response.status).toBe(400)
-    await expect(response.json()).resolves.toEqual({ error: 'File must be under 5MB' })
+    await expect(response.json()).resolves.toEqual({
+      errorCode: 'FILE_TOO_LARGE',
+      error: 'File must be under 5MB',
+    })
   })
 
   it('extracts text locally via unpdf without calling the vision model', async () => {
@@ -147,6 +156,7 @@ describe('POST /api/resume/parse-pdf', () => {
 
     expect(response.status).toBe(422)
     await expect(response.json()).resolves.toEqual({
+      errorCode: 'PDF_EXTRACT_FAILED',
       error: 'Could not extract text from PDF. The file may be empty or corrupted.',
     })
   })
@@ -159,6 +169,9 @@ describe('POST /api/resume/parse-pdf', () => {
     const response = await POST(makeRequest(file))
 
     expect(response.status).toBe(500)
-    await expect(response.json()).resolves.toEqual({ error: 'Gemma PDF extraction failed' })
+    await expect(response.json()).resolves.toEqual({
+      errorCode: 'PDF_PARSE_FAILED',
+      error: 'Gemma PDF extraction failed',
+    })
   })
 })

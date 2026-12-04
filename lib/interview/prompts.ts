@@ -232,16 +232,19 @@ export function buildInterviewReportPrompt(input: {
   company: string
   difficulty: string
   transcript: Array<{ role: string; text: string }>
+  languageName?: string
 }): string {
   const transcriptText = input.transcript
     .map((entry) => `${entry.role === 'model' ? 'Interviewer' : 'Candidate'}: ${entry.text}`)
     .join('\n\n')
+  const languageName = input.languageName || 'English'
 
   return `You are an expert interview coach. Analyze this practice interview transcript and produce a clear, actionable report.
 
 ROLE: ${input.jobTitle}
 COMPANY: ${input.company}
 DIFFICULTY: ${input.difficulty}
+REPORT LANGUAGE: Write summary, topicsDiscussed, strengths, gaps, and improvements in ${languageName}. Keep skill names, tools, and proper nouns literal (do not translate them).
 
 TRANSCRIPT:
 ${transcriptText.slice(0, 14000)}

@@ -64,14 +64,20 @@ describe('POST /api/resume/tailor', () => {
     const response = await POST(makeRequest({ resumeText: '', jobDescription: 'Backend engineer role' }))
 
     expect(response.status).toBe(400)
-    await expect(response.json()).resolves.toEqual({ error: 'String must contain at least 1 character(s)' })
+    await expect(response.json()).resolves.toEqual({
+      errorCode: 'INVALID_INPUT',
+      error: 'String must contain at least 1 character(s)',
+    })
   })
 
   it('returns 400 when job description is missing', async () => {
     const response = await POST(makeRequest({ resumeText: 'Resume text', jobDescription: '' }))
 
     expect(response.status).toBe(400)
-    await expect(response.json()).resolves.toEqual({ error: 'String must contain at least 1 character(s)' })
+    await expect(response.json()).resolves.toEqual({
+      errorCode: 'INVALID_INPUT',
+      error: 'String must contain at least 1 character(s)',
+    })
   })
 
   it('returns 400 when resume text exceeds the 20,000 character limit', async () => {
@@ -275,6 +281,7 @@ describe('POST /api/resume/tailor', () => {
 
     expect(response.status).toBe(422)
     await expect(response.json()).resolves.toEqual({
+      errorCode: 'OFF_TOPIC',
       error: "This doesn't look like a resume and job description. Please paste real resume and job description text.",
     })
   })
@@ -291,6 +298,7 @@ describe('POST /api/resume/tailor', () => {
 
     expect(response.status).toBe(500)
     await expect(response.json()).resolves.toEqual({
+      errorCode: 'AI_INVALID_JSON',
       error: 'AI response was not valid JSON. Please try again with a shorter resume or job description.',
     })
   })
@@ -301,6 +309,9 @@ describe('POST /api/resume/tailor', () => {
     const response = await POST(makeRequest({ resumeText: 'Resume', jobDescription: 'Job description' }))
 
     expect(response.status).toBe(500)
-    await expect(response.json()).resolves.toEqual({ error: 'Gemma unavailable' })
+    await expect(response.json()).resolves.toEqual({
+      errorCode: 'TAILOR_FAILED',
+      error: 'Gemma unavailable',
+    })
   })
 })

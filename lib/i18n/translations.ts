@@ -26,6 +26,22 @@ export const translations = {
         'tooltip.showPassword': 'Show password',
         'tooltip.hidePassword': 'Hide password',
 
+        // API error codes
+        'apiError.NO_FILE': 'No file uploaded.',
+        'apiError.NOT_PDF': 'Only PDF files are accepted.',
+        'apiError.FILE_TOO_LARGE': 'File must be under 5MB.',
+        'apiError.PDF_EXTRACT_FAILED': 'Could not extract text from this PDF. It may be empty or corrupted.',
+        'apiError.PDF_PARSE_FAILED': 'Failed to parse PDF.',
+        'apiError.INVALID_INPUT': 'Invalid input. Please check your entries and try again.',
+        'apiError.APPLICATION_NOT_FOUND': 'Application not found.',
+        'apiError.JOB_DESCRIPTION_REQUIRED': 'Job description is required.',
+        'apiError.OFF_TOPIC': "This doesn't look like a resume and job description. Please paste real resume and job description text.",
+        'apiError.AI_INVALID_JSON': 'AI response was not valid. Please try again with a shorter resume or job description.',
+        'apiError.AI_INVALID_FORMAT': 'AI response did not match the resume checker format. Please try again.',
+        'apiError.TAILOR_FAILED': 'Failed to tailor resume.',
+        'apiError.REPORT_FAILED': 'Failed to generate interview report.',
+        'apiError.UNAUTHORIZED': 'Please sign in and try again.',
+
         // Home
         'home.badge': '🚀 Live & production-ready',
         'home.title': 'Tailor your resume in minutes.',
@@ -418,6 +434,21 @@ export const translations = {
         'tooltip.showPassword': 'पासवर्ड दिखाएँ',
         'tooltip.hidePassword': 'पासवर्ड छिपाएँ',
 
+        'apiError.NO_FILE': 'कोई फ़ाइल अपलोड नहीं हुई।',
+        'apiError.NOT_PDF': 'केवल PDF फ़ाइलें स्वीकार की जाती हैं।',
+        'apiError.FILE_TOO_LARGE': 'फ़ाइल 5MB से छोटी होनी चाहिए।',
+        'apiError.PDF_EXTRACT_FAILED': 'इस PDF से टेक्स्ट नहीं निकाला जा सका। फ़ाइल खाली या खराब हो सकती है।',
+        'apiError.PDF_PARSE_FAILED': 'PDF पढ़ने में विफल।',
+        'apiError.INVALID_INPUT': 'अमान्य इनपुट। कृपया जाँच कर फिर कोशिश करें।',
+        'apiError.APPLICATION_NOT_FOUND': 'आवेदन नहीं मिला।',
+        'apiError.JOB_DESCRIPTION_REQUIRED': 'जॉब विवरण आवश्यक है।',
+        'apiError.OFF_TOPIC': 'यह रिज़्यूमे और जॉब विवरण नहीं लगता। कृपया असली टेक्स्ट पेस्ट करें।',
+        'apiError.AI_INVALID_JSON': 'AI जवाब मान्य नहीं था। छोटे रिज़्यूमे या जॉब विवरण के साथ फिर कोशिश करें।',
+        'apiError.AI_INVALID_FORMAT': 'AI जवाब सही प्रारूप में नहीं था। कृपया फिर कोशिश करें।',
+        'apiError.TAILOR_FAILED': 'रिज़्यूमे तैयार करने में विफल।',
+        'apiError.REPORT_FAILED': 'इंटरव्यू रिपोर्ट बनाने में विफल।',
+        'apiError.UNAUTHORIZED': 'कृपया साइन इन कर फिर कोशिश करें।',
+
         // Home
         'home.badge': '🚀 लाइव और तैयार',
         'home.title': 'मिनटों में रिज़्यूमे तैयार करें।',
@@ -809,6 +840,21 @@ export const translations = {
         'tooltip.showPassword': 'पासवर्ड दाखवा',
         'tooltip.hidePassword': 'पासवर्ड लपवा',
 
+        'apiError.NO_FILE': 'कोणतीही फाइल अपलोड झाली नाही.',
+        'apiError.NOT_PDF': 'फक्त PDF फाइल्स स्वीकारल्या जातात.',
+        'apiError.FILE_TOO_LARGE': 'फाइल 5MB पेक्षा कमी असावी.',
+        'apiError.PDF_EXTRACT_FAILED': 'या PDF मधून मजकूर काढता आला नाही. फाइल रिकामी किंवा खराब असू शकते.',
+        'apiError.PDF_PARSE_FAILED': 'PDF वाचण्यात अयशस्वी.',
+        'apiError.INVALID_INPUT': 'अवैध इनपुट. तपासून पुन्हा प्रयत्न करा.',
+        'apiError.APPLICATION_NOT_FOUND': 'अर्ज सापडला नाही.',
+        'apiError.JOB_DESCRIPTION_REQUIRED': 'जॉब वर्णन आवश्यक आहे.',
+        'apiError.OFF_TOPIC': 'हे रेझ्युमे आणि जॉब वर्णन वाटत नाही. कृपया खरा मजकूर पेस्ट करा.',
+        'apiError.AI_INVALID_JSON': 'AI प्रतिसाद वैध नव्हता. लहान रेझ्युमे किंवा जॉब वर्णनासह पुन्हा प्रयत्न करा.',
+        'apiError.AI_INVALID_FORMAT': 'AI प्रतिसाद योग्य स्वरूपात नव्हता. पुन्हा प्रयत्न करा.',
+        'apiError.TAILOR_FAILED': 'रेझ्युमे तयार करण्यात अयशस्वी.',
+        'apiError.REPORT_FAILED': 'मुलाखत अहवाल तयार करण्यात अयशस्वी.',
+        'apiError.UNAUTHORIZED': 'कृपया साइन इन करून पुन्हा प्रयत्न करा.',
+
         // Home
         'home.badge': '🚀 लाइव्ह आणि तयार',
         'home.title': 'मिनिटांत रेझ्युमे तयार करा.',
@@ -1199,6 +1245,21 @@ export const translations = {
         'tooltip.currentTheme': 'ବର୍ତ୍ତମାନର ଥିମ୍',
         'tooltip.showPassword': 'ପାସୱାର୍ଡ ଦେଖାନ୍ତୁ',
         'tooltip.hidePassword': 'ପାସୱାର୍ଡ ଲୁଚାନ୍ତୁ',
+
+        'apiError.NO_FILE': 'କୌଣସି ଫାଇଲ୍ ଅପଲୋଡ୍ ହୋଇନାହିଁ।',
+        'apiError.NOT_PDF': 'କେବଳ PDF ଫାଇଲ୍ ଗ୍ରହଣ କରାଯାଏ।',
+        'apiError.FILE_TOO_LARGE': 'ଫାଇଲ୍ 5MB ରୁ କମ୍ ହେବା ଉଚିତ।',
+        'apiError.PDF_EXTRACT_FAILED': 'ଏହି PDF ରୁ ପାଠ୍ୟ ବାହାର କରାଯାଇପାରିଲା ନାହିଁ। ଫାଇଲ୍ ଖାଲି କିମ୍ବା କ୍ଷତିଗ୍ରସ୍ତ ହୋଇପାରେ।',
+        'apiError.PDF_PARSE_FAILED': 'PDF ପଢ଼ିବାରେ ବିଫଳ।',
+        'apiError.INVALID_INPUT': 'ଅବୈଧ ଇନପୁଟ୍। ଯାଞ୍ଚ କରି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।',
+        'apiError.APPLICATION_NOT_FOUND': 'ଆବେଦନ ମିଳିଲା ନାହିଁ।',
+        'apiError.JOB_DESCRIPTION_REQUIRED': 'ଚାକିରି ବିବରଣୀ ଆବଶ୍ୟକ।',
+        'apiError.OFF_TOPIC': 'ଏହା ରିଜ୍ୟୁମେ ଏବଂ ଚାକିରି ବିବରଣୀ ପରି ଲାଗୁନାହିଁ। ପ୍ରକୃତ ପାଠ୍ୟ ପେଷ୍ଟ କରନ୍ତୁ।',
+        'apiError.AI_INVALID_JSON': 'AI ଉତ୍ତର ବୈଧ ନଥିଲା। ଛୋଟ ରିଜ୍ୟୁମେ କିମ୍ବା ଚାକିରି ବିବରଣୀ ସହିତ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।',
+        'apiError.AI_INVALID_FORMAT': 'AI ଉତ୍ତର ସଠିକ୍ ଫର୍ମାଟରେ ନଥିଲା। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।',
+        'apiError.TAILOR_FAILED': 'ରିଜ୍ୟୁମେ ତିଆରି କରିବାରେ ବିଫଳ।',
+        'apiError.REPORT_FAILED': 'ସାକ୍ଷାତକାର ରିପୋର୍ଟ ତିଆରି କରିବାରେ ବିଫଳ।',
+        'apiError.UNAUTHORIZED': 'ଦୟାକରି ସାଇନ୍ ଇନ୍ କରି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।',
 
         // Home
         'home.badge': '🚀 ଲାଇଭ ଏବଂ ପ୍ରସ୍ତୁତ',
