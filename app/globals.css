@@ -71,6 +71,13 @@
   body {
     @apply bg-background text-foreground;
   }
+  html:lang(hi) body,
+  html:lang(mr) body {
+    font-family: var(--font-devanagari), var(--font-sans), sans-serif;
+  }
+  html:lang(or) body {
+    font-family: var(--font-oriya), var(--font-sans), sans-serif;
+  }
 
   /* Accessibility: visible focus ring for keyboard navigation */
   *:focus-visible {

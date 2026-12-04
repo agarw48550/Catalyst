@@ -56,3 +56,28 @@ describe('interview UX controls', () => {
         }
     })
 })
+
+describe('launch UI dictionary coverage', () => {
+    it('translates builder, checker, and tooltip chrome in every language', () => {
+        const keys = [
+            'builder.contact',
+            'builder.resumePreview',
+            'builder.useResume',
+            'resume.scoreBreakdown',
+            'resume.priorityFixesTitle',
+            'resume.bulletRewritesTitle',
+            'tooltip.changeLanguage',
+            'tooltip.currentLanguage',
+            'tooltip.toggleTheme',
+            'tooltip.currentTheme',
+            'tooltip.showPassword',
+            'tooltip.hidePassword',
+        ] as const
+
+        for (const language of ['en', 'hi', 'mr', 'or'] as const) {
+            for (const key of keys) {
+                expect(translations[language]).toHaveProperty(key)
+            }
+        }
+    })
+})

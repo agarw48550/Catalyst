@@ -19,6 +19,12 @@ export const translations = {
         // Common
         'common.comingSoon': '🔜 Coming soon',
         'common.liveNow': '🟢 Live now',
+        'tooltip.changeLanguage': 'Change language',
+        'tooltip.currentLanguage': 'Current language',
+        'tooltip.toggleTheme': 'Change theme',
+        'tooltip.currentTheme': 'Current theme',
+        'tooltip.showPassword': 'Show password',
+        'tooltip.hidePassword': 'Hide password',
 
         // Home
         'home.badge': '🚀 Live & production-ready',
@@ -405,6 +411,12 @@ export const translations = {
         // Common
         'common.comingSoon': '🔜 जल्द आ रहा है',
         'common.liveNow': '🟢 अभी लाइव',
+        'tooltip.changeLanguage': 'भाषा बदलें',
+        'tooltip.currentLanguage': 'वर्तमान भाषा',
+        'tooltip.toggleTheme': 'थीम बदलें',
+        'tooltip.currentTheme': 'वर्तमान थीम',
+        'tooltip.showPassword': 'पासवर्ड दिखाएँ',
+        'tooltip.hidePassword': 'पासवर्ड छिपाएँ',
 
         // Home
         'home.badge': '🚀 लाइव और तैयार',
@@ -790,6 +802,12 @@ export const translations = {
         // Common
         'common.comingSoon': '🔜 लवकरच येत आहे',
         'common.liveNow': '🟢 आता लाइव्ह',
+        'tooltip.changeLanguage': 'भाषा बदला',
+        'tooltip.currentLanguage': 'सध्याची भाषा',
+        'tooltip.toggleTheme': 'थीम बदला',
+        'tooltip.currentTheme': 'सध्याची थीम',
+        'tooltip.showPassword': 'पासवर्ड दाखवा',
+        'tooltip.hidePassword': 'पासवर्ड लपवा',
 
         // Home
         'home.badge': '🚀 लाइव्ह आणि तयार',
@@ -1175,6 +1193,12 @@ export const translations = {
         // Common
         'common.comingSoon': '🔜 ଶୀଘ୍ର ଆସୁଛି',
         'common.liveNow': '🟢 ବର୍ତ୍ତମାନ ଲାଇଭ',
+        'tooltip.changeLanguage': 'ଭାଷା ବଦଳାନ୍ତୁ',
+        'tooltip.currentLanguage': 'ବର୍ତ୍ତମାନର ଭାଷା',
+        'tooltip.toggleTheme': 'ଥିମ୍ ବଦଳାନ୍ତୁ',
+        'tooltip.currentTheme': 'ବର୍ତ୍ତମାନର ଥିମ୍',
+        'tooltip.showPassword': 'ପାସୱାର୍ଡ ଦେଖାନ୍ତୁ',
+        'tooltip.hidePassword': 'ପାସୱାର୍ଡ ଲୁଚାନ୍ତୁ',
 
         // Home
         'home.badge': '🚀 ଲାଇଭ ଏବଂ ପ୍ରସ୍ତୁତ',

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { Poppins } from 'next/font/google'
+import { Noto_Sans_Devanagari, Noto_Sans_Oriya, Poppins } from 'next/font/google'
 import './globals.css'
 import { Toaster } from '@/components/ui/toaster'
 import { LanguageProvider } from '@/lib/i18n/context'
@@ -10,6 +10,18 @@ const poppins = Poppins({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700', '800'],
   variable: '--font-sans',
+})
+
+const notoSansDevanagari = Noto_Sans_Devanagari({
+  subsets: ['devanagari'],
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-devanagari',
+})
+
+const notoSansOriya = Noto_Sans_Oriya({
+  subsets: ['oriya'],
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-oriya',
 })
 
 export const metadata: Metadata = {
@@ -26,7 +38,7 @@ export default function RootLayout({
   return (
     <ClerkProvider>
       <html lang="en" suppressHydrationWarning>
-        <body className={`${poppins.className} ${poppins.variable} antialiased`}>
+        <body className={`${poppins.className} ${poppins.variable} ${notoSansDevanagari.variable} ${notoSansOriya.variable} antialiased`}>
           {/* Skip-to-content link for keyboard/screen-reader users */}
           <a
             href="#main-content"

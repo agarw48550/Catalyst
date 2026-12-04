@@ -43,6 +43,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         const saved = localStorage.getItem('catalyst-lang') as Language | null
         if (saved && LANG_CYCLE.includes(saved)) {
             setLangState(saved)
+            document.documentElement.lang = saved
         }
     }, [])
 
@@ -68,7 +69,7 @@ export function useLanguage() {
 }
 
 export function LanguageToggle() {
-    const { lang, setLang } = useLanguage()
+    const { lang, setLang, t } = useLanguage()
     const [mounted, setMounted] = useState(false)
     useEffect(() => setMounted(true), [])
 
@@ -76,7 +77,7 @@ export function LanguageToggle() {
         return (
             <button
                 className="flex items-center gap-1.5 rounded-full border border-border/50 px-3 py-1.5 text-xs font-medium text-muted-foreground"
-                aria-label="Change language"
+                aria-label={t('tooltip.changeLanguage')}
             >
                 <Globe className="h-3.5 w-3.5" />
                 <span>{LANG_SHORT.en}</span>
@@ -89,7 +90,7 @@ export function LanguageToggle() {
             <DropdownMenuTrigger asChild>
                 <button
                     className="flex items-center gap-1.5 rounded-full border border-border/50 px-3 py-1.5 text-xs font-medium hover:bg-accent transition-colors"
-                    aria-label={`Language: ${LANG_LABELS[lang]}. Click to change.`}
+                    aria-label={`${t('tooltip.currentLanguage')}: ${LANG_LABELS[lang]}. ${t('tooltip.changeLanguage')}.`}
                 >
                     <Globe className="h-3.5 w-3.5" />
                     <span>{LANG_SHORT[lang]}</span>
