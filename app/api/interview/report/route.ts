@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { generateGeminiOnly, RESUME_MODEL_CANDIDATES } from '@/lib/ai/gemini'
+import { generateWithFallback } from '@/lib/ai/gemini'
 import { createSupabaseServerClient, requireClerkUserId } from '@/lib/supabase-clerk'
 import { buildInterviewReportPrompt, type InterviewReport } from '@/lib/interview/prompts'
 
@@ -69,10 +69,9 @@ export async function POST(request: Request) {
 
     let report: InterviewReport
     try {
-      const result = await generateGeminiOnly({
+      const result = await generateWithFallback({
         prompt,
         maxTokens: 4096,
-        modelCandidates: [...RESUME_MODEL_CANDIDATES],
       })
       report = JSON.parse(cleanAIResponse(result.text)) as InterviewReport
       if (!report.summary || !Array.isArray(report.strengths)) {

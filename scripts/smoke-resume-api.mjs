@@ -62,7 +62,7 @@ async function smokeTailor() {
   const payload = JSON.parse(raw)
   assert(response.ok, `Resume tailor failed: ${JSON.stringify(payload)}`)
   assert(typeof payload.tailoredResume === 'string' && payload.tailoredResume.length > 0, 'Tailor response missing tailoredResume')
-  assert(['gemma-4-31b-it', 'gemma-4-26b-a4b-it', 'gemini-3.1-flash-lite'].includes(response.headers.get('x-ai-model') || ''), 'Tailor response did not use an approved text model')
+  assert(['gemma-4-31b-it', 'gemma-4-26b-a4b-it', 'openrouter/nvidia/nemotron-3.5-super-vl:free'].includes(response.headers.get('x-ai-model') || ''), 'Tailor response did not use an approved text model')
 
   console.log('Tailor smoke passed with model:', response.headers.get('x-ai-model'))
 }
@@ -87,9 +87,9 @@ async function smokePdfParse() {
   const payload = JSON.parse(raw)
   assert(response.ok, `Resume PDF parse failed: ${JSON.stringify(payload)}`)
   assert(typeof payload.text === 'string' && payload.text.trim().length > 0, 'PDF parse response missing extracted text')
-  assert(['gemma-4-31b-it', 'gemma-4-26b-a4b-it', 'gemini-3.1-flash-lite'].includes(response.headers.get('x-ai-model') || ''), 'PDF parse response did not use an approved text model')
+  assert(['local', 'vision-model'].includes(response.headers.get('x-extraction-method') || ''), 'PDF parse response did not report an approved extraction method')
 
-  console.log('PDF smoke passed with model:', response.headers.get('x-ai-model'))
+  console.log('PDF smoke passed with extraction method:', response.headers.get('x-extraction-method'))
 }
 
 async function main() {

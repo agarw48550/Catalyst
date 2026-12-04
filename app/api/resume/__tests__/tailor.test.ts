@@ -1,12 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockGenerateGeminiOnly } = vi.hoisted(() => ({
-  mockGenerateGeminiOnly: vi.fn(),
+const { mockGenerateWithFallback } = vi.hoisted(() => ({
+  mockGenerateWithFallback: vi.fn(),
 }))
 
 vi.mock('@/lib/ai/gemini', () => ({
-  generateGeminiOnly: mockGenerateGeminiOnly,
-  RESUME_MODEL_CANDIDATES: ['gemma-4-31b-it', 'gemma-4-26b-a4b-it', 'gemini-3.1-flash-lite'],
+  generateWithFallback: mockGenerateWithFallback,
 }))
 
 import { POST } from '../tailor/route'
@@ -50,7 +49,7 @@ describe('POST /api/resume/tailor', () => {
   })
 
   it('sends the full resume and job description to Gemini without truncating', async () => {
-    mockGenerateGeminiOnly.mockResolvedValue({
+    mockGenerateWithFallback.mockResolvedValue({
       text: '{"offTopic":false,"tailoredResume":"ok","atsScore":90,"matchedSkills":[],"missingSkills":[],"suggestions":[],"summary":"done"}',
       model: 'gemma-4-31b-it',
       fallbackUsed: false,
@@ -70,15 +69,15 @@ describe('POST /api/resume/tailor', () => {
     )
 
     expect(response.status).toBe(200)
-    expect(mockGenerateGeminiOnly).toHaveBeenCalledOnce()
+    expect(mockGenerateWithFallback).toHaveBeenCalledOnce()
 
-    const requestArg = mockGenerateGeminiOnly.mock.calls[0][0]
+    const requestArg = mockGenerateWithFallback.mock.calls[0][0]
     expect(requestArg.prompt).toContain(longResume)
     expect(requestArg.prompt).toContain(longJobDescription)
   })
 
   it('instructs the model to write in the requested resume language', async () => {
-    mockGenerateGeminiOnly.mockResolvedValue({
+    mockGenerateWithFallback.mockResolvedValue({
       text: '{"offTopic":false,"tailoredResume":"ok","atsScore":90,"matchedSkills":[],"missingSkills":[],"suggestions":[],"summary":"done"}',
       model: 'gemma-4-31b-it',
       fallbackUsed: false,
@@ -87,12 +86,12 @@ describe('POST /api/resume/tailor', () => {
 
     await POST(makeRequest({ resumeText: 'Resume', jobDescription: 'Job description', resumeLanguage: 'hi' }))
 
-    const requestArg = mockGenerateGeminiOnly.mock.calls[0][0]
+    const requestArg = mockGenerateWithFallback.mock.calls[0][0]
     expect(requestArg.prompt).toContain('Hindi')
   })
 
   it('defaults resumeLanguage to English when not provided', async () => {
-    mockGenerateGeminiOnly.mockResolvedValue({
+    mockGenerateWithFallback.mockResolvedValue({
       text: '{"offTopic":false,"tailoredResume":"ok","atsScore":90,"matchedSkills":[],"missingSkills":[],"suggestions":[],"summary":"done"}',
       model: 'gemma-4-31b-it',
       fallbackUsed: false,
@@ -101,12 +100,12 @@ describe('POST /api/resume/tailor', () => {
 
     await POST(makeRequest({ resumeText: 'Resume', jobDescription: 'Job description' }))
 
-    const requestArg = mockGenerateGeminiOnly.mock.calls[0][0]
+    const requestArg = mockGenerateWithFallback.mock.calls[0][0]
     expect(requestArg.prompt).toContain('English')
   })
 
   it('parses fenced JSON responses from Gemini', async () => {
-    mockGenerateGeminiOnly.mockResolvedValue({
+    mockGenerateWithFallback.mockResolvedValue({
       text: '```json\n{"offTopic":false,"tailoredResume":"Tailored","atsScore":88,"matchedSkills":["SQL"],"missingSkills":["Python"],"suggestions":["Add metrics"],"summary":"Updated"}\n```',
       model: 'gemma-4-31b-it',
       fallbackUsed: false,
@@ -123,7 +122,7 @@ describe('POST /api/resume/tailor', () => {
   })
 
   it('strips think blocks before parsing JSON', async () => {
-    mockGenerateGeminiOnly.mockResolvedValue({
+    mockGenerateWithFallback.mockResolvedValue({
       text: '<think>hidden reasoning</think>\n{"offTopic":false,"tailoredResume":"Tailored","atsScore":77,"matchedSkills":[],"missingSkills":[],"suggestions":["Tighten bullets"],"summary":"Updated"}',
       model: 'gemma-4-26b-a4b-it',
       fallbackUsed: true,
@@ -140,7 +139,7 @@ describe('POST /api/resume/tailor', () => {
   })
 
   it('extracts the JSON object when Gemini adds extra wrapper text', async () => {
-    mockGenerateGeminiOnly.mockResolvedValue({
+    mockGenerateWithFallback.mockResolvedValue({
       text: 'Here is the result:\n{"offTopic":false,"tailoredResume":"Tailored","atsScore":82,"matchedSkills":["React"],"missingSkills":[],"suggestions":[],"summary":"Updated"}\nThanks!',
       model: 'gemma-4-31b-it',
       fallbackUsed: false,
@@ -155,7 +154,7 @@ describe('POST /api/resume/tailor', () => {
   })
 
   it('returns 422 when the model flags the content as off-topic', async () => {
-    mockGenerateGeminiOnly.mockResolvedValue({
+    mockGenerateWithFallback.mockResolvedValue({
       text: '{"offTopic":true,"tailoredResume":"","atsScore":0,"matchedSkills":[],"missingSkills":[],"suggestions":[],"summary":""}',
       model: 'gemma-4-31b-it',
       fallbackUsed: false,
@@ -171,7 +170,7 @@ describe('POST /api/resume/tailor', () => {
   })
 
   it('returns 500 when Gemini responds with invalid JSON', async () => {
-    mockGenerateGeminiOnly.mockResolvedValue({
+    mockGenerateWithFallback.mockResolvedValue({
       text: 'not valid json',
       model: 'gemma-4-31b-it',
       fallbackUsed: false,
@@ -187,7 +186,7 @@ describe('POST /api/resume/tailor', () => {
   })
 
   it('returns 500 when the Gemini call fails', async () => {
-    mockGenerateGeminiOnly.mockRejectedValue(new Error('Gemma unavailable'))
+    mockGenerateWithFallback.mockRejectedValue(new Error('Gemma unavailable'))
 
     const response = await POST(makeRequest({ resumeText: 'Resume', jobDescription: 'Job description' }))
 

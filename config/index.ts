@@ -93,9 +93,7 @@ export const config = {
     openrouter: {
       apiKey: process.env.OPENROUTER_API_KEY || '',
       baseUrl: 'https://openrouter.ai/api/v1',
-      // Free models on OpenRouter
-      defaultModel: 'google/gemma-4-31b-it:free',
-      fallbackModel: 'meta-llama/llama-3.3-8b-instruct:free',
+      defaultModel: 'nvidia/nemotron-3.5-super-vl:free',
     },
     huggingface: {
       apiKey: process.env.HUGGINGFACE_API_KEY || '',

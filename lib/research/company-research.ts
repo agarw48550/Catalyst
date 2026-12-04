@@ -1,4 +1,4 @@
-import { generateGeminiOnly, RESUME_MODEL_CANDIDATES } from '@/lib/ai/gemini'
+import { generateWithFallback } from '@/lib/ai/gemini'
 import { searchTavily } from '@/lib/search/tavily'
 import { searchDuckDuckGo } from '@/lib/search/duckduckgo'
 
@@ -82,7 +82,7 @@ Return ONLY valid JSON with this structure:
 
 Base your answer on the search results. If information is limited, note that and provide general industry-relevant guidance.`
 
-  const result = await generateGeminiOnly({ prompt, maxTokens: 4096, modelCandidates: [...RESUME_MODEL_CANDIDATES] })
+  const result = await generateWithFallback({ prompt, maxTokens: 4096 })
   const cleaned = cleanAIResponse(result.text)
 
   try {

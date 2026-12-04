@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { generateGeminiOnly, RESUME_MODEL_CANDIDATES } from '@/lib/ai/gemini'
+import { generateWithFallback } from '@/lib/ai/gemini'
 import { resumeTailorSchema, type ResumeOutputLanguage } from '@/lib/validations'
 
 const LANGUAGE_NAMES: Record<ResumeOutputLanguage, string> = {
@@ -15,7 +15,7 @@ function cleanAIResponse(text: string): string {
   if (cleaned.startsWith('```')) {
     cleaned = cleaned.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '')
   }
-  // Strip DeepSeek R1 chain-of-thought blocks
+  // Strip hidden-reasoning blocks if a provider emits them
   cleaned = cleaned.replace(/<think>[\s\S]*?<\/think>/g, '').trim()
   // Find the first { and last } to extract the JSON object
   const firstBrace = cleaned.indexOf('{')
@@ -96,9 +96,8 @@ Return ONLY this JSON object:
   "summary": "Brief summary of changes made in 1-2 sentences"
 }`
 
-    const result = await generateGeminiOnly({
+    const result = await generateWithFallback({
       prompt,
-      modelCandidates: [...RESUME_MODEL_CANDIDATES],
       maxTokens: 8192,
     })
     const text = cleanAIResponse(result.text)
