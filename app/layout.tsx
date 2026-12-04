@@ -4,7 +4,6 @@ import './globals.css'
 import { Toaster } from '@/components/ui/toaster'
 import { LanguageProvider } from '@/lib/i18n/context'
 import { ThemeProvider } from '@/components/theme-provider'
-import { ClerkProvider } from '@clerk/nextjs'
 
 const geistMono = Geist_Mono({
   subsets: ['latin'],
@@ -14,14 +13,18 @@ const geistMono = Geist_Mono({
 
 const notoSansDevanagari = Noto_Sans_Devanagari({
   subsets: ['devanagari'],
-  weight: ['400', '500', '600', '700', '800'],
+  weight: ['400', '500', '600', '700'],
   variable: '--font-devanagari',
+  preload: false,
+  display: 'swap',
 })
 
 const notoSansOriya = Noto_Sans_Oriya({
   subsets: ['oriya'],
-  weight: ['400', '500', '600', '700', '800'],
+  weight: ['400', '500', '600', '700'],
   variable: '--font-oriya',
+  preload: false,
+  display: 'swap',
 })
 
 export const metadata: Metadata = {
@@ -53,57 +56,36 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <ClerkProvider>
-      <html lang="en" suppressHydrationWarning>
-        <head>
-          <link rel="icon" href="/favicon.ico" sizes="any" />
-          <link rel="preconnect" href="https://api.fontshare.com" crossOrigin="" />
-          <link
-            rel="preload"
-            as="style"
-            href="https://api.fontshare.com/v2/css?f[]=chillax@500,600&display=swap"
-          />
-          <link
-            id="chillax-font"
-            href="https://api.fontshare.com/v2/css?f[]=chillax@500,600&display=swap"
-            rel="stylesheet"
-            media="print"
-          />
-          <script
-            dangerouslySetInnerHTML={{
-              __html:
-                "document.getElementById('chillax-font')?.addEventListener('load',function(){this.media='all'});",
-            }}
-          />
-          <noscript>
-            <link
-              href="https://api.fontshare.com/v2/css?f[]=chillax@500,600&display=swap"
-              rel="stylesheet"
-            />
-          </noscript>
-        </head>
-        <body
-          className={`${geistMono.variable} ${notoSansDevanagari.variable} ${notoSansOriya.variable} antialiased`}
-          style={{
-            // Prefer Chillax from Fontshare; keep Geist Mono as the outlier token.
-            ['--font-outlier' as string]: 'var(--font-outlier-next), ui-monospace, monospace',
-            ['--font-sans' as string]: '"Chillax", ui-rounded, ui-sans-serif, sans-serif',
-          }}
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <link rel="icon" href="/favicon.ico" sizes="any" />
+        <link rel="preconnect" href="https://api.fontshare.com" crossOrigin="" />
+        <link rel="preconnect" href="https://cdn.fontshare.com" crossOrigin="" />
+        <link
+          href="https://api.fontshare.com/v2/css?f[]=chillax@500,600&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body
+        className={`${geistMono.variable} ${notoSansDevanagari.variable} ${notoSansOriya.variable} antialiased`}
+        style={{
+          ['--font-outlier' as string]: 'var(--font-outlier-next), ui-monospace, monospace',
+          ['--font-sans' as string]: '"Chillax", ui-rounded, ui-sans-serif, sans-serif',
+        }}
+      >
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-primary focus:text-primary-foreground focus:rounded-md focus:text-sm focus:font-medium focus:shadow-lg"
         >
-          <a
-            href="#main-content"
-            className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-primary focus:text-primary-foreground focus:rounded-md focus:text-sm focus:font-medium focus:shadow-lg"
-          >
-            Skip to content
-          </a>
-          <ThemeProvider>
-            <LanguageProvider>
-              {children}
-            </LanguageProvider>
-          </ThemeProvider>
-          <Toaster />
-        </body>
-      </html>
-    </ClerkProvider>
+          Skip to content
+        </a>
+        <ThemeProvider>
+          <LanguageProvider>
+            {children}
+          </LanguageProvider>
+        </ThemeProvider>
+        <Toaster />
+      </body>
+    </html>
   )
 }

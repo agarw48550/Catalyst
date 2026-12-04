@@ -229,8 +229,8 @@ export function JobResearch() {
 
   return (
     <div className="hm-jobs">
-      <div className="hm-wrap">
-        <header className="hm-page-hero hm-reveal">
+      <div className="hm-wrap hm-jobs__layout">
+        <header className="hm-jobs__header hm-reveal">
           <h1 style={{ ['--i' as string]: 0 }}>{t('jobs.title')}</h1>
           <p className="lead" style={{ ['--i' as string]: 1 }}>
             {t('jobs.subtitle')}
@@ -245,27 +245,32 @@ export function JobResearch() {
             </div>
           </div>
           <form className="hm-jobs__form" onSubmit={(event) => runSearch(event, 1)}>
-            <div className="hm-jobs__primary">
-              <label htmlFor="job-query">{t('jobs.queryLabel')}</label>
-              <input
-                id="job-query"
-                name="query"
-                value={filters.query}
-                onChange={(event) => update('query', event.target.value)}
-                autoComplete="off"
-                required
-                minLength={2}
-              />
-            </div>
-            <div className="hm-jobs__primary">
-              <label htmlFor="job-location">{t('jobs.locationLabel')}</label>
-              <input
-                id="job-location"
-                name="location"
-                value={filters.location}
-                onChange={(event) => update('location', event.target.value)}
-                autoComplete="off"
-              />
+            <div className="hm-jobs__search-row">
+              <div className="hm-jobs__primary">
+                <label htmlFor="job-query">{t('jobs.queryLabel')}</label>
+                <input
+                  id="job-query"
+                  name="query"
+                  value={filters.query}
+                  onChange={(event) => update('query', event.target.value)}
+                  autoComplete="off"
+                  required
+                  minLength={2}
+                />
+              </div>
+              <div className="hm-jobs__primary">
+                <label htmlFor="job-location">{t('jobs.locationLabel')}</label>
+                <input
+                  id="job-location"
+                  name="location"
+                  value={filters.location}
+                  onChange={(event) => update('location', event.target.value)}
+                  autoComplete="off"
+                />
+              </div>
+              <button type="submit" className="hm-btn hm-btn--primary" disabled={searching || !ready}>
+                {searching ? t('jobs.searching') : t('jobs.search')}
+              </button>
             </div>
 
             <div className="hm-jobs__filters" aria-label={t('jobs.filtersTitle')}>
@@ -321,9 +326,6 @@ export function JobResearch() {
             <p className="hm-jobs__hint">{t('jobs.salaryHint')}</p>
 
             <div className="hm-jobs__actions">
-              <button type="submit" className="hm-btn hm-btn--primary" disabled={searching || !ready}>
-                {searching ? t('jobs.searching') : t('jobs.search')}
-              </button>
               <button type="button" className="hm-btn" onClick={savePreferences}>
                 {t('jobs.save')}
               </button>

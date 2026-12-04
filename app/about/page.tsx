@@ -1,7 +1,6 @@
 'use client'
 
 import Link from 'next/link'
-import { SignUpButton } from '@clerk/nextjs'
 import { useLanguage } from '@/lib/i18n/context'
 import { MarketingFooter, MarketingNav } from '@/components/marketing-chrome'
 import { ScrollReveal } from '@/components/scroll-reveal'
@@ -58,11 +57,9 @@ export default function AboutPage() {
                 <li>{t('about.includes.bullet5')}</li>
               </ul>
               <div style={{ marginTop: 'var(--space-lg)' }}>
-                <SignUpButton mode="modal" forceRedirectUrl="/dashboard">
-                  <button type="button" className="hm-btn hm-btn--primary">
-                    {t('nav.getStarted')}
-                  </button>
-                </SignUpButton>
+                <Link href="/auth/signup" className="hm-btn hm-btn--primary">
+                  {t('nav.getStarted')}
+                </Link>
               </div>
             </article>
 

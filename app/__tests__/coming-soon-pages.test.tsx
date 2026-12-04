@@ -5,14 +5,19 @@ vi.mock('next/link', () => ({
   default: ({ href, children, ...props }: any) => <a href={href} {...props}>{children}</a>,
 }))
 
-vi.mock('@/components/app-header', () => ({
-  AppHeader: () => <div>Header</div>,
+vi.mock('@/components/marketing-chrome', () => ({
+  MarketingNav: () => <div>Nav</div>,
+  MarketingFooter: () => <div>Footer</div>,
 }))
 
 vi.mock('@/lib/i18n/context', async () => {
   const { translations } = await import('@/lib/i18n/translations')
   return {
-    useLanguage: () => ({ t: (key: string) => (translations.en as Record<string, string>)[key] || key }),
+    useLanguage: () => ({
+      t: (key: string) => (translations.en as Record<string, string>)[key] || key,
+      lang: 'en',
+    }),
+    LanguageToggle: () => <button type="button">Language</button>,
   }
 })
 

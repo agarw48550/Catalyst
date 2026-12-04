@@ -18,7 +18,8 @@
     --card-foreground: 240 12% 18%;
     --popover: 45 35% 99%;
     --popover-foreground: 240 12% 18%;
-    --primary: 96 88% 52%;
+    /* Pear yellow — keep app chrome aligned with marketing accent, not neon lime */
+    --primary: 84 88% 58%;
     --primary-foreground: 240 12% 16%;
     --secondary: 152 42% 36%;
     --secondary-foreground: 45 40% 97%;
@@ -46,7 +47,7 @@
     --card-foreground: 45 30% 96%;
     --popover: 240 10% 15%;
     --popover-foreground: 45 30% 96%;
-    --primary: 96 80% 55%;
+    --primary: 84 78% 56%;
     --primary-foreground: 240 12% 12%;
     --secondary: 152 35% 40%;
     --secondary-foreground: 45 30% 96%;
@@ -59,7 +60,7 @@
     --border: 240 8% 24%;
     --input: 240 10% 15%;
     --ring: 250 65% 62%;
-    --chart-1: 96 80% 55%;
+    --chart-1: 84 78% 56%;
     --chart-2: 152 35% 40%;
     --chart-3: 45 30% 96%;
     --chart-4: 22 75% 55%;

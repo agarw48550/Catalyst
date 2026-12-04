@@ -1,10 +1,9 @@
 'use client'
 
 import Link from 'next/link'
-import { SignInButton, SignUpButton } from '@clerk/nextjs'
 import { LanguageToggle, useLanguage } from '@/lib/i18n/context'
 
-export function MarketingNav({ active }: { active?: 'home' | 'about' | 'features' }) {
+export function MarketingNav({ active }: { active?: 'home' | 'about' | 'features' | 'jobs' }) {
   const { t } = useLanguage()
 
   return (
@@ -23,21 +22,19 @@ export function MarketingNav({ active }: { active?: 'home' | 'about' | 'features
             <Link href="/features" aria-current={active === 'features' ? 'page' : undefined}>
               {t('nav.features')}
             </Link>
-            <Link href="/jobs">{t('nav.jobs')}</Link>
+            <Link href="/jobs" aria-current={active === 'jobs' ? 'page' : undefined}>
+              {t('nav.jobs')}
+            </Link>
           </nav>
 
           <div className="hm-nav__actions">
             <LanguageToggle />
-            <SignInButton mode="modal" forceRedirectUrl="/dashboard">
-              <button type="button" className="hm-btn hm-btn--ghost hm-nav__login">
-                {t('nav.login')}
-              </button>
-            </SignInButton>
-            <SignUpButton mode="modal" forceRedirectUrl="/dashboard">
-              <button type="button" className="hm-btn hm-btn--primary hm-nav__cta hm-nav__cta--desktop">
-                {t('nav.getStarted')}
-              </button>
-            </SignUpButton>
+            <Link href="/auth/login" className="hm-btn hm-btn--ghost hm-nav__login">
+              {t('nav.login')}
+            </Link>
+            <Link href="/auth/signup" className="hm-btn hm-btn--primary hm-nav__cta hm-nav__cta--desktop">
+              {t('nav.getStarted')}
+            </Link>
           </div>
         </div>
 
@@ -49,18 +46,16 @@ export function MarketingNav({ active }: { active?: 'home' | 'about' | 'features
             <Link href="/features" aria-current={active === 'features' ? 'page' : undefined}>
               {t('nav.features')}
             </Link>
-            <Link href="/jobs">{t('nav.jobs')}</Link>
-            <SignInButton mode="modal" forceRedirectUrl="/dashboard">
-              <button type="button" className="hm-nav__mobile-login">
-                {t('nav.login')}
-              </button>
-            </SignInButton>
+            <Link href="/jobs" aria-current={active === 'jobs' ? 'page' : undefined}>
+              {t('nav.jobs')}
+            </Link>
+            <Link href="/auth/login" className="hm-nav__mobile-login">
+              {t('nav.login')}
+            </Link>
           </nav>
-          <SignUpButton mode="modal" forceRedirectUrl="/dashboard">
-            <button type="button" className="hm-btn hm-btn--primary hm-nav__cta hm-nav__cta--phone">
-              {t('nav.getStarted')}
-            </button>
-          </SignUpButton>
+          <Link href="/auth/signup" className="hm-btn hm-btn--primary hm-nav__cta hm-nav__cta--phone">
+            {t('nav.getStarted')}
+          </Link>
         </div>
       </div>
     </header>

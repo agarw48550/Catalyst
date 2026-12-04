@@ -5,10 +5,10 @@ import { useEffect, useState } from 'react'
 import { useUser } from '@clerk/nextjs'
 import { Plus, Briefcase, Loader2, ArrowRight } from 'lucide-react'
 import { AppHeader } from '@/components/app-header'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { LANG_LABELS, useLanguage } from '@/lib/i18n/context'
 import type { Language } from '@/lib/i18n/translations'
+import '@/app/marketing.css'
 
 interface ApplicationSummary {
   id: string
@@ -81,15 +81,13 @@ export default function DashboardPage() {
             <p className="mt-3 max-w-2xl text-muted-foreground">{t('apps.dashboardDesc')}</p>
           </div>
           <div className="grid w-full grid-cols-1 gap-3 sm:flex sm:w-auto sm:flex-wrap">
-            <Button asChild size="lg" variant="outline" className="w-full rounded-xl font-semibold sm:w-auto">
-              <Link href="/jobs">{t('jobs.search')}</Link>
-            </Button>
-            <Button asChild size="lg" className="w-full rounded-xl font-semibold gap-2 sm:w-auto">
-              <Link href="/dashboard/new">
-                <Plus className="h-5 w-5" />
-                {t('apps.addApplication')}
-              </Link>
-            </Button>
+            <Link href="/jobs" className="hm-btn w-full sm:w-auto">
+              {t('jobs.search')}
+            </Link>
+            <Link href="/dashboard/new" className="hm-btn hm-btn--primary w-full sm:w-auto">
+              <Plus className="h-5 w-5" aria-hidden="true" />
+              {t('apps.addApplication')}
+            </Link>
           </div>
         </div>
 
@@ -103,12 +101,10 @@ export default function DashboardPage() {
               <Briefcase className="h-12 w-12 text-muted-foreground mb-4" />
               <h2 className="text-xl font-bold">{t('apps.emptyTitle')}</h2>
               <p className="mt-2 max-w-md text-muted-foreground">{t('apps.emptyDesc')}</p>
-              <Button asChild className="mt-6 rounded-xl font-bold gap-2">
-                <Link href="/dashboard/new">
-                  <Plus className="h-4 w-4" />
-                  {t('apps.addApplication')}
-                </Link>
-              </Button>
+              <Link href="/dashboard/new" className="hm-btn hm-btn--primary mt-6">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                {t('apps.addApplication')}
+              </Link>
             </CardContent>
           </Card>
         ) : (

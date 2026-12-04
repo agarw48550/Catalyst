@@ -2,10 +2,11 @@
 
 import Link from 'next/link'
 import { ArrowRight, FileText, Rocket, Sparkles } from 'lucide-react'
-import { AppHeader } from '@/components/app-header'
+import { MarketingFooter, MarketingNav } from '@/components/marketing-chrome'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { useLanguage } from '@/lib/i18n/context'
+import '@/app/marketing.css'
 
 interface FeatureComingSoonProps {
   featureName: string
@@ -21,8 +22,8 @@ export function FeatureComingSoon({
   const { t } = useLanguage()
 
   return (
-    <div className="min-h-screen bg-background">
-      <AppHeader />
+    <div className="hm-site min-h-screen">
+      <MarketingNav />
 
       <main id="main-content" className="container mx-auto px-4 py-12">
         <section className="rounded-[1.5rem] border bg-card px-6 py-12 shadow-sm md:px-10 md:py-16">
@@ -107,6 +108,7 @@ export function FeatureComingSoon({
           </div>
         </section>
       </main>
+      <MarketingFooter />
     </div>
   )
 }

@@ -1,9 +1,6 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect } from 'react'
-import { useRouter } from 'next/navigation'
-import { SignUpButton, useAuth } from '@clerk/nextjs'
 import { useLanguage } from '@/lib/i18n/context'
 import { MarketingFooter, MarketingNav } from '@/components/marketing-chrome'
 import { PaperStage } from '@/components/paper-stage'
@@ -11,15 +8,7 @@ import { ScrollReveal } from '@/components/scroll-reveal'
 import '@/app/marketing.css'
 
 export default function HomePage() {
-  const { isSignedIn, isLoaded } = useAuth()
   const { t } = useLanguage()
-  const router = useRouter()
-
-  useEffect(() => {
-    if (isLoaded && isSignedIn) {
-      router.push('/dashboard')
-    }
-  }, [isLoaded, isSignedIn, router])
 
   return (
     <div className="hm-site">
@@ -29,52 +18,44 @@ export default function HomePage() {
         <section className="hm-hero">
           <div className="hm-wrap">
             <div className="hm-hero__layout">
-            <div className="hm-hero__inner hm-reveal">
-              <h1 style={{ ['--i' as string]: 0 }}>{t('home.title')}</h1>
-              <p className="lead" style={{ ['--i' as string]: 1 }}>
-                {t('home.subtitle')}
-              </p>
-
-              <div className="hm-hero__actions" style={{ ['--i' as string]: 2 }}>
-                <SignUpButton mode="modal" forceRedirectUrl="/dashboard">
-                  <button type="button" className="hm-btn hm-btn--primary">
+              <div className="hm-hero__inner hm-reveal">
+                <h1 style={{ ['--i' as string]: 0 }}>{t('home.title')}</h1>
+                <p className="lead" style={{ ['--i' as string]: 1 }}>
+                  {t('home.subtitle')}
+                </p>
+                <div className="hm-hero__actions" style={{ ['--i' as string]: 2 }}>
+                  <Link href="/auth/signup" className="hm-btn hm-btn--primary">
                     {t('home.ctaPrimary')}
-                  </button>
-                </SignUpButton>
-                <Link href="/jobs" className="hm-btn">
-                  {t('jobs.search')}
-                </Link>
-              </div>
-            </div>
-            <PaperStage />
-            </div>
-
-            <div className="hm-path" data-alive="true" aria-label={t('home.path.label')}>
-                <div className="hm-path__row">
-                  <div className="hm-tile hm-tile--pear" style={{ animationDelay: '0.35s' }}>
-                    <span>01</span>
-                    {t('home.path.upload')}
-                  </div>
-                  <span className="hm-path__join" aria-hidden="true">or</span>
-                  <div className="hm-tile hm-tile--mint" style={{ animationDelay: '0.48s' }}>
-                    <span>01</span>
-                    {t('home.path.build')}
-                  </div>
-                </div>
-                <div className="hm-path__row">
-                  <span className="hm-path__join" aria-hidden="true" />
-                  <div className="hm-tile hm-tile--blue" style={{ animationDelay: '0.62s' }}>
-                    <span>02</span>
-                    {t('home.path.tailor')}
-                  </div>
-                  <span className="hm-path__join" aria-hidden="true" />
-                  <div className="hm-tile" style={{ animationDelay: '0.76s' }}>
-                    <span>03</span>
-                    {t('home.path.interview')}
-                  </div>
+                  </Link>
+                  <Link href="/jobs" className="hm-btn">
+                    {t('jobs.search')}
+                  </Link>
                 </div>
               </div>
+              <PaperStage />
+            </div>
 
+            <ol className="hm-path" data-alive="true" aria-label={t('home.path.label')}>
+              <li className="hm-tile hm-tile--pear">
+                <span>01</span>
+                {t('home.path.upload')}
+              </li>
+              <li className="hm-path__join" aria-hidden="true">or</li>
+              <li className="hm-tile hm-tile--mint">
+                <span>01</span>
+                {t('home.path.build')}
+              </li>
+              <li className="hm-path__join hm-path__join--line" aria-hidden="true" />
+              <li className="hm-tile hm-tile--blue">
+                <span>02</span>
+                {t('home.path.tailor')}
+              </li>
+              <li className="hm-path__join hm-path__join--line" aria-hidden="true" />
+              <li className="hm-tile">
+                <span>03</span>
+                {t('home.path.interview')}
+              </li>
+            </ol>
           </div>
         </section>
 
@@ -97,11 +78,9 @@ export default function HomePage() {
                   <li>{t('home.live.bullet4')}</li>
                 </ul>
                 <div style={{ marginTop: 'var(--space-lg)' }}>
-                  <SignUpButton mode="modal" forceRedirectUrl="/dashboard">
-                    <button type="button" className="hm-btn hm-btn--primary">
-                      {t('home.live.cta')}
-                    </button>
-                  </SignUpButton>
+                  <Link href="/auth/signup" className="hm-btn hm-btn--primary">
+                    {t('home.live.cta')}
+                  </Link>
                 </div>
               </ScrollReveal>
 
