@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { LoadingBar } from '@/components/ui/loading-bar'
 import { Progress } from '@/components/ui/progress'
-import { Mic, MicOff, Phone, PhoneOff, Loader2, Volume2, Clock, CheckCircle2 } from 'lucide-react'
+import { Mic, MicOff, Phone, PhoneOff, Loader2, Volume2, Clock, CheckCircle2, RotateCcw } from 'lucide-react'
 import { useLanguage } from '@/lib/i18n/context'
 import type { InterviewDifficulty, ResumeOutputLanguage } from '@/lib/validations'
 import {
@@ -34,7 +34,7 @@ interface InterviewProgressState {
   statusNote: string
 }
 
-type ConnectionStatus = 'idle' | 'connecting' | 'connected' | 'speaking' | 'listening' | 'error' | 'ended'
+type ConnectionStatus = 'idle' | 'connecting' | 'connected' | 'speaking' | 'listening' | 'thinking' | 'error' | 'ended'
 
 const LIVE_MODEL_FALLBACKS = [
   'gemini-4-live',
@@ -423,6 +423,9 @@ export function VoiceInterview({
       if (content.inputTranscription?.text) {
         setTranscript((prev) => appendTranscript(prev, 'user', content.inputTranscription.text))
       }
+      if (content.inputTranscription?.finished) {
+        setStatus('thinking')
+      }
 
       // Prefer dedicated output transcription; avoid also appending part.text
       // when both are present (that doubles transcript lines).
@@ -725,17 +728,39 @@ export function VoiceInterview({
     })
   }
 
+  function repeatQuestion() {
+    const ws = wsRef.current
+    if (
+      (statusRef.current !== 'listening' && statusRef.current !== 'thinking')
+      || ws?.readyState !== WebSocket.OPEN
+    ) return
+
+    ws.send(JSON.stringify({
+      clientContent: {
+        turns: [{
+          role: 'user',
+          parts: [{
+            text: 'Repeat your last interview question only. Do not give the answer, ask a new question, update interview progress, or advance the interview.',
+          }],
+        }],
+        turnComplete: true,
+      },
+    }))
+    setStatus('thinking')
+  }
+
   const statusConfig: Record<ConnectionStatus, { label: string; color: string; dot: string }> = {
     idle: { label: 'Ready to start', color: 'text-muted-foreground', dot: 'bg-muted-foreground' },
     connecting: { label: 'Connecting...', color: 'text-amber-600 dark:text-amber-400', dot: 'bg-amber-500 animate-pulse' },
     connected: { label: 'Interview started', color: 'text-secondary', dot: 'bg-secondary' },
     speaking: { label: 'Interviewer speaking...', color: 'text-secondary', dot: 'bg-secondary animate-pulse' },
     listening: { label: 'Your turn — listening...', color: 'text-primary', dot: 'bg-primary animate-pulse' },
+    thinking: { label: t('apps.interviewThinking'), color: 'text-amber-600 dark:text-amber-400', dot: 'bg-amber-500 animate-pulse' },
     error: { label: 'Error', color: 'text-destructive', dot: 'bg-destructive' },
     ended: { label: 'Interview complete', color: 'text-muted-foreground', dot: 'bg-muted-foreground' },
   }
 
-  const isLive = status === 'connected' || status === 'speaking' || status === 'listening'
+  const isLive = status === 'connected' || status === 'speaking' || status === 'listening' || status === 'thinking'
 
   return (
     <div className="space-y-4">
@@ -855,6 +880,15 @@ export function VoiceInterview({
                 >
                   {isMuted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
                   {isMuted ? 'Unmute' : 'Mute'}
+                </Button>
+                <Button
+                  onClick={repeatQuestion}
+                  variant="outline"
+                  disabled={status !== 'listening' && status !== 'thinking'}
+                  className="h-12 gap-2 rounded-xl px-6 font-semibold shadow-harbor"
+                >
+                  <RotateCcw className="h-5 w-5" />
+                  {t('apps.interviewRepeatQuestion')}
                 </Button>
                 <Button onClick={endSession} variant="destructive" className="h-12 gap-2 rounded-xl px-6 font-bold shadow-harbor-md">
                   <PhoneOff className="h-5 w-5" /> End Interview

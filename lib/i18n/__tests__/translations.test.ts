@@ -37,3 +37,22 @@ describe('Language type coverage', () => {
         expect(Object.keys(translations).sort()).toEqual(['en', 'hi', 'mr', 'or'])
     })
 })
+
+describe('interview UX controls', () => {
+    it('translates thinking, pace, and repeat controls in every language', () => {
+        const keys = [
+            'apps.interviewThinking',
+            'apps.interviewPaceLabel',
+            'apps.interviewPaceSlow',
+            'apps.interviewPaceNormal',
+            'apps.interviewPaceFast',
+            'apps.interviewRepeatQuestion',
+        ] as const
+
+        for (const language of ['en', 'hi', 'mr', 'or'] as const) {
+            for (const key of keys) {
+                expect(translations[language]).toHaveProperty(key)
+            }
+        }
+    })
+})
