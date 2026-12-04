@@ -17,8 +17,8 @@ export function AppHeader() {
 
   return (
     <header className="sticky top-0 z-50 border-b bg-background/90 backdrop-blur-md">
-      <div className="container mx-auto flex items-center justify-between px-4 py-3">
-        <div className="flex items-center gap-6">
+      <div className="container mx-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-6">
           <Link href="/dashboard" className="flex items-center gap-2 group">
             <div className="grid h-8 w-8 place-items-center rounded-xl bg-[var(--color-mint)] text-[var(--color-mint-deep)] font-semibold">
               C
@@ -41,7 +41,7 @@ export function AppHeader() {
           </nav>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <ThemeToggle />
           <LanguageToggle />
           <div className="mx-1 hidden h-6 w-px bg-border sm:block" />

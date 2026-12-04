@@ -12,14 +12,30 @@
 /* answered 12: spring only on .hm-btn--primary and path-tile character pop */
 
 .hm-site {
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
-  background:
-    var(--grain),
-    var(--fibre),
-    var(--color-paper);
-  background-blend-mode: multiply, soft-light, normal;
+  background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-body);
+}
+
+/* Chrome paints feTurbulence SVG backgrounds as opaque static.
+   Keep one grain layer at a few percent, behind the text. */
+.hm-site::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: var(--grain);
+  background-size: 180px 180px;
+  opacity: 0.045;
+}
+
+.hm-site > * {
+  position: relative;
+  z-index: 1;
 }
 
 .hm-site a {
@@ -56,7 +72,7 @@
   min-height: 64px;
   padding: var(--space-xs) var(--space-sm) var(--space-xs) var(--space-md);
   border-radius: var(--radius-pill);
-  background: var(--grain), var(--fibre), var(--color-card);
+  background: var(--color-card);
   box-shadow: var(--shadow-card);
 }
 
@@ -77,7 +93,7 @@
   border-radius: 12px;
   display: grid;
   place-items: center;
-  background: var(--grain), var(--fibre), var(--color-mint);
+  background: var(--color-mint);
   color: var(--color-mint-deep);
   font-family: var(--font-outlier);
   font-size: var(--text-sm);
@@ -112,6 +128,17 @@
   .hm-nav__links { display: flex; }
 }
 
+@media (max-width: 42rem) {
+  .hm-nav__actions .hm-btn--ghost {
+    display: none;
+  }
+
+  .hm-nav__actions .hm-btn--primary {
+    min-height: 44px;
+    padding-inline: var(--space-md);
+  }
+}
+
 /* ——— Card-stock buttons ——— */
 .hm-btn {
   --edge: 5px;
@@ -139,7 +166,7 @@
 }
 
 .hm-btn--primary {
-  background: var(--grain), var(--fibre), var(--color-accent);
+  background: var(--color-accent);
   color: var(--color-accent-ink);
   box-shadow:
     0 var(--edge) 0 0 var(--color-accent-deep),
@@ -269,7 +296,7 @@
   min-width: 7.5rem;
   padding: var(--space-sm) var(--space-md);
   border-radius: var(--radius-stock);
-  background: var(--grain), var(--fibre), var(--color-card);
+  background: var(--color-card);
   box-shadow:
     inset 0 0 0 1px var(--color-rule),
     0 var(--edge) 0 0 var(--color-edge);
@@ -289,18 +316,18 @@
 }
 
 .hm-tile--mint {
-  background: var(--grain), var(--fibre), var(--color-mint);
+  background: var(--color-mint);
   color: var(--color-mint-deep);
   box-shadow: 0 var(--edge) 0 0 var(--color-mint-deep);
 }
 
 .hm-tile--pear {
-  background: var(--grain), var(--fibre), var(--color-accent);
+  background: var(--color-accent);
   box-shadow: 0 var(--edge) 0 0 var(--color-accent-deep);
 }
 
 .hm-tile--blue {
-  background: var(--grain), var(--fibre), var(--color-sugar);
+  background: var(--color-sugar);
   color: var(--color-accent-2);
   box-shadow: 0 var(--edge) 0 0 color-mix(in oklab, var(--color-accent-2) 45%, var(--color-edge));
 }
@@ -356,7 +383,7 @@
 }
 
 .hm-section--band {
-  background: var(--grain), var(--fibre), var(--color-paper-2);
+  background: var(--color-paper-2);
   border-radius: 0;
   clip-path: polygon(
     0 12px,
@@ -413,7 +440,7 @@
 
 .hm-card {
   border-radius: var(--radius-card);
-  background: var(--grain), var(--fibre), var(--color-card);
+  background: var(--color-card);
   box-shadow: var(--shadow-card);
   padding: var(--space-lg);
   min-width: 0;
@@ -525,7 +552,7 @@
   align-items: start;
   padding: var(--space-md);
   border-radius: var(--radius-card);
-  background: var(--grain), var(--fibre), var(--color-card);
+  background: var(--color-card);
   box-shadow: var(--shadow-card);
 }
 
@@ -704,7 +731,7 @@
   position: absolute;
   inset: 12% 18%;
   border-radius: var(--radius-stock);
-  background: var(--grain), var(--fibre), var(--color-card);
+  background: var(--color-card);
   box-shadow: var(--shadow-card);
   transform-style: preserve-3d;
 }
@@ -717,7 +744,7 @@
 .hm-sheet--mint {
   inset: 18% 22% 16% 20%;
   transform: translate3d(16%, -2%, 20px) rotateZ(6deg);
-  background: var(--grain), var(--fibre), var(--color-mint);
+  background: var(--color-mint);
 }
 
 .hm-sheet--front {
