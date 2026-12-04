@@ -54,3 +54,6 @@ supabase/.temp
 
 # Local agent tooling
 .claude/
+
+# Git worktrees (local isolation)
+.worktrees/
