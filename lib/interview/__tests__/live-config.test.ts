@@ -20,9 +20,9 @@ describe('toBcp47', () => {
 
 describe('paceToVad', () => {
   it.each([
-    ['slow', { silenceDurationMs: 1400, prefixPaddingMs: 300 }],
-    ['normal', { silenceDurationMs: 1000, prefixPaddingMs: 300 }],
-    ['fast', { silenceDurationMs: 700, prefixPaddingMs: 300 }],
+    ['slow', { silenceDurationMs: 1800, prefixPaddingMs: 300 }],
+    ['normal', { silenceDurationMs: 1300, prefixPaddingMs: 300 }],
+    ['fast', { silenceDurationMs: 900, prefixPaddingMs: 300 }],
   ] as const)('maps %s pace to its VAD settings', (pace, expected) => {
     expect(paceToVad(pace)).toEqual(expected)
   })
@@ -71,7 +71,7 @@ describe('buildLiveSetup', () => {
     })
 
     expect(setup.realtimeInputConfig.automaticActivityDetection).toEqual({
-      silenceDurationMs: 1000,
+      silenceDurationMs: 1300,
       prefixPaddingMs: 300,
     })
     expect(setup.generationConfig.speechConfig.languageCode).toBe(languageCode)

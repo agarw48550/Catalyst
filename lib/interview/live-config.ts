@@ -9,10 +9,11 @@ const BCP_47_LANGUAGE_CODES: Record<ResumeOutputLanguage, string> = {
   or: 'or-IN',
 }
 
+// Longer end-of-turn windows so mid-sentence pauses do not advance the interview.
 const SILENCE_DURATION_BY_PACE: Record<InterviewPace, number> = {
-  slow: 1400,
-  normal: 1000,
-  fast: 700,
+  slow: 1800,
+  normal: 1300,
+  fast: 900,
 }
 
 const SKILL_KEYWORDS: Array<[label: string, pattern: RegExp]> = [

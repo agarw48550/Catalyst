@@ -1,7 +1,7 @@
 'use client'
 
 import { motion, useReducedMotion } from 'framer-motion'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   EXPERIENCE_LEVELS,
@@ -15,8 +15,10 @@ import {
   type PostedWithin,
   type Workplace,
 } from '@/lib/jobs/filters'
+import { computeKeywordFit, fitBand } from '@/lib/jobs/fit'
 import { useLanguage } from '@/lib/i18n/context'
 import type { TranslationKey } from '@/lib/i18n/translations'
+import { ScrollReveal } from '@/components/scroll-reveal'
 
 const PREFS_KEY = 'catalyst-job-preferences'
 
@@ -66,6 +68,11 @@ function readPrefs(): Filters {
   } catch {
     return EMPTY_FILTERS
   }
+}
+
+function workplaceLabel(job: JobListing, t: (key: TranslationKey) => string) {
+  const key = job.workplace === 'unspecified' ? 'any' : job.workplace
+  return t(`jobs.workplace.${key}` as TranslationKey)
 }
 
 export function JobResearch() {
@@ -207,163 +214,233 @@ export function JobResearch() {
   }
 
   const selected = jobs.find((job) => job.id === selectedId) || null
+  const scoredJobs = useMemo(
+    () =>
+      jobs.map((job) => {
+        const fit = computeKeywordFit({
+          job,
+          resumeText,
+          query: filters.query,
+        })
+        return { job, fit, band: fitBand(fit.score) }
+      }),
+    [jobs, resumeText, filters.query]
+  )
 
   return (
     <div className="hm-jobs">
       <div className="hm-wrap">
-        <header className="hm-page-hero">
-          <h1>{t('jobs.title')}</h1>
-          <p className="lead">{t('jobs.subtitle')}</p>
+        <header className="hm-page-hero hm-reveal">
+          <h1 style={{ ['--i' as string]: 0 }}>{t('jobs.title')}</h1>
+          <p className="lead" style={{ ['--i' as string]: 1 }}>
+            {t('jobs.subtitle')}
+          </p>
         </header>
 
-        <form className="hm-jobs__form" onSubmit={(event) => runSearch(event, 1)}>
-          <div className="hm-jobs__primary">
-            <label htmlFor="job-query">{t('jobs.queryLabel')}</label>
-            <input
-              id="job-query"
-              name="query"
-              value={filters.query}
-              onChange={(event) => update('query', event.target.value)}
-              autoComplete="off"
-              required
-              minLength={2}
-            />
+        <ScrollReveal className="hm-jobs__panel" delay={40}>
+          <div className="hm-jobs__panel-head">
+            <div>
+              <h2>{t('jobs.filtersTitle')}</h2>
+              <p>{t('jobs.filtersLead')}</p>
+            </div>
           </div>
-          <div className="hm-jobs__primary">
-            <label htmlFor="job-location">{t('jobs.locationLabel')}</label>
-            <input
-              id="job-location"
-              name="location"
-              value={filters.location}
-              onChange={(event) => update('location', event.target.value)}
-              autoComplete="off"
-            />
-          </div>
-
-          <div className="hm-jobs__filters">
-            <label>
-              {t('jobs.workplaceLabel')}
-              <select value={filters.workplace} onChange={(event) => update('workplace', event.target.value as Workplace)}>
-                {WORKPLACES.map((value) => (
-                  <option key={value} value={value}>{t(`jobs.workplace.${value}` as TranslationKey)}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {t('jobs.typeLabel')}
-              <select value={filters.jobType} onChange={(event) => update('jobType', event.target.value as JobType)}>
-                {JOB_TYPES.map((value) => (
-                  <option key={value} value={value}>{t(`jobs.type.${value}` as TranslationKey)}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {t('jobs.experienceLabel')}
-              <select value={filters.experience} onChange={(event) => update('experience', event.target.value as ExperienceLevel)}>
-                {EXPERIENCE_LEVELS.map((value) => (
-                  <option key={value} value={value}>{t(`jobs.experience.${value}` as TranslationKey)}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {t('jobs.postedLabel')}
-              <select value={filters.postedWithin} onChange={(event) => update('postedWithin', event.target.value as PostedWithin)}>
-                {POSTED_WITHIN.map((value) => (
-                  <option key={value} value={value}>{t(`jobs.posted.${value}` as TranslationKey)}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {t('jobs.salaryMin')}
+          <form className="hm-jobs__form" onSubmit={(event) => runSearch(event, 1)}>
+            <div className="hm-jobs__primary">
+              <label htmlFor="job-query">{t('jobs.queryLabel')}</label>
               <input
-                inputMode="numeric"
-                value={filters.salaryMin}
-                onChange={(event) => update('salaryMin', event.target.value.replace(/[^\d]/g, ''))}
+                id="job-query"
+                name="query"
+                value={filters.query}
+                onChange={(event) => update('query', event.target.value)}
+                autoComplete="off"
+                required
+                minLength={2}
               />
-            </label>
-            <label>
-              {t('jobs.salaryMax')}
+            </div>
+            <div className="hm-jobs__primary">
+              <label htmlFor="job-location">{t('jobs.locationLabel')}</label>
               <input
-                inputMode="numeric"
-                value={filters.salaryMax}
-                onChange={(event) => update('salaryMax', event.target.value.replace(/[^\d]/g, ''))}
+                id="job-location"
+                name="location"
+                value={filters.location}
+                onChange={(event) => update('location', event.target.value)}
+                autoComplete="off"
               />
-            </label>
-          </div>
-          <p className="hm-jobs__hint">{t('jobs.salaryHint')}</p>
+            </div>
 
-          <div className="hm-jobs__actions">
-            <button type="submit" className="hm-btn hm-btn--primary" disabled={searching || !ready}>
-              {searching ? t('jobs.searching') : t('jobs.search')}
-            </button>
-            <button type="button" className="hm-btn" onClick={savePreferences}>
-              {t('jobs.save')}
-            </button>
-            <button type="button" className="hm-btn hm-btn--ghost" onClick={clearFilters}>
-              {t('jobs.clear')}
-            </button>
-          </div>
-          {saved ? <p className="hm-jobs__saved">{t('jobs.saved')}</p> : null}
-        </form>
+            <div className="hm-jobs__filters" aria-label={t('jobs.filtersTitle')}>
+              <label>
+                {t('jobs.workplaceLabel')}
+                <select value={filters.workplace} onChange={(event) => update('workplace', event.target.value as Workplace)}>
+                  {WORKPLACES.map((value) => (
+                    <option key={value} value={value}>{t(`jobs.workplace.${value}` as TranslationKey)}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t('jobs.typeLabel')}
+                <select value={filters.jobType} onChange={(event) => update('jobType', event.target.value as JobType)}>
+                  {JOB_TYPES.map((value) => (
+                    <option key={value} value={value}>{t(`jobs.type.${value}` as TranslationKey)}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t('jobs.experienceLabel')}
+                <select value={filters.experience} onChange={(event) => update('experience', event.target.value as ExperienceLevel)}>
+                  {EXPERIENCE_LEVELS.map((value) => (
+                    <option key={value} value={value}>{t(`jobs.experience.${value}` as TranslationKey)}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t('jobs.postedLabel')}
+                <select value={filters.postedWithin} onChange={(event) => update('postedWithin', event.target.value as PostedWithin)}>
+                  {POSTED_WITHIN.map((value) => (
+                    <option key={value} value={value}>{t(`jobs.posted.${value}` as TranslationKey)}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t('jobs.salaryMin')}
+                <input
+                  inputMode="numeric"
+                  value={filters.salaryMin}
+                  onChange={(event) => update('salaryMin', event.target.value.replace(/[^\d]/g, ''))}
+                />
+              </label>
+              <label>
+                {t('jobs.salaryMax')}
+                <input
+                  inputMode="numeric"
+                  value={filters.salaryMax}
+                  onChange={(event) => update('salaryMax', event.target.value.replace(/[^\d]/g, ''))}
+                />
+              </label>
+            </div>
+            <p className="hm-jobs__hint">{t('jobs.salaryHint')}</p>
+
+            <div className="hm-jobs__actions">
+              <button type="submit" className="hm-btn hm-btn--primary" disabled={searching || !ready}>
+                {searching ? t('jobs.searching') : t('jobs.search')}
+              </button>
+              <button type="button" className="hm-btn" onClick={savePreferences}>
+                {t('jobs.save')}
+              </button>
+              <button type="button" className="hm-btn hm-btn--ghost" onClick={clearFilters}>
+                {t('jobs.clear')}
+              </button>
+            </div>
+            {saved ? <p className="hm-jobs__saved">{t('jobs.saved')}</p> : null}
+          </form>
+        </ScrollReveal>
 
         {notice ? (
-          <p className="hm-jobs__notice" role={notice === 'error' ? 'alert' : 'status'}>
+          <p
+            className={`hm-jobs__notice${notice === 'error' ? ' hm-jobs__notice--error' : ''}`}
+            role={notice === 'error' ? 'alert' : 'status'}
+          >
             {t(NOTICE_KEYS[notice])}
           </p>
         ) : null}
-        {searchError && notice !== 'error' ? <p role="alert">{searchError}</p> : null}
+        {searchError && notice !== 'error' ? (
+          <p className="hm-jobs__notice hm-jobs__notice--error" role="alert">
+            {searchError}
+          </p>
+        ) : null}
 
         <section className="hm-jobs__results" aria-busy={searching} aria-live="polite">
-          <h2>{t('jobs.results')}</h2>
-          {searched && jobs.length === 0 ? <p>{t('jobs.empty')}</p> : null}
-          <ol>
-            {jobs.map((job, index) => (
-              <motion.li
-                key={job.id}
-                initial={reduce ? false : { opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: reduce ? 0.01 : 0.35, delay: reduce ? 0 : Math.min(index, 6) * 0.04, ease: [0.16, 1, 0.3, 1] }}
-              >
-                <article className={selectedId === job.id ? 'is-selected' : undefined}>
-                  <div>
-                    <h3>{job.title}</h3>
-                    <p className="hm-jobs__company">{job.company}</p>
-                    <dl>
+          <div className="hm-jobs__results-head">
+            <div>
+              <h2>{t('jobs.results')}</h2>
+              <p>{t('jobs.fitHint')}</p>
+            </div>
+          </div>
+
+          {searching ? (
+            <div className="hm-jobs__state hm-jobs__state--loading" role="status">
+              <p>{t('jobs.searching')}</p>
+              <div className="hm-jobs__skeleton" />
+              <div className="hm-jobs__skeleton" />
+            </div>
+          ) : null}
+
+          {!searching && searched && jobs.length === 0 ? (
+            <div className="hm-jobs__state" role="status">
+              <h3>{t('jobs.emptyTitle')}</h3>
+              <p>{t('jobs.empty')}</p>
+              <button type="button" className="hm-btn" onClick={() => runSearch(null, 1)}>
+                {t('jobs.retry')}
+              </button>
+            </div>
+          ) : null}
+
+          {!searching && scoredJobs.length > 0 ? (
+            <ol>
+              {scoredJobs.map(({ job, fit, band }, index) => (
+                <motion.li
+                  key={job.id}
+                  initial={reduce ? false : { opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: reduce ? 0.01 : 0.35,
+                    delay: reduce ? 0 : Math.min(index, 6) * 0.04,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                >
+                  <article className={`hm-jobs__card${selectedId === job.id ? ' is-selected' : ''}`}>
+                    <div className="hm-jobs__card-top">
                       <div>
-                        <dt>{t('jobs.locationLabel')}</dt>
-                        <dd>{job.location}</dd>
+                        <h3>{job.title}</h3>
+                        <p className="hm-jobs__company">{job.company}</p>
+                        <div className="hm-jobs__chips">
+                          <span className="hm-jobs__chip hm-jobs__chip--mint">{job.location}</span>
+                          <span className="hm-jobs__chip">{workplaceLabel(job, t)}</span>
+                          {job.salary ? <span className="hm-jobs__chip hm-jobs__chip--pear">{job.salary}</span> : null}
+                          {job.jobType ? <span className="hm-jobs__chip">{job.jobType}</span> : null}
+                        </div>
                       </div>
-                      <div>
-                        <dt>{t('jobs.workplaceLabel')}</dt>
-                        <dd>{t(`jobs.workplace.${job.workplace === 'unspecified' ? 'any' : job.workplace}` as TranslationKey)}</dd>
+                      <div className={`hm-jobs__fit hm-jobs__fit--${band}`} title={t('jobs.fitHint')}>
+                        <strong>{fit.score || '—'}</strong>
+                        <span>{t('jobs.fitLabel')}</span>
                       </div>
-                      {job.salary ? (
-                        <div>
-                          <dt>{t('jobs.salaryMin')}</dt>
-                          <dd>{job.salary}</dd>
+                    </div>
+                    <div className="hm-jobs__card-body">
+                      <p>{job.description.slice(0, 280)}{job.description.length > 280 ? '…' : ''}</p>
+                      {selectedId === job.id ? (
+                        <div className="hm-jobs__inline-advice" aria-live="polite">
+                          {advising ? <p>{t('jobs.adviceLoading')}</p> : null}
+                          {adviceError ? <p role="alert">{adviceError}</p> : null}
+                          {advice ? <pre>{advice}</pre> : null}
+                          {!advising && !advice && !adviceError ? <p>{t('jobs.adviceEmpty')}</p> : null}
                         </div>
                       ) : null}
-                    </dl>
-                    <p>{job.description.slice(0, 280)}</p>
-                  </div>
-                  <div className="hm-jobs__row-actions">
-                    <a className="hm-btn" href={job.url} target="_blank" rel="noreferrer">
-                      {t('jobs.apply')}
-                    </a>
-                    <button type="button" className="hm-btn hm-btn--primary" onClick={() => askAdvice(job)} disabled={advising && selectedId === job.id}>
-                      {advising && selectedId === job.id ? t('jobs.adviceLoading') : t('jobs.advice')}
-                    </button>
-                    <p className="hm-jobs__source">
-                      <a href={job.source === 'jobicy' ? 'https://jobicy.com' : job.url} target="_blank" rel="noreferrer">
-                        {t(`jobs.source.${job.source}` as TranslationKey)}
+                    </div>
+                    <div className="hm-jobs__row-actions">
+                      <a className="hm-btn" href={job.url} target="_blank" rel="noreferrer">
+                        {t('jobs.apply')}
                       </a>
-                    </p>
-                  </div>
-                </article>
-              </motion.li>
-            ))}
-          </ol>
-          {jobs.length > 0 ? (
+                      <button
+                        type="button"
+                        className="hm-btn hm-btn--primary"
+                        onClick={() => askAdvice(job)}
+                        disabled={advising && selectedId === job.id}
+                      >
+                        {advising && selectedId === job.id ? t('jobs.adviceLoading') : t('jobs.advice')}
+                      </button>
+                      <p className="hm-jobs__source">
+                        <a href={job.source === 'jobicy' ? 'https://jobicy.com' : job.url} target="_blank" rel="noreferrer">
+                          {t(`jobs.source.${job.source}` as TranslationKey)}
+                        </a>
+                      </p>
+                    </div>
+                  </article>
+                </motion.li>
+              ))}
+            </ol>
+          ) : null}
+
+          {!searching && jobs.length > 0 ? (
             <div className="hm-jobs__pager">
               <button type="button" className="hm-btn hm-btn--ghost" disabled={page <= 1 || searching} onClick={() => runSearch(null, page - 1)}>
                 {t('jobs.pagePrev')}
@@ -375,8 +452,8 @@ export function JobResearch() {
           ) : null}
         </section>
 
-        <section className="hm-jobs__advice" aria-live="polite">
-          <h2>{t('jobs.advice')}</h2>
+        <ScrollReveal as="section" className="hm-jobs__advice" delay={80} aria-live="polite">
+          <h2>{t('jobs.advicePanel')}</h2>
           <p>{t('jobs.adviceEmpty')}</p>
           <label htmlFor="job-resume">{t('jobs.resumeLabel')}</label>
           <textarea
@@ -391,10 +468,10 @@ export function JobResearch() {
           </button>
           {resumeNote ? <p role="status">{resumeNote}</p> : null}
           {selected ? <p className="hm-jobs__company">{selected.title}</p> : null}
-          {adviceError ? <p role="alert">{adviceError}</p> : null}
-          {advice ? <div className="hm-jobs__advice-copy">{advice}</div> : null}
+          {adviceError && selectedId ? null : adviceError ? <p role="alert">{adviceError}</p> : null}
+          {advice && !selectedId ? <div className="hm-jobs__advice-copy">{advice}</div> : null}
           <p className="hm-jobs__hint">{t('jobs.credit')}</p>
-        </section>
+        </ScrollReveal>
       </div>
     </div>
   )

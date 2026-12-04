@@ -7,6 +7,7 @@ import { SignUpButton, useAuth } from '@clerk/nextjs'
 import { useLanguage } from '@/lib/i18n/context'
 import { MarketingFooter, MarketingNav } from '@/components/marketing-chrome'
 import { PaperStage } from '@/components/paper-stage'
+import { ScrollReveal } from '@/components/scroll-reveal'
 import '@/app/marketing.css'
 
 export default function HomePage() {
@@ -79,13 +80,13 @@ export default function HomePage() {
 
         <section id="live" className="hm-section hm-section--band">
           <div className="hm-wrap">
-            <div className="hm-section__head">
+            <ScrollReveal className="hm-section__head" delay={40}>
               <h2>{t('home.live.title')}</h2>
               <p>{t('home.live.subtitle')}</p>
-            </div>
+            </ScrollReveal>
 
             <div className="hm-bento">
-              <article className="hm-card hm-bento__wide">
+              <ScrollReveal as="article" className="hm-card hm-bento__wide" delay={80}>
                 <span className="hm-chip">{t('common.liveNow')}</span>
                 <h3>{t('home.value1.title')}</h3>
                 <p>{t('home.value1.desc')}</p>
@@ -102,66 +103,66 @@ export default function HomePage() {
                     </button>
                   </SignUpButton>
                 </div>
-              </article>
+              </ScrollReveal>
 
-              <article className="hm-card hm-bento__tall">
+              <ScrollReveal as="article" className="hm-card hm-bento__tall" delay={120}>
                 <span className="hm-chip">{t('common.liveNow')}</span>
                 <h3>{t('home.value3.title')}</h3>
                 <p>{t('home.value3.desc')}</p>
-              </article>
+              </ScrollReveal>
 
-              <article className="hm-card hm-bento__tall">
+              <ScrollReveal as="article" className="hm-card hm-bento__tall" delay={160}>
                 <span className="hm-chip">{t('common.liveNow')}</span>
                 <h3>{t('home.value2.title')}</h3>
                 <p>{t('home.value2.desc')}</p>
-              </article>
+              </ScrollReveal>
 
-              <article className="hm-card hm-bento__half">
+              <ScrollReveal as="article" className="hm-card hm-bento__half" delay={180}>
                 <span className="hm-chip">{t('common.liveNow')}</span>
                 <h3>{t('home.jobs.live')}</h3>
                 <p>{t('featuresPage.jobs.desc')}</p>
                 <div className="hm-roadmap">
                   <Link href="/jobs">{t('jobs.search')}</Link>
                 </div>
-              </article>
+              </ScrollReveal>
 
-              <article className="hm-card hm-bento__half">
+              <ScrollReveal as="article" className="hm-card hm-bento__half" delay={200}>
                 <span className="hm-chip hm-chip--soon">{t('common.comingSoon')}</span>
                 <h3>{t('home.roadmap.research')}</h3>
                 <p>{t('featuresPage.roadmap.research.desc')}</p>
                 <div className="hm-roadmap">
                   <Link href="/research">{t('home.roadmap.research')}</Link>
                 </div>
-              </article>
+              </ScrollReveal>
             </div>
           </div>
         </section>
 
         <section className="hm-section hm-chapter" aria-labelledby="how-heading">
           <div className="hm-wrap hm-chapter__pin">
-            <div className="hm-section__head">
+            <ScrollReveal className="hm-section__head" delay={40}>
               <h2 id="how-heading">{t('home.how.title')}</h2>
               <p>{t('home.how.lead')}</p>
-            </div>
+            </ScrollReveal>
             <ol className="hm-chapter__steps">
-              <li>
+              <ScrollReveal as="li" delay={80}>
                 <div>
                   <h3>{t('home.how.step1.title')}</h3>
                   <p>{t('home.how.step1.desc')}</p>
                 </div>
-              </li>
-              <li>
+              </ScrollReveal>
+              <ScrollReveal as="li" delay={140}>
                 <div>
                   <h3>{t('home.how.step2.title')}</h3>
                   <p>{t('home.how.step2.desc')}</p>
                 </div>
-              </li>
-              <li>
+              </ScrollReveal>
+              <ScrollReveal as="li" delay={200}>
                 <div>
                   <h3>{t('home.how.step3.title')}</h3>
                   <p>{t('home.how.step3.desc')}</p>
                 </div>
-              </li>
+              </ScrollReveal>
             </ol>
           </div>
         </section>

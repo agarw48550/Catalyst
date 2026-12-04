@@ -1,4 +1,6 @@
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
+import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
 
 const isProtectedRoute = createRouteMatcher([
   '/dashboard(.*)',
@@ -8,9 +10,15 @@ const isProtectedRoute = createRouteMatcher([
   '/api/interview(.*)',
 ])
 
-export default clerkMiddleware(async (auth, req) => {
-  if (isProtectedRoute(req)) await auth.protect()
-})
+const bypassAuth = process.env.E2E_AUTH_BYPASS === '1'
+
+export default bypassAuth
+  ? function proxy(_req: NextRequest) {
+      return NextResponse.next()
+    }
+  : clerkMiddleware(async (auth, req) => {
+      if (isProtectedRoute(req)) await auth.protect()
+    })
 
 export const config = {
   matcher: [

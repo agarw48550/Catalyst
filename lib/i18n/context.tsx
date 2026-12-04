@@ -77,9 +77,9 @@ export function LanguageToggle() {
         return (
             <button
                 className="flex items-center gap-1.5 rounded-full border border-border/50 px-3 py-1.5 text-xs font-medium text-muted-foreground"
-                aria-label={t('tooltip.changeLanguage')}
+                aria-label={`${LANG_SHORT.en} — ${t('tooltip.changeLanguage')}`}
             >
-                <Globe className="h-3.5 w-3.5" />
+                <Globe className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{LANG_SHORT.en}</span>
             </button>
         )
@@ -90,9 +90,9 @@ export function LanguageToggle() {
             <DropdownMenuTrigger asChild>
                 <button
                     className="flex items-center gap-1.5 rounded-full border border-border/50 px-3 py-1.5 text-xs font-medium hover:bg-accent transition-colors"
-                    aria-label={`${t('tooltip.currentLanguage')}: ${LANG_LABELS[lang]}. ${t('tooltip.changeLanguage')}.`}
+                    aria-label={`${LANG_SHORT[lang]} — ${t('tooltip.currentLanguage')}: ${LANG_LABELS[lang]}. ${t('tooltip.changeLanguage')}.`}
                 >
-                    <Globe className="h-3.5 w-3.5" />
+                    <Globe className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{LANG_SHORT[lang]}</span>
                 </button>
             </DropdownMenuTrigger>

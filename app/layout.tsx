@@ -25,9 +25,26 @@ const notoSansOriya = Noto_Sans_Oriya({
 })
 
 export const metadata: Metadata = {
-  title: 'Catalyst',
-  description: 'Build or tailor a resume, search live remote roles, and practice a live AI interview in English, Hindi, Marathi, or Odia.',
-  keywords: ['jobs', 'career', 'resume', 'interview', 'AI', 'India', 'internship'],
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://catalyst.example'),
+  title: {
+    default: 'Catalyst — calm career tools for India',
+    template: '%s · Catalyst',
+  },
+  description:
+    'Build or tailor a resume, search live remote roles, and practice a live AI interview in English, Hindi, Marathi, or Odia.',
+  keywords: ['jobs', 'career', 'resume', 'interview', 'AI', 'India', 'internship', 'Catalyst'],
+  applicationName: 'Catalyst',
+  openGraph: {
+    title: 'Catalyst — calm career tools for India',
+    description:
+      'Build or tailor a resume, search live remote roles, and practice a live AI interview.',
+    type: 'website',
+    locale: 'en_IN',
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 }
 
 export default function RootLayout({
@@ -39,10 +56,31 @@ export default function RootLayout({
     <ClerkProvider>
       <html lang="en" suppressHydrationWarning>
         <head>
+          <link rel="icon" href="/favicon.ico" sizes="any" />
+          <link rel="preconnect" href="https://api.fontshare.com" crossOrigin="" />
           <link
+            rel="preload"
+            as="style"
+            href="https://api.fontshare.com/v2/css?f[]=chillax@500,600&display=swap"
+          />
+          <link
+            id="chillax-font"
             href="https://api.fontshare.com/v2/css?f[]=chillax@500,600&display=swap"
             rel="stylesheet"
+            media="print"
           />
+          <script
+            dangerouslySetInnerHTML={{
+              __html:
+                "document.getElementById('chillax-font')?.addEventListener('load',function(){this.media='all'});",
+            }}
+          />
+          <noscript>
+            <link
+              href="https://api.fontshare.com/v2/css?f[]=chillax@500,600&display=swap"
+              rel="stylesheet"
+            />
+          </noscript>
         </head>
         <body
           className={`${geistMono.variable} ${notoSansDevanagari.variable} ${notoSansOriya.variable} antialiased`}

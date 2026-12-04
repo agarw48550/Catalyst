@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { SignUpButton } from '@clerk/nextjs'
 import { useLanguage } from '@/lib/i18n/context'
 import { MarketingFooter, MarketingNav } from '@/components/marketing-chrome'
+import { ScrollReveal } from '@/components/scroll-reveal'
 import '@/app/marketing.css'
 
 export default function AboutPage() {
@@ -26,21 +27,21 @@ export default function AboutPage() {
         <section className="hm-section hm-section--band">
           <div className="hm-wrap">
             <div className="hm-grid-3">
-              <article className="hm-card">
+              <ScrollReveal as="article" className="hm-card" delay={60}>
                 <span className="hm-chip">{t('common.liveNow')}</span>
                 <h3>{t('about.card1.title')}</h3>
                 <p>{t('about.card1.desc')}</p>
-              </article>
-              <article className="hm-card">
+              </ScrollReveal>
+              <ScrollReveal as="article" className="hm-card" delay={110}>
                 <span className="hm-chip">{t('common.liveNow')}</span>
                 <h3>{t('about.card2.title')}</h3>
                 <p>{t('about.card2.desc')}</p>
-              </article>
-              <article className="hm-card">
+              </ScrollReveal>
+              <ScrollReveal as="article" className="hm-card" delay={160}>
                 <span className="hm-chip hm-chip--soon">{t('common.comingSoon')}</span>
                 <h3>{t('about.card3.title')}</h3>
                 <p>{t('about.card3.desc')}</p>
-              </article>
+              </ScrollReveal>
             </div>
           </div>
         </section>
