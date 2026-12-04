@@ -1,15 +1,15 @@
 import type { Metadata } from 'next'
-import { Noto_Sans_Devanagari, Noto_Sans_Oriya, Poppins } from 'next/font/google'
+import { Geist_Mono, Noto_Sans_Devanagari, Noto_Sans_Oriya } from 'next/font/google'
 import './globals.css'
 import { Toaster } from '@/components/ui/toaster'
 import { LanguageProvider } from '@/lib/i18n/context'
 import { ThemeProvider } from '@/components/theme-provider'
 import { ClerkProvider } from '@clerk/nextjs'
 
-const poppins = Poppins({
+const geistMono = Geist_Mono({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
-  variable: '--font-sans',
+  weight: ['500', '600'],
+  variable: '--font-outlier-next',
 })
 
 const notoSansDevanagari = Noto_Sans_Devanagari({
@@ -25,9 +25,9 @@ const notoSansOriya = Noto_Sans_Oriya({
 })
 
 export const metadata: Metadata = {
-  title: 'Project Catalyst',
+  title: 'Catalyst',
   description: 'Upload or build a resume, tailor it to a job, and practice live AI interviews in English, Hindi, Marathi, or Odia.',
-  keywords: ['jobs', 'career', 'resume', 'interview', 'AI', 'India'],
+  keywords: ['jobs', 'career', 'resume', 'interview', 'AI', 'India', 'internship'],
 }
 
 export default function RootLayout({
@@ -38,8 +38,20 @@ export default function RootLayout({
   return (
     <ClerkProvider>
       <html lang="en" suppressHydrationWarning>
-        <body className={`${poppins.className} ${poppins.variable} ${notoSansDevanagari.variable} ${notoSansOriya.variable} antialiased`}>
-          {/* Skip-to-content link for keyboard/screen-reader users */}
+        <head>
+          <link
+            href="https://api.fontshare.com/v2/css?f[]=chillax@500,600&display=swap"
+            rel="stylesheet"
+          />
+        </head>
+        <body
+          className={`${geistMono.variable} ${notoSansDevanagari.variable} ${notoSansOriya.variable} antialiased`}
+          style={{
+            // Prefer Chillax from Fontshare; keep Geist Mono as the outlier token.
+            ['--font-outlier' as string]: 'var(--font-outlier-next), ui-monospace, monospace',
+            ['--font-sans' as string]: '"Chillax", ui-rounded, ui-sans-serif, sans-serif',
+          }}
+        >
           <a
             href="#main-content"
             className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-primary focus:text-primary-foreground focus:rounded-md focus:text-sm focus:font-medium focus:shadow-lg"

@@ -1,63 +1,70 @@
+/* Hallmark · shape: Bento Grid · genre: playful · theme: Hum (by request) · job: sign up · draw: 13537b
+ * hero: Corridor · nav: floating pill · footer: statement · imagery: the product · signature: dual-path resume then live interview
+ * axes: light/rounded-sans/chromatic-yellow · posture: full-palette · contrast: pass · fold: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P_ok H_ok E_ok S_ok R_ok V_ok · weakest: V, product signature built until captures exist */
+@import "./tokens.css";
+@import "./base.css" layer(base);
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    /* Bright Harbor–inspired: soft gray + coral primary + teal accent */
-    --background: 0 0% 97%;
-    --foreground: 0 0% 24%;
-    --card: 0 0% 100%;
-    --card-foreground: 0 0% 24%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 24%;
-    --primary: 358 100% 68%;
-    --primary-foreground: 0 0% 97%;
-    --secondary: 186 89% 29%;
-    --secondary-foreground: 0 0% 97%;
-    --muted: 0 0% 93%;
-    --muted-foreground: 0 0% 44%;
-    --accent: 186 89% 29%;
-    --accent-foreground: 0 0% 97%;
-    --destructive: 358 100% 60%;
-    --destructive-foreground: 0 0% 97%;
-    --border: 0 0% 87%;
-    --input: 0 0% 100%;
-    --ring: 358 100% 68%;
-    --chart-1: 358 100% 68%;
-    --chart-2: 186 89% 29%;
-    --chart-3: 0 0% 24%;
-    --chart-4: 358 100% 77%;
-    --chart-5: 186 54% 46%;
-    --radius: 0.5rem;
+    /* Bridge Hum tokens into existing shadcn HSL vars for app chrome */
+    --background: 45 40% 97%;
+    --foreground: 240 12% 18%;
+    --card: 45 35% 99%;
+    --card-foreground: 240 12% 18%;
+    --popover: 45 35% 99%;
+    --popover-foreground: 240 12% 18%;
+    --primary: 96 88% 52%;
+    --primary-foreground: 240 12% 16%;
+    --secondary: 152 42% 36%;
+    --secondary-foreground: 45 40% 97%;
+    --muted: 45 28% 93%;
+    --muted-foreground: 240 8% 42%;
+    --accent: 152 42% 36%;
+    --accent-foreground: 45 40% 97%;
+    --destructive: 22 85% 52%;
+    --destructive-foreground: 45 40% 97%;
+    --border: 45 18% 86%;
+    --input: 45 35% 99%;
+    --ring: 250 70% 48%;
+    --chart-1: 96 88% 52%;
+    --chart-2: 152 42% 36%;
+    --chart-3: 240 12% 18%;
+    --chart-4: 22 85% 58%;
+    --chart-5: 250 55% 55%;
+    --radius: 1rem;
   }
 
   .dark {
-    --background: 0 0% 24%;
-    --foreground: 0 0% 97%;
-    --card: 0 0% 20%;
-    --card-foreground: 0 0% 97%;
-    --popover: 0 0% 20%;
-    --popover-foreground: 0 0% 97%;
-    --primary: 358 100% 68%;
-    --primary-foreground: 0 0% 97%;
-    --secondary: 186 89% 29%;
-    --secondary-foreground: 0 0% 97%;
-    --muted: 0 0% 29%;
-    --muted-foreground: 0 0% 78%;
-    --accent: 186 89% 29%;
-    --accent-foreground: 0 0% 97%;
-    --destructive: 358 100% 60%;
-    --destructive-foreground: 0 0% 97%;
-    --border: 0 0% 33%;
-    --input: 0 0% 20%;
-    --ring: 358 100% 68%;
-    --chart-1: 358 100% 68%;
-    --chart-2: 186 89% 29%;
-    --chart-3: 0 0% 97%;
-    --chart-4: 358 100% 77%;
-    --chart-5: 186 54% 46%;
-    --radius: 0.625rem;
+    --background: 240 10% 12%;
+    --foreground: 45 30% 96%;
+    --card: 240 10% 15%;
+    --card-foreground: 45 30% 96%;
+    --popover: 240 10% 15%;
+    --popover-foreground: 45 30% 96%;
+    --primary: 96 80% 55%;
+    --primary-foreground: 240 12% 12%;
+    --secondary: 152 35% 40%;
+    --secondary-foreground: 45 30% 96%;
+    --muted: 240 8% 20%;
+    --muted-foreground: 45 12% 72%;
+    --accent: 152 35% 40%;
+    --accent-foreground: 45 30% 96%;
+    --destructive: 22 75% 48%;
+    --destructive-foreground: 45 30% 96%;
+    --border: 240 8% 24%;
+    --input: 240 10% 15%;
+    --ring: 250 65% 62%;
+    --chart-1: 96 80% 55%;
+    --chart-2: 152 35% 40%;
+    --chart-3: 45 30% 96%;
+    --chart-4: 22 75% 55%;
+    --chart-5: 250 55% 62%;
+    --radius: 1rem;
   }
 }
 
@@ -70,152 +77,38 @@
   }
   body {
     @apply bg-background text-foreground;
+    font-family: var(--font-body), var(--font-sans), ui-rounded, sans-serif;
   }
   html:lang(hi) body,
   html:lang(mr) body {
-    font-family: var(--font-devanagari), var(--font-sans), sans-serif;
+    font-family: var(--font-devanagari), var(--font-body), var(--font-sans), sans-serif;
   }
   html:lang(or) body {
-    font-family: var(--font-oriya), var(--font-sans), sans-serif;
+    font-family: var(--font-oriya), var(--font-body), var(--font-sans), sans-serif;
   }
 
-  /* Accessibility: visible focus ring for keyboard navigation */
   *:focus-visible {
     @apply outline-2 outline-offset-2 outline-ring rounded-sm;
   }
 }
 
-/* Animations */
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes float {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-20px); }
-}
-
-@keyframes float-slow {
-  0%, 100% { transform: translateY(0px) rotate(0deg); }
-  50% { transform: translateY(-30px) rotate(5deg); }
-}
-
-@keyframes shimmer {
-  0% { background-position: -200% center; }
-  100% { background-position: 200% center; }
-}
-
-@keyframes gradient-x {
-  0%, 100% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-}
-
-@keyframes pulse-glow {
-  0%, 100% { box-shadow: 0 0 20px hsl(358 100% 68% / 0.25); }
-  50% { box-shadow: 0 0 40px hsl(358 100% 68% / 0.45); }
-}
-
-@keyframes slide-in-right {
-  from { opacity: 0; transform: translateX(20px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
-@keyframes soft-pulse {
-  0%, 100% { transform: scale(1); opacity: 0.7; }
-  50% { transform: scale(1.08); opacity: 1; }
-}
-
 @layer utilities {
-  .animate-fade-in-up {
-    animation: fadeInUp 0.6s ease-out forwards;
-  }
-  .animate-fade-in {
-    animation: fadeIn 0.4s ease-out forwards;
-  }
-  .animate-float {
-    animation: float 6s ease-in-out infinite;
-  }
-  .animate-float-slow {
-    animation: float-slow 8s ease-in-out infinite;
-  }
-  .animate-shimmer {
-    background-size: 200% auto;
-    animation: shimmer 3s linear infinite;
-  }
-  .animate-gradient-x {
-    background-size: 200% 200%;
-    animation: gradient-x 4s ease infinite;
-  }
-  .animate-pulse-glow {
-    animation: pulse-glow 3s ease-in-out infinite;
-  }
-  .animate-soft-pulse {
-    animation: soft-pulse 2.2s ease-in-out infinite;
-  }
-  .animate-slide-in {
-    animation: slide-in-right 0.5s ease-out forwards;
-  }
-  .animation-delay-100 { animation-delay: 100ms; }
-  .animation-delay-200 { animation-delay: 200ms; }
-  .animation-delay-300 { animation-delay: 300ms; }
-  .animation-delay-500 { animation-delay: 500ms; }
-  .animation-delay-700 { animation-delay: 700ms; }
-
-  .glass {
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    background: hsl(0 0% 100% / 0.72);
-    border: 1px solid hsl(0 0% 100% / 0.35);
-  }
-  .glass-dark {
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    background: hsl(0 0% 20% / 0.72);
-    border: 1px solid hsl(0 0% 100% / 0.08);
-  }
   .gradient-text {
-    background: linear-gradient(135deg, hsl(358 100% 62%) 0%, hsl(358 100% 68%) 45%, hsl(186 89% 32%) 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-  }
-  .gradient-bg {
-    background: linear-gradient(135deg, hsl(358 100% 68%) 0%, hsl(358 90% 62%) 45%, hsl(186 89% 32%) 100%);
-  }
-  .gradient-bg-soft {
-    background: linear-gradient(135deg, hsl(358 100% 97%) 0%, hsl(0 0% 98%) 45%, hsl(186 40% 96%) 100%);
-  }
-  .harbor-surface {
-    background:
-      radial-gradient(circle at top right, hsl(358 100% 68% / 0.12), transparent 32%),
-      radial-gradient(circle at bottom left, hsl(186 89% 29% / 0.10), transparent 30%);
+    color: var(--color-mint-deep);
   }
 
-  /* Soft professional shadow matching Bright Harbor */
-  .shadow-harbor {
-    box-shadow: 0 1px 12px 0 hsl(0 0% 24% / 0.08), 0 1px 2px -1px hsl(0 0% 24% / 0.08);
-  }
-  .shadow-harbor-md {
-    box-shadow: 0 1px 12px 0 hsl(0 0% 24% / 0.08), 0 2px 4px -1px hsl(0 0% 24% / 0.08);
-  }
-  .shadow-harbor-lg {
-    box-shadow: 0 1px 12px 0 hsl(0 0% 24% / 0.08), 0 4px 6px -1px hsl(0 0% 24% / 0.08);
-  }
-
-  /* Smooth page transitions */
   .page-transition {
-    animation: fadeInUp 0.4s ease-out;
+    animation: hm-app-fade 0.4s var(--ease-out);
+  }
+}
+
+@keyframes hm-app-fade {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-transition {
+    animation: none;
   }
 }

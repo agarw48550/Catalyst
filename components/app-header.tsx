@@ -2,63 +2,63 @@
 
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
-import { Briefcase, LayoutDashboard } from 'lucide-react'
+import { LayoutDashboard } from 'lucide-react'
 import { SignInButton, SignUpButton, Show, UserButton } from '@clerk/nextjs'
 import { useLanguage, LanguageToggle } from '@/lib/i18n/context'
 import { ThemeToggle } from '@/components/theme-toggle'
 
 const navItems = [
-    { href: '/dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard },
+  { href: '/dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard },
 ] as const
 
 export function AppHeader() {
-    const { t } = useLanguage()
+  const { t } = useLanguage()
 
-    return (
-        <header className="border-b bg-background/80 backdrop-blur-md sticky top-0 z-50">
-            <div className="container mx-auto px-4 py-3 flex items-center justify-between">
-                <div className="flex items-center gap-6">
-                    <Link href="/" className="flex items-center gap-2 group">
-                        <div className="p-1.5 rounded-lg bg-primary/10 text-primary group-hover:bg-primary group-hover:text-white transition-all duration-300">
-                            <Briefcase className="h-5 w-5" />
-                        </div>
-                        <span className="text-xl font-bold tracking-tight gradient-text">Catalyst</span>
-                    </Link>
-                    <nav className="hidden lg:flex items-center gap-1">
-                        {navItems.map((item) => (
-                            <Link key={item.href} href={item.href}>
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="gap-1.5 hover:bg-primary/5 hover:text-primary transition-colors"
-                                >
-                                    <item.icon className="h-4 w-4" />
-                                    <span>{t(item.labelKey)}</span>
-                                </Button>
-                            </Link>
-                        ))}
-                    </nav>
-                </div>
-
-                <div className="flex items-center gap-3">
-                    <ThemeToggle />
-                    <LanguageToggle />
-                    <div className="h-6 w-[1px] bg-border mx-1 hidden sm:block"></div>
-                    <Show when="signed-out">
-                        <div className="flex gap-2">
-                            <SignInButton mode="modal" forceRedirectUrl="/dashboard">
-                                <Button variant="ghost" size="sm">{t('nav.login')}</Button>
-                            </SignInButton>
-                            <SignUpButton mode="modal" forceRedirectUrl="/dashboard">
-                                <Button size="sm">{t('nav.signup')}</Button>
-                            </SignUpButton>
-                        </div>
-                    </Show>
-                    <Show when="signed-in">
-                        <UserButton />
-                    </Show>
-                </div>
+  return (
+    <header className="sticky top-0 z-50 border-b bg-background/90 backdrop-blur-md">
+      <div className="container mx-auto flex items-center justify-between px-4 py-3">
+        <div className="flex items-center gap-6">
+          <Link href="/dashboard" className="flex items-center gap-2 group">
+            <div className="grid h-8 w-8 place-items-center rounded-xl bg-[var(--color-mint)] text-[var(--color-mint-deep)] font-semibold">
+              C
             </div>
-        </header>
-    )
+            <span className="text-xl font-semibold tracking-tight text-foreground">Catalyst</span>
+          </Link>
+          <nav className="hidden items-center gap-1 lg:flex">
+            {navItems.map((item) => (
+              <Link key={item.href} href={item.href}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="gap-1.5 transition-colors hover:bg-primary/10 hover:text-foreground"
+                >
+                  <item.icon className="h-4 w-4" />
+                  <span>{t(item.labelKey)}</span>
+                </Button>
+              </Link>
+            ))}
+          </nav>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <ThemeToggle />
+          <LanguageToggle />
+          <div className="mx-1 hidden h-6 w-px bg-border sm:block" />
+          <Show when="signed-out">
+            <div className="flex gap-2">
+              <SignInButton mode="modal" forceRedirectUrl="/dashboard">
+                <Button variant="ghost" size="sm">{t('nav.login')}</Button>
+              </SignInButton>
+              <SignUpButton mode="modal" forceRedirectUrl="/dashboard">
+                <Button size="sm">{t('nav.signup')}</Button>
+              </SignUpButton>
+            </div>
+          </Show>
+          <Show when="signed-in">
+            <UserButton />
+          </Show>
+        </div>
+      </div>
+    </header>
+  )
 }

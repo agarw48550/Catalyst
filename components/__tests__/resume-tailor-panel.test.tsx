@@ -57,7 +57,7 @@ describe('ResumeTailorPanel', () => {
     )
 
     expect(screen.getByText('Before you start')).toBeInTheDocument()
-    expect(screen.getByText('❓ What is ATS?')).toBeInTheDocument()
+    expect(screen.getByText('What is ATS?')).toBeInTheDocument()
     expect(screen.getByText(/Applicant Tracking System/)).toBeInTheDocument()
   })
 
