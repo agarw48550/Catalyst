@@ -3,6 +3,7 @@ import { config } from '@/config'
 import { createSupabaseServerClient, requireClerkUserId } from '@/lib/supabase-clerk'
 import { interviewSessionSchema } from '@/lib/validations'
 import { buildInterviewSystemInstruction, GEMINI_LIVE_WEBSOCKET_URL, INTERVIEW_DURATION_MINUTES, INTERVIEW_QUESTION_COUNT } from '@/lib/interview/prompts'
+import { buildCustomVocabulary, extractSkillKeywords } from '@/lib/interview/live-config'
 import type { CompanyResearch } from '@/lib/research/company-research'
 import type { ResumeOutputLanguage } from '@/lib/validations'
 
@@ -42,6 +43,11 @@ export async function POST(request: Request) {
     }
 
     const language = (languageOverride || application.language) as ResumeOutputLanguage
+    const customVocabulary = buildCustomVocabulary(
+      application.job_title,
+      application.company,
+      extractSkillKeywords(application.resume_text, application.job_description),
+    )
 
     const systemInstruction = buildInterviewSystemInstruction({
       jobTitle: application.job_title,
@@ -81,6 +87,7 @@ export async function POST(request: Request) {
       durationMinutes: INTERVIEW_DURATION_MINUTES[difficulty],
       language,
       pace,
+      customVocabulary,
     })
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to create voice session'

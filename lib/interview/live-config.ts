@@ -15,6 +15,39 @@ const SILENCE_DURATION_BY_PACE: Record<InterviewPace, number> = {
   fast: 700,
 }
 
+const SKILL_KEYWORDS: Array<[label: string, pattern: RegExp]> = [
+  ['TypeScript', /\btypescript\b/i],
+  ['JavaScript', /\bjavascript\b/i],
+  ['React', /\breact(?:\.js|js)?\b/i],
+  ['Next.js', /\bnext(?:\.js|js)\b/i],
+  ['Node.js', /\bnode(?:\.js|js)\b/i],
+  ['Python', /\bpython\b/i],
+  ['Java', /\bjava\b/i],
+  ['C++', /\bc\+\+/i],
+  ['C#', /\bc#\b/i],
+  ['Go', /\bgo(?:lang)?\b/i],
+  ['Ruby', /\bruby\b/i],
+  ['Swift', /\bswift\b/i],
+  ['Kotlin', /\bkotlin\b/i],
+  ['SQL', /\bsql\b/i],
+  ['PostgreSQL', /\bpostgres(?:ql)?\b/i],
+  ['MySQL', /\bmysql\b/i],
+  ['MongoDB', /\bmongodb\b/i],
+  ['Redis', /\bredis\b/i],
+  ['AWS', /\baws\b|amazon web services/i],
+  ['Azure', /\bazure\b/i],
+  ['Google Cloud', /\bgoogle cloud\b|\bgcp\b/i],
+  ['Docker', /\bdocker\b/i],
+  ['Kubernetes', /\bkubernetes\b|\bk8s\b/i],
+  ['GraphQL', /\bgraphql\b/i],
+  ['REST API', /\brest(?:ful)?\s+api(?:s)?\b/i],
+  ['Git', /\bgit\b/i],
+  ['Machine Learning', /\bmachine learning\b/i],
+  ['Data Analysis', /\bdata analys(?:is|t|ytics)\b/i],
+  ['Product Management', /\bproduct management\b/i],
+  ['Project Management', /\bproject management\b/i],
+]
+
 export function toBcp47(language: ResumeOutputLanguage): string {
   return BCP_47_LANGUAGE_CODES[language]
 }
@@ -35,6 +68,14 @@ export function buildCustomVocabulary(
   skills: string[],
 ): string[] {
   return [...new Set([jobTitle, company, ...skills].map((term) => term.trim()).filter(Boolean))]
+}
+
+export function extractSkillKeywords(resumeText: string, jobDescription: string): string[] {
+  const source = `${resumeText || ''}\n${jobDescription || ''}`
+  return SKILL_KEYWORDS
+    .filter(([, pattern]) => pattern.test(source))
+    .map(([label]) => label)
+    .slice(0, 20)
 }
 
 export function buildLiveSetup(params: {
@@ -63,7 +104,7 @@ export function buildLiveSetup(params: {
     generationConfig: {
       responseModalities: ['AUDIO'],
       speechConfig: {
-        language_code: toBcp47(language),
+        languageCode: toBcp47(language),
         voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Aoede' } },
       },
     },

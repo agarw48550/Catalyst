@@ -475,6 +475,7 @@ export function VoiceInterview({
       model: string
       language: ResumeOutputLanguage
       pace: InterviewPace
+      customVocabulary: string[]
       stream: MediaStream
       audioContext: AudioContext
       remainingModels: string[]
@@ -487,6 +488,7 @@ export function VoiceInterview({
       model,
       language,
       pace,
+      customVocabulary,
       stream,
       audioContext,
       remainingModels,
@@ -532,7 +534,7 @@ export function VoiceInterview({
             pace,
             jobTitle: jobRole,
             company,
-            skills: [],
+            skills: customVocabulary,
             tools: INTERVIEW_LIVE_TOOLS,
           }),
         }))
@@ -611,6 +613,7 @@ export function VoiceInterview({
           model: next,
           language,
           pace,
+          customVocabulary,
           stream,
           audioContext,
           remainingModels: rest,
@@ -658,6 +661,7 @@ export function VoiceInterview({
         sessionId: newSessionId,
         language: sessionLanguage = language,
         pace: sessionPace = pace,
+        customVocabulary = [],
       } = data
       setSessionId(newSessionId)
       if (typeof data.questionCount === 'number') {
@@ -695,6 +699,7 @@ export function VoiceInterview({
         model: candidates[0],
         language: sessionLanguage,
         pace: sessionPace,
+        customVocabulary,
         stream,
         audioContext,
         remainingModels: candidates.slice(1),

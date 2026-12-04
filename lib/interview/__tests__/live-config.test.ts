@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildCustomVocabulary,
   buildLiveSetup,
+  extractSkillKeywords,
   paceToVad,
   toBcp47,
 } from '../live-config'
@@ -42,6 +43,17 @@ describe('buildCustomVocabulary', () => {
   })
 })
 
+describe('extractSkillKeywords', () => {
+  it('extracts distinct skills from resume and job description text', () => {
+    expect(
+      extractSkillKeywords(
+        'Built React applications with TypeScript and Node.js. Used PostgreSQL daily.',
+        'Seeking strong TypeScript, AWS, and REST API experience.',
+      ),
+    ).toEqual(['TypeScript', 'React', 'Node.js', 'PostgreSQL', 'AWS', 'REST API'])
+  })
+})
+
 describe('buildLiveSetup', () => {
   it.each([
     ['en', 'en-IN'],
@@ -54,7 +66,7 @@ describe('buildLiveSetup', () => {
       pace: 'normal',
       jobTitle: 'Software Engineer',
       company: 'Acme',
-      skills: [],
+      skills: ['TypeScript', 'React'],
       tools: [{ functionDeclarations: [] }],
     })
 
@@ -62,10 +74,13 @@ describe('buildLiveSetup', () => {
       silenceDurationMs: 1000,
       prefixPaddingMs: 300,
     })
-    expect(setup.generationConfig.speechConfig.language_code).toBe(languageCode)
+    expect(setup.generationConfig.speechConfig.languageCode).toBe(languageCode)
+    expect(setup.generationConfig.speechConfig).not.toHaveProperty('language_code')
     expect(setup.inputAudioTranscription.customVocabulary).toEqual([
       'Software Engineer',
       'Acme',
+      'TypeScript',
+      'React',
     ])
   })
 })
