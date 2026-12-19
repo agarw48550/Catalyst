@@ -42,4 +42,31 @@ describe('keyword fit', () => {
     expect(result.score).toBe(0)
     expect(fitBand(0)).toBe('low')
   })
+
+  it('weights title matches higher than body-only overlap for the same query', () => {
+    const query = 'react figma typescript'
+    const titleMatch = computeKeywordFit({
+      query,
+      job: {
+        title: 'React Designer',
+        company: 'Paper Co',
+        location: 'Bengaluru',
+        workplace: 'remote',
+        description: 'Collaborate with product teams on layout work.',
+      },
+    })
+    const bodyMatch = computeKeywordFit({
+      query,
+      job: {
+        title: 'Product Specialist',
+        company: 'Paper Co',
+        location: 'Bengaluru',
+        workplace: 'remote',
+        description: 'React figma flows with typescript components daily.',
+      },
+    })
+    expect(titleMatch.score).toBeGreaterThan(0)
+    expect(bodyMatch.score).toBeGreaterThan(0)
+    expect(titleMatch.score).toBeGreaterThan(bodyMatch.score)
+  })
 })

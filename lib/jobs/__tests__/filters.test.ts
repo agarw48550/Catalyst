@@ -266,4 +266,23 @@ describe('assembleJobPage', () => {
     expect(second.hasMore).toBe(false)
     expect(first.jobs[0].id).toBe('0')
   })
+
+  it('pages merged adzuna results locally by page offset', () => {
+    const jobs = Array.from({ length: 20 }, (_, index) =>
+      listing({
+        id: String(index),
+        url: `https://adzuna.example/${index}`,
+        source: 'adzuna',
+      })
+    )
+
+    const first = assembleJobPage(jobs, filters({ page: 1 }), { adzunaPaged: true, adzunaPageFull: true })
+    const second = assembleJobPage(jobs, filters({ page: 2 }), { adzunaPaged: true, adzunaPageFull: true })
+
+    expect(first.jobs).toHaveLength(12)
+    expect(first.jobs[0].id).toBe('0')
+    expect(second.jobs).toHaveLength(8)
+    expect(second.jobs[0].id).toBe('12')
+    expect(second.hasMore).toBe(false)
+  })
 })

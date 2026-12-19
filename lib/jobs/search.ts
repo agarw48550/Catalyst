@@ -167,7 +167,7 @@ export async function searchLiveJobs(
     attempted += 1
     sources.push('adzuna')
     tasks.push(
-      searchAdzuna(filters, env, fetchImpl)
+      searchAdzuna({ ...filters, page: 1 }, env, fetchImpl)
         .then((result) => {
           adzunaPageFull = result.pageFull
           collected.push(...result.jobs)

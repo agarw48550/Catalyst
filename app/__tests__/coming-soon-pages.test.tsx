@@ -21,6 +21,14 @@ vi.mock('@/lib/i18n/context', async () => {
   }
 })
 
+vi.mock('@clerk/nextjs', () => ({
+  useAuth: () => ({ isSignedIn: false }),
+}))
+
+vi.mock('@/components/scroll-reveal', () => ({
+  ScrollReveal: ({ children, ...props }: any) => <div {...props}>{children}</div>,
+}))
+
 import InterviewPage from '../interview/page'
 import JobsPage from '../jobs/page'
 import ResearchPage from '../research/page'
@@ -36,13 +44,13 @@ describe('coming soon product pages', () => {
     expect(screen.queryByText(/coming soon/i)).not.toBeInTheDocument()
   })
 
-  it('asks visitors to sign in before finding a job', () => {
+  it('renders public job search before signup', () => {
     render(<JobsPage />)
 
     expect(screen.getByRole('heading', { name: /job search/i })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /sign in to find a job or internship/i })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /get started/i })).toHaveAttribute('href', '/auth/signup')
-    expect(screen.queryByRole('button', { name: /find matches/i })).not.toBeInTheDocument()
+    expect(screen.getByLabelText(/role or keywords/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /find a job\/internship/i })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /sign in to find a job or internship/i })).not.toBeInTheDocument()
   })
 
   it('renders the career research roadmap page', () => {

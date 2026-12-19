@@ -20,6 +20,7 @@ export const API_ERROR_CODES = [
   'REPORT_FAILED',
   'UNAUTHORIZED',
   'JOB_MATCH_FAILED',
+  'JOB_ADVICE_FAILED',
 ] as const
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number]

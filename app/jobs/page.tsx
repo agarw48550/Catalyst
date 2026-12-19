@@ -1,37 +1,17 @@
 'use client'
 
-import Link from 'next/link'
 import { MarketingFooter, MarketingNav } from '@/components/marketing-chrome'
 import { BlueprintStage } from '@/components/blueprint-stage'
-import { useLanguage } from '@/lib/i18n/context'
+import { PublicJobBoard } from '@/components/public-job-board'
 import '@/app/marketing.css'
 
 export default function JobsPage() {
-  const { t } = useLanguage()
-
   return (
     <div className="hm-site">
       <BlueprintStage />
       <MarketingNav active="jobs" />
       <main id="main-content">
-        <section className="hm-wrap">
-          <div className="hm-page-hero hm-reveal">
-            <h1>{t('jobs.title')}</h1>
-            <p className="lead">{t('jobs.publicLead')}</p>
-          </div>
-          <div className="hm-jobs__empty">
-            <h2>{t('jobs.signInToFind')}</h2>
-            <p>{t('jobs.subtitle')}</p>
-            <div className="hm-jobs__row-actions" style={{ marginTop: '1rem' }}>
-              <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary">
-                {t('nav.getStarted')}
-              </Link>
-              <Link href="/auth/login" prefetch={false} className="hm-btn">
-                {t('nav.login')}
-              </Link>
-            </div>
-          </div>
-        </section>
+        <PublicJobBoard />
       </main>
       <MarketingFooter />
     </div>

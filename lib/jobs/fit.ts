@@ -6,6 +6,10 @@ const STOP = new Set([
   'role', 'job', 'team', 'work', 'working', 'experience', 'years', 'year',
 ])
 
+const TITLE_WEIGHT = 4
+const HEADER_WEIGHT = 2
+const BODY_WEIGHT = 1
+
 export function tokenizeFitCorpus(value: string): string[] {
   return value
     .toLowerCase()
@@ -15,24 +19,60 @@ export function tokenizeFitCorpus(value: string): string[] {
     .filter((token) => token.length > 2 && !STOP.has(token))
 }
 
+function uniqueTokens(values: string[]): Set<string> {
+  return new Set(values)
+}
+
+function weightForToken(
+  token: string,
+  title: Set<string>,
+  header: Set<string>,
+  body: Set<string>
+): number {
+  if (title.has(token)) return TITLE_WEIGHT
+  if (header.has(token)) return HEADER_WEIGHT
+  if (body.has(token)) return BODY_WEIGHT
+  return 0
+}
+
 export function computeKeywordFit(input: {
   job: Pick<JobListing, 'title' | 'company' | 'description' | 'location' | 'workplace'>
   resumeText?: string | null
   query?: string | null
 }): { score: number; matched: string[]; sampleSize: number } {
-  const resumeTokens = new Set(tokenizeFitCorpus(`${input.resumeText || ''} ${input.query || ''}`))
-  const jobTokens = tokenizeFitCorpus(
-    `${input.job.title} ${input.job.company} ${input.job.location} ${input.job.workplace} ${input.job.description}`
+  const sourceTokens = uniqueTokens(
+    tokenizeFitCorpus(`${input.resumeText || ''} ${input.query || ''}`)
   )
-  const uniqueJob = Array.from(new Set(jobTokens))
-  if (!resumeTokens.size || !uniqueJob.length) {
-    return { score: 0, matched: [], sampleSize: uniqueJob.length }
+  const title = uniqueTokens(tokenizeFitCorpus(input.job.title))
+  const header = uniqueTokens(
+    tokenizeFitCorpus(`${input.job.company} ${input.job.location} ${input.job.workplace}`)
+  )
+  const body = uniqueTokens(tokenizeFitCorpus(input.job.description))
+
+  const sampleSize = title.size + header.size + body.size
+  if (!sourceTokens.size || sampleSize === 0) {
+    return { score: 0, matched: [], sampleSize }
   }
 
-  const matched = uniqueJob.filter((token) => resumeTokens.has(token))
-  const ratio = matched.length / Math.min(uniqueJob.length, 48)
+  let earned = 0
+  const matched: string[] = []
+
+  for (const token of sourceTokens) {
+    const weight = weightForToken(token, title, header, body)
+    if (weight > 0) {
+      earned += weight
+      matched.push(token)
+    }
+  }
+
+  const possible = sourceTokens.size * TITLE_WEIGHT
+  if (possible === 0) {
+    return { score: 0, matched: [], sampleSize }
+  }
+
+  const ratio = earned / possible
   const score = Math.max(0, Math.min(99, Math.round(ratio * 100)))
-  return { score, matched: matched.slice(0, 8), sampleSize: uniqueJob.length }
+  return { score, matched: matched.slice(0, 8), sampleSize }
 }
 
 export function fitBand(score: number): 'low' | 'mid' | 'high' {

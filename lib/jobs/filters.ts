@@ -310,8 +310,42 @@ export function dedupeListings(jobs: JobListing[]): JobListing[] {
   return unique
 }
 
-export function sortListings(jobs: JobListing[]): JobListing[] {
+function prefersIndiaListings(filters: JobSearchFilters): boolean {
+  const location = filters.location.trim().toLowerCase()
+  return !location || /\bindia\b/.test(location)
+}
+
+function indiaListingBoost(job: JobListing): number {
+  return /\b(india|bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram)\b/i.test(
+    job.location
+  )
+    ? 1
+    : 0
+}
+
+function softenDistantSeniorRemote(job: JobListing, filters: JobSearchFilters): number {
+  if (!prefersIndiaListings(filters)) return 0
+  if (filters.experience !== 'any' && filters.experience !== 'entry') return 0
+  const distant =
+    /\b(usa|u\.s\.|united states|uk|united kingdom|europe|eu|germany|canada|ireland|netherlands|france|spain|australia)\b/i.test(
+      job.location
+    ) || /\b(us|eu|emea)\b/i.test(job.location)
+  const senior = SENIOR.test(job.title) || /\b(vp|vice president)\b/i.test(job.title)
+  if (distant && senior && job.workplace === 'remote') return -1
+  return 0
+}
+
+export function sortListings(jobs: JobListing[], filters?: JobSearchFilters): JobListing[] {
+  const indiaPreferred = filters ? prefersIndiaListings(filters) : false
   return [...jobs].sort((a, b) => {
+    if (indiaPreferred) {
+      const indiaDelta = indiaListingBoost(b) - indiaListingBoost(a)
+      if (indiaDelta !== 0) return indiaDelta
+    }
+    if (filters) {
+      const softenDelta = softenDistantSeniorRemote(b, filters) - softenDistantSeniorRemote(a, filters)
+      if (softenDelta !== 0) return softenDelta
+    }
     const aTime = a.postedDate ? Date.parse(a.postedDate) : 0
     const bTime = b.postedDate ? Date.parse(b.postedDate) : 0
     return (Number.isNaN(bTime) ? 0 : bTime) - (Number.isNaN(aTime) ? 0 : aTime)
@@ -321,18 +355,16 @@ export function sortListings(jobs: JobListing[]): JobListing[] {
 export function assembleJobPage(
   jobs: JobListing[],
   filters: JobSearchFilters,
-  options: { adzunaPaged: boolean; adzunaPageFull: boolean; now?: number }
+  options: { adzunaPaged?: boolean; adzunaPageFull?: boolean; now?: number } = {}
 ): { jobs: JobListing[]; hasMore: boolean } {
-  const filtered = sortListings(applyListingFilters(dedupeListings(jobs), filters, options.now))
-  if (options.adzunaPaged) {
-    return {
-      jobs: filtered.slice(0, JOB_PAGE_SIZE),
-      hasMore: options.adzunaPageFull || filtered.length > JOB_PAGE_SIZE,
-    }
-  }
+  const filtered = sortListings(
+    applyListingFilters(dedupeListings(jobs), filters, options.now),
+    filters
+  )
   const start = (filters.page - 1) * JOB_PAGE_SIZE
+  const pageJobs = filtered.slice(start, start + JOB_PAGE_SIZE)
   return {
-    jobs: filtered.slice(start, start + JOB_PAGE_SIZE),
+    jobs: pageJobs,
     hasMore: start + JOB_PAGE_SIZE < filtered.length,
   }
 }

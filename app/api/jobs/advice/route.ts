@@ -1,8 +1,13 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import { apiErrorBody } from '@/lib/api/error-codes'
 import { executeAITask } from '@/lib/ai'
 import { buildJobAdvicePrompt, type AdviceLanguage } from '@/lib/jobs/advice'
 import { EXPERIENCE_LEVELS, JOB_TYPES, POSTED_WITHIN, WORKPLACES } from '@/lib/jobs/filters'
+
+export const maxDuration = 30
+
+const ADVICE_AI_TIMEOUT_MS = 25_000
 
 const adviceSchema = z.object({
   language: z.enum(['en', 'hi', 'mr', 'or', 'zh', 'ta', 'ms', 'es', 'fr', 'ar', 'sw']).default('en'),
@@ -29,6 +34,22 @@ const adviceSchema = z.object({
   }),
 })
 
+function withAdviceTimeout<T>(promise: Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('JOB_ADVICE_TIMEOUT')), ADVICE_AI_TIMEOUT_MS)
+    promise.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (error) => {
+        clearTimeout(timer)
+        reject(error)
+      }
+    )
+  })
+}
+
 export async function POST(request: Request) {
   let json: unknown
   try {
@@ -53,11 +74,13 @@ export async function POST(request: Request) {
   })
 
   try {
-    const result = await executeAITask('job-matching', prompt, {
-      systemInstruction,
-      temperature: 0.3,
-      maxTokens: 1400,
-    })
+    const result = await withAdviceTimeout(
+      executeAITask('job-matching', prompt, {
+        systemInstruction,
+        temperature: 0.3,
+        maxTokens: 1400,
+      })
+    )
     return NextResponse.json(
       {
         advice: result.text,
@@ -66,9 +89,15 @@ export async function POST(request: Request) {
       },
       { headers: { 'Cache-Control': 'no-store' } }
     )
-  } catch {
+  } catch (error: unknown) {
+    const timedOut = error instanceof Error && error.message === 'JOB_ADVICE_TIMEOUT'
     return NextResponse.json(
-      { error: 'Could not write job advice. Please try again.', code: 'JOB_ADVICE_FAILED' },
+      apiErrorBody(
+        'JOB_ADVICE_FAILED',
+        timedOut
+          ? 'Job advice took too long. Please try again.'
+          : 'Could not write job advice. Please try again.'
+      ),
       { status: 503, headers: { 'Cache-Control': 'no-store' } }
     )
   }
