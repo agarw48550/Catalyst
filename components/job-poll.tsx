@@ -74,18 +74,15 @@ export function JobPollForm({
             <span className="hm-choice__title">{t('jobs.poll.internship')}</span>
             <span className="hm-choice__copy">{t('jobs.poll.internshipHint')}</span>
           </label>
-          <label className={`hm-choice__card${poll.kind === 'job' ? ' is-selected' : ''}${eligibility.canJob ? '' : ' is-disabled'}`}>
+          <label className={`hm-choice__card${poll.kind === 'job' ? ' is-selected' : ''}`}>
             <input
               type="radio"
               name="kind"
               checked={poll.kind === 'job'}
-              disabled={!eligibility.canJob}
               onChange={() => update('kind', 'job')}
             />
             <span className="hm-choice__title">{t('jobs.poll.job')}</span>
-            <span className="hm-choice__copy">
-              {eligibility.canJob ? t('jobs.poll.jobHint') : t('eligibility.jobsNeedAdult')}
-            </span>
+            <span className="hm-choice__copy">{t('jobs.poll.jobHint')}</span>
           </label>
         </div>
       </fieldset>

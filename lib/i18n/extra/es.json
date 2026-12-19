@@ -545,10 +545,10 @@
   "jobs.signInToFind": "Inicia sesión para encontrar un trabajo o prácticas",
   "jobs.publicLead": "Después de iniciar sesión, guarde los roles que desee, redacte un currículum para cada uno y practique la entrevista.",
   "auth.ageLabel": "Edad",
-  "auth.ageHint": "Se usa para saber a qué empleos y prácticas puedes postularte.",
+  "auth.ageHint": "Los empleos y las prácticas se abren a los 12 años. Usamos tu edad para comprobarlo.",
   "auth.ageInvalid": "Escribe tu edad en años, entre 10 y 100.",
   "auth.ageTitle": "¿Cuántos años tienes?",
-  "auth.ageLead": "Catalyst usa tu edad para saber a qué empleos y prácticas puedes postularte.",
+  "auth.ageLead": "Catalyst usa tu edad para comprobar si puedes participar. Los empleos y las prácticas se abren a los 12 años.",
   "auth.ageSave": "Guardar edad y continuar",
   "auth.ageSaving": "Guardando tu edad",
   "auth.ageSaveFailed": "No se pudo guardar tu edad. Inténtalo de nuevo.",
@@ -563,7 +563,7 @@
   "jobs.poll.locationPlaceholder": "Ciudad, o remoto",
   "jobs.poll.skillsPlaceholder": "Habilidades que quieres usar, separadas por comas",
   "jobs.chooseFilters": "Elige las opciones que te encajan y luego busca.",
-  "eligibility.tooYoung": "Necesitas tener al menos 14 años para buscar empleos o prácticas.",
-  "eligibility.jobsNeedAdult": "Los empleos se abren a los 18 años. Aún puedes buscar prácticas.",
+  "eligibility.tooYoung": "Necesitas tener al menos 12 años para buscar empleos o prácticas.",
+  "eligibility.jobsNeedAdult": "Los empleos y las prácticas se abren a los 12 años.",
   "eligibility.ageRequired": "Añade tu edad antes de buscar empleos o prácticas."
 }

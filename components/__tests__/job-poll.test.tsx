@@ -1,8 +1,10 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const clerkState = { age: 20 as number | null }
 
 vi.mock('@clerk/nextjs', () => ({
-  useUser: () => ({ user: { publicMetadata: { age: 20 } } }),
+  useUser: () => ({ user: { publicMetadata: { age: clerkState.age } } }),
 }))
 
 vi.mock('@/lib/i18n/context', async () => {
@@ -18,12 +20,30 @@ vi.mock('@/lib/i18n/context', async () => {
 import { JobPollForm } from '../job-poll'
 
 describe('JobPollForm', () => {
+  beforeEach(() => {
+    clerkState.age = 20
+  })
+
   it('offers clickable job and internship choices plus filter chips', () => {
     render(<JobPollForm onSubmit={() => undefined} busy={false} />)
-    expect(screen.getByRole('radio', { name: /internship/i })).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: /^job/i })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /internship/i })).toBeEnabled()
+    expect(screen.getByRole('radio', { name: /^job/i })).toBeEnabled()
     expect(screen.getByRole('button', { name: /remote/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /entry/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /find matches/i })).toBeInTheDocument()
+  })
+
+  it.each([12, 13, 17, 18])('lets age %i choose a job or an internship', (age) => {
+    clerkState.age = age
+    render(<JobPollForm onSubmit={() => undefined} busy={false} />)
+    expect(screen.getByRole('radio', { name: /^job/i })).toBeEnabled()
+    expect(screen.getByRole('radio', { name: /internship/i })).toBeEnabled()
+  })
+
+  it('closes job search at age 11', () => {
+    clerkState.age = 11
+    render(<JobPollForm onSubmit={() => undefined} busy={false} />)
+    expect(screen.getByText(/at least 12/i)).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /^job/i })).not.toBeInTheDocument()
   })
 })

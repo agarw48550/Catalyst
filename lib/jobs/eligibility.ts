@@ -1,7 +1,7 @@
 export const MIN_ACCOUNT_AGE = 10
 export const MAX_ACCOUNT_AGE = 100
-export const MIN_WORK_AGE = 14
-export const MIN_JOB_AGE = 18
+export const MIN_WORK_AGE = 12
+export const MIN_JOB_AGE = 12
 
 export type ListingKind = 'job' | 'internship'
 

@@ -43,12 +43,12 @@ export async function POST(request: Request) {
     const eligibility = eligibilityForAge(age)
     if (!eligibility.ok) {
       return NextResponse.json(
-        apiErrorBody('INVALID_INPUT', eligibility.reason === 'too_young' ? 'You need to be at least 14 to look for jobs or internships.' : 'Add your age before searching for jobs or internships.'),
+        apiErrorBody('INVALID_INPUT', eligibility.reason === 'too_young' ? 'You need to be at least 12 to look for jobs or internships.' : 'Add your age before searching for jobs or internships.'),
         { status: 403 }
       )
     }
     if (!canUseListingKind(age, poll.kind)) {
-      return NextResponse.json(apiErrorBody('INVALID_INPUT', 'Jobs open at age 18. You can still look for internships.'), { status: 403 })
+      return NextResponse.json(apiErrorBody('INVALID_INPUT', 'You need to be at least 12 to look for jobs or internships.'), { status: 403 })
     }
 
     const candidates = await gatherJobCandidates(poll)

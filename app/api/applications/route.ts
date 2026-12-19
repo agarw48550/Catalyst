@@ -52,10 +52,10 @@ export async function POST(request: Request) {
     if (!eligibility.ok || !canUseListingKind(age, kind)) {
       return NextResponse.json(
         { error: !eligibility.ok && eligibility.reason === 'too_young'
-          ? 'You need to be at least 14 to save a job or internship.'
+          ? 'You need to be at least 12 to save a job or internship.'
           : !eligibility.ok
             ? 'Add your age before saving a job or internship.'
-            : 'Jobs open at age 18. You can still save internships.' },
+            : 'You need to be at least 12 to save a job or internship.' },
         { status: 403 }
       )
     }

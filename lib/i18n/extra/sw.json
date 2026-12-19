@@ -545,10 +545,10 @@
   "jobs.signInToFind": "Ingia katika akaunti ili upate kazi au mafunzo",
   "jobs.publicLead": "Baada ya kuingia, hifadhi majukumu unayotaka, andika wasifu kwa kila moja, na ufanyie mazoezi mahojiano.",
   "auth.ageLabel": "Umri",
-  "auth.ageHint": "Hutumika kuangalia kazi na mafunzo unayoweza kuomba.",
+  "auth.ageHint": "Kazi na mafunzo hufunguka kuanzia miaka 12. Tunatumia umri wako kuangalia hilo.",
   "auth.ageInvalid": "Andika umri wako kwa miaka, kuanzia 10 hadi 100.",
   "auth.ageTitle": "Una umri gani?",
-  "auth.ageLead": "Catalyst hutumia umri wako kuangalia kazi na mafunzo unayoweza kuomba.",
+  "auth.ageLead": "Catalyst hutumia umri wako kuangalia ustahiki. Kazi na mafunzo hufunguka kuanzia miaka 12.",
   "auth.ageSave": "Hifadhi umri na uendelee",
   "auth.ageSaving": "Inahifadhi umri wako",
   "auth.ageSaveFailed": "Imeshindikana kuhifadhi umri wako. Jaribu tena.",
@@ -563,7 +563,7 @@
   "jobs.poll.locationPlaceholder": "Jiji, au kazi ya mbali",
   "jobs.poll.skillsPlaceholder": "Ujuzi unaotaka kutumia, ukitenganishwa kwa koma",
   "jobs.chooseFilters": "Chagua chaguo zinazokufaa, kisha tafuta.",
-  "eligibility.tooYoung": "Unahitaji kuwa na angalau miaka 14 ili kutafuta kazi au mafunzo.",
-  "eligibility.jobsNeedAdult": "Kazi hufunguka kuanzia miaka 18. Bado unaweza kutafuta mafunzo.",
+  "eligibility.tooYoung": "Unahitaji kuwa na angalau miaka 12 ili kutafuta kazi au mafunzo.",
+  "eligibility.jobsNeedAdult": "Kazi na mafunzo hufunguka kuanzia miaka 12.",
   "eligibility.ageRequired": "Ongeza umri wako kabla ya kutafuta kazi au mafunzo."
 }

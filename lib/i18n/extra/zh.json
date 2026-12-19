@@ -545,10 +545,10 @@
   "jobs.signInToFind": "登录寻找工作或实习",
   "jobs.publicLead": "登录后，保存您想要的职位，为每个职位起草一份简历，然后练习面试。",
   "auth.ageLabel": "年龄",
-  "auth.ageHint": "用来判断你可以申请哪些工作和实习。",
+  "auth.ageHint": "工作和实习从 12 岁开放。我们用年龄来确认这一点。",
   "auth.ageInvalid": "请输入 10 到 100 之间的周岁年龄。",
   "auth.ageTitle": "你今年多大？",
-  "auth.ageLead": "Catalyst 会根据你的年龄判断你可以申请哪些工作和实习。",
+  "auth.ageLead": "Catalyst 会根据你的年龄确认资格。工作和实习从 12 岁开放。",
   "auth.ageSave": "保存年龄并继续",
   "auth.ageSaving": "正在保存你的年龄",
   "auth.ageSaveFailed": "无法保存年龄。请再试一次。",
@@ -563,7 +563,7 @@
   "jobs.poll.locationPlaceholder": "城市，或远程",
   "jobs.poll.skillsPlaceholder": "你想使用的技能，用逗号分开",
   "jobs.chooseFilters": "选择适合你的选项，然后搜索。",
-  "eligibility.tooYoung": "查找工作或实习需要年满 14 岁。",
-  "eligibility.jobsNeedAdult": "工作从 18 岁开放。你仍然可以查找实习。",
+  "eligibility.tooYoung": "查找工作或实习需要年满 12 岁。",
+  "eligibility.jobsNeedAdult": "工作和实习从 12 岁开放。",
   "eligibility.ageRequired": "查找工作或实习前请先填写年龄。"
 }

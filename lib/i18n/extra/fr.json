@@ -545,10 +545,10 @@
   "jobs.signInToFind": "Connectez-vous pour trouver un emploi ou un stage",
   "jobs.publicLead": "Une fois connecté, enregistrez les rôles souhaités, rédigez un CV pour chacun et pratiquez l'entretien.",
   "auth.ageLabel": "Âge",
-  "auth.ageHint": "Sert à vérifier les emplois et stages auxquels vous pouvez postuler.",
+  "auth.ageHint": "Les emplois et les stages s’ouvrent à 12 ans. Nous utilisons votre âge pour le vérifier.",
   "auth.ageInvalid": "Indiquez votre âge en années, entre 10 et 100.",
   "auth.ageTitle": "Quel âge avez-vous ?",
-  "auth.ageLead": "Catalyst utilise votre âge pour vérifier les emplois et stages auxquels vous pouvez postuler.",
+  "auth.ageLead": "Catalyst utilise votre âge pour vérifier l’éligibilité. Les emplois et les stages s’ouvrent à 12 ans.",
   "auth.ageSave": "Enregistrer l’âge et continuer",
   "auth.ageSaving": "Enregistrement de votre âge",
   "auth.ageSaveFailed": "Impossible d’enregistrer votre âge. Réessayez.",
@@ -563,7 +563,7 @@
   "jobs.poll.locationPlaceholder": "Ville, ou télétravail",
   "jobs.poll.skillsPlaceholder": "Compétences à utiliser, séparées par des virgules",
   "jobs.chooseFilters": "Choisissez les options qui vous correspondent, puis lancez la recherche.",
-  "eligibility.tooYoung": "Il faut avoir au moins 14 ans pour chercher un emploi ou un stage.",
-  "eligibility.jobsNeedAdult": "Les emplois s’ouvrent à 18 ans. Vous pouvez encore chercher des stages.",
+  "eligibility.tooYoung": "Il faut avoir au moins 12 ans pour chercher un emploi ou un stage.",
+  "eligibility.jobsNeedAdult": "Les emplois et les stages s’ouvrent à 12 ans.",
   "eligibility.ageRequired": "Ajoutez votre âge avant de chercher un emploi ou un stage."
 }

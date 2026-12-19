@@ -42,6 +42,6 @@ describe('ClerkAuthStage', () => {
   it('asks for age when creating an account', () => {
     render(<ClerkAuthStage mode="sign-up" />)
     expect(screen.getByLabelText(/^age$/i)).toBeInTheDocument()
-    expect(screen.getByText(/which jobs and internships you can apply for/i)).toBeInTheDocument()
+    expect(screen.getByText(/jobs and internships open at age 12/i)).toBeInTheDocument()
   })
 })
