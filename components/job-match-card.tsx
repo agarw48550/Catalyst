@@ -78,7 +78,7 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
         <ol>
           {match.steps.map((step) => <li key={step}>{step}</li>)}
         </ol>
-        {error && <p role="alert">{t('interview.error')}: {error}</p>}
+        {error && <p className="text-sm text-muted-foreground" role="alert">{error}</p>}
       </div>
       <div className="hm-jobs__row-actions">
         <button type="button" className="hm-btn hm-btn--primary" onClick={saveJob} disabled={saving}>

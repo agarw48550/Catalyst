@@ -30,7 +30,7 @@ export function JobResearch() {
       }
       setMatches(payload.matches || [])
     } catch (matchError: unknown) {
-      setMatches([])
+      setMatches(null)
       setError(matchError instanceof Error ? matchError.message : t('jobs.notice.error'))
     } finally {
       setBusy(false)
@@ -59,7 +59,7 @@ export function JobResearch() {
             <p>{t('jobs.filtersLead')}</p>
           </div>
         )}
-        {matches && matches.length === 0 && !busy && (
+        {matches && matches.length === 0 && !busy && !error && (
           <div className="hm-jobs__empty">
             <h2>{t('jobs.emptyTitle')}</h2>
             <p>{t('jobs.empty')}</p>

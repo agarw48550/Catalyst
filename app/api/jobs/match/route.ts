@@ -1,16 +1,18 @@
 import { NextResponse } from 'next/server'
 import { apiErrorBody } from '@/lib/api/error-codes'
 import { callOpenRouter, cleanAIResponse, JOBS_LIGHTNING_MODEL } from '@/lib/ai/openrouter'
-import { gatherJobCandidates } from '@/lib/jobs/aggregate'
-import { jobMatchResultSchema, keepKnownMatches, normalizeUrl } from '@/lib/jobs/match-schema'
-import { jobPollSchema } from '@/lib/jobs/poll'
+import { gatherJobCandidates, type JobCandidate } from '@/lib/jobs/aggregate'
+import { jobMatchResultSchema, keepKnownMatches, normalizeUrl, type JobMatchItem } from '@/lib/jobs/match-schema'
+import { jobPollSchema, type JobPoll } from '@/lib/jobs/poll'
 import { LANGUAGE_NAMES } from '@/lib/i18n/languages'
 import { requireClerkUserId } from '@/lib/supabase-clerk'
 import { clerkClient } from '@clerk/nextjs/server'
 import { ageFromMetadata, canUseListingKind, eligibilityForAge } from '@/lib/jobs/eligibility'
 import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
+import { config } from '@/config'
 
 const hits = new Map<string, { count: number; resetAt: number }>()
+const OPENROUTER_MATCH_TIMEOUT_MS = 20_000
 
 function rateLimited(key: string) {
   const now = Date.now()
@@ -21,6 +23,88 @@ function rateLimited(key: string) {
   }
   current.count += 1
   return current.count > 8
+}
+
+async function callOpenRouterWithTimeout(
+  request: Parameters<typeof callOpenRouter>[0],
+): Promise<Awaited<ReturnType<typeof callOpenRouter>>> {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timeoutId = setTimeout(() => reject(new Error('OpenRouter request timed out')), OPENROUTER_MATCH_TIMEOUT_MS)
+  })
+  try {
+    return await Promise.race([callOpenRouter(request), timeout])
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId)
+  }
+}
+
+function fallbackMatchesFromCandidates(candidates: JobCandidate[], poll: JobPoll): JobMatchItem[] {
+  return candidates.slice(0, 8).map((candidate) => ({
+    url: candidate.url,
+    title: candidate.title,
+    company: candidate.company,
+    location: candidate.location || '',
+    jobType: candidate.jobType || poll.kind,
+    source: candidate.source,
+    details: candidate.description,
+    whySuggested: `This listing fits your search for ${poll.field}${poll.location ? ` in ${poll.location}` : ''}.`,
+    steps: [
+      'Open the listing link.',
+      'Read the role and requirements.',
+      'Apply on the employer site.',
+    ],
+  }))
+}
+
+async function matchWithAi(
+  candidates: JobCandidate[],
+  poll: JobPoll,
+): Promise<{ matches: JobMatchItem[]; model: string } | null> {
+  const apiKey = process.env.OPENROUTER_API_KEY || config.optional.openrouter.apiKey
+  if (!apiKey) return null
+
+  const languageName = LANGUAGE_NAMES[poll.language]
+  const prompt = `You match students to real jobs and internships.
+Use ONLY the candidate listings below. Do not invent jobs, companies, or URLs.
+Pick the best matches for this poll and explain why in easy language.
+Give numbered steps to apply.
+
+POLL:
+${JSON.stringify(poll)}
+
+CANDIDATES:
+${JSON.stringify(candidates.slice(0, 20))}
+
+Write whySuggested, details, and steps in ${languageName}.
+Return ONLY JSON:
+{ "matches": [{ "url": "https://...", "title": "", "company": "", "location": "", "jobType": "", "source": "", "details": "", "whySuggested": "", "steps": ["step"] }] }`
+
+  try {
+    const result = await callOpenRouterWithTimeout({
+      prompt,
+      model: JOBS_LIGHTNING_MODEL,
+      maxTokens: 4096,
+    })
+
+    let json: unknown
+    try {
+      json = JSON.parse(cleanAIResponse(result.text))
+    } catch {
+      return null
+    }
+
+    const validation = jobMatchResultSchema.safeParse(json)
+    if (!validation.success) return null
+
+    const allowed = new Set(candidates.map((candidate) => normalizeUrl(candidate.url)))
+    const matches = keepKnownMatches(validation.data.matches, allowed)
+    if (matches.length === 0) return null
+
+    return { matches, model: result.model }
+  } catch {
+    return null
+  }
 }
 
 export async function POST(request: Request) {
@@ -57,36 +141,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ matches: [], candidates: 0 })
     }
 
-    const languageName = LANGUAGE_NAMES[poll.language]
-    const prompt = `You match students to real jobs and internships.
-Use ONLY the candidate listings below. Do not invent jobs, companies, or URLs.
-Pick the best matches for this poll and explain why in easy language.
-Give numbered steps to apply.
-
-POLL:
-${JSON.stringify(poll)}
-
-CANDIDATES:
-${JSON.stringify(candidates.slice(0, 20))}
-
-Write whySuggested, details, and steps in ${languageName}.
-Return ONLY JSON:
-{ "matches": [{ "url": "https://...", "title": "", "company": "", "location": "", "jobType": "", "source": "", "details": "", "whySuggested": "", "steps": ["step"] }] }`
-
-    const result = await callOpenRouter({
-      prompt,
-      model: JOBS_LIGHTNING_MODEL,
-      maxTokens: 4096,
-    })
-    const json = JSON.parse(cleanAIResponse(result.text))
-    const validation = jobMatchResultSchema.safeParse(json)
-    if (!validation.success) {
-      return NextResponse.json(apiErrorBody('AI_INVALID_FORMAT', 'AI response did not match the job match format.'), { status: 500 })
+    const ai = await matchWithAi(candidates, poll)
+    if (ai) {
+      return NextResponse.json({ matches: ai.matches, candidates: candidates.length, model: ai.model })
     }
 
-    const allowed = new Set(candidates.map((candidate) => normalizeUrl(candidate.url)))
-    const matches = keepKnownMatches(validation.data.matches, allowed)
-    return NextResponse.json({ matches, candidates: candidates.length, model: result.model })
+    const matches = fallbackMatchesFromCandidates(candidates, poll)
+    return NextResponse.json({ matches, candidates: candidates.length })
   } catch (error: unknown) {
     if (isMissingSupabaseEnv(error)) {
       return dataUnavailableResponse()

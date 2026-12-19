@@ -138,8 +138,8 @@ export function JobApplicationForm({ onSuccess }: JobApplicationFormProps) {
           </div>
 
           {error && (
-            <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive" role="alert">
-              {t('interview.error')}: {error}
+            <div className="rounded-md bg-muted/50 p-3 text-sm text-muted-foreground" role="alert">
+              {error}
             </div>
           )}
 
