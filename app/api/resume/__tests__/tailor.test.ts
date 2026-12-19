@@ -243,4 +243,30 @@ describe('POST /api/resume/tailor', () => {
       error: 'Nemotron unavailable',
     })
   })
+
+  it('returns DATA_UNAVAILABLE when loading a saved application fails on missing Supabase env', async () => {
+    vi.resetModules()
+    vi.doMock('@/lib/supabase-clerk', () => ({
+      requireClerkUserId: vi.fn().mockResolvedValue('user_test'),
+      createSupabaseServerClient: vi
+        .fn()
+        .mockRejectedValue(new Error('Missing Supabase environment variables')),
+    }))
+
+    const { POST: freshPost } = await import('../tailor/route')
+    const response = await freshPost(
+      makeRequest(
+        consented({
+          resumeText: 'Resume text',
+          jobDescription: 'Backend engineer role',
+          applicationId: '11111111-1111-4111-8111-111111111111',
+        })
+      )
+    )
+
+    expect(response.status).toBe(503)
+    await expect(response.json()).resolves.toMatchObject({
+      errorCode: 'DATA_UNAVAILABLE',
+    })
+  })
 })

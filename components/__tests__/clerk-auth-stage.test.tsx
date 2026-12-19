@@ -238,7 +238,13 @@ describe('ClerkAuthStage', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /check your email/i })).toBeInTheDocument()
     })
-    expect(password).toHaveBeenCalledWith(expect.objectContaining({ username: 'aanya' }))
+    expect(password).toHaveBeenCalledWith(
+      expect.objectContaining({
+        username: 'aanya',
+        firstName: 'Aanya',
+        lastName: 'Mehta',
+      })
+    )
     expect(sendEmailCode).toHaveBeenCalledTimes(1)
 
     fireEvent.change(screen.getByLabelText(/email code/i), { target: { value: '712664' } })
@@ -247,6 +253,9 @@ describe('ClerkAuthStage', () => {
     await waitFor(() => {
       expect(update).toHaveBeenCalledWith({ username: 'aanya' })
     })
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ firstName: 'Aanya', lastName: 'Mehta' })
+    )
     expect(setActive).toHaveBeenCalledWith(expect.objectContaining({ session: 'sess_1' }))
     expect(screen.queryByText(/that code did not work/i)).not.toBeInTheDocument()
   })
@@ -271,7 +280,10 @@ describe('ClerkAuthStage', () => {
         if (field === 'last_name' && payload.lastName) return false
         return true
       })
-      if (signUpState.missingFields.length === 0) {
+      if (
+        signUpState.missingFields.length === 0 &&
+        !signUpState.unverifiedFields.includes('email_address')
+      ) {
         signUpState.status = 'complete'
         signUpState.createdSessionId = 'sess_ready'
       }

@@ -5,14 +5,28 @@ vi.mock('next/link', () => ({
   default: ({ href, children, ...props }: any) => <a href={href} {...props}>{children}</a>,
 }))
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+}))
+
 vi.mock('@clerk/nextjs', () => ({
   Show: ({ when, children }: { when: 'signed-in' | 'signed-out'; children: React.ReactNode }) =>
     when === 'signed-out' ? children : null,
+  useAuth: () => ({ isLoaded: true, isSignedIn: false }),
+  UserProfile: () => <div>Clerk account</div>,
 }))
 
 vi.mock('@/components/marketing-chrome', () => ({
   MarketingNav: () => <div>Nav</div>,
   MarketingFooter: () => <div>Footer</div>,
+}))
+
+vi.mock('@/components/app-header', () => ({
+  AppHeader: () => <div>Header</div>,
+}))
+
+vi.mock('@/components/blueprint-stage', () => ({
+  BlueprintStage: () => <div>Blueprint</div>,
 }))
 
 vi.mock('@/lib/i18n/context', async () => {
@@ -33,7 +47,7 @@ vi.mock('@/components/scroll-reveal', () => ({
 import InterviewPage from '../interview/page'
 import JobsPage from '../jobs/page'
 import ResearchPage from '../research/page'
-import SettingsPage from '../settings/page'
+import SettingsPage from '../settings/[[...settings]]/page'
 
 describe('coming soon product pages', () => {
   it('asks visitors to sign in before practicing an interview', () => {
@@ -60,10 +74,11 @@ describe('coming soon product pages', () => {
     expect(screen.getByRole('heading', { name: /career research is on the roadmap/i })).toBeInTheDocument()
   })
 
-  it('renders the settings roadmap page with the Clerk note', () => {
+  it('opens Clerk account management on settings', () => {
     render(<SettingsPage />)
 
-    expect(screen.getByText(/settings is on the roadmap/i)).toBeInTheDocument()
-    expect(screen.getByText(/managed by clerk/i)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /settings/i })).toBeInTheDocument()
+    expect(screen.getByText(/clerk account/i)).toBeInTheDocument()
+    expect(screen.queryByText(/on the roadmap/i)).not.toBeInTheDocument()
   })
 })

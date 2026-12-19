@@ -137,6 +137,7 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
       if (filled) missing.delete('username')
     }
 
+    const names = splitFullName(fullName)
     const payload = buildMissingSignUpUpdate([...missing], {
       email,
       password,
@@ -146,6 +147,12 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
       legalAccepted,
     })
     delete payload.username
+    // Names are optional on this Clerk instance, so they may not appear in
+    // missingFields — still write them whenever the user entered a Full Name.
+    if (names.firstName) {
+      payload.firstName = names.firstName
+      payload.lastName = names.lastName
+    }
     if (Object.keys(payload).length > 0) {
       const { error: updateError } = await signUp.update(payload)
       if (updateError) throw updateError

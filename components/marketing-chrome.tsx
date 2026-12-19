@@ -39,7 +39,7 @@ export function MarketingNav({ active }: { active?: 'home' | 'about' | 'features
               </Link>
             </Show>
             <Show when="signed-in">
-              <UserButton userProfileMode="navigation" />
+              <UserButton userProfileMode="navigation" userProfileUrl="/settings" />
             </Show>
           </div>
         </div>

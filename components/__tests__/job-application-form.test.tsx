@@ -62,4 +62,25 @@ describe('JobApplicationForm', () => {
     expect(body.resumeText).toBe('')
     expect(body.listingKind).toBe('internship')
   })
+
+  it('shows a calm DATA_UNAVAILABLE notice without an Error: prefix', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({
+        errorCode: 'DATA_UNAVAILABLE',
+        error: 'Saved jobs, resumes, and interviews are temporarily unavailable. Please try again later.',
+      }),
+    }) as typeof fetch
+
+    render(<JobApplicationForm />)
+    fireEvent.change(screen.getByLabelText('Job Title *'), { target: { value: 'Product intern' } })
+    fireEvent.change(screen.getByLabelText('Company *'), { target: { value: 'Paperfold' } })
+    fireEvent.change(screen.getByLabelText('Job Description *'), { target: { value: 'Help design the student app.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save this job' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(/temporarily unavailable/i)
+    expect(alert.textContent).not.toMatch(/^Error:/)
+    expect(alert.className).toMatch(/muted/)
+  })
 })
