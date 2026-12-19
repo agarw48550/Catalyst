@@ -639,5 +639,8 @@
   "interview.connectFailed": "Impossible de démarrer l’entretien en direct. Réessayez.",
   "interview.connectTimeout": "La connexion a pris trop de temps. Vérifiez le réseau ou utilisez la pratique texte.",
   "interview.micDenied": "L’autorisation du micro est requise pour la voix. Autorisez-le ou utilisez la pratique texte.",
-  "interview.noMic": "Aucun micro trouvé. Utilisez la pratique texte."
+  "interview.noMic": "Aucun micro trouvé. Utilisez la pratique texte.",
+  "apiError.TEXT_INTERVIEW_FAILED": "La pratique texte n’a pas pu continuer. Réessayez.",
+  "apps.undoRemove": "Annuler",
+  "interview.switchToText": "Passer au texte"
 }

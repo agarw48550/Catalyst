@@ -2,6 +2,7 @@
 
 import { isSearchIndexUrl } from './listing-text'
 import { isClosedOrStaleListing, parseJobPostingJsonLd } from './listing-extract'
+import { extractEmployerFromHtml } from './employer-extract'
 
 export const URL_VALIDATE_TIMEOUT_MS = 2_500
 export const URL_VALIDATE_TTL_MS = 3 * 60 * 60 * 1000
@@ -28,7 +29,8 @@ const SOFT_DEAD =
 const BLOG_HOST =
   /(?:^|\.)(?:medium|substack|wordpress|blogger|blogspot|hashnode|dev\.to|thenewviews|techcrunch|forbes|businessinsider)\./i
 
-const BLOG_PATH = /\/(?:blog|article|news|stories|posts?)\//i
+const BLOG_PATH =
+  /\/(?:blog|article|news|stories|posts?|career-advice|articleshow|advice|resources\/articles?)\b/i
 
 const APPLY_HINT =
   /\b(?:apply now|apply for this|submit application|start application|easy apply|apply on company site)\b/i
@@ -95,8 +97,11 @@ function stripToText(html: string, limit = 12_000): string {
 }
 
 export function pageLooksDead(html: string): boolean {
+  // Check raw markup first — some boards put "Expired" / "Applications closed" in badges.
+  if (/\bApplications?\s+closed\b/i.test(html) || /\bExpired\b/i.test(html)) return true
   const text = stripToText(html)
   if (SOFT_DEAD.test(text)) return true
+  if (isClosedOrStaleListing({ title: '', description: text })) return true
   const json = parseJobPostingJsonLd(html)
   if (json?.closed) return true
   if (json?.validThrough && isClosedOrStaleListing({ validThrough: json.validThrough, description: text })) {
@@ -126,21 +131,12 @@ export function pageLooksLikeBlogOrArticle(html: string, pageUrl: string): boole
   return false
 }
 
-function employerFromHtml(html: string): { company?: string; companyDomain?: string } {
-  const json = parseJobPostingJsonLd(html)
-  if (!json?.company) return {}
-  let companyDomain: string | undefined
-  const orgMatch =
-    html.match(/"hiringOrganization"\s*:\s*\{[^}]*?"url"\s*:\s*"([^"]+)"/i)?.[1] ||
-    html.match(/"hiringOrganization"\s*:\s*\{[^}]*?"sameAs"\s*:\s*"([^"]+)"/i)?.[1]
-  if (orgMatch) {
-    try {
-      companyDomain = new URL(orgMatch).hostname.replace(/^www\./i, '')
-    } catch {
-      // ignore
-    }
+function employerFromHtml(html: string, title?: string): { company?: string; companyDomain?: string } {
+  const found = extractEmployerFromHtml(html, { title })
+  return {
+    company: found.company || undefined,
+    companyDomain: found.companyDomain,
   }
-  return { company: json.company, companyDomain }
 }
 
 async function request(
@@ -169,6 +165,14 @@ export async function validateListingUrl(
   if (hit) return hit
 
   if (!/^https?:\/\//i.test(trimmed)) {
+    return remember(trimmed, { url: trimmed, status: 'dead', reason: 'invalid' })
+  }
+  try {
+    const host = new URL(trimmed).hostname.replace(/^www\./i, '')
+    if (BLOG_HOST.test(host) || BLOG_PATH.test(trimmed)) {
+      return remember(trimmed, { url: trimmed, status: 'dead', reason: 'not-job-posting' })
+    }
+  } catch {
     return remember(trimmed, { url: trimmed, status: 'dead', reason: 'invalid' })
   }
 
@@ -279,29 +283,58 @@ export async function validateListingUrls<T extends { url: string; company?: str
 
   const kept: Array<T & { url: string; linkUnverified?: boolean; company?: string; companyDomain?: string }> = []
   const dropLog: Array<{ url: string; reason?: string }> = []
+  let ok = 0
+  let unverified = 0
+  let expired = 0
+  let article = 0
+  let otherDead = 0
   for (let i = 0; i < items.length; i += 1) {
     const check = checks[i]
     if (check.status === 'dead') {
       dropLog.push({ url: items[i].url, reason: check.reason })
+      if (check.reason === 'soft-404') expired += 1
+      else if (check.reason === 'not-job-posting') article += 1
+      else otherDead += 1
       continue
     }
+    if (check.status === 'ok') ok += 1
+    else unverified += 1
     kept.push({
       ...items[i],
       url: check.url || items[i].url,
       linkUnverified: check.status === 'unverified',
       company: check.company || items[i].company,
-      companyDomain: check.companyDomain,
+      companyDomain: check.companyDomain || (items[i] as { companyDomain?: string }).companyDomain,
     })
   }
 
-  if (dropLog.length > 0) {
-    console.info('[jobs.url] dropped', { count: dropLog.length, sample: dropLog.slice(0, 8) })
-  }
+  console.info('[jobs.url] stages', {
+    fetch: items.length,
+    validateOk: ok,
+    unverified,
+    expired,
+    article,
+    otherDead,
+    kept: kept.length,
+    sample: dropLog.slice(0, 8),
+  })
 
-  // Never wipe a result set entirely — keep the best unverified leftovers for the UI.
+  const hardDead = new Set(
+    dropLog
+      .filter((row) =>
+        ['soft-404', 'not-job-posting', '404', '410', 'redirected-generic', 'invalid'].includes(row.reason || '')
+      )
+      .map((row) => row.url)
+  )
+
+  // Never wipe a result set entirely — keep leftovers that were not proven expired/articles.
   if (kept.length === 0 && items.length > 0) {
-    console.warn('[jobs.url] all candidates dead; keeping top as unverified', { count: items.length })
-    return items.slice(0, minKeep).map((item) => ({
+    const salvage = items.filter((item) => !hardDead.has(item.url)).slice(0, minKeep)
+    console.warn('[jobs.url] all candidates dead; keeping salvage as unverified', {
+      count: items.length,
+      salvage: salvage.length,
+    })
+    return salvage.map((item) => ({
       ...item,
       linkUnverified: true,
     }))
@@ -312,10 +345,7 @@ export async function validateListingUrls<T extends { url: string; company?: str
     const keptUrls = new Set(kept.map((item) => item.url))
     for (const item of items) {
       if (kept.length >= minKeep) break
-      if (keptUrls.has(item.url)) continue
-      if (dropLog.some((row) => row.url === item.url && (row.reason === 'soft-404' || row.reason === 'not-job-posting' || row.reason === '404' || row.reason === '410'))) {
-        continue
-      }
+      if (keptUrls.has(item.url) || hardDead.has(item.url)) continue
       kept.push({ ...item, linkUnverified: true })
       keptUrls.add(item.url)
     }

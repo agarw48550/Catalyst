@@ -639,5 +639,8 @@
   "interview.connectFailed": "Temu duga langsung tidak dapat dimulakan. Cuba lagi.",
   "interview.connectTimeout": "Sambungan mengambil masa terlalu lama. Semak rangkaian atau guna latihan teks.",
   "interview.micDenied": "Kebenaran mikrofon diperlukan untuk suara langsung. Benarkan mikrofon atau guna latihan teks.",
-  "interview.noMic": "Tiada mikrofon dijumpai. Guna latihan teks."
+  "interview.noMic": "Tiada mikrofon dijumpai. Guna latihan teks.",
+  "apiError.TEXT_INTERVIEW_FAILED": "Latihan teks tidak dapat diteruskan. Cuba lagi.",
+  "apps.undoRemove": "Buat asal",
+  "interview.switchToText": "Tukar ke teks"
 }

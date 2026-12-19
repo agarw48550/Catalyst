@@ -25,6 +25,7 @@ const FALLBACK_KEY: Record<ApiErrorCode, TranslationKey> = {
   DATA_UNAVAILABLE: 'apiError.DATA_UNAVAILABLE',
   SAVE_FAILED: 'apiError.SAVE_FAILED',
   LOAD_FAILED: 'apiError.LOAD_FAILED',
+  TEXT_INTERVIEW_FAILED: 'apiError.TEXT_INTERVIEW_FAILED',
 }
 
 export function resolveApiError(

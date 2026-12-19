@@ -20,6 +20,7 @@ import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { isApiErrorCode, type ApiErrorCode } from '@/lib/api/error-codes'
 import { isUnknownCompany } from '@/lib/jobs/company-from-title'
 import { useToast } from '@/hooks/use-toast'
+import { ToastAction } from '@/components/ui/toast'
 import { LANG_LABELS, useLanguage } from '@/lib/i18n/context'
 import type { Language } from '@/lib/i18n/translations'
 import {
@@ -35,6 +36,7 @@ interface ApplicationSummary {
   id: string
   job_title: string
   company: string
+  job_description?: string | null
   language: string
   resume_text?: string | null
   listing_kind?: string | null
@@ -124,6 +126,7 @@ export default function DashboardPage() {
     : '/dashboard/new'
 
   async function removeApplication(id: string) {
+    const snapshot = applications.find((app) => app.id === id)
     setRemovingId(id)
     try {
       const res = await fetch(`/api/applications/${id}`, { method: 'DELETE' })
@@ -132,7 +135,38 @@ export default function DashboardPage() {
         throw new Error(resolveApiError(payload, t, 'apps.removeError'))
       }
       setApplications((current) => current.filter((app) => app.id !== id))
-      toast({ title: t('apps.removedToast') })
+      toast({
+        title: t('apps.removedToast'),
+        action: snapshot ? (
+          <ToastAction
+            altText={t('apps.undoRemove')}
+            onClick={() => {
+              void (async () => {
+                const restore = await fetch('/api/applications', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    jobTitle: snapshot.job_title,
+                    company: snapshot.company,
+                    jobDescription: snapshot.job_description || snapshot.job_title,
+                    language: snapshot.language,
+                    listingKind: snapshot.listing_kind || 'internship',
+                    sourceUrl: snapshot.source_url || undefined,
+                    resumeText: snapshot.resume_text || '',
+                  }),
+                })
+                if (!restore.ok) return
+                const payload = await restore.json().catch(() => ({}))
+                if (payload.application) {
+                  setApplications((current) => [payload.application, ...current])
+                }
+              })()
+            }}
+          >
+            {t('apps.undoRemove')}
+          </ToastAction>
+        ) : undefined,
+      })
     } catch (err: unknown) {
       toast({
         title: t('apps.removeError'),

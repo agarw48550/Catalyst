@@ -101,8 +101,22 @@ describe('listing URL validation', () => {
     expect(result.url).toBe('https://boards.greenhouse.io/acme/jobs/99')
   })
 
-  it('never returns an empty set when every check dies', async () => {
+  it('does not salvage hard-dead 404 listings when every check dies', async () => {
     const fetchImpl = vi.fn(async () => response({ status: 404, body: 'gone' })) as unknown as typeof fetch
+    const kept = await validateListingUrls(
+      [
+        { url: 'https://a.example/1', title: 'A' },
+        { url: 'https://b.example/2', title: 'B' },
+      ],
+      { fetchImpl, minKeep: 2 }
+    )
+    expect(kept).toHaveLength(0)
+  })
+
+  it('salvages timeout/unverified leftovers when nothing is proven dead', async () => {
+    const fetchImpl = vi.fn(async () => {
+      throw new Error('network')
+    }) as unknown as typeof fetch
     const kept = await validateListingUrls(
       [
         { url: 'https://a.example/1', title: 'A' },

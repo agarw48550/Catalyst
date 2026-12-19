@@ -24,4 +24,20 @@ describe('job card copy', () => {
     expect(kept).toHaveLength(2)
     expect(kept[0].company).toBe('Blocktech')
   })
+
+  it('dedupes the same listing URL with tracking noise', () => {
+    const kept = dedupeMatchCards([
+      {
+        title: 'SWE Intern',
+        company: 'Acme',
+        url: 'https://www.digitalsolutiontech.in/jobs/1?utm_source=x',
+      },
+      {
+        title: 'SWE Intern',
+        company: 'Acme',
+        url: 'https://digitalsolutiontech.in/jobs/1',
+      },
+    ])
+    expect(kept).toHaveLength(1)
+  })
 })

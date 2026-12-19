@@ -639,5 +639,8 @@
   "interview.connectFailed": "No se pudo iniciar la entrevista en vivo. Inténtalo de nuevo.",
   "interview.connectTimeout": "La conexión tardó demasiado. Revisa la red o usa la práctica por texto.",
   "interview.micDenied": "Se necesita permiso de micrófono para la voz en vivo. Permítelo o usa la práctica por texto.",
-  "interview.noMic": "No se encontró micrófono. Usa la práctica por texto."
+  "interview.noMic": "No se encontró micrófono. Usa la práctica por texto.",
+  "apiError.TEXT_INTERVIEW_FAILED": "La práctica por texto no pudo continuar. Inténtalo de nuevo.",
+  "apps.undoRemove": "Deshacer",
+  "interview.switchToText": "Cambiar a texto"
 }

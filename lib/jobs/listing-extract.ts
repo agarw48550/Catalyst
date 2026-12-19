@@ -5,6 +5,8 @@ export type ExtractSource = 'jsonld' | 'og' | 'snippet' | 'readability' | 'title
 export interface ExtractedListing {
   title?: string
   company?: string
+  /** Real employer host from hiringOrganization URL — never invented from title. */
+  companyDomain?: string
   location?: string
   /** Location came from schema.org jobLocation (trusted). */
   locationFromJsonLd?: boolean

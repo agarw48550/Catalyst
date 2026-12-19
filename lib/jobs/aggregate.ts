@@ -39,6 +39,8 @@ export interface JobCandidate {
   verifiedRemote?: boolean
   datePosted?: string
   validThrough?: string
+  /** Real employer domain from JobPosting / page — never invented from the title. */
+  companyDomain?: string
 }
 
 export interface GatherJobCandidatesOptions {
@@ -77,6 +79,7 @@ function buildCandidateFromExtract(
     source: string
     datePosted?: string
     validThrough?: string
+    companyDomain?: string
   },
   extracted: ExtractedListing,
   poll: JobPoll,
@@ -119,6 +122,7 @@ function buildCandidateFromExtract(
     verifiedRemote: resolved.verifiedRemote,
     datePosted: extracted.datePosted || base.datePosted,
     validThrough: extracted.validThrough || base.validThrough,
+    companyDomain: extracted.companyDomain || base.companyDomain,
   }
 }
 
@@ -183,6 +187,10 @@ function applyEnrichment(candidate: JobCandidate, extracted: ExtractedListing, p
   const priorLocation = candidate.location.startsWith('Not remote:')
     ? candidate.location.replace(/^Not remote:\s*/i, '')
     : candidate.location
+  const company =
+    extracted.company ||
+    (!isUnknownCompany(candidate.company) ? candidate.company : undefined) ||
+    resolveCompanyName({ title: extracted.title || candidate.title, company: candidate.company })
   const merged: ExtractedListing = {
     ...extracted,
     location: extracted.location || priorLocation || undefined,
@@ -196,10 +204,7 @@ function applyEnrichment(candidate: JobCandidate, extracted: ExtractedListing, p
           : candidate.verifiedRemote && candidate.source === 'jobicy'
             ? true
             : extracted.remote,
-    company:
-      extracted.company ||
-      (!isUnknownCompany(candidate.company) ? candidate.company : undefined) ||
-      resolveCompanyName({ title: extracted.title || candidate.title, company: candidate.company }),
+    company,
     title: extracted.title || candidate.title,
   }
   return buildCandidateFromExtract(
@@ -212,8 +217,9 @@ function applyEnrichment(candidate: JobCandidate, extracted: ExtractedListing, p
       source: candidate.source,
       datePosted: candidate.datePosted,
       validThrough: candidate.validThrough,
+      companyDomain: candidate.companyDomain || extracted.companyDomain,
     },
-    merged,
+    { ...merged, companyDomain: extracted.companyDomain || candidate.companyDomain },
     poll,
     candidate.description
   )
@@ -415,26 +421,68 @@ async function boardCandidates(
   return filterCandidatesWithStats(mapped, poll, age, 'board').kept
 }
 
+function singaporeSiteQueries(poll: JobPoll): string[] {
+  const field = poll.field.trim() || 'software engineering'
+  const kind = poll.kind === 'internship' ? 'internship' : 'job'
+  return [
+    `site:mycareersfuture.gov.sg ${field} ${kind}`,
+    `site:sg.indeed.com/viewjob ${field} ${kind}`,
+    `site:linkedin.com/jobs/view ${field} ${kind} Singapore`,
+    `site:glassdoor.sg/job-listing ${field}`,
+    `site:internsg.com ${field}`,
+    `"${field}" ${kind} Singapore (careers OR "apply now" OR greenhouse OR lever)`,
+  ]
+}
+
+async function searchOneWebQuery(
+  webQuery: string,
+  poll: JobPoll,
+  perQueryHits: number
+): Promise<JobCandidate[]> {
+  try {
+    const web = await searchTavily(webQuery, perQueryHits)
+    console.info('[jobs.match] tavily', { query: webQuery, hits: web.length, source: 'tavily' })
+    return web.filter((item) => item.url).map((item) => webToCandidate(item, poll))
+  } catch (error) {
+    console.warn('[jobs.match] tavily failed', {
+      query: webQuery,
+      error: error instanceof Error ? error.message : error,
+    })
+    try {
+      const web = await searchDuckDuckGo(webQuery, perQueryHits)
+      console.info('[jobs.match] ddg', { query: webQuery, hits: web.length, source: 'duckduckgo' })
+      return web.filter((item) => item.url).map((item) => webToCandidate(item, poll))
+    } catch {
+      return []
+    }
+  }
+}
+
 async function webCandidates(
   poll: JobPoll,
   age: number | null | undefined,
   query: string
 ): Promise<JobCandidate[]> {
   const remoteBits = wantsRemoteSearch(poll) ? 'remote OR "work from home"' : ''
-  const webQuery = `${query} ${remoteBits} ${poll.location || ''} ${poll.kind} apply`.replace(/\s+/g, ' ').trim()
-  try {
-    const web = await searchTavily(webQuery, 6)
-    const mapped = web.filter((item) => item.url).map((item) => webToCandidate(item, poll))
-    return filterCandidatesWithStats(mapped, poll, age, 'web-tavily').kept
-  } catch {
-    try {
-      const web = await searchDuckDuckGo(webQuery, 8)
-      const mapped = web.filter((item) => item.url).map((item) => webToCandidate(item, poll))
-      return filterCandidatesWithStats(mapped, poll, age, 'web-ddg').kept
-    } catch {
-      return []
-    }
-  }
+  const isSingapore = /\bsingapore\b|\bsg\b/i.test(poll.location || '')
+  const queries = isSingapore
+    ? singaporeSiteQueries(poll)
+    : [`${query} ${remoteBits} ${poll.location || ''} ${poll.kind} apply`.replace(/\s+/g, ' ').trim()]
+
+  const batches = await Promise.all(
+    queries.map((webQuery) => searchOneWebQuery(webQuery, poll, isSingapore ? 5 : 6))
+  )
+  const collected = batches.flat()
+  const beforeDedupe = collected.length
+  const deduped = dedupeCandidates(collected)
+  console.info('[jobs.match] web-fetch', {
+    location: poll.location,
+    singapore: isSingapore,
+    queries: queries.length,
+    fetched: beforeDedupe,
+    afterDedupe: deduped.length,
+  })
+  return filterCandidatesWithStats(deduped, poll, age, isSingapore ? 'web-singapore' : 'web').kept
 }
 
 /** Helpful next searches when match still returns nothing. */
@@ -492,6 +540,15 @@ export async function gatherJobCandidates(
     }),
     webCandidates(poll, age, query),
   ])
+  console.info('[jobs.match] sources', {
+    board: board.length,
+    web: web.length,
+    adzunaCountry: adzunaCountryFromLocation(poll.location) || jobSearchEnvFromProcess().adzunaCountry,
+    location: poll.location,
+    hasAdzuna: Boolean(process.env.ADZUNA_APP_ID && process.env.ADZUNA_API_KEY),
+    hasTavily: Boolean(process.env.TAVILY_API_KEY),
+    hasJooble: Boolean(process.env.JOOBLE_API_URL || process.env.JOOBLE_API_KEY),
+  })
   let collected = dedupeCandidates([...board, ...web])
   let verifiedRemoteCount = collected.filter((candidate) => candidate.verifiedRemote).length
   console.info('[jobs.match] after first pass', { count: collected.length, verifiedRemote: verifiedRemoteCount })

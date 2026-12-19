@@ -79,7 +79,7 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           jobTitle: match.title,
-          company: company || match.title,
+          company: company || '',
           jobDescription: description || match.title,
           language: lang,
           listingKind:

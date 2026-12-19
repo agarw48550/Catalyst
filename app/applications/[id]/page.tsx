@@ -17,6 +17,7 @@ import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { isUnknownCompany } from '@/lib/jobs/company-from-title'
 import { CompanyLogo } from '@/components/company-logo'
 import { useToast } from '@/hooks/use-toast'
+import { ToastAction } from '@/components/ui/toast'
 import '@/app/marketing.css'
 
 interface JobApplication {
@@ -74,6 +75,7 @@ function ApplicationPageInner() {
 
   async function handleRemove() {
     if (!application) return
+    const snapshot = application
     setRemoving(true)
     try {
       const res = await fetch(`/api/applications/${application.id}`, { method: 'DELETE' })
@@ -81,7 +83,36 @@ function ApplicationPageInner() {
         const payload = await res.json().catch(() => ({}))
         throw new Error(resolveApiError(payload, t, 'apps.removeError'))
       }
-      toast({ title: t('apps.removedToast') })
+      toast({
+        title: t('apps.removedToast'),
+        action: (
+          <ToastAction
+            altText={t('apps.undoRemove')}
+            onClick={() => {
+              void (async () => {
+                const restore = await fetch('/api/applications', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    jobTitle: snapshot.job_title,
+                    company: snapshot.company,
+                    jobDescription: snapshot.job_description || snapshot.job_title,
+                    language: snapshot.language,
+                    sourceUrl: snapshot.source_url || undefined,
+                    resumeText: snapshot.resume_text || '',
+                  }),
+                })
+                if (!restore.ok) return
+                const payload = await restore.json().catch(() => ({}))
+                const restoredId = payload.application?.id as string | undefined
+                if (restoredId) router.push(`/applications/${restoredId}`)
+              })()
+            }}
+          >
+            {t('apps.undoRemove')}
+          </ToastAction>
+        ),
+      })
       router.push('/dashboard')
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : t('apps.removeError'))

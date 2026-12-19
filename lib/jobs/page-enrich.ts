@@ -1,4 +1,5 @@
 import { extractListingContent, type ExtractedListing } from './listing-extract'
+import { extractEmployerFromHtml } from './employer-extract'
 
 export const PAGE_ENRICH_TIMEOUT_MS = 2000
 export const PAGE_ENRICH_TOP_N = 4
@@ -47,10 +48,20 @@ export async function enrichListingFromUrl(
   options: { fetchImpl?: typeof fetch; timeoutMs?: number } = {}
 ): Promise<ExtractedListing> {
   const html = await fetchPageHtml(input.url, options)
-  return extractListingContent(html, {
+  const extracted = extractListingContent(html, {
     snippet: input.snippet,
     title: input.title,
   })
+  if (!html) return extracted
+  const employer = extractEmployerFromHtml(html, {
+    title: input.title,
+    fallbackCompany: extracted.company,
+  })
+  return {
+    ...extracted,
+    company: employer.company || extracted.company,
+    companyDomain: employer.companyDomain || extracted.companyDomain,
+  }
 }
 
 /** Fetch top N pages in parallel with a short per-page timeout; cache by URL. */

@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest'
+import { extractEmployerFromHtml, extractEmployerFromText } from '../employer-extract'
+import { pageLooksDead, pageLooksLikeBlogOrArticle } from '../url-validate'
+
+describe('employer extraction', () => {
+  it('reads hiringOrganization and og:site_name', () => {
+    const html = `
+      <html><head>
+        <meta property="og:site_name" content="Riverlane" />
+        <script type="application/ld+json">
+          {"@type":"JobPosting","title":"Software Engineering Internship","hiringOrganization":{"@type":"Organization","name":"Riverlane","url":"https://www.riverlane.com"}}
+        </script>
+      </head><body>Apply now</body></html>
+    `
+    expect(extractEmployerFromHtml(html).company).toBe('Riverlane')
+    expect(extractEmployerFromHtml(html).companyDomain).toBe('riverlane.com')
+  })
+
+  it('finds employer phrases in page text', () => {
+    expect(extractEmployerFromText('Join Riverlane as a Software Engineering Intern in Cambridge.')).toBe('Riverlane')
+  })
+})
+
+describe('expired and article rejection', () => {
+  it('flags Applications closed / Expired targetjobs markup as dead', () => {
+    expect(
+      pageLooksDead(
+        '<div class="badge">Expired</div><p>Applications closed: 06/11/2026</p><h1>Software Engineering Internship</h1>'
+      )
+    ).toBe(true)
+  })
+
+  it('rejects techgig career-advice article URLs', () => {
+    expect(
+      pageLooksLikeBlogOrArticle(
+        '<html><body><p>5 min read</p><p>Written by Staff</p></body></html>',
+        'https://content.techgig.com/career-advice/how-to-get-internship/articleshow/123.cms'
+      )
+    ).toBe(true)
+  })
+})

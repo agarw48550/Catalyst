@@ -26,6 +26,7 @@ interface VoiceInterviewProps {
   language?: ResumeOutputLanguage
   pace?: InterviewPace
   onComplete: () => void
+  onSwitchToText?: () => void
 }
 
 interface InterviewProgressState {
@@ -89,6 +90,7 @@ export function VoiceInterview({
   language = 'en',
   pace = 'normal',
   onComplete,
+  onSwitchToText,
 }: VoiceInterviewProps) {
   const { t } = useLanguage()
   const [status, setStatus] = useState<ConnectionStatus>('idle')
@@ -708,91 +710,118 @@ export function VoiceInterview({
       statusNote: '',
     })
 
+    const CONNECT_TIMEOUT_MS = 15_000
+    const abort = new AbortController()
+    let connectTimer: number | undefined
+    const failOnOverallTimeout = new Promise<never>((_, reject) => {
+      connectTimer = window.setTimeout(() => {
+        abort.abort()
+        reject(new Error('CONNECT_TIMEOUT'))
+      }, CONNECT_TIMEOUT_MS)
+    })
+
     try {
-      const res = await fetch('/api/interview/voice-session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ applicationId, difficulty, language, pace }),
-        signal: AbortSignal.timeout(15_000),
-      })
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}))
-        throw new Error(resolveApiError(err, t, 'interview.connectFailed'))
-      }
-      const data = await res.json()
-      const {
-        authToken,
-        model,
-        systemInstruction,
-        websocketUrl,
-        sessionId: newSessionId,
-        language: sessionLanguage = language,
-        pace: sessionPace = pace,
-        customVocabulary = [],
-      } = data
-      setSessionId(newSessionId)
-      if (typeof data.questionCount === 'number') {
-        setQuestionCount(data.questionCount)
-        setProgress((prev) => ({ ...prev, totalQuestions: data.questionCount }))
-      }
-      if (data.durationMinutes?.min && data.durationMinutes?.max) {
-        setDurationRange({ min: data.durationMinutes.min, max: data.durationMinutes.max })
-        setProgress((prev) => ({ ...prev, estimatedMinutesRemaining: data.durationMinutes.max }))
-      }
+      await Promise.race([
+        (async () => {
+          const res = await fetch('/api/interview/voice-session', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ applicationId, difficulty, language, pace }),
+            signal: abort.signal,
+          })
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}))
+            throw new Error(resolveApiError(err, t, 'interview.connectFailed'))
+          }
+          const data = await res.json()
+          const {
+            authToken,
+            model,
+            systemInstruction,
+            websocketUrl,
+            sessionId: newSessionId,
+            language: sessionLanguage = language,
+            pace: sessionPace = pace,
+            customVocabulary = [],
+          } = data
+          setSessionId(newSessionId)
+          if (typeof data.questionCount === 'number') {
+            setQuestionCount(data.questionCount)
+            setProgress((prev) => ({ ...prev, totalQuestions: data.questionCount }))
+          }
+          if (data.durationMinutes?.min && data.durationMinutes?.max) {
+            setDurationRange({ min: data.durationMinutes.min, max: data.durationMinutes.max })
+            setProgress((prev) => ({ ...prev, estimatedMinutesRemaining: data.durationMinutes.max }))
+          }
 
-      if (!authToken || typeof authToken !== 'string') throw new Error(t('interview.connectFailed'))
+          if (!authToken || typeof authToken !== 'string') throw new Error(t('interview.connectFailed'))
 
-      if (!navigator.mediaDevices?.getUserMedia) {
-        throw new Error(t('interview.noMic'))
-      }
+          if (!navigator.mediaDevices?.getUserMedia) {
+            throw new Error(t('interview.noMic'))
+          }
 
-      let stream: MediaStream
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            channelCount: 1,
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true,
-          },
-        })
-      } catch (mediaError: unknown) {
-        const name = mediaError instanceof DOMException ? mediaError.name : ''
-        if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-          throw new Error(t('interview.micDenied'))
-        }
-        if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-          throw new Error(t('interview.noMic'))
-        }
-        throw new Error(t('interview.noMic'))
-      }
-      mediaStreamRef.current = stream
+          let stream: MediaStream
+          try {
+            // Mic permission can hang without rejecting — race against the overall 15s budget.
+            stream = await Promise.race([
+              navigator.mediaDevices.getUserMedia({
+                audio: {
+                  channelCount: 1,
+                  echoCancellation: true,
+                  noiseSuppression: true,
+                  autoGainControl: true,
+                },
+              }),
+              failOnOverallTimeout,
+            ])
+          } catch (mediaError: unknown) {
+            if (mediaError instanceof Error && mediaError.message === 'CONNECT_TIMEOUT') {
+              throw mediaError
+            }
+            const name = mediaError instanceof DOMException ? mediaError.name : ''
+            if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+              throw new Error(t('interview.micDenied'))
+            }
+            if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+              throw new Error(t('interview.noMic'))
+            }
+            throw new Error(t('interview.noMic'))
+          }
+          mediaStreamRef.current = stream
 
-      const audioContext = new AudioContext({ sampleRate: 16000 })
-      audioContextRef.current = audioContext
-      if (audioContext.state === 'suspended') await audioContext.resume()
+          const audioContext = new AudioContext({ sampleRate: 16000 })
+          audioContextRef.current = audioContext
+          if (audioContext.state === 'suspended') await audioContext.resume()
 
-      const preferred = typeof model === 'string' && model ? model : LIVE_MODEL_FALLBACKS[0]
-      const candidates = [preferred, ...LIVE_MODEL_FALLBACKS.filter((m) => m !== preferred)]
+          const preferred = typeof model === 'string' && model ? model : LIVE_MODEL_FALLBACKS[0]
+          const candidates = [preferred, ...LIVE_MODEL_FALLBACKS.filter((m) => m !== preferred)]
 
-      await connectWithModel({
-        authToken,
-        websocketUrl,
-        systemInstruction,
-        model: candidates[0],
-        language: sessionLanguage,
-        pace: sessionPace,
-        customVocabulary,
-        stream,
-        audioContext,
-        remainingModels: candidates.slice(1),
-      })
+          await Promise.race([
+            connectWithModel({
+              authToken,
+              websocketUrl,
+              systemInstruction,
+              model: candidates[0],
+              language: sessionLanguage,
+              pace: sessionPace,
+              customVocabulary,
+              stream,
+              audioContext,
+              remainingModels: candidates.slice(1),
+            }),
+            failOnOverallTimeout,
+          ])
+        })(),
+        failOnOverallTimeout,
+      ])
     } catch (err: unknown) {
       intentionalCloseRef.current = true
       wsRef.current?.close()
       const timedOut =
         err instanceof Error &&
-        (/timed out|timeout|AbortError/i.test(err.name) || /timed out|timeout/i.test(err.message))
+        (err.message === 'CONNECT_TIMEOUT' ||
+          /timed out|timeout|AbortError/i.test(err.name) ||
+          /timed out|timeout|CONNECT_TIMEOUT/i.test(err.message))
       setError(
         timedOut
           ? t('interview.connectTimeout')
@@ -802,6 +831,8 @@ export function VoiceInterview({
       )
       setStatus('error')
       cleanup()
+    } finally {
+      if (connectTimer !== undefined) window.clearTimeout(connectTimer)
     }
   }, [applicationId, clearAudioPlayback, connectWithModel, difficulty, language, pace, t])
 
@@ -917,7 +948,18 @@ export function VoiceInterview({
             </div>
           )}
 
-          {error && <div className="rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive" role="alert">{t('interview.error')}: {error}</div>}
+          {error && (
+            <div className="space-y-3 rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive" role="alert">
+              <p>
+                {t('interview.error')}: {error}
+              </p>
+              {onSwitchToText ? (
+                <button type="button" className="hm-btn" onClick={onSwitchToText}>
+                  {t('interview.switchToText')}
+                </button>
+              ) : null}
+            </div>
+          )}
 
           {(status === 'listening' || status === 'speaking') && (
             <div className={`flex items-center gap-4 rounded-xl border p-4 ${

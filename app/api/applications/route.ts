@@ -9,8 +9,8 @@ import { apiErrorBody } from '@/lib/api/error-codes'
 import { isMissingColumnError, missingColumnName } from '@/lib/jobs/missing-column'
 
 const FULL_SELECT =
-  'id, job_title, company, language, research_status, created_at, updated_at, resume_text, listing_kind, source_url'
-const BASE_SELECT = 'id, job_title, company, language, research_status, created_at, updated_at, resume_text'
+  'id, job_title, company, job_description, language, research_status, created_at, updated_at, resume_text, listing_kind, source_url'
+const BASE_SELECT = 'id, job_title, company, job_description, language, research_status, created_at, updated_at, resume_text'
 
 function saveFailed() {
   return NextResponse.json(

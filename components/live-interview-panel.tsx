@@ -77,6 +77,10 @@ export function LiveInterviewPanel({
         language={language}
         pace={selectedPace}
         onComplete={() => setStarted(false)}
+        onSwitchToText={() => {
+          setMode('text')
+          setStarted(true)
+        }}
       />
     )
   }

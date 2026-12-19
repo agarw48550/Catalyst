@@ -639,5 +639,8 @@
   "interview.connectFailed": "Mahojiano ya moja kwa moja hayakuweza kuanza. Jaribu tena.",
   "interview.connectTimeout": "Kuunganisha kulichukua muda mrefu. Angalia mtandao au tumia mazoezi ya maandishi.",
   "interview.micDenied": "Ruhusa ya maikrofoni inahitajika kwa sauti. Ruhusu au tumia mazoezi ya maandishi.",
-  "interview.noMic": "Hakuna maikrofoni iliyopatikana. Tumia mazoezi ya maandishi."
+  "interview.noMic": "Hakuna maikrofoni iliyopatikana. Tumia mazoezi ya maandishi.",
+  "apiError.TEXT_INTERVIEW_FAILED": "Mazoezi ya maandishi hayakuweza kuendelea. Jaribu tena.",
+  "apps.undoRemove": "Tendua",
+  "interview.switchToText": "Badili kwenda maandishi"
 }

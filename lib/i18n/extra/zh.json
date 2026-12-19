@@ -639,5 +639,8 @@
   "interview.connectFailed": "无法开始实时面试。请再试一次。",
   "interview.connectTimeout": "连接时间过长。请检查网络，或改用文字练习。",
   "interview.micDenied": "实时语音需要麦克风权限。请允许麦克风，或改用文字练习。",
-  "interview.noMic": "未找到麦克风。请改用文字练习。"
+  "interview.noMic": "未找到麦克风。请改用文字练习。",
+  "apiError.TEXT_INTERVIEW_FAILED": "文字练习无法继续。请再试一次。",
+  "apps.undoRemove": "撤销",
+  "interview.switchToText": "改用文字"
 }

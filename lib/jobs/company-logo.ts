@@ -1,25 +1,19 @@
 const AGGREGATOR_HOST =
-  /(?:^|\.)(?:adzuna|jobicy|indeed|glassdoor|linkedin|jooble|jora|iagora|prosple|jobfound|nodesk|internearn|weworkremotely|remoteok|remotive|workingnomads|flexjobs|remote\.co|google|bing|greenhouse|lever|myworkdayjobs|ashbyhq|workable|jobvite|targetjobs|thenewviews|mycareersfuture|brightnetwork|gradcracker|prospects\.ac|handshake|wellfound|angel\.co)\./i
+  /(?:^|\.)(?:adzuna|jobicy|indeed|glassdoor|linkedin|jooble|jora|iagora|prosple|jobfound|nodesk|internearn|weworkremotely|remoteok|remotive|workingnomads|flexjobs|remote\.co|google|bing|greenhouse|lever|myworkdayjobs|ashbyhq|workable|jobvite|targetjobs|thenewviews|mycareersfuture|brightnetwork|gradcracker|prospects\.ac|handshake|wellfound|angel\.co|techgig|content\.techgig)\./i
 
-const LEGAL_SUFFIX =
-  /\b(?:pte\.?\s*ltd\.?|private\s+limited|ltd\.?|llc|inc\.?|corp\.?|co\.?|pvt\.?|gmbh|s\.?a\.?|plc)\b/gi
-
+/**
+ * Prefer an explicit employer domain from JobPosting / page extract.
+ * Never invent "<company>.com" from a title or display name — that produces
+ * globe favicons for nonsense hosts like softwareengineeringinternship2027.com.
+ */
 export function companyDomain(input: {
   url?: string | null
   company?: string | null
   companyDomain?: string | null
 }): string | null {
   if (input.companyDomain?.trim()) {
-    return input.companyDomain.trim().replace(/^www\./i, '').toLowerCase()
-  }
-  const company = (input.company || '').trim()
-  if (company && !/^see listing$/i.test(company) && !/^company$/i.test(company)) {
-    const slug = company
-      .toLowerCase()
-      .replace(LEGAL_SUFFIX, ' ')
-      .replace(/&/g, 'and')
-      .replace(/[^a-z0-9]+/g, '')
-    if (slug.length >= 2) return `${slug}.com`
+    const host = input.companyDomain.trim().replace(/^www\./i, '').toLowerCase()
+    if (host.includes('.') && !AGGREGATOR_HOST.test(host)) return host
   }
   const url = (input.url || '').trim()
   if (url) {

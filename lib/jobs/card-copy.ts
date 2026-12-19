@@ -1,5 +1,6 @@
 import { cleanListingText, stripHtml } from './listing-text'
 import { extractListingContent, scoreAndKeepSentences } from './listing-extract'
+import { normalizeUrl } from './match-schema'
 
 const NAV_BOILER =
   /\b(?:for recruiters|for employers|sign in|log in|create account|posted\s+\d+|apply now|share this job|save job|similar jobs|jobs you may like|related jobs)\b/gi
@@ -61,7 +62,11 @@ export function buildCardCopy(input: {
     extractListingContent(withoutNav, { snippet: withoutNav, title: input.title }).description ||
     scoreAndKeepSentences(cleanListingText(withoutNav), 3) ||
     cleanListingText(withoutNav)
-  const summary = scoreAndKeepSentences(extracted, 3) || extracted.slice(0, 280)
+  let summary = scoreAndKeepSentences(extracted, 3) || extracted.slice(0, 280)
+  const title = (input.title || '').trim()
+  if (title && summary.replace(/\s+/g, ' ').toLowerCase() === title.toLowerCase()) {
+    summary = ''
+  }
   const full = cleanListingText(withoutNav).slice(0, 2_000)
   return {
     summary: summary.trim(),
@@ -92,15 +97,32 @@ export function sameRoleKey(title: string, company: string): string {
   return `${title.replace(/\s*[|·].*$/, '').replace(/\s+/g, ' ').trim().toLowerCase()}|${company.trim().toLowerCase()}`
 }
 
+export function normalizeListingUrl(url: string): string {
+  try {
+    const parsed = new URL(url.trim())
+    parsed.hash = ''
+    parsed.search = ''
+    let path = parsed.pathname.replace(/\/+$/, '') || '/'
+    // Drop tracking-ish trailing segments that still point at the same job.
+    path = path.replace(/\/(?:amp)$/i, '')
+    return `${parsed.protocol}//${parsed.hostname.replace(/^www\./i, '').toLowerCase()}${path}`.toLowerCase()
+  } catch {
+    return normalizeUrl(url).toLowerCase()
+  }
+}
+
 export function dedupeMatchCards<T extends { title: string; company: string; url: string }>(
   items: T[]
 ): T[] {
-  const seen = new Set<string>()
+  const seenUrl = new Set<string>()
+  const seenRole = new Set<string>()
   const out: T[] = []
   for (const item of items) {
-    const key = sameRoleKey(item.title, item.company)
-    if (seen.has(key)) continue
-    seen.add(key)
+    const urlKey = normalizeListingUrl(item.url)
+    const roleKey = sameRoleKey(item.title, item.company)
+    if (seenUrl.has(urlKey) || seenRole.has(roleKey)) continue
+    seenUrl.add(urlKey)
+    seenRole.add(roleKey)
     out.push(item)
   }
   return out

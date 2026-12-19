@@ -53,10 +53,10 @@ export function TextInterview({
       })
       const payload = await res.json().catch(() => ({}))
       if (!res.ok) {
-        throw new Error(resolveApiError(payload, t, 'interview.textFailed'))
+        throw new Error(resolveApiError(payload, t, 'apiError.TEXT_INTERVIEW_FAILED'))
       }
       const reply = String(payload.reply || '').trim()
-      if (!reply) throw new Error(t('interview.textFailed'))
+      if (!reply) throw new Error(t('apiError.TEXT_INTERVIEW_FAILED'))
       setHistory((current) =>
         started
           ? [...current, { role: 'interviewer', text: reply }]
@@ -64,7 +64,7 @@ export function TextInterview({
       )
       setStarted(true)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t('interview.textFailed'))
+      setError(err instanceof Error ? err.message : t('apiError.TEXT_INTERVIEW_FAILED'))
     } finally {
       setBusy(false)
     }

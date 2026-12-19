@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { apiErrorBody } from '@/lib/api/error-codes'
-import { callOpenRouter, cleanAIResponse, JOBS_LIGHTNING_MODEL } from '@/lib/ai/openrouter'
+import { callOpenRouter, cleanProseResponse, JOBS_LIGHTNING_MODEL } from '@/lib/ai/openrouter'
+import { generateWithFallback } from '@/lib/ai/gemini'
 import { requireClerkUserId, createSupabaseServerClient } from '@/lib/supabase-clerk'
 import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 import { LANGUAGE_NAMES } from '@/lib/i18n/languages'
@@ -20,6 +21,37 @@ const bodySchema = z.object({
     .default([]),
   language: z.string().optional().default('en'),
 })
+
+async function generateInterviewReply(prompt: string): Promise<{ reply: string; model: string }> {
+  const openRouterKey = process.env.OPENROUTER_API_KEY
+  if (openRouterKey) {
+    try {
+      const result = await callOpenRouter({
+        prompt,
+        model: JOBS_LIGHTNING_MODEL,
+        maxTokens: 500,
+        temperature: 0.5,
+      })
+      const reply = cleanProseResponse(result.text)
+      if (reply) return { reply, model: result.model }
+      console.warn('[interview.text-turn] OpenRouter returned empty prose')
+    } catch (error) {
+      console.warn('[interview.text-turn] OpenRouter failed; trying Gemini', error)
+    }
+  }
+
+  const gemini = await generateWithFallback({
+    prompt,
+    model: 'gemma-4-31b-it',
+    maxTokens: 500,
+    temperature: 0.5,
+  })
+  const reply = cleanProseResponse(gemini.text)
+  if (!reply) {
+    throw new Error('EMPTY_INTERVIEW_REPLY')
+  }
+  return { reply, model: gemini.model }
+}
 
 export async function POST(request: Request) {
   try {
@@ -47,7 +79,8 @@ export async function POST(request: Request) {
       )
     }
 
-    const languageName = LANGUAGE_NAMES[(language || application.language || 'en') as keyof typeof LANGUAGE_NAMES] || 'English'
+    const languageName =
+      LANGUAGE_NAMES[(language || application.language || 'en') as keyof typeof LANGUAGE_NAMES] || 'English'
     const transcript = history
       .map((turn) => `${turn.role === 'interviewer' ? 'Interviewer' : 'Candidate'}: ${turn.text}`)
       .join('\n')
@@ -57,6 +90,7 @@ Speak in ${languageName}. Ask one question at a time. Keep replies short (2–4 
 Use the candidate resume and job description. Do not invent employers.
 If this is the first turn, greet briefly and ask the first question.
 After several answers, give brief coaching and ask the next question.
+Reply in plain text only — no JSON, no markdown fences, no XML tags.
 
 JOB DESCRIPTION:
 ${String(application.job_description || '').slice(0, 2500)}
@@ -72,23 +106,24 @@ ${message}
 
 Reply as the interviewer only.`
 
-    const result = await callOpenRouter({
-      prompt,
-      model: JOBS_LIGHTNING_MODEL,
-      maxTokens: 500,
-    })
-
-    return NextResponse.json({
-      reply: cleanAIResponse(result.text).trim(),
-      model: result.model,
-    })
+    const { reply, model } = await generateInterviewReply(prompt)
+    return NextResponse.json({ reply, model })
   } catch (error: unknown) {
     if (isMissingSupabaseEnv(error)) return dataUnavailableResponse()
     const message = error instanceof Error ? error.message : 'Interview turn failed'
-    const status = message === 'Unauthorized' ? 401 : 500
+    if (message === 'Unauthorized') {
+      return NextResponse.json(apiErrorBody('UNAUTHORIZED', 'Please sign in and try again.'), { status: 401 })
+    }
+    if (message === 'EMPTY_INTERVIEW_REPLY' || /OpenRouter API key not configured/i.test(message)) {
+      return NextResponse.json(
+        apiErrorBody('TEXT_INTERVIEW_FAILED', 'Text practice could not get a reply from the AI. Please try again.'),
+        { status: 502 }
+      )
+    }
+    console.error('[interview.text-turn] failed', message)
     return NextResponse.json(
-      apiErrorBody(status === 401 ? 'UNAUTHORIZED' : 'REPORT_FAILED', message),
-      { status }
+      apiErrorBody('TEXT_INTERVIEW_FAILED', 'Text practice could not continue. Please try again.'),
+      { status: 502 }
     )
   }
 }

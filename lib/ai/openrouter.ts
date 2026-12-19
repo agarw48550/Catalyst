@@ -82,7 +82,12 @@ export async function callOpenRouter(request: OpenRouterRequest): Promise<OpenRo
   }
 
   const data = await response.json()
-  const text = data.choices?.[0]?.message?.content || ''
+  const content = data.choices?.[0]?.message?.content
+  const text = Array.isArray(content)
+    ? content.map((part: { text?: string } | string) => (typeof part === 'string' ? part : part?.text || '')).join('')
+    : typeof content === 'string'
+      ? content
+      : ''
 
   await logApiCall({
     service: 'openrouter',
@@ -96,16 +101,24 @@ export async function callOpenRouter(request: OpenRouterRequest): Promise<OpenRo
   return { text, model: `openrouter/${model}` }
 }
 
+/** Strip fences / think tags, then keep JSON object slices for structured outputs. */
 export function cleanAIResponse(text: string): string {
-  let cleaned = text.trim()
-  if (cleaned.startsWith('```')) {
-    cleaned = cleaned.replace(/^```(?:json)?\n?/, '').replace(/\n?```$/, '')
-  }
-  cleaned = cleaned.replace(/<think>[\s\S]*?<\/think>/g, '').trim()
+  let cleaned = cleanProseResponse(text)
   const firstBrace = cleaned.indexOf('{')
   const lastBrace = cleaned.lastIndexOf('}')
   if (firstBrace !== -1 && lastBrace > firstBrace) {
     cleaned = cleaned.slice(firstBrace, lastBrace + 1)
   }
+  return cleaned
+}
+
+/** Prose-safe cleaner for interview replies — never slice to a JSON object. */
+export function cleanProseResponse(text: string): string {
+  let cleaned = String(text || '').trim()
+  if (cleaned.startsWith('```')) {
+    cleaned = cleaned.replace(/^```(?:json|markdown|text)?\n?/, '').replace(/\n?```$/, '')
+  }
+  cleaned = cleaned.replace(/<think>[\s\S]*?<\/think>/gi, '').trim()
+  cleaned = cleaned.replace(/^\s*Interviewer:\s*/i, '').trim()
   return cleaned
 }

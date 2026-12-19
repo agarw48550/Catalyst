@@ -51,6 +51,29 @@ async function callOpenRouterWithTimeout(
   }
 }
 
+async function finalizeMatches(matches: JobMatchItem[]): Promise<JobMatchItem[]> {
+  const validated = await validateListingUrls(dedupeMatchCards(matches), {
+    budgetMs: 4_500,
+    minKeep: 5,
+    timeoutMs: 2_000,
+  })
+  const open = validated.filter(
+    (match) =>
+      !isClosedOrStaleListing({
+        title: match.title,
+        description: `${match.details || ''} ${match.whySuggested || ''}`,
+      })
+  )
+  console.info('[jobs.match] finalize', {
+    input: matches.length,
+    afterValidate: validated.length,
+    afterExpired: open.length,
+    droppedExpired: validated.length - open.length,
+  })
+  // Never restore expired / closed listings just to fill the set.
+  return dedupeMatchCards(open)
+}
+
 function sanitizeMatchItem(match: JobMatchItem, poll?: JobPoll): JobMatchItem {
   const details =
     extractListingContent(match.details || '', {
@@ -71,6 +94,7 @@ function sanitizeMatchItem(match: JobMatchItem, poll?: JobPoll): JobMatchItem {
     const generic =
       !whySuggested ||
       /^this listing fits your search for /i.test(whySuggested) ||
+      /^open .+ (?:role|listing)(?: that matched your search filters)?\.?$/i.test(whySuggested) ||
       (facts.verifiedLocation &&
         !whySuggested.toLowerCase().includes(String(facts.verifiedLocation).split(',')[0].toLowerCase()))
     if (generic) {
@@ -83,6 +107,7 @@ function sanitizeMatchItem(match: JobMatchItem, poll?: JobPoll): JobMatchItem {
     company: cleanListingText(
       resolveCompanyName({ company: match.company, title: match.title }) || match.company
     ),
+    companyDomain: match.companyDomain,
     location,
     details,
     whySuggested,
@@ -111,6 +136,7 @@ function fallbackMatchesFromCandidates(
           url: candidate.url,
           title: candidate.title,
           company: candidate.company,
+          companyDomain: candidate.companyDomain,
           location: candidate.location || '',
           jobType: candidate.jobType || poll.kind,
           source: candidate.source,
@@ -238,28 +264,22 @@ export async function POST(request: Request) {
 
     const ai = await matchWithAi(candidates, poll)
     if (ai) {
-      const matches = await validateListingUrls(
-        dedupeMatchCards(
-          ai.matches.filter(
-            (match) =>
-              !shouldDropForYouthOrInternship(match, {
-                age,
-                kind: poll.kind,
-                experience: poll.experience,
-              })
-          )
-        ),
-        { budgetMs: 4_500, minKeep: 5, timeoutMs: 2_000 }
+      const matches = await finalizeMatches(
+        ai.matches.filter(
+          (match) =>
+            !shouldDropForYouthOrInternship(match, {
+              age,
+              kind: poll.kind,
+              experience: poll.experience,
+            })
+        )
       )
       if (matches.length > 0) {
         return NextResponse.json({ matches, candidates: candidates.length, model: ai.model })
       }
     }
 
-    const matches = await validateListingUrls(
-      dedupeMatchCards(fallbackMatchesFromCandidates(candidates, poll, age)),
-      { budgetMs: 4_500, minKeep: 5, timeoutMs: 2_000 }
-    )
+    const matches = await finalizeMatches(fallbackMatchesFromCandidates(candidates, poll, age))
     if (matches.length === 0) {
       return NextResponse.json({
         matches: [],

@@ -24,6 +24,7 @@ export const API_ERROR_CODES = [
   'DATA_UNAVAILABLE',
   'SAVE_FAILED',
   'LOAD_FAILED',
+  'TEXT_INTERVIEW_FAILED',
 ] as const
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number]

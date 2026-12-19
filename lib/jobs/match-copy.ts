@@ -160,15 +160,15 @@ export function fallbackWhySuggested(
   // English gets the concrete fact clause; other languages keep the short location form.
   if (langOf(poll) === 'en') {
     if (factClause && location) {
-      return `This listing fits your search for ${field} in ${location}: ${factClause}.`
+      return `Open ${field} role in ${location} — ${factClause}.`
     }
     if (factClause) {
-      return `This listing fits your search for ${field}: ${factClause}.`
+      return `Open ${field} role — ${factClause}.`
     }
     if (location) {
-      return `This listing fits your search for ${field} in ${location}.`
+      return `Open ${field} listing in ${location}.`
     }
-    return `This listing fits your search for ${field}.`
+    return `Open ${field} listing that matched your search filters.`
   }
 
   switch (langOf(poll)) {
