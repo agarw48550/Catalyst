@@ -111,6 +111,33 @@ describe('ClerkAuthStage', () => {
     expect(screen.getByLabelText(/^age$/i)).toHaveAttribute('aria-describedby', 'auth-age-hint')
   })
 
+  it('keeps the Clerk captcha mount inside the sign-up form before create', () => {
+    render(<ClerkAuthStage mode="sign-up" />)
+    const captcha = document.getElementById('clerk-captcha')
+    expect(captcha).toBeTruthy()
+    expect(captcha?.closest('form')).toBeTruthy()
+    expect(screen.queryByText(/if a human check appears/i)).not.toBeInTheDocument()
+  })
+
+  it('keeps form-level sign-up errors off the input fields', async () => {
+    password.mockResolvedValue({ error: { message: 'That email is taken.' } })
+    render(<ClerkAuthStage mode="sign-up" />)
+    fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'Aanya Mehta' } })
+    fireEvent.change(screen.getByLabelText(/^age$/i), { target: { value: '16' } })
+    fireEvent.change(screen.getByLabelText(/^email$/i), { target: { value: 'aanya@example.com' } })
+    fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: 'password1' } })
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/that email is taken/i)
+    })
+    expect(password).toHaveBeenCalledTimes(1)
+    expect(screen.getByLabelText(/full name/i)).not.toHaveAttribute('aria-invalid')
+    expect(screen.getByLabelText(/^age$/i)).not.toHaveAttribute('aria-invalid')
+    expect(screen.getByLabelText(/^email$/i)).not.toHaveAttribute('aria-invalid')
+    expect(screen.getByLabelText(/^password$/i)).not.toHaveAttribute('aria-invalid')
+  })
+
   it('sends the email code once and then verifies that same code', async () => {
     render(<ClerkAuthStage mode="sign-up" />)
     fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'Aanya Mehta' } })

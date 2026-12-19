@@ -24,6 +24,7 @@ import {
 type AuthMode = 'sign-in' | 'sign-up'
 type OAuthStrategy = 'oauth_google' | 'oauth_apple'
 type BusyAction = 'google' | 'apple' | 'email' | 'code' | 'resend' | null
+type FieldError = 'age' | 'code' | null
 
 const RESEND_COOLDOWN_S = 30
 
@@ -51,6 +52,7 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
   const [pendingCode, setPendingCode] = useState(false)
   const [busyAction, setBusyAction] = useState<BusyAction>(null)
   const [error, setError] = useState<string | null>(null)
+  const [fieldError, setFieldError] = useState<FieldError>(null)
   const [resendIn, setResendIn] = useState(0)
   const emailCodeSentFor = useRef<string | null>(null)
 
@@ -130,6 +132,7 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
 
   async function startOAuth(strategy: OAuthStrategy) {
     setError(null)
+    setFieldError(null)
     setBusyAction(strategy === 'oauth_google' ? 'google' : 'apple')
     try {
       const target = isSignUp ? signUp : signIn
@@ -137,6 +140,7 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
       if (isSignUp) {
         const parsedAge = parseAge(age)
         if (parsedAge == null) {
+          setFieldError('age')
           setError(t('auth.ageInvalid'))
           return
         }
@@ -160,47 +164,32 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
   async function handleEmail(event: React.FormEvent) {
     event.preventDefault()
     setError(null)
+    setFieldError(null)
     setBusyAction('email')
     try {
       if (isSignUp) {
         if (!signUp) throw new Error(t('auth.clerkUnavailable'))
         const parsedAge = parseAge(age)
         if (parsedAge == null) {
+          setFieldError('age')
           setError(t('auth.ageInvalid'))
           return
         }
         rememberPendingAge(parsedAge)
         const [firstName, ...rest] = fullName.trim().split(/\s+/)
-        let signUpError: unknown = null
-        for (let attempt = 0; attempt < 5; attempt += 1) {
-          const created = await Promise.race([
-            signUp.password({
-              emailAddress: email,
-              password,
-              username: usernameFromEmail(email, attempt),
-              firstName: firstName || undefined,
-              lastName: rest.join(' ') || undefined,
-            }),
-            new Promise<{ error: Error }>((resolve) => {
-              window.setTimeout(() => resolve({ error: new Error('SIGNUP_CAPTCHA_TIMEOUT') }), 25000)
-            }),
-          ])
-          if (created.error instanceof Error && created.error.message === 'SIGNUP_CAPTCHA_TIMEOUT') {
-            setError(t('auth.captchaStuck'))
-            return
-          }
-          signUpError = created.error
-          if (!signUpError) break
-          const taken = /identifier_exists|username/.test(
-            `${clerkErrorCode(signUpError)} ${clerkErrorText(signUpError)}`.toLowerCase()
-          )
-          if (!taken || attempt === 4) break
-        }
+        // Call password() exactly once. A second create burns the Turnstile token
+        // and leaves nothing for Clerk to show in #clerk-captcha.
+        const { error: signUpError } = await signUp.password({
+          emailAddress: email,
+          password,
+          username: usernameFromEmail(email),
+          firstName: firstName || undefined,
+          lastName: rest.join(' ') || undefined,
+        })
         if (signUpError) {
           setError(clerkErrorMessage(signUpError, t('auth.signupFailed')))
           return
         }
-        setError(null)
         const current = liveSignUp()
         if (needsEmailVerification(current) || needsEmailVerification(signUp as unknown as SignUpLike)) {
           await sendSignUpEmailCode()
@@ -245,6 +234,7 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
   async function handleCode(event: React.FormEvent) {
     event.preventDefault()
     setError(null)
+    setFieldError(null)
     setBusyAction('code')
     try {
       const trimmed = code.replace(/\s+/g, '')
@@ -258,6 +248,7 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
         const { error: verifyError } = await signUp.verifications.verifyEmailCode({ code: trimmed })
         if (verifyError) {
           const kind = classifyVerificationError(verifyError)
+          setFieldError('code')
           setError(
             kind === 'expired'
               ? t('auth.codeExpired')
@@ -273,6 +264,7 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
         const { error: verifyError } = await signIn.emailCode.verifyCode({ code: trimmed })
         if (verifyError) {
           const kind = classifyVerificationError(verifyError)
+          setFieldError('code')
           setError(
             kind === 'expired'
               ? t('auth.codeExpired')
@@ -293,6 +285,7 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
       }
     } catch (verifyError) {
       const kind = classifyVerificationError(verifyError)
+      setFieldError('code')
       setError(
         kind === 'expired'
           ? t('auth.codeExpired')
@@ -307,6 +300,7 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
 
   async function handleResend() {
     setError(null)
+    setFieldError(null)
     setBusyAction('resend')
     try {
       if (isSignUp) {
@@ -408,7 +402,7 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
                   value={code}
                   onChange={(event) => setCode(event.target.value)}
                   required
-                  aria-invalid={Boolean(error)}
+                  aria-invalid={fieldError === 'code' ? true : undefined}
                 />
               </label>
               <button type="submit" className="hm-btn hm-btn--primary" disabled={!clerkLoaded || busy}>
@@ -439,7 +433,6 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
                       value={fullName}
                       onChange={(event) => setFullName(event.target.value)}
                       required
-                      aria-invalid={Boolean(error)}
                     />
                   </label>
                   <div className="hm-auth__field">
@@ -453,7 +446,7 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
                       value={age}
                       onChange={(event) => setAge(event.target.value)}
                       required
-                      aria-invalid={Boolean(error)}
+                      aria-invalid={fieldError === 'age' ? true : undefined}
                       aria-describedby="auth-age-hint"
                     />
                     <p id="auth-age-hint" className="hm-auth__hint">
@@ -471,7 +464,6 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   required
-                  aria-invalid={Boolean(error)}
                 />
               </label>
               <div className="hm-auth__field">
@@ -485,7 +477,6 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
                     onChange={(event) => setPassword(event.target.value)}
                     required
                     minLength={8}
-                    aria-invalid={Boolean(error)}
                   />
                   <button
                     type="button"
@@ -497,11 +488,7 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
                   </button>
                 </div>
               </div>
-              {isSignUp ? (
-                <p className="hm-auth__hint" role="status">
-                  {t('auth.captchaHint')}
-                </p>
-              ) : null}
+              {/* Clerk Turnstile mounts here before password()/create. Keep it in the form always. */}
               <div id="clerk-captcha" className="hm-auth__captcha" />
               <button type="submit" className="hm-btn hm-btn--primary" disabled={!clerkLoaded || busy || fetching}>
                 {busyAction === 'email'

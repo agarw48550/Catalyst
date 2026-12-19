@@ -1628,7 +1628,10 @@
 }
 
 .hm-auth {
+  min-height: 100dvh;
   min-height: 100vh;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .hm-auth__wrap {
@@ -1637,6 +1640,7 @@
   width: min(32rem, calc(100% - 2rem));
   margin: 0 auto;
   padding: 2.5rem 0 4rem;
+  box-sizing: border-box;
 }
 
 .hm-auth__back,
