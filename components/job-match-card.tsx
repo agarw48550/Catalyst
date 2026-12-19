@@ -6,6 +6,7 @@ import type { JobMatchItem } from '@/lib/jobs/match-schema'
 import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { useLanguage } from '@/lib/i18n/context'
 import type { TranslationKey } from '@/lib/i18n/translations'
+import { seeListingLabel } from '@/lib/jobs/match-copy'
 
 const JOB_TYPE_KEYS: Record<string, TranslationKey> = {
   full_time: 'jobs.type.full_time',
@@ -22,6 +23,15 @@ const SOURCE_KEYS: Record<string, TranslationKey> = {
   adzuna: 'jobs.source.adzuna',
   jooble: 'jobs.source.jooble',
   web: 'jobs.source.web',
+}
+
+function displayCompanyLocation(match: JobMatchItem, lang: string): string {
+  const seeListing = seeListingLabel(lang)
+  const company =
+    !match.company || /^see listing$/i.test(match.company.trim()) ? seeListing : match.company
+  const location =
+    !match.location || /^see listing$/i.test(match.location.trim()) ? '' : match.location
+  return location ? `${company} · ${location}` : company
 }
 
 export function JobMatchCard({ match }: { match: JobMatchItem }) {
@@ -65,7 +75,7 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
     <article className="hm-jobs__card">
       <div>
         <h3>{match.title}</h3>
-        <p>{match.company}{match.location ? ` · ${match.location}` : ''}</p>
+        <p>{displayCompanyLocation(match, lang)}</p>
         <div className="hm-jobs__chips">
           {match.jobType ? <span>{typeKey ? t(typeKey) : match.jobType}</span> : null}
           {match.source ? <span>{sourceKey ? t(sourceKey) : match.source}</span> : null}
@@ -73,12 +83,23 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
       </div>
       <div className="hm-jobs__card-body">
         {match.details ? <p>{match.details}</p> : null}
-        <p><strong>{t('jobs.whySuggested')}: </strong>{match.whySuggested}</p>
-        <p><strong>{t('jobs.stepsTitle')}</strong></p>
-        <ol>
-          {match.steps.map((step) => <li key={step}>{step}</li>)}
-        </ol>
-        {error && <p className="text-sm text-muted-foreground" role="alert">{error}</p>}
+        <div className="hm-jobs__meta-block">
+          <p className="hm-jobs__meta-label">{t('jobs.whySuggested')}</p>
+          <p>{match.whySuggested}</p>
+        </div>
+        <div className="hm-jobs__meta-block">
+          <p className="hm-jobs__meta-label">{t('jobs.stepsTitle')}</p>
+          <ol>
+            {match.steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+        </div>
+        {error && (
+          <p className="text-sm text-muted-foreground" role="alert">
+            {error}
+          </p>
+        )}
       </div>
       <div className="hm-jobs__row-actions">
         <button type="button" className="hm-btn hm-btn--primary" onClick={saveJob} disabled={saving}>

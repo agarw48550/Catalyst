@@ -13,16 +13,9 @@ vi.mock('@clerk/nextjs', () => ({
   Show: ({ when, children }: { when: 'signed-in' | 'signed-out'; children: React.ReactNode }) =>
     when === 'signed-out' ? children : null,
   useAuth: () => ({ isLoaded: true, isSignedIn: false }),
+  ClerkLoaded: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  ClerkLoading: () => null,
   UserProfile: () => <div>Clerk account</div>,
-}))
-
-vi.mock('next/dynamic', () => ({
-  default: () => {
-    function DynamicUserProfile() {
-      return <div>Clerk account</div>
-    }
-    return DynamicUserProfile
-  },
 }))
 
 vi.mock('@/components/marketing-chrome', () => ({

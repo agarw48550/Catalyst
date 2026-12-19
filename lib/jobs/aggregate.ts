@@ -10,6 +10,7 @@ import {
   type ExperienceLevel,
   type JobListing,
 } from './filters'
+import { seeListingLabel } from './match-copy'
 
 export interface JobCandidate {
   title: string
@@ -41,10 +42,11 @@ function webToCandidate(
   item: { title: string; url: string; content: string },
   poll: JobPoll
 ): JobCandidate {
+  const seeListing = seeListingLabel(poll.language)
   return {
     title: cleanListingText(item.title),
-    company: 'See listing',
-    location: poll.location || 'See listing',
+    company: seeListing,
+    location: poll.location ? cleanListingText(poll.location) : seeListing,
     description: cleanListingText(item.content).slice(0, 500),
     url: item.url,
     jobType: poll.kind,

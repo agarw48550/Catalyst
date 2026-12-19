@@ -3,6 +3,7 @@ import { apiErrorBody } from '@/lib/api/error-codes'
 import { callOpenRouter, cleanAIResponse, JOBS_LIGHTNING_MODEL } from '@/lib/ai/openrouter'
 import { gatherJobCandidates, type JobCandidate } from '@/lib/jobs/aggregate'
 import { cleanListingText, shouldDropForYouthOrInternship } from '@/lib/jobs/filters'
+import { fallbackApplySteps, fallbackWhySuggested } from '@/lib/jobs/match-copy'
 import { jobMatchResultSchema, keepKnownMatches, normalizeUrl, type JobMatchItem } from '@/lib/jobs/match-schema'
 import { jobPollSchema, type JobPoll } from '@/lib/jobs/poll'
 import { LANGUAGE_NAMES } from '@/lib/i18n/languages'
@@ -76,12 +77,8 @@ function fallbackMatchesFromCandidates(
         jobType: candidate.jobType || poll.kind,
         source: candidate.source,
         details: candidate.description,
-        whySuggested: `This listing fits your search for ${poll.field}${poll.location ? ` in ${poll.location}` : ''}.`,
-        steps: [
-          'Open the listing link.',
-          'Read the role and requirements.',
-          'Apply on the employer site.',
-        ],
+        whySuggested: fallbackWhySuggested(poll),
+        steps: fallbackApplySteps(poll),
       })
     )
 }

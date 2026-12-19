@@ -1,0 +1,125 @@
+import removeMarkdown from 'remove-markdown'
+
+export function stripHtml(value: string, options: { preserveBreaks?: boolean } = {}): string {
+  let text = value
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|h[1-6]|tr)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, digits: string) => String.fromCodePoint(Number(digits)))
+  if (options.preserveBreaks) {
+    text = text.replace(/[^\S\n]+/g, ' ').replace(/\n{3,}/g, '\n\n')
+  } else {
+    text = text.replace(/\s+/g, ' ')
+  }
+  return text.trim()
+}
+
+const EMAIL =
+  /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi
+const PHONE = /\+?\d[\d\s().-]{6,}\d/g
+
+const BOILERPLATE_PATTERNS: RegExp[] = [
+  /\bLoading[….]*\s*/gi,
+  /\b(?:Upskill|Recommended courses?|Build the skills for this role)\b[\s\S]*?(?:Enrol|Enroll)\s*(?:→|->)?/gi,
+  /\bCoursera\b[^\n]*/gi,
+  /\bUdemy\b[^\n]*/gi,
+  /\bLinkedIn Learning\b[^\n]*/gi,
+]
+
+/** Social networks and teen-unsafe personal-post hosts (jobs paths on LinkedIn stay allowed). */
+const BLOCKED_HOST =
+  /(?:^|\.)(?:facebook|fb|instagram|twitter|x|tiktok|threads|snapchat)\.com\b|(?:^|\.)(?:facebook|fb)\.com\b|(?:^|\.)t\.co\b|(?:^|\.)barristery\.in\b/i
+
+const BLOCKED_PATH =
+  /linkedin\.com\/(?:posts|feed|pulse|in\/|recent-activity)/i
+
+/**
+ * Convert scraped markdown/HTML into plain text safe for job cards.
+ * Uses remove-markdown, then fixes mid-string headings, escapes, and page junk
+ * that ATX parsers miss when `#` appears mid-line.
+ */
+export function cleanListingText(value: string): string {
+  if (!value) return ''
+  let text = stripHtml(value, { preserveBreaks: true })
+  text = text.replace(/\r\n?/g, '\n')
+  text = removeMarkdown(text, { stripListLeaders: true, useImgAltText: true, gfm: true })
+  // Unescape markdown backslashes: "\ Squarepoint" / "\# heading"
+  text = text.replace(/\\([\\`*_{}[\]()#+.!|>-])/g, '$1')
+  text = text.replace(/\\+/g, ' ')
+  // Mid-string or leftover heading markers / list junk
+  text = text.replace(/#+\s*/g, ' ')
+  text = text.replace(/\[\.{0,3}\]/g, ' ')
+  text = text.replace(/[*_]{1,2}/g, '')
+  text = text.replace(/(^|\n)\s*[-*+]\s+/g, '$1')
+  text = text.replace(/[→⟶]/g, ' ')
+  for (const pattern of BOILERPLATE_PATTERNS) {
+    text = text.replace(pattern, ' ')
+  }
+  text = redactContactDetails(text)
+  return text.replace(/\s+/g, ' ').trim()
+}
+
+export function redactContactDetails(value: string): string {
+  return value
+    .replace(EMAIL, '[email hidden]')
+    .replace(PHONE, (match) => {
+      const digits = match.replace(/\D/g, '')
+      // Avoid eating years / salaries / IDs with few digits
+      if (digits.length < 8) return match
+      return '[phone hidden]'
+    })
+}
+
+export function isBlockedListingHost(url: string): boolean {
+  if (!url) return true
+  let host = ''
+  let path = ''
+  try {
+    const parsed = new URL(url)
+    host = parsed.hostname.replace(/^www\./i, '')
+    path = `${parsed.hostname}${parsed.pathname}`
+  } catch {
+    return BLOCKED_HOST.test(url) || BLOCKED_PATH.test(url)
+  }
+  if (BLOCKED_HOST.test(host)) return true
+  if (BLOCKED_PATH.test(path)) return true
+  return false
+}
+
+export function looksLikeUnsafeOrNonListing(input: {
+  title: string
+  url: string
+  description?: string
+}): boolean {
+  const title = input.title || ''
+  const description = input.description || ''
+  const url = input.url || ''
+  if (isBlockedListingHost(url)) return true
+  if (/\bon\s+facebook\b/i.test(title) || /\bon\s+instagram\b/i.test(title)) return true
+  if (/\bREMOTE\s+RECRUITMENT\b/i.test(title) && /facebook/i.test(title)) return true
+  if (/apply\s+online/i.test(title) && /job\s*20\d{2}/i.test(title)) return true
+  if (/\/(?:blog|guides?|articles?|videos?|playlist)\b/i.test(url)) return true
+  const haystack = `${title} ${url} ${description}`
+  if (
+    /\b(guide|round[- ]?up|playlist|how\s+to|top\s+\d+|best\s+\d+|newsletter|webinar|podcast|career\s+advice)\b/i.test(
+      haystack
+    )
+  ) {
+    return true
+  }
+  if (EMAIL.test(description) && /facebook|recruitment|gmail/i.test(`${title} ${description}`)) {
+    EMAIL.lastIndex = 0
+    return true
+  }
+  EMAIL.lastIndex = 0
+  return false
+}

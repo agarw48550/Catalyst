@@ -1475,6 +1475,24 @@
   font-size: var(--text-sm);
 }
 
+.hm-jobs__meta-block {
+  display: grid;
+  gap: var(--space-2xs);
+  margin-top: var(--space-sm);
+}
+
+.hm-jobs__meta-label {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.hm-jobs__meta-block ol {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
 .hm-jobs__inline-advice {
   margin-top: var(--space-sm);
   padding: var(--space-md);
@@ -1801,21 +1819,25 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .hm-blueprint__grid {
+  .hm-blueprint:not(.hm-blueprint--static) .hm-blueprint__grid {
     animation: hm-grid-drift 18s linear infinite;
   }
-  .hm-blueprint__halftone {
+  .hm-blueprint:not(.hm-blueprint--static) .hm-blueprint__halftone {
     animation: hm-halftone-drift 14s linear infinite;
   }
-  .hm-blueprint__shapes span:nth-child(1) {
+  .hm-blueprint:not(.hm-blueprint--static) .hm-blueprint__shapes span:nth-child(1) {
     animation: hm-float 9s ease-in-out infinite;
   }
-  .hm-blueprint__shapes span:nth-child(2) {
+  .hm-blueprint:not(.hm-blueprint--static) .hm-blueprint__shapes span:nth-child(2) {
     animation: hm-float 11s ease-in-out infinite reverse;
   }
-  .hm-blueprint__shapes span:nth-child(3) {
+  .hm-blueprint:not(.hm-blueprint--static) .hm-blueprint__shapes span:nth-child(3) {
     animation: hm-slide 13s ease-in-out infinite;
   }
+}
+
+.hm-blueprint--static .hm-blueprint__shapes span {
+  animation: none !important;
 }
 
 @keyframes hm-grid-drift {

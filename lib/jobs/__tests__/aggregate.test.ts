@@ -91,4 +91,42 @@ describe('gatherJobCandidates', () => {
     expect(candidates[0].title).toBe('Product Design Intern')
     expect(candidates[0].description).not.toMatch(/#/)
   })
+
+  it('blocks Facebook and Barristery-style non-listings', async () => {
+    mockSearchLiveJobs.mockResolvedValue({ jobs: [] })
+    mockSearchTavily.mockResolvedValue([
+      {
+        title: 'Oladapo Olawale on Facebook: "REMOTE RECRUITMENT DATA ANALYST…"',
+        url: 'https://www.facebook.com/groups/1/posts/2',
+        content: 'Email teen@gmail.com',
+      },
+      {
+        title: 'Analyst Job 2026 - Apply Online',
+        url: 'https://barristery.in/jobs/analyst-2026',
+        content: 'Apply Online',
+      },
+      {
+        title: 'Product Design Intern',
+        url: 'https://jobs.example.com/design-intern',
+        content: 'Join our product team',
+      },
+    ])
+
+    const candidates = await gatherJobCandidates(
+      {
+        kind: 'internship',
+        field: 'design',
+        location: 'India',
+        workplace: 'any',
+        experience: 'entry',
+        skills: '',
+        startTiming: 'flexible',
+        language: 'en',
+      },
+      { age: 16 }
+    )
+
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0].url).toContain('jobs.example.com')
+  })
 })

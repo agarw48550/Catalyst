@@ -12,7 +12,6 @@ import {
   looksLikeJobListing,
   shouldDropForYouthOrInternship,
   stripHtml,
-  stripMarkdown,
   type JobListing,
   type JobSearchEnv,
   type JobSearchFilters,
@@ -336,10 +335,12 @@ describe('applyListingFilters', () => {
 
 describe('listing text cleanup and youth filters', () => {
   it('strips markdown markers from scraped descriptions', () => {
-    expect(stripMarkdown('## Senior role\n\n- Apply now\n\n[link](https://x.test)')).toBe(
+    expect(cleanListingText('## Senior role\n\n- Apply now\n\n[link](https://x.test)')).toBe(
       'Senior role Apply now link'
     )
+    // mid-sentence dashes are kept; only list leaders after newlines are stripped
     expect(cleanListingText('<p>## Hello</p> **world** [...]')).toBe('Hello world')
+    expect(stripHtml('<b>Hi</b> &amp; bye')).toBe('Hi & bye')
   })
 
   it('rejects guides, roundups, and video pages', () => {

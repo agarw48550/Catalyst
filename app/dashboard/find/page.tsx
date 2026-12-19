@@ -13,7 +13,7 @@ export default function FindJobsPage() {
 
   return (
     <div className="relative min-h-screen bg-background">
-      <BlueprintStage quiet />
+      <BlueprintStage quiet staticBackground />
       <AppHeader />
       <main id="main-content">
         <div className="hm-wrap pt-6">

@@ -1,18 +1,10 @@
 'use client'
 
-import dynamic from 'next/dynamic'
+import { ClerkLoaded, ClerkLoading, UserProfile } from '@clerk/nextjs'
 import { AppHeader } from '@/components/app-header'
 import { BlueprintStage } from '@/components/blueprint-stage'
 import { useLanguage } from '@/lib/i18n/context'
 import '@/app/marketing.css'
-
-const UserProfile = dynamic(
-  () => import('@clerk/nextjs').then((mod) => mod.UserProfile),
-  {
-    ssr: false,
-    loading: () => <SettingsProfileSkeleton />,
-  }
-)
 
 function SettingsProfileSkeleton() {
   return (
@@ -37,7 +29,7 @@ export default function SettingsPage() {
 
   return (
     <div className="relative min-h-screen bg-background">
-      <BlueprintStage quiet />
+      <BlueprintStage quiet staticBackground />
       <AppHeader />
       <main id="main-content" className="hm-wrap hm-dash" style={{ paddingBottom: '3rem' }}>
         <section className="hm-dash__hero" style={{ marginBottom: '1.5rem' }}>
@@ -48,26 +40,31 @@ export default function SettingsPage() {
           </div>
         </section>
         <div className="flex justify-center">
-          <UserProfile
-            routing="path"
-            path="/settings"
-            appearance={{
-              elements: {
-                rootBox: 'w-full max-w-3xl',
-                cardBox: 'shadow-none border border-border rounded-2xl overflow-hidden',
-                navbar: 'border-b border-border p-4 md:border-b-0 md:border-r md:min-w-[12rem]',
-                navbarButton: 'justify-start',
-                scrollBox: 'gap-6 p-4 md:p-6',
-                pageScrollBox: 'flex flex-col gap-6',
-                headerTitle: 'text-xl font-semibold tracking-tight block w-full mb-1',
-                headerSubtitle: 'text-sm text-muted-foreground block w-full mb-4',
-                profileSection: 'flex flex-col gap-3 py-4 border-t border-border first:border-t-0',
-                profileSectionTitle: 'w-full',
-                profileSectionTitleText: 'text-base font-semibold block w-full',
-                profileSectionContent: 'w-full',
-              },
-            }}
-          />
+          <ClerkLoading>
+            <SettingsProfileSkeleton />
+          </ClerkLoading>
+          <ClerkLoaded>
+            <UserProfile
+              routing="path"
+              path="/settings"
+              appearance={{
+                elements: {
+                  rootBox: 'w-full max-w-3xl',
+                  cardBox: 'shadow-none border border-border rounded-2xl overflow-hidden',
+                  navbar: 'border-b border-border p-4 md:border-b-0 md:border-r md:min-w-[12rem]',
+                  navbarButton: 'justify-start',
+                  scrollBox: 'gap-6 p-4 md:p-6',
+                  pageScrollBox: 'flex flex-col gap-6',
+                  headerTitle: 'text-xl font-semibold tracking-tight block w-full mb-1',
+                  headerSubtitle: 'text-sm text-muted-foreground block w-full mb-4',
+                  profileSection: 'flex flex-col gap-3 py-4 border-t border-border first:border-t-0',
+                  profileSectionTitle: 'w-full',
+                  profileSectionTitleText: 'text-base font-semibold block w-full',
+                  profileSectionContent: 'w-full',
+                },
+              }}
+            />
+          </ClerkLoaded>
         </div>
       </main>
     </div>

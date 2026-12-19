@@ -3,7 +3,18 @@
 import { useEffect, useState } from 'react'
 import { VgpuCanvas } from '@/components/vgpu-canvas'
 
-export function BlueprintStage({ quiet = false }: { quiet?: boolean }) {
+/**
+ * Decorative stage behind marketing/app pages.
+ * Use `staticBackground` on long scroll pages (job results, settings) so WebGPU
+ * and CSS drift animations do not freeze the main thread while scrolling.
+ */
+export function BlueprintStage({
+  quiet = false,
+  staticBackground = false,
+}: {
+  quiet?: boolean
+  staticBackground?: boolean
+}) {
   const [ready, setReady] = useState(false)
   const [reduceMotion, setReduceMotion] = useState(false)
 
@@ -12,7 +23,7 @@ export function BlueprintStage({ quiet = false }: { quiet?: boolean }) {
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
     setReduceMotion(reduce)
-    if (reduce) {
+    if (staticBackground || reduce) {
       setReady(true)
       return
     }
@@ -33,10 +44,18 @@ export function BlueprintStage({ quiet = false }: { quiet?: boolean }) {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [])
+  }, [staticBackground])
+
+  const className = [
+    'hm-blueprint',
+    quiet ? 'hm-blueprint--quiet' : '',
+    staticBackground ? 'hm-blueprint--static' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
 
   return (
-    <div className={`hm-blueprint${quiet ? ' hm-blueprint--quiet' : ''}`} aria-hidden="true">
+    <div className={className} aria-hidden="true">
       <div className="hm-blueprint__grid" />
       <div className="hm-blueprint__halftone" />
       <div className="hm-blueprint__shapes">
@@ -44,7 +63,7 @@ export function BlueprintStage({ quiet = false }: { quiet?: boolean }) {
         <span />
         <span />
       </div>
-      {ready ? <VgpuCanvas paused={reduceMotion} /> : null}
+      {ready && !staticBackground ? <VgpuCanvas paused={reduceMotion} /> : null}
     </div>
   )
 }

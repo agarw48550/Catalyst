@@ -1,3 +1,12 @@
+import { looksLikeUnsafeOrNonListing } from './listing-text'
+
+export {
+  cleanListingText,
+  looksLikeUnsafeOrNonListing,
+  redactContactDetails,
+  stripHtml,
+} from './listing-text'
+
 export const JOB_PAGE_SIZE = 12
 
 export const WORKPLACES = ['any', 'remote', 'hybrid', 'onsite'] as const
@@ -52,10 +61,6 @@ const SENIOR = /\b(senior|sr\.?|lead|principal|staff|director|head)\b/i
 const ENTRY = /\b(junior|jr\.?|entry|graduate|intern|internship|associate)\b/i
 const MID = /\b(mid[-\s]?level|intermediate)\b/i
 const YEARS_EXPERIENCE = /\b(\d+)\s*\+?\s*(?:years?|yrs?)\b/i
-const NON_LISTING =
-  /\b(guide|round[- ]?up|playlist|how\s+to|top\s+\d+|best\s+\d+|blog|article|newsletter|webinar|podcast|tips?|career\s+advice)\b/i
-const NON_LISTING_HOST =
-  /youtube\.com|youtu\.be|vimeo\.com|tiktok\.com|linkedin\.com\/pulse|medium\.com|substack\.com/i
 
 export function countryCode(value: string | undefined): string {
   const code = (value || 'in').trim().toLowerCase()
@@ -81,54 +86,10 @@ export function postedWithinDays(value: PostedWithin): number | null {
   return Number(value)
 }
 
-export function stripHtml(value: string): string {
-  return value
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, digits: string) => String.fromCodePoint(Number(digits)))
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
-/** Remove markdown markers so job cards show readable plain text. */
-export function stripMarkdown(value: string): string {
-  return value
-    .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/`[^`]*`/g, ' ')
-    .replace(/^#{1,6}\s+/gm, '')
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/__([^_]+)__/g, '$1')
-    .replace(/\*([^*]+)\*/g, '$1')
-    .replace(/_([^_]+)_/g, '$1')
-    .replace(/^>\s+/gm, '')
-    .replace(/^[-*+]\s+/gm, '')
-    .replace(/^\d+\.\s+/gm, '')
-    .replace(/\[\.{0,3}\]/g, ' ')
-    .replace(/#{2,}/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
-export function cleanListingText(value: string): string {
-  return stripMarkdown(stripHtml(value))
-}
-
 export function looksLikeJobListing(input: { title: string; url: string; description?: string }): boolean {
-  const url = input.url || ''
-  if (!url || NON_LISTING_HOST.test(url)) return false
-  const haystack = `${input.title} ${url} ${input.description || ''}`
-  if (NON_LISTING.test(haystack)) return false
-  if (/\/(blog|guides?|articles?|videos?|playlist)\b/i.test(url)) return false
+  if (!input.url) return false
+  if (looksLikeUnsafeOrNonListing(input)) return false
+  if (/youtube\.com|youtu\.be|vimeo\.com|medium\.com|substack\.com/i.test(input.url)) return false
   return true
 }
 

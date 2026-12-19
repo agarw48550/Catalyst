@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect } from 'react'
 import Link from 'next/link'
 import { Briefcase, LayoutDashboard } from 'lucide-react'
 import { Show, UserButton } from '@clerk/nextjs'
@@ -11,6 +12,16 @@ const navItems = [
   { href: '/dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard },
   { href: '/dashboard/find', labelKey: 'nav.jobs', icon: Briefcase },
 ] as const
+
+/** Warm the Clerk UserProfile chunk while the user is signed in (dashboard chrome). */
+function PrefetchClerkProfile() {
+  useEffect(() => {
+    void import('@clerk/nextjs').catch(() => {
+      // Prefetch is best-effort; settings still loads UserProfile on demand.
+    })
+  }, [])
+  return null
+}
 
 export function AppHeader() {
   const { t } = useLanguage()
@@ -45,6 +56,7 @@ export function AppHeader() {
               </Link>
             </Show>
             <Show when="signed-in">
+              <PrefetchClerkProfile />
               <UserButton userProfileMode="navigation" userProfileUrl="/settings" />
             </Show>
           </div>
