@@ -4,9 +4,11 @@ import { isSearchIndexUrl } from './listing-text'
 import { isClosedOrStaleListing, parseJobPostingJsonLd } from './listing-extract'
 import { extractEmployerFromHtml } from './employer-extract'
 
-export const URL_VALIDATE_TIMEOUT_MS = 2_500
+export const URL_VALIDATE_TIMEOUT_MS = 6_000
 export const URL_VALIDATE_TTL_MS = 3 * 60 * 60 * 1000
-export const URL_VALIDATE_BUDGET_MS = 4_500
+export const URL_VALIDATE_BUDGET_MS = 12_000
+/** InternSG closed badges sit ~145KB into ~196KB pages, after CSS-heavy heads. */
+export const URL_VALIDATE_HTML_LIMIT = 220_000
 
 export type LinkCheckStatus = 'ok' | 'dead' | 'unverified'
 
@@ -97,16 +99,23 @@ function stripToText(html: string, limit = 12_000): string {
 }
 
 export function pageLooksDead(html: string): boolean {
+  const text = stripToText(html)
+  // InternSG splits the badge: This position is <strong>already closed</strong>
+  if (
+    /isg-job-closed/i.test(html) ||
+    /this position is already closed/i.test(text) ||
+    /this position is already closed/i.test(html.replace(/<[^>]+>/g, ' '))
+  ) {
+    return true
+  }
   // Check raw markup first — some boards put "Expired" / "Applications closed" in badges.
   if (
     /\bApplications?\s+closed\b/i.test(html) ||
     /\bExpired\b/i.test(html) ||
-    /\bThis position is already closed\b/i.test(html) ||
     /\bno longer accepting\b/i.test(html)
   ) {
     return true
   }
-  const text = stripToText(html)
   if (SOFT_DEAD.test(text)) return true
   if (isClosedOrStaleListing({ title: '', description: text })) return true
   const json = parseJobPostingJsonLd(html)
@@ -171,7 +180,8 @@ async function request(
     redirect: 'follow',
     headers: {
       Accept: 'text/html,application/xhtml+xml',
-      'User-Agent': 'CatalystJobResearch/1.0',
+      'User-Agent':
+        'Mozilla/5.0 (compatible; CatalystJobResearch/1.0; +https://catalyst.local)',
     },
     signal: AbortSignal.timeout(timeoutMs),
   })
@@ -253,7 +263,7 @@ export async function validateListingUrl(
       if (!getResponse.ok) {
         return remember(trimmed, { url: trimmed, status: 'unverified', reason: String(getResponse.status) })
       }
-      const html = (await getResponse.text()).slice(0, 80_000)
+      const html = (await getResponse.text()).slice(0, URL_VALIDATE_HTML_LIMIT)
       const getFinal = getResponse.url || finalUrl
       if (looksGenericLanding(getFinal) && getFinal.replace(/\/$/, '') !== trimmed.replace(/\/$/, '')) {
         return remember(trimmed, { url: trimmed, status: 'dead', reason: 'redirected-generic' })

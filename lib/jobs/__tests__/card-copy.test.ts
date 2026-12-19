@@ -40,4 +40,31 @@ describe('job card copy', () => {
     ])
     expect(kept).toHaveLength(1)
   })
+
+  it('dedupes LVMH locale URLs that share a job id', () => {
+    const kept = dedupeMatchCards([
+      {
+        title: 'Finance Intern',
+        company: 'LVMH',
+        url: 'https://www.lvmh.com/en/jobs/FRSH01078',
+      },
+      {
+        title: 'Finance Intern',
+        company: 'LVMH',
+        url: 'https://www.lvmh.com/it/jobs/FRSH01078',
+      },
+    ])
+    expect(kept).toHaveLength(1)
+  })
+
+  it('repairs InternSG headings glued to the next word and drops repeated sentences', () => {
+    const copy = buildCardCopy({
+      title: 'Full Stack Developer Intern',
+      details:
+        'About UsInnovate Create Elevate. Support the development team. Support the development team. Build APIs with Node.',
+      location: 'Singapore',
+    })
+    expect(copy.summary).toMatch(/About Us Innovate/)
+    expect(copy.summary.match(/Support the development team/gi)?.length || 0).toBeLessThan(2)
+  })
 })

@@ -46,6 +46,8 @@ export interface GeminiResponse {
   tokensUsed?: number
   fallbackUsed: boolean
   keyUsed: string
+  status?: number
+  finishReason?: string | null
 }
 
 type GeminiContentPart = {
@@ -140,6 +142,7 @@ async function generateContentWithCandidates({
 
         const response = await result.response
         const text = response.text()
+        const finishReason = response.candidates?.[0]?.finishReason || (text?.trim() ? 'STOP' : 'EMPTY')
         const usedFallbackModel = model !== requestedModel
 
         if (usedFallbackModel) {
@@ -161,6 +164,8 @@ async function generateContentWithCandidates({
           tokensUsed: response.usageMetadata?.totalTokenCount,
           fallbackUsed: keyType !== 'primary' || usedFallbackModel,
           keyUsed: keyType,
+          status: 200,
+          finishReason,
         }
       } catch (error: any) {
         lastError = error

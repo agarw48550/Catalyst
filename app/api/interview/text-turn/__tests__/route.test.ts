@@ -4,12 +4,12 @@ const {
   mockRequireClerkUserId,
   mockCreateSupabaseServerClient,
   mockCallOpenRouter,
-  mockGenerateWithFallback,
+  mockGenerateGeminiOnly,
 } = vi.hoisted(() => ({
   mockRequireClerkUserId: vi.fn(),
   mockCreateSupabaseServerClient: vi.fn(),
   mockCallOpenRouter: vi.fn(),
-  mockGenerateWithFallback: vi.fn(),
+  mockGenerateGeminiOnly: vi.fn(),
 }))
 
 vi.mock('@/lib/supabase-clerk', () => ({
@@ -23,11 +23,12 @@ vi.mock('@/lib/ai/openrouter', async () => {
     ...actual,
     callOpenRouter: mockCallOpenRouter,
     JOBS_LIGHTNING_MODEL: 'nvidia/nemotron-3.5-lightning:free',
+    OPENROUTER_CHAT_MODELS: ['google/gemini-2.5-flash', 'openai/gpt-4o-mini'],
   }
 })
 
 vi.mock('@/lib/ai/gemini', () => ({
-  generateWithFallback: mockGenerateWithFallback,
+  generateGeminiOnly: mockGenerateGeminiOnly,
 }))
 
 import { POST } from '../route'
@@ -66,11 +67,13 @@ describe('POST /api/interview/text-turn', () => {
   })
 
   it('returns a prose reply from a mocked Gemini turn', async () => {
-    mockGenerateWithFallback.mockResolvedValue({
+    mockGenerateGeminiOnly.mockResolvedValue({
       text: '<think>plan</think>\nHello — tell me about a design project you led.',
       model: 'gemma-4-31b-it',
       fallbackUsed: false,
       keyUsed: 'primary',
+      status: 200,
+      finishReason: 'STOP',
     })
 
     const response = await POST(
@@ -90,7 +93,7 @@ describe('POST /api/interview/text-turn', () => {
   })
 
   it('does not JSON-slice interview prose that mentions braces', async () => {
-    mockGenerateWithFallback.mockResolvedValue({
+    mockGenerateGeminiOnly.mockResolvedValue({
       text: 'Nice. How did you use {Figma} components on that project?',
       model: 'gemma-4-31b-it',
       fallbackUsed: false,
@@ -111,7 +114,7 @@ describe('POST /api/interview/text-turn', () => {
   })
 
   it('falls back to OpenRouter when Gemini is empty', async () => {
-    mockGenerateWithFallback.mockResolvedValue({ text: '   ', model: 'gemma', fallbackUsed: false, keyUsed: 'primary' })
+    mockGenerateGeminiOnly.mockResolvedValue({ text: '   ', model: 'gemma', fallbackUsed: false, keyUsed: 'primary' })
     mockCallOpenRouter.mockResolvedValue({
       text: 'Welcome. What drew you to this design role?',
       model: 'openrouter/test',
@@ -130,7 +133,7 @@ describe('POST /api/interview/text-turn', () => {
   })
 
   it('returns TEXT_INTERVIEW_FAILED when every provider reply is empty', async () => {
-    mockGenerateWithFallback.mockResolvedValue({ text: '', model: 'gemma', fallbackUsed: false, keyUsed: 'primary' })
+    mockGenerateGeminiOnly.mockResolvedValue({ text: '', model: 'gemma', fallbackUsed: false, keyUsed: 'primary' })
     mockCallOpenRouter.mockResolvedValue({ text: '   ', model: 'openrouter/test' })
 
     const response = await POST(

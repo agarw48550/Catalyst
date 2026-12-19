@@ -28,10 +28,11 @@ export function employerFromInternSgUrl(url: string): string | null {
     const companyIdx = parts.findIndex((part) => /^compan(?:y|ies)$/i.test(part))
     const slug = companyIdx >= 0 ? parts[companyIdx + 1] : parts[0]
     if (!slug || /^(?:jobs?|internships?|search|about|login|register)$/i.test(slug)) return null
-    const name = slug
-      .replace(/[-_]+/g, ' ')
-      .replace(/\b\w/g, (char) => char.toUpperCase())
-      .trim()
+    const spaced = slug.replace(/[-_]+/g, ' ').trim()
+    const name =
+      !spaced.includes(' ') && spaced.length <= 4
+        ? spaced.toUpperCase()
+        : spaced.replace(/\b\w/g, (char) => char.toUpperCase())
     if (name.length < 2 || ROLE_WORDS.test(name)) return null
     return name
   } catch {

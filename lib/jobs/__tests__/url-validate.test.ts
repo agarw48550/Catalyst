@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import {
   clearUrlValidationCache,
   pageLooksDead,
@@ -126,5 +128,35 @@ describe('listing URL validation', () => {
     )
     expect(kept.length).toBeGreaterThan(0)
     expect(kept.every((row) => row.linkUnverified)).toBe(true)
+  })
+
+  it('drops an InternSG page whose closed badge splits the phrase across tags', () => {
+    const html = readFileSync(resolve(__dirname, 'fixtures/internsg-closed.html'), 'utf8')
+    expect(html).toMatch(/This position is <strong>already closed<\/strong>/)
+    expect(html).not.toMatch(/This position is already closed/)
+    expect(pageLooksDead(html)).toBe(true)
+  })
+
+  it('still sees an InternSG closed badge that sits after the first 80KB of HTML', async () => {
+    const fixture = readFileSync(resolve(__dirname, 'fixtures/internsg-closed.html'), 'utf8')
+    const padded = `${'<!-- internsg head css -->'.repeat(4000)}${fixture}`
+    expect(padded.length).toBeGreaterThan(80_000)
+    expect(padded.slice(0, 80_000)).not.toMatch(/already closed/)
+    expect(pageLooksDead(padded)).toBe(true)
+
+    const fetchImpl = vi.fn(async () =>
+      response({
+        status: 200,
+        url: 'https://www.internsg.com/job/bellman-foundry-software-engineer-intern/',
+        body: padded,
+      })
+    ) as unknown as typeof fetch
+
+    const result = await validateListingUrl(
+      'https://www.internsg.com/job/bellman-foundry-software-engineer-intern/',
+      { fetchImpl }
+    )
+    expect(result.status).toBe('dead')
+    expect(result.reason).toBe('soft-404')
   })
 })

@@ -1,11 +1,17 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { apiErrorBody } from '@/lib/api/error-codes'
-import { callOpenRouter, cleanProseResponse, JOBS_LIGHTNING_MODEL } from '@/lib/ai/openrouter'
-import { generateWithFallback } from '@/lib/ai/gemini'
+import {
+  callOpenRouter,
+  cleanProseResponse,
+  OPENROUTER_CHAT_MODELS,
+} from '@/lib/ai/openrouter'
+import { generateGeminiOnly } from '@/lib/ai/gemini'
 import { requireClerkUserId, createSupabaseServerClient } from '@/lib/supabase-clerk'
 import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 import { LANGUAGE_NAMES } from '@/lib/i18n/languages'
+
+export const maxDuration = 45
 
 const bodySchema = z.object({
   applicationId: z.string().min(1),
@@ -37,43 +43,71 @@ async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): P
 }
 
 async function generateInterviewReply(prompt: string): Promise<{ reply: string; model: string }> {
-  // Prefer Gemini first — OpenRouter free models often hang and never return a first question.
+  // Cold Gemini Flash often needs 8–12s. Give it room, then a non-reasoning OpenRouter chat model.
   try {
     const gemini = await withTimeout(
-      generateWithFallback({
+      generateGeminiOnly({
         prompt,
-        model: 'gemma-4-31b-it',
         maxTokens: 400,
         temperature: 0.5,
+        modelCandidates: ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemma-4-31b-it'],
       }),
-      8_000,
+      14_000,
       'GEMINI'
     )
     const reply = cleanProseResponse(gemini.text)
+    console.info('[interview.text-turn] gemini', {
+      status: gemini.status ?? 200,
+      model: gemini.model,
+      finish_reason: gemini.finishReason || (reply ? 'STOP' : 'EMPTY'),
+      chars: reply.length,
+    })
     if (reply) return { reply, model: gemini.model }
     console.warn('[interview.text-turn] Gemini returned empty prose')
   } catch (error) {
-    console.warn('[interview.text-turn] Gemini failed; trying OpenRouter', error)
+    console.warn('[interview.text-turn] Gemini failed; trying OpenRouter', {
+      status: 'error',
+      finish_reason: error instanceof Error ? error.message : 'unknown',
+    })
   }
 
   const openRouterKey = process.env.OPENROUTER_API_KEY
   if (openRouterKey) {
-    try {
-      const result = await withTimeout(
-        callOpenRouter({
-          prompt,
-          model: JOBS_LIGHTNING_MODEL,
-          maxTokens: 400,
-          temperature: 0.5,
-        }),
-        8_000,
-        'OPENROUTER'
-      )
-      const reply = cleanProseResponse(result.text)
-      if (reply) return { reply, model: result.model }
-      console.warn('[interview.text-turn] OpenRouter returned empty prose')
-    } catch (error) {
-      console.warn('[interview.text-turn] OpenRouter failed', error)
+    for (const model of OPENROUTER_CHAT_MODELS) {
+      try {
+        const result = await withTimeout(
+          callOpenRouter({
+            prompt,
+            model,
+            maxTokens: 500,
+            temperature: 0.5,
+            excludeReasoning: true,
+          }),
+          10_000,
+          'OPENROUTER'
+        )
+        const reply = cleanProseResponse(result.text)
+        console.info('[interview.text-turn] openrouter', {
+          status: result.status,
+          model,
+          finish_reason: result.finishReason,
+          chars: reply.length,
+          preview: result.rawPreview,
+        })
+        if (reply) return { reply, model: result.model }
+        console.warn('[interview.text-turn] OpenRouter returned empty prose', {
+          status: result.status,
+          model,
+          finish_reason: result.finishReason,
+          preview: result.rawPreview,
+        })
+      } catch (error) {
+        console.warn('[interview.text-turn] OpenRouter failed', {
+          model,
+          status: 'error',
+          finish_reason: error instanceof Error ? error.message.slice(0, 200) : 'unknown',
+        })
+      }
     }
   }
 

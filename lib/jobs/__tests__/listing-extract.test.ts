@@ -175,6 +175,20 @@ describe('closed and stale listings', () => {
   })
 })
 
+describe('location inference', () => {
+  it('reads Taguig from a title when JSON-LD location is missing', () => {
+    expect(inferLocationFromText('Marketing Intern Taguig, Philippines')).toMatch(/Taguig/i)
+    expect(
+      resolveCandidateLocation({
+        location: '',
+        title: 'Marketing Intern Taguig, Philippines',
+        description: 'Support the marketing team.',
+        pollWantsRemote: false,
+      }).location
+    ).toMatch(/Taguig/i)
+  })
+})
+
 describe('remote honesty helpers', () => {
   it('labels non-remote locations for Remote searches', () => {
     expect(wantsRemoteSearch({ location: 'Remote', workplace: 'any' })).toBe(true)

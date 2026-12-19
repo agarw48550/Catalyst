@@ -90,6 +90,8 @@ export function TextInterview({
         setError(t('interview.textTimeout'))
       } else if (isAbortOrTimeout(err)) {
         setError(t('interview.textTimeout'))
+      } else if (err instanceof Error && /failed to fetch|networkerror|load failed/i.test(err.message)) {
+        setError(t('interview.textFailed'))
       } else {
         setError(err instanceof Error ? err.message : t('apiError.TEXT_INTERVIEW_FAILED'))
       }
@@ -101,11 +103,13 @@ export function TextInterview({
   }
 
   useEffect(() => {
-    if (!autoStart || autoStartedRef.current) return
+    if (!autoStart) return
+    if (autoStartedRef.current) return
     autoStartedRef.current = true
     void send('start', { kickoff: true })
     return () => {
       abortRef.current?.abort()
+      autoStartedRef.current = false
     }
     // Kick off once when the panel opens — do not re-run on language flips mid-session.
     // eslint-disable-next-line react-hooks/exhaustive-deps

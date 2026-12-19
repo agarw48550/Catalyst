@@ -26,7 +26,7 @@ import {
 } from './listing-extract'
 import { enrichTopListings } from './page-enrich'
 import { resolveCompanyName, isUnknownCompany } from './company-from-title'
-import { canonicalizeListingUrl } from './listing-url'
+import { canonicalizeListingUrl, listingIdentityKey } from './listing-url'
 import { employerFromInternSgUrl } from './employer-extract'
 
 export interface JobCandidate {
@@ -70,15 +70,23 @@ export interface FilterStageStats {
   verifiedRemote: number
 }
 
-function locationFitsPoll(candidate: JobCandidate, poll: JobPoll): boolean {
+const FOREIGN_TO_SINGAPORE =
+  /taguig|manila|philippines|jakarta|kuala lumpur|bangkok|ho chi minh|mumbai|bengaluru|bangalore|delhi|hyderabad|chennai|pune/i
+
+export function locationFitsPoll(candidate: JobCandidate, poll: JobPoll): boolean {
   const wanted = (poll.location || '').trim()
   if (!wanted || wantsRemoteSearch(poll)) return true
   const place = (candidate.location || '').replace(/^Not remote:\s*/i, '').trim()
-  if (!place || /^see listing$/i.test(place) || /^remote$/i.test(place)) {
-    // Unknown place — keep; Glassdoor/LinkedIn often omit location in snippets.
-    return !/taguig|manila|philippines|jakarta|kuala lumpur|bangkok|ho chi minh|mumbai|bengaluru|bangalore|delhi|hyderabad|chennai|pune/i.test(
-      `${candidate.title} ${candidate.description}`
-    )
+  const evidence = `${place} ${candidate.title} ${candidate.description} ${candidate.url}`
+  if (/^remote$/i.test(place) || candidate.verifiedRemote) {
+    // A city search such as Singapore should not keep Remote-only Glassdoor cards.
+    return false
+  }
+  if (!place || /^see listing$/i.test(place)) {
+    // Unknown structured place: still drop a city search when title/snippet/URL names another country.
+    if (/\bsingapore\b|\bsg\b/i.test(wanted) && FOREIGN_TO_SINGAPORE.test(evidence)) return false
+    if (/\bremote\b/i.test(`${candidate.title} ${candidate.location}`)) return false
+    return true
   }
   const wantedBits = wanted
     .toLowerCase()
@@ -86,7 +94,7 @@ function locationFitsPoll(candidate: JobCandidate, poll: JobPoll): boolean {
     .filter((bit) => bit.length >= 2)
   const hay = place.toLowerCase()
   if (wantedBits.some((bit) => hay.includes(bit))) return true
-  // Singapore searches should not keep Philippines / other-country roles.
+  // Parsed job location must match the searched city. Singapore searches drop Taguig/Philippines.
   if (/\bsingapore\b|\bsg\b/i.test(wanted)) {
     return /\bsingapore\b|\bsg\b/i.test(hay)
   }
@@ -361,7 +369,7 @@ function preferredExperience(poll: JobPoll, age: number | null | undefined): Exp
 function dedupeCandidates(candidates: JobCandidate[]): JobCandidate[] {
   const seen = new Set<string>()
   return candidates.filter((candidate) => {
-    const key = normalizeUrl(candidate.url)
+    const key = listingIdentityKey(candidate.url) || normalizeUrl(candidate.url)
     if (!candidate.url || seen.has(key)) return false
     seen.add(key)
     return true

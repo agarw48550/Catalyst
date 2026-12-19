@@ -59,6 +59,10 @@ describe('cleanListingText', () => {
     ).toBe(true)
   })
 
+  it('repairs InternSG headings glued to the next sentence', () => {
+    expect(cleanListingText('About UsInnovate Create Elevate')).toBe('About Us Innovate Create Elevate')
+  })
+
   it('redacts emails and phone numbers', () => {
     expect(redactContactDetails('Email me at teen.jobs@gmail.com please')).toBe(
       'Email me at [email hidden] please'

@@ -21,7 +21,7 @@ describe('employer extraction', () => {
   })
 
   it('reads InternSG company slugs and ignores Glassdoor as employer', () => {
-    expect(employerFromInternSgUrl('https://www.internsg.com/ncs/marketing-intern/')).toBe('Ncs')
+    expect(employerFromInternSgUrl('https://www.internsg.com/ncs/marketing-intern/')).toBe('NCS')
     expect(extractOgIgnored()).toBeNull()
   })
 })

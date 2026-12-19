@@ -3,6 +3,8 @@ import { logApiCall } from '@/lib/logger'
 
 export const RESUME_VL_MODEL = 'nvidia/nemotron-3.5-super-vl:free'
 export const JOBS_LIGHTNING_MODEL = 'nvidia/nemotron-3.5-lightning:free'
+/** Non-reasoning chat models for interview and other prose replies. */
+export const OPENROUTER_CHAT_MODELS = ['google/gemini-2.5-flash', 'openai/gpt-4o-mini'] as const
 
 export interface OpenRouterImagePart {
   mimeType: string
@@ -17,16 +19,50 @@ export interface OpenRouterRequest {
   systemInstruction?: string
   images?: OpenRouterImagePart[]
   jsonSchema?: Record<string, unknown>
+  /** Ask reasoning models to put the answer in message.content. */
+  excludeReasoning?: boolean
 }
 
 export interface OpenRouterResponse {
   text: string
   model: string
+  status: number
+  finishReason: string | null
+  rawPreview: string
 }
 
 type ContentPart =
   | { type: 'text'; text: string }
   | { type: 'image_url'; image_url: { url: string } }
+
+function partText(part: unknown): string {
+  if (typeof part === 'string') return part
+  if (!part || typeof part !== 'object') return ''
+  const record = part as { text?: unknown; content?: unknown }
+  if (typeof record.text === 'string') return record.text
+  if (typeof record.content === 'string') return record.content
+  return ''
+}
+
+/** Read assistant text from content, content parts, or reasoning fields. */
+export function extractOpenRouterText(message: unknown): string {
+  if (!message || typeof message !== 'object') return ''
+  const record = message as {
+    content?: unknown
+    reasoning?: unknown
+    reasoning_content?: unknown
+  }
+  const content = record.content
+  let text = ''
+  if (typeof content === 'string') text = content
+  else if (Array.isArray(content)) text = content.map(partText).join('')
+  if (text.trim()) return text
+  if (typeof record.reasoning === 'string' && record.reasoning.trim()) return record.reasoning
+  if (typeof record.reasoning_content === 'string' && record.reasoning_content.trim()) {
+    return record.reasoning_content
+  }
+  return ''
+}
 
 export async function callOpenRouter(request: OpenRouterRequest): Promise<OpenRouterResponse> {
   const apiKey = process.env.OPENROUTER_API_KEY || config.optional.openrouter.apiKey
@@ -54,6 +90,10 @@ export async function callOpenRouter(request: OpenRouterRequest): Promise<OpenRo
     max_tokens: request.maxTokens ?? 4096,
   }
 
+  if (request.excludeReasoning || /lightning|nemotron|:free/i.test(model)) {
+    body.reasoning = { exclude: true }
+  }
+
   if (request.jsonSchema && model.includes('super-vl')) {
     body.response_format = {
       type: 'json_schema',
@@ -76,18 +116,37 @@ export async function callOpenRouter(request: OpenRouterRequest): Promise<OpenRo
     body: JSON.stringify(body),
   })
 
+  const rawBody = await response.text()
+  const rawPreview = rawBody.slice(0, 200)
   if (!response.ok) {
-    const errBody = await response.text()
-    throw new Error(`OpenRouter error (${response.status}): ${errBody.slice(0, 300)}`)
+    console.warn('[openrouter] http error', {
+      status: response.status,
+      model,
+      preview: rawPreview,
+    })
+    throw new Error(`OpenRouter error (${response.status}): ${rawPreview}`)
   }
 
-  const data = await response.json()
-  const content = data.choices?.[0]?.message?.content
-  const text = Array.isArray(content)
-    ? content.map((part: { text?: string } | string) => (typeof part === 'string' ? part : part?.text || '')).join('')
-    : typeof content === 'string'
-      ? content
-      : ''
+  let data: {
+    choices?: Array<{ finish_reason?: string; message?: unknown }>
+  } = {}
+  try {
+    data = JSON.parse(rawBody) as typeof data
+  } catch {
+    console.warn('[openrouter] non-json body', { status: response.status, model, preview: rawPreview })
+    throw new Error(`OpenRouter error (${response.status}): ${rawPreview}`)
+  }
+
+  const choice = data.choices?.[0]
+  const finishReason = choice?.finish_reason || null
+  const text = extractOpenRouterText(choice?.message)
+  console.info('[openrouter] reply', {
+    status: response.status,
+    model,
+    finish_reason: finishReason,
+    chars: text.trim().length,
+    preview: rawPreview,
+  })
 
   await logApiCall({
     service: 'openrouter',
@@ -98,7 +157,13 @@ export async function callOpenRouter(request: OpenRouterRequest): Promise<OpenRo
     fallbackUsed: false,
   })
 
-  return { text, model: `openrouter/${model}` }
+  return {
+    text,
+    model: `openrouter/${model}`,
+    status: response.status,
+    finishReason,
+    rawPreview,
+  }
 }
 
 /** Strip fences / think tags, then keep JSON object slices for structured outputs. */

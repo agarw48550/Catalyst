@@ -28,6 +28,7 @@ vi.mock('@/lib/ai/openrouter', () => ({
 
 vi.mock('@/lib/jobs/aggregate', () => ({
   gatherJobCandidates: mockGatherJobCandidates,
+  capGlassdoorCandidates: <T,>(items: T[]) => items,
 }))
 
 vi.mock('@/lib/jobs/url-validate', () => ({

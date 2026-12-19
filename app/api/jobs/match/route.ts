@@ -26,7 +26,7 @@ import { capGlassdoorCandidates } from '@/lib/jobs/aggregate'
 export const maxDuration = 60
 
 const hits = new Map<string, { count: number; resetAt: number }>()
-const OPENROUTER_MATCH_TIMEOUT_MS = 12_000
+const OPENROUTER_MATCH_TIMEOUT_MS = 5_000
 
 function rateLimited(key: string) {
   const now = Date.now()
@@ -61,9 +61,9 @@ async function finalizeMatches(matches: JobMatchItem[]): Promise<JobMatchItem[]>
     }))
   )
   const validated = await validateListingUrls(normalized, {
-    budgetMs: 4_500,
+    budgetMs: 12_000,
     minKeep: 5,
-    timeoutMs: 2_000,
+    timeoutMs: 6_000,
   })
   const open = validated.filter(
     (match) =>
@@ -107,12 +107,23 @@ function sanitizeMatchItem(
       },
       { age: profile.age ?? null, interests: poll.field }
     )
+    facts.company = match.company || null
+    facts.title = match.title || facts.title
+    const whyHay = whySuggested.toLowerCase()
+    const titleBit = (match.title || '').trim().toLowerCase().slice(0, 18)
+    const companyBit = (match.company || '').trim().toLowerCase()
+    const mentionsListing =
+      (titleBit.length >= 6 && whyHay.includes(titleBit)) ||
+      (companyBit.length >= 3 && whyHay.includes(companyBit))
     const generic =
       !whySuggested ||
       /^this listing fits your search for /i.test(whySuggested) ||
       /^open .+ (?:role|listing)(?: that matched your search filters)?\.?$/i.test(whySuggested) ||
+      /matched your search filters/i.test(whySuggested) ||
+      /matches your .+ interest/i.test(whySuggested) ||
+      !mentionsListing ||
       (facts.verifiedLocation &&
-        !whySuggested.toLowerCase().includes(String(facts.verifiedLocation).split(',')[0].toLowerCase()))
+        !whyHay.includes(String(facts.verifiedLocation).split(',')[0].toLowerCase()))
     if (generic) {
       whySuggested = fallbackWhySuggested(poll, facts)
     }
@@ -169,7 +180,7 @@ function fallbackMatchesFromCandidates(
                 verifiedRemote: Boolean(candidate.verifiedRemote),
                 salary: candidate.salary,
               },
-              { age, interests: poll.field }
+              { age, interests: poll.field, title: candidate.title, company: candidate.company }
             )
           ),
           steps: fallbackApplySteps(poll),
@@ -277,7 +288,10 @@ export async function POST(request: Request) {
       return NextResponse.json(apiErrorBody('INVALID_INPUT', 'You need to be at least 12 to look for jobs or internships.'), { status: 403 })
     }
 
-    const candidates = await gatherJobCandidates(poll, { age })
+    let candidates = await gatherJobCandidates(poll, { age })
+    if (candidates.length === 0) {
+      candidates = await gatherJobCandidates(poll, { age })
+    }
     if (candidates.length === 0) {
       return NextResponse.json({
         matches: [],

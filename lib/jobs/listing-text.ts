@@ -98,6 +98,8 @@ export function cleanListingText(value: string): string {
     text = text.replace(pattern, ' ')
   }
   text = redactContactDetails(text)
+  // Repair glued InternSG headings such as "About UsInnovate".
+  text = text.replace(/([a-z])([A-Z])/g, '$1 $2')
   return text.replace(/\s+/g, ' ').trim()
 }
 

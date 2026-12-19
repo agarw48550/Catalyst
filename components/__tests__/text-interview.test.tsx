@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { TextInterview } from '../text-interview'
@@ -18,6 +19,7 @@ vi.mock('@/lib/i18n/context', () => ({
         'interview.interviewer': 'Interviewer',
         'interview.you': 'You',
         'interview.textTimeout': 'Text practice took too long to start. Check your connection, then retry.',
+        'interview.textFailed': 'Text practice could not continue. Please try again.',
         'interview.retry': 'Retry',
         'apiError.TEXT_INTERVIEW_FAILED': 'Text practice could not continue. Please try again.',
       })[key] || key,
@@ -95,5 +97,23 @@ describe('TextInterview', () => {
     expect(screen.getByRole('button', { name: /retry/i })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /retry/i }))
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+  })
+
+  it('still posts the first turn after a Strict Mode remount', async () => {
+    render(
+      <StrictMode>
+        <TextInterview
+          applicationId="app-1"
+          jobRole="Design Intern"
+          company="Acme"
+          language="en"
+          onExit={() => undefined}
+          autoStart
+        />
+      </StrictMode>
+    )
+    await screen.findByText(/tell me about a project/i)
+    expect(fetch).toHaveBeenCalled()
+    expect(String(vi.mocked(fetch).mock.calls[0][0])).toContain('/api/interview/text-turn')
   })
 })

@@ -1,7 +1,7 @@
 /** Guess employer name from common title patterns when JSON-LD is missing. */
 
 const SEE_LISTING = /^see listing$/i
-const PLACEHOLDER_COMPANY = /^(?:company|unknown|n\/?a)$/i
+const PLACEHOLDER_COMPANY = /^(?:company|unknown|n\/?a|employer on listing)$/i
 
 export function isUnknownCompany(value: string | null | undefined): boolean {
   const trimmed = (value || '').trim()

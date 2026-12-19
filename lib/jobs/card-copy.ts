@@ -1,6 +1,7 @@
 import { cleanListingText, stripHtml } from './listing-text'
 import { extractListingContent, scoreAndKeepSentences } from './listing-extract'
 import { normalizeUrl } from './match-schema'
+import { listingIdentityKey } from './listing-url'
 
 const NAV_BOILER =
   /\b(?:for recruiters|for employers|sign in|log in|create account|posted\s+\d+|apply now|share this job|save job|similar jobs|jobs you may like|related jobs)\b/gi
@@ -62,6 +63,27 @@ function dropForeignListingsDump(text: string, title?: string): string {
   return preferred.trim()
 }
 
+function repairJoinedHeading(text: string): string {
+  // InternSG meta descriptions glue headings: "About UsInnovate Create Elevate"
+  return text.replace(/([a-z])([A-Z])/g, '$1 $2')
+}
+
+function dropRepeatedFragments(text: string): string {
+  const sentences = text
+    .split(/(?<=[.!?])\s+/)
+    .map((bit) => bit.trim())
+    .filter(Boolean)
+  const seen = new Set<string>()
+  const kept: string[] = []
+  for (const sentence of sentences) {
+    const key = sentence.toLowerCase().replace(/\s+/g, ' ')
+    if (seen.has(key)) continue
+    seen.add(key)
+    kept.push(sentence)
+  }
+  return kept.join(' ')
+}
+
 function fixMidSentenceStart(text: string): string {
   const trimmed = text.trim()
   if (!trimmed) return trimmed
@@ -81,9 +103,9 @@ export function buildCardCopy(input: {
   details?: string
   location?: string
 }): CardCopy {
-  const raw = stripHtml(input.details || '', { preserveBreaks: true })
+  const raw = repairJoinedHeading(stripHtml(input.details || '', { preserveBreaks: true }))
   const withoutNav = dropRepeatedTitle(raw.replace(NAV_BOILER, ' '), input.title || '')
-  const focused = dropForeignListingsDump(withoutNav, input.title)
+  const focused = dropRepeatedFragments(dropForeignListingsDump(withoutNav, input.title))
   const extracted =
     extractListingContent(focused, { snippet: focused, title: input.title }).description ||
     scoreAndKeepSentences(cleanListingText(focused), 3) ||
@@ -144,7 +166,7 @@ export function dedupeMatchCards<T extends { title: string; company: string; url
   const seenRole = new Set<string>()
   const out: T[] = []
   for (const item of items) {
-    const urlKey = normalizeListingUrl(item.url)
+    const urlKey = listingIdentityKey(item.url) || normalizeListingUrl(item.url)
     const roleKey = sameRoleKey(item.title, item.company)
     if (seenUrl.has(urlKey) || seenRole.has(roleKey)) continue
     seenUrl.add(urlKey)

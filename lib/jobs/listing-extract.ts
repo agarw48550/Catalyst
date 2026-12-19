@@ -935,8 +935,14 @@ export function inferLocationFromText(text: string): string {
   const match = text.match(
     /\bin\s+([A-Z][A-Za-z.]+(?:\s+[A-Z][A-Za-z.]+){0,2}(?:,\s*[A-Z]{2})?)\b/
   )
-  const candidate = match?.[1]?.trim() || ''
-  return sanitizeLocationValue(candidate)
+  const fromIn = match?.[1]?.trim() || ''
+  if (fromIn) return sanitizeLocationValue(fromIn)
+  const city = text.match(
+    /\b(Taguig|Manila|Singapore|Jakarta|Kuala Lumpur|Bangkok|Mumbai|Bengaluru|Bangalore|Delhi|Hyderabad|Chennai|Pune)(?:,\s*(Philippines|Indonesia|Malaysia|Thailand|India))?\b/i
+  )
+  if (!city) return ''
+  const place = city[2] ? `${city[1]}, ${city[2]}` : city[1]
+  return sanitizeLocationValue(place)
 }
 
 export function resolveCandidateLocation(input: {
@@ -963,7 +969,9 @@ export function resolveCandidateLocation(input: {
     })
       ? ''
       : structured
-  const inferred = !structuredSafe ? inferLocationFromText(input.description || '') : ''
+  const inferred = !structuredSafe
+    ? inferLocationFromText(`${input.title || ''} ${input.description || ''}`)
+    : ''
   const raw = (structuredSafe || inferred).trim()
   const verifiedRemote = isVerifiedRemoteListing({
     description: input.description,

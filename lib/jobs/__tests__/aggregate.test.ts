@@ -337,4 +337,89 @@ describe('gatherJobCandidates', () => {
     expect(chicago?.location).toMatch(/Chicago/i)
     expect(candidates[0]?.url).toMatch(/lever\.co|greenhouse/i)
   })
+
+  it('drops a Taguig Glassdoor card from a Singapore search and caps Glassdoor', () => {
+    const singapore = {
+      kind: 'internship' as const,
+      field: 'marketing',
+      location: 'Singapore',
+      workplace: 'any' as const,
+      experience: 'entry' as const,
+      skills: '',
+      startTiming: 'flexible' as const,
+      language: 'en' as const,
+    }
+    const base = {
+      company: 'Acme',
+      jobType: 'internship',
+      source: 'web',
+      description: 'Marketing internship supporting campaign work.',
+    }
+    const { kept, stats } = filterCandidatesWithStats(
+      [
+        {
+          ...base,
+          title: 'Marketing Intern',
+          location: 'Singapore',
+          url: 'https://jobs.lever.co/csit/1',
+        },
+        {
+          ...base,
+          title: 'Marketing Intern — Taguig, Philippines',
+          location: 'Taguig, Philippines',
+          url: 'https://www.glassdoor.sg/job-listing/marketing-intern-taguig',
+        },
+        {
+          ...base,
+          title: 'Marketing Intern',
+          location: '',
+          url: 'https://www.glassdoor.sg/job-listing/taguig-marketing-intern',
+        },
+      ],
+      singapore,
+      16,
+      'location-test'
+    )
+    expect(kept.map((item) => item.url)).toEqual(['https://jobs.lever.co/csit/1'])
+    expect(stats.location).toBeGreaterThanOrEqual(2)
+  })
+
+  it('drops a Remote Glassdoor card from a Singapore city search', () => {
+    const { kept } = filterCandidatesWithStats(
+      [
+        {
+          title: 'Software Engineer Intern',
+          company: 'CertiCode',
+          location: 'Remote',
+          description: 'Remote software internship.',
+          url: 'https://www.glassdoor.sg/job-listing/certicode-remote',
+          jobType: 'internship',
+          source: 'web',
+          verifiedRemote: true,
+        },
+        {
+          title: 'Software Engineer Intern',
+          company: 'CSIT',
+          location: 'Singapore',
+          description: 'On-site internship in Singapore.',
+          url: 'https://jobs.lever.co/csit/2',
+          jobType: 'internship',
+          source: 'web',
+        },
+      ],
+      {
+        kind: 'internship',
+        field: 'software engineering',
+        location: 'Singapore',
+        workplace: 'any',
+        experience: 'entry',
+        skills: '',
+        startTiming: 'flexible',
+        language: 'en',
+      },
+      16,
+      'remote-city'
+    )
+    expect(kept.map((item) => item.company)).toEqual(['CSIT'])
+  })
 })

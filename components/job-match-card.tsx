@@ -7,6 +7,7 @@ import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { useLanguage } from '@/lib/i18n/context'
 import type { TranslationKey } from '@/lib/i18n/translations'
 import { buildCardCopy, listingSourceLabel } from '@/lib/jobs/card-copy'
+import { canonicalizeListingUrl } from '@/lib/jobs/listing-url'
 import { isUnknownCompany, resolveCompanyName } from '@/lib/jobs/company-from-title'
 import { CompanyLogo } from '@/components/company-logo'
 import { useToast } from '@/hooks/use-toast'
@@ -45,6 +46,7 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
   const [error, setError] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(false)
   const company = displayCompany(match)
+  const listingUrl = canonicalizeListingUrl(match.url) || match.url
   const location =
     !match.location || /^see listing$/i.test(match.location.trim()) ? '' : match.location
   const typeKey = match.jobType ? JOB_TYPE_KEYS[match.jobType.toLowerCase()] : undefined
@@ -52,7 +54,7 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
     () => buildCardCopy({ title: match.title, details: match.details, location: match.location }),
     [match.title, match.details, match.location]
   )
-  const source = listingSourceLabel({ source: match.source, url: match.url, company })
+  const source = listingSourceLabel({ source: match.source, url: listingUrl, company })
   const sourceKey = SOURCE_KEYS[source.kind]
   const typeLabel = match.jobType
     ? typeKey
@@ -70,7 +72,7 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
     setSaving(true)
     setError(null)
     try {
-      const description = [copy.full || copy.summary, match.whySuggested, match.url]
+      const description = [copy.full || copy.summary, match.whySuggested, listingUrl]
         .filter(Boolean)
         .join('\n\n')
         .slice(0, 20_000)
@@ -86,7 +88,7 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
             match.jobType?.toLowerCase().includes('intern') || match.title.toLowerCase().includes('intern')
               ? 'internship'
               : 'job',
-          sourceUrl: match.url,
+          sourceUrl: listingUrl,
           resumeText: '',
         }),
       })
@@ -113,7 +115,7 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
       <div className="hm-jobs__identity">
         <CompanyLogo
           company={company || t('jobs.employerUnknown')}
-          url={match.url}
+          url={listingUrl}
           companyDomain={match.companyDomain}
         />
         <div>
@@ -184,7 +186,7 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
         <button type="button" className="hm-btn hm-btn--primary" onClick={saveJob} disabled={saving}>
           {saving ? t('apps.savingJob') : saved ? t('jobs.openSaved') : t('jobs.saveJob')}
         </button>
-        <a href={match.url} target="_blank" rel="noreferrer" className="hm-btn">
+        <a href={listingUrl} target="_blank" rel="noreferrer" className="hm-btn">
           {t('jobs.apply')}
         </a>
       </div>

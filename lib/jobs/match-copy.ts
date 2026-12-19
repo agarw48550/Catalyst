@@ -59,6 +59,8 @@ export interface WhySuggestedOptions {
   duration?: string | null
   age?: number | null
   interests?: string | null
+  title?: string | null
+  company?: string | null
 }
 
 /** Pull concrete match facts from a listing for the Why line. */
@@ -72,7 +74,7 @@ export function extractWhyFacts(
     /** Only pass JSON-LD baseSalary (or another trusted structured salary). */
     salary?: string | null
   },
-  profile: { age?: number | null; interests?: string | null } = {}
+  profile: { age?: number | null; interests?: string | null; title?: string | null; company?: string | null } = {}
 ): WhySuggestedOptions {
   const haystack = `${listing.title || ''} ${listing.description || ''}`
   const skillBits = (poll.skills || '')
@@ -114,6 +116,8 @@ export function extractWhyFacts(
     duration: formatDurationPhrase(durationMatch?.[1] || null),
     age: profile.age ?? null,
     interests: profile.interests || poll.field || null,
+    title: profile.title || listing.title || null,
+    company: profile.company || null,
   }
 }
 
@@ -180,16 +184,19 @@ export function fallbackWhySuggested(
 
   // English gets the concrete fact clause; other languages keep the short location form.
   if (langOf(poll) === 'en') {
+    const role = (options.title || field).trim()
+    const employer = (options.company || '').trim()
+    const who = employer ? `${role} at ${employer}` : role
     if (factClause && location) {
-      return `Open ${field} role in ${location} — ${factClause}.`
+      return `${who} in ${location} — ${factClause}.`
     }
     if (factClause) {
-      return `Open ${field} role — ${factClause}.`
+      return `${who} — ${factClause}.`
     }
     if (location) {
-      return `Open ${field} listing in ${location}.`
+      return `${who} is listed in ${location} for your ${field} search.`
     }
-    return `Open ${field} listing that matched your search filters.`
+    return `${who} matched your ${field} search.`
   }
 
   switch (langOf(poll)) {

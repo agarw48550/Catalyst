@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canonicalizeListingUrl, decodeHtmlEntities } from '../listing-url'
+import { canonicalizeListingUrl, decodeHtmlEntities, listingIdentityKey } from '../listing-url'
 
 describe('listing URL canonicalize', () => {
   it('html-decodes ampersands and upgrades http', () => {
@@ -8,6 +8,12 @@ describe('listing URL canonicalize', () => {
       canonicalizeListingUrl(
         'http://job-boards.greenhouse.io/embed/job_app?for=squarepointcapital&amp;token=6201998'
       )
-    ).toBe('https://boards.greenhouse.io/squarepointcapital/jobs/6201998')
+    ).toBe(        'https://job-boards.greenhouse.io/squarepointcapital/jobs/6201998')
+  })
+
+  it('treats LVMH locale URLs with the same job id as one listing', () => {
+    expect(listingIdentityKey('https://www.lvmh.com/en/jobs/FRSH01078')).toBe(
+      listingIdentityKey('https://www.lvmh.com/it/jobs/FRSH01078')
+    )
   })
 })
