@@ -11,6 +11,13 @@ import {
   type JobListing,
   type Workplace,
 } from './filters'
+import {
+  extractListingContent,
+  isAggregatorLanding,
+  listingSourceScore,
+  resolveCandidateLocation,
+  wantsRemoteSearch,
+} from './listing-extract'
 import { seeListingLabel } from './match-copy'
 
 export interface JobCandidate {
@@ -21,6 +28,8 @@ export interface JobCandidate {
   url: string
   jobType: string | null
   source: string
+  /** True when listing is verified remote (JSON-LD TELECOMMUTE or remote wording). */
+  verifiedRemote?: boolean
 }
 
 export interface GatherJobCandidatesOptions {
@@ -30,36 +39,58 @@ export interface GatherJobCandidatesOptions {
 /** Soft floor: widen sources when filtering leaves fewer than this. */
 export const MATCH_CANDIDATE_FLOOR = 4
 
-function listingToCandidate(job: JobListing): JobCandidate {
+function listingToCandidate(job: JobListing, poll: JobPoll): JobCandidate {
+  const extracted = extractListingContent(job.description || '')
+  const description = extracted.description || cleanListingText(job.description).slice(0, 500)
+  const pollRemote = wantsRemoteSearch(poll)
+  const resolved = resolveCandidateLocation({
+    location: extracted.location || job.location || '',
+    description: `${description} ${job.workplace || ''}`,
+    pollWantsRemote: pollRemote,
+  })
   return {
-    title: cleanListingText(job.title),
-    company: cleanListingText(job.company),
-    location: cleanListingText(job.location),
-    description: cleanListingText(job.description).slice(0, 500),
+    title: cleanListingText(extracted.title || job.title),
+    company: cleanListingText(extracted.company || job.company),
+    location: resolved.location,
+    description,
     url: job.url,
     jobType: job.jobType,
     source: job.source,
+    verifiedRemote: resolved.verifiedRemote,
   }
 }
 
 function webToCandidate(
-  item: { title: string; url: string; content: string },
+  item: { title: string; url: string; content: string; rawContent?: string },
   poll: JobPoll
 ): JobCandidate {
+  const raw = item.rawContent || item.content || ''
+  const extracted = extractListingContent(raw)
+  const description =
+    extracted.description || extractListingContent(item.content).description || cleanListingText(item.content).slice(0, 500)
   const seeListing = seeListingLabel(poll.language)
+  const pollRemote = wantsRemoteSearch(poll)
+  const resolved = resolveCandidateLocation({
+    location: extracted.location || '',
+    description,
+    pollWantsRemote: pollRemote,
+  })
+  const company = cleanListingText(extracted.company || '')
   return {
-    title: cleanListingText(item.title),
-    company: seeListing,
-    location: poll.location ? cleanListingText(poll.location) : seeListing,
-    description: cleanListingText(item.content).slice(0, 500),
+    title: cleanListingText(extracted.title || item.title),
+    company: company || seeListing,
+    location: resolved.location,
+    description,
     url: item.url,
     jobType: poll.kind,
     source: 'web',
+    verifiedRemote: resolved.verifiedRemote,
   }
 }
 
 function keepCandidate(candidate: JobCandidate, poll: JobPoll, age: number | null | undefined): boolean {
   if (!looksLikeJobListing(candidate)) return false
+  if (isAggregatorLanding(candidate.url, candidate.title)) return false
   if (
     shouldDropForYouthOrInternship(candidate, {
       age,
@@ -85,6 +116,32 @@ function dedupeCandidates(candidates: JobCandidate[]): JobCandidate[] {
     seen.add(key)
     return true
   })
+}
+
+function rankCandidates(candidates: JobCandidate[], poll: JobPoll): JobCandidate[] {
+  const pollRemote = wantsRemoteSearch(poll)
+  return [...candidates].sort((a, b) => {
+    if (pollRemote) {
+      const remoteDelta = Number(Boolean(b.verifiedRemote)) - Number(Boolean(a.verifiedRemote))
+      if (remoteDelta !== 0) return remoteDelta
+    }
+    return (
+      listingSourceScore({ url: b.url, title: b.title, source: b.source }) -
+      listingSourceScore({ url: a.url, title: a.title, source: a.source })
+    )
+  })
+}
+
+function applyRemoteHonesty(candidates: JobCandidate[], poll: JobPoll): JobCandidate[] {
+  if (!wantsRemoteSearch(poll)) return candidates
+  const remote = candidates.filter((candidate) => candidate.verifiedRemote)
+  // Prefer verified remote only when we have enough; otherwise keep labeled non-remote.
+  if (remote.length >= Math.min(3, MATCH_CANDIDATE_FLOOR)) return remote
+  if (remote.length > 0) {
+    const labeled = candidates.filter((candidate) => !candidate.verifiedRemote)
+    return [...remote, ...labeled]
+  }
+  return candidates
 }
 
 function relatedSearchQueries(poll: JobPoll): string[] {
@@ -130,7 +187,7 @@ async function boardCandidates(
   ).catch(() => null)
 
   if (!board?.jobs) return []
-  return board.jobs.map(listingToCandidate).filter((candidate) => keepCandidate(candidate, poll, age))
+  return board.jobs.map((job) => listingToCandidate(job, poll)).filter((candidate) => keepCandidate(candidate, poll, age))
 }
 
 async function webCandidates(poll: JobPoll, age: number | null | undefined, query: string): Promise<JobCandidate[]> {
@@ -219,5 +276,5 @@ export async function gatherJobCandidates(
     }
   }
 
-  return collected
+  return applyRemoteHonesty(rankCandidates(collected, poll), poll)
 }

@@ -184,4 +184,55 @@ describe('gatherJobCandidates', () => {
       ])
     )
   })
+
+  it('does not stamp poll Remote onto non-remote listings and prefers ATS URLs', async () => {
+    mockSearchLiveJobs.mockResolvedValue({ jobs: [] })
+    mockSearchTavily.mockResolvedValue([
+      {
+        title: 'Data Analyst Hiring Alert » Apply Today',
+        url: 'https://apply.jobnewspost.com/jobs/spam',
+        content: 'Apply now for data analyst',
+      },
+      {
+        title: 'Data Analyst',
+        url: 'https://boards.greenhouse.io/acme/jobs/99',
+        content: 'Office-based analyst role in Chicago, IL supporting finance.',
+        rawContent: `
+          <script type="application/ld+json">
+          {"@type":"JobPosting","title":"Data Analyst","description":"Office-based analyst role in Chicago supporting finance.","hiringOrganization":{"name":"Acme"},"jobLocation":{"address":{"addressLocality":"Chicago","addressRegion":"IL"}}}
+          </script>
+        `,
+      },
+      {
+        title: 'Remote Data Analyst',
+        url: 'https://jobs.lever.co/paper/1',
+        content: 'Fully remote data analyst role.',
+        rawContent: `
+          <script type="application/ld+json">
+          {"@type":"JobPosting","title":"Remote Data Analyst","description":"Fully remote data analyst role.","hiringOrganization":{"name":"Paper"},"jobLocationType":"TELECOMMUTE"}
+          </script>
+        `,
+      },
+    ])
+
+    const candidates = await gatherJobCandidates({
+      kind: 'job',
+      field: 'data analyst',
+      location: 'Remote',
+      workplace: 'remote',
+      experience: 'entry',
+      skills: '',
+      startTiming: 'flexible',
+      language: 'en',
+    })
+
+    expect(candidates.every((candidate) => !/jobnewspost/i.test(candidate.url))).toBe(true)
+    const remote = candidates.find((candidate) => /lever\.co/i.test(candidate.url))
+    const chicago = candidates.find((candidate) => /greenhouse/i.test(candidate.url))
+    expect(remote?.verifiedRemote).toBe(true)
+    expect(remote?.location).toMatch(/remote/i)
+    expect(chicago?.location).toMatch(/^Not remote:/i)
+    expect(chicago?.location).toMatch(/Chicago/i)
+    expect(candidates[0]?.url).toMatch(/lever\.co|greenhouse/i)
+  })
 })

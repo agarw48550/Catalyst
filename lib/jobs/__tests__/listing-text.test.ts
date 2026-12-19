@@ -32,6 +32,33 @@ describe('cleanListingText', () => {
     ).toBe('object-oriented programming. This internship offer')
   })
 
+  it('strips Round 9 page-chrome fixtures without eating the role prose', () => {
+    expect(
+      cleanListingText(
+        'apply on stripe. · Java Programming and Software Engineering Fundamentals Frequently asked questions…'
+      )
+    ).not.toMatch(/Frequently asked questions|Java Programming/i)
+    expect(cleanListingText('Sign in to tailor your resume')).not.toMatch(/Sign in to tailor/i)
+    expect(
+      cleanListingText(
+        'Home Internship Apprenticeship Graduate job Companies Work > Internships > 248 Visits | 0 Applicants Register or Login to apply'
+      )
+    ).not.toMatch(/248 Visits|Register or Login|Work > Internships/i)
+    expect(cleanListingText('3d ago, from Prosple View or apply for job')).not.toMatch(
+      /Prosple|3d ago|View or apply/i
+    )
+  })
+
+  it('blocks jobnewspost and Hiring Alert aggregator titles', () => {
+    expect(
+      looksLikeUnsafeOrNonListing({
+        title: 'Data Analyst Hiring Alert » Apply Today',
+        url: 'https://apply.jobnewspost.com/jobs/1',
+        description: 'Apply now',
+      })
+    ).toBe(true)
+  })
+
   it('redacts emails and phone numbers', () => {
     expect(redactContactDetails('Email me at teen.jobs@gmail.com please')).toBe(
       'Email me at [email hidden] please'

@@ -4,6 +4,8 @@ export interface SearchResult {
   title: string
   url: string
   content: string
+  /** Full page HTML/text when Tavily returns it — used for JSON-LD JobPosting parse. */
+  rawContent?: string
 }
 
 export async function searchTavily(query: string, maxResults = 5): Promise<SearchResult[]> {
@@ -21,6 +23,7 @@ export async function searchTavily(query: string, maxResults = 5): Promise<Searc
       search_depth: 'basic',
       max_results: maxResults,
       include_answer: false,
+      include_raw_content: true,
     }),
   })
 
@@ -32,9 +35,12 @@ export async function searchTavily(query: string, maxResults = 5): Promise<Searc
   const data = await response.json()
   const results = Array.isArray(data.results) ? data.results : []
 
-  return results.map((item: { title?: string; url?: string; content?: string }) => ({
-    title: item.title || 'Untitled',
-    url: item.url || '',
-    content: item.content || '',
-  }))
+  return results.map(
+    (item: { title?: string; url?: string; content?: string; raw_content?: string }) => ({
+      title: item.title || 'Untitled',
+      url: item.url || '',
+      content: item.content || '',
+      rawContent: typeof item.raw_content === 'string' ? item.raw_content : undefined,
+    })
+  )
 }

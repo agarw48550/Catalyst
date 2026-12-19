@@ -39,14 +39,28 @@ const BOILERPLATE_PATTERNS: RegExp[] = [
   /\bCoursera\b[^\n]*/gi,
   /\bUdemy\b[^\n]*/gi,
   /\bLinkedIn Learning\b[^\n]*/gi,
+  // Round 9 page chrome phrases (structural extract also drops these)
+  /\bSign in to tailor your resume\b/gi,
+  /\b\d+\s+Visits\s*\|\s*\d+\s+Applicants\b/gi,
+  /\bRegister or Login to apply\b/gi,
+  /\b\d+[dhwm]\s+ago(?:,?\s*from\s+[A-Za-z0-9]+)?/gi,
+  /\bView or apply(?: for(?: this)? job)?\b/gi,
+  /\bfrom Prosple\b/gi,
+  /\bHome\s+(?:Internship|Apprenticeship|Graduate(?:\s+job)?|Companies|Jobs|Work)\b(?:\s+(?:Internship|Apprenticeship|Graduate(?:\s+job)?|Companies|Jobs|Work|…|\.\.\.))*/gi,
+  /\bWork\s*>\s*Internships?\s*>\s*/gi,
+  /\bFrequently asked questions\b/gi,
+  /\bJava Programming and Software Engineering Fundamentals\b/gi,
 ]
 
 /** Social networks and teen-unsafe personal-post hosts (jobs paths on LinkedIn stay allowed). */
 const BLOCKED_HOST =
-  /(?:^|\.)(?:facebook|fb|instagram|twitter|x|tiktok|threads|snapchat)\.com\b|(?:^|\.)(?:facebook|fb)\.com\b|(?:^|\.)t\.co\b|(?:^|\.)barristery\.in\b/i
+  /(?:^|\.)(?:facebook|fb|instagram|twitter|x|tiktok|threads|snapchat)\.com\b|(?:^|\.)(?:facebook|fb)\.com\b|(?:^|\.)t\.co\b|(?:^|\.)barristery\.in\b|(?:^|\.)(?:apply\.)?jobnewspost\.com\b/i
 
 const BLOCKED_PATH =
   /linkedin\.com\/(?:posts|feed|pulse|in\/|recent-activity)/i
+
+const SPAM_TITLE =
+  /\bhiring\s+alert\b|[»>]\s*apply\s+today\b|\bapply\s+now!\s*$/i
 
 /**
  * Convert scraped markdown/HTML into plain text safe for job cards.
@@ -110,6 +124,7 @@ export function looksLikeUnsafeOrNonListing(input: {
   const description = input.description || ''
   const url = input.url || ''
   if (isBlockedListingHost(url)) return true
+  if (SPAM_TITLE.test(title)) return true
   if (/\bon\s+facebook\b/i.test(title) || /\bon\s+instagram\b/i.test(title)) return true
   if (/\bREMOTE\s+RECRUITMENT\b/i.test(title) && /facebook/i.test(title)) return true
   if (/apply\s+online/i.test(title) && /job\s*20\d{2}/i.test(title)) return true

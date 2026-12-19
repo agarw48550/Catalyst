@@ -3,6 +3,7 @@ import { apiErrorBody } from '@/lib/api/error-codes'
 import { callOpenRouter, cleanAIResponse, JOBS_LIGHTNING_MODEL } from '@/lib/ai/openrouter'
 import { emptyMatchSuggestions, gatherJobCandidates, type JobCandidate } from '@/lib/jobs/aggregate'
 import { cleanListingText, shouldDropForYouthOrInternship } from '@/lib/jobs/filters'
+import { extractListingContent } from '@/lib/jobs/listing-extract'
 import { fallbackApplySteps, fallbackWhySuggested } from '@/lib/jobs/match-copy'
 import { jobMatchResultSchema, keepKnownMatches, normalizeUrl, type JobMatchItem } from '@/lib/jobs/match-schema'
 import { jobPollSchema, type JobPoll } from '@/lib/jobs/poll'
@@ -42,12 +43,13 @@ async function callOpenRouterWithTimeout(
 }
 
 function sanitizeMatchItem(match: JobMatchItem): JobMatchItem {
+  const details = extractListingContent(match.details || '').description || cleanListingText(match.details || '')
   return {
     ...match,
     title: cleanListingText(match.title),
     company: cleanListingText(match.company),
     location: cleanListingText(match.location || ''),
-    details: cleanListingText(match.details || ''),
+    details,
     whySuggested: cleanListingText(match.whySuggested || ''),
     steps: (match.steps || []).map((step) => cleanListingText(step)).filter(Boolean),
   }
@@ -77,7 +79,14 @@ function fallbackMatchesFromCandidates(
         jobType: candidate.jobType || poll.kind,
         source: candidate.source,
         details: candidate.description,
-        whySuggested: fallbackWhySuggested(poll),
+        whySuggested: fallbackWhySuggested(poll, {
+          verifiedRemote: Boolean(candidate.verifiedRemote),
+          verifiedLocation: candidate.verifiedRemote
+            ? 'Remote'
+            : candidate.location && !/^not remote:/i.test(candidate.location)
+              ? candidate.location
+              : null,
+        }),
         steps: fallbackApplySteps(poll),
       })
     )
@@ -95,6 +104,10 @@ async function matchWithAi(
 Use ONLY the candidate listings below. Do not invent jobs, companies, or URLs.
 Pick the best matches for this poll and explain why in easy language.
 Give numbered steps to apply.
+Prefer employer/ATS URLs (Greenhouse, Lever, Workday, MyCareersFuture) over aggregator spam.
+If the poll asks for Remote, prefer candidates with verifiedRemote true. Never claim a listing is in Remote unless verifiedRemote is true or the listing location is clearly remote.
+Keep location as the listing's real location (or its "Not remote: …" label). Do not copy the poll location onto the listing.
+Keep details to 2–3 clean sentences about the role — no nav, login, FAQ, or course upsell text.
 
 POLL:
 ${JSON.stringify(poll)}

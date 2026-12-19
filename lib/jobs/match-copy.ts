@@ -33,9 +33,22 @@ function langOf(poll: JobPoll): Language {
   return (poll.language in FALLBACK_STEPS ? poll.language : 'en') as Language
 }
 
-export function fallbackWhySuggested(poll: JobPoll): string {
+export function fallbackWhySuggested(
+  poll: JobPoll,
+  options: { verifiedLocation?: string | null; verifiedRemote?: boolean } = {}
+): string {
   const field = poll.field.trim() || 'this role'
-  const location = poll.location.trim()
+  const wantsRemote =
+    poll.workplace === 'remote' || /\bremote\b/i.test(poll.location.trim())
+  // Only name a place when we verified it on the listing (not the poll stamp).
+  const location =
+    options.verifiedRemote && wantsRemote
+      ? 'Remote'
+      : options.verifiedLocation &&
+          !/^see listing$/i.test(options.verifiedLocation) &&
+          !/^not remote:/i.test(options.verifiedLocation)
+        ? options.verifiedLocation
+        : ''
   switch (langOf(poll)) {
     case 'hi':
       return location
