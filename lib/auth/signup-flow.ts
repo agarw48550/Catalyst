@@ -9,9 +9,39 @@ export interface SignUpLike {
   status?: string | null
   unverifiedFields?: readonly string[] | null
   missingFields?: readonly string[] | null
+  unverified_fields?: readonly string[] | null
+  missing_fields?: readonly string[] | null
+  username?: string | null
+  firstName?: string | null
+  lastName?: string | null
+  emailAddress?: string | null
+  phoneNumber?: string | null
+  createdSessionId?: string | null
+  legalAcceptedAt?: number | null
   verifications?: {
     emailAddress?: EmailVerificationLike | null
   } | null
+}
+
+export interface SignUpFieldSnapshot {
+  status: string | null
+  missingFields: string[]
+  unverifiedFields: string[]
+  username: string | null
+  firstName: string | null
+  lastName: string | null
+  createdSessionId: string | null
+  id: string | null
+}
+
+export interface SignUpUpdatePayload {
+  username?: string
+  firstName?: string
+  lastName?: string
+  password?: string
+  emailAddress?: string
+  phoneNumber?: string
+  legalAccepted?: boolean
 }
 
 export function clerkErrorCode(error: unknown): string {
@@ -43,8 +73,7 @@ export function clerkErrorText(error: unknown): string {
 export function needsEmailVerification(signUp: SignUpLike | null | undefined): boolean {
   if (!signUp) return false
   if (signUp.status === 'complete') return false
-  const unverified = signUp.unverifiedFields ?? []
-  return unverified.includes('email_address')
+  return unverifiedSignUpFields(signUp).includes('email_address')
 }
 
 /**
@@ -76,8 +105,90 @@ export function usernameFromEmail(email: string, attempt = 0): string {
   return `${base.slice(0, USERNAME_MAX - suffix.length)}${suffix}`
 }
 
+export function normalizeSignUpField(field: string): string {
+  return field
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/-/g, '_')
+    .toLowerCase()
+}
+
+function uniqueFields(fields: readonly string[]): string[] {
+  return [...new Set(fields.map(normalizeSignUpField).filter(Boolean))]
+}
+
+export function missingSignUpFields(signUp: SignUpLike | null | undefined): string[] {
+  if (!signUp) return []
+  return uniqueFields([...(signUp.missingFields ?? []), ...(signUp.missing_fields ?? [])])
+}
+
+export function unverifiedSignUpFields(signUp: SignUpLike | null | undefined): string[] {
+  if (!signUp) return []
+  return uniqueFields([...(signUp.unverifiedFields ?? []), ...(signUp.unverified_fields ?? [])])
+}
+
+export function mergeSignUpSnapshots(snapshots: Array<SignUpLike | null | undefined>): SignUpFieldSnapshot {
+  const present = snapshots.filter((item): item is SignUpLike => Boolean(item))
+  const missingFields = uniqueFields(present.flatMap((item) => missingSignUpFields(item)))
+  const unverifiedFields = uniqueFields(present.flatMap((item) => unverifiedSignUpFields(item)))
+  const complete = present.some((item) => item.status === 'complete')
+  return {
+    status: complete ? 'complete' : present.find((item) => item.status)?.status ?? null,
+    missingFields: complete ? [] : missingFields,
+    unverifiedFields: complete ? [] : unverifiedFields,
+    username: present.map((item) => item.username).find((value) => Boolean(value)) ?? null,
+    firstName: present.map((item) => item.firstName).find((value) => Boolean(value)) ?? null,
+    lastName: present.map((item) => item.lastName).find((value) => Boolean(value)) ?? null,
+    createdSessionId: present.map((item) => item.createdSessionId).find((value) => Boolean(value)) ?? null,
+    id: present.map((item) => item.id).find((value) => Boolean(value)) ?? null,
+  }
+}
+
+export function splitFullName(fullName: string): { firstName: string; lastName: string } {
+  const [firstName, ...rest] = fullName.trim().split(/\s+/).filter(Boolean)
+  return {
+    firstName: firstName || '',
+    lastName: rest.join(' ') || firstName || '',
+  }
+}
+
 export function needsUsername(signUp: SignUpLike | null | undefined): boolean {
-  return Boolean(signUp?.missingFields?.includes('username'))
+  return missingSignUpFields(signUp).includes('username')
+}
+
+export function buildMissingSignUpUpdate(
+  missingFields: readonly string[],
+  values: {
+    email: string
+    password: string
+    fullName: string
+    username: string
+    phoneNumber?: string
+    legalAccepted?: boolean
+  }
+): SignUpUpdatePayload {
+  const names = splitFullName(values.fullName)
+  const update: SignUpUpdatePayload = {}
+  for (const field of uniqueFields(missingFields)) {
+    if (field === 'username' && values.username) update.username = values.username
+    if (field === 'first_name' && names.firstName) update.firstName = names.firstName
+    if (field === 'last_name' && names.lastName) update.lastName = names.lastName
+    if (field === 'password' && values.password) update.password = values.password
+    if (field === 'email_address' && values.email) update.emailAddress = values.email
+    if (field === 'phone_number' && values.phoneNumber) update.phoneNumber = values.phoneNumber
+    if (field === 'legal_accepted' && values.legalAccepted) update.legalAccepted = true
+  }
+  return update
+}
+
+export function leftoverInteractiveSignUpFields(missingFields: readonly string[]): {
+  legal: boolean
+  phone: boolean
+} {
+  const fields = uniqueFields(missingFields)
+  return {
+    legal: fields.includes('legal_accepted'),
+    phone: fields.includes('phone_number'),
+  }
 }
 
 export function classifyVerificationError(error: unknown): 'incorrect' | 'expired' | 'other' {

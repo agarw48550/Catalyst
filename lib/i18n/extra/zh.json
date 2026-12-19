@@ -590,8 +590,12 @@
   "auth.verifyingCode": "正在核对验证码…",
   "auth.codeIncorrect": "验证码不正确。请查看最新邮件后再试。",
   "auth.codeExpired": "验证码已过期。请重新获取。",
-  "auth.signupIncomplete": "邮箱验证码已通过，但账户还差一步。请再试一次。",
+  "auth.signupIncomplete": "邮箱验证码已通过。请补全剩余的账户信息。",
   "auth.captchaHint": "如果出现人机验证，请完成后等待邮箱验证码。",
   "auth.captchaStuck": "人机验证尚未完成。请完成后再点创建账户。",
-  "apiError.DATA_UNAVAILABLE": "已保存的职位、简历和面试暂时不可用。请稍后再试。"
+  "apiError.DATA_UNAVAILABLE": "已保存的职位、简历和面试暂时不可用。请稍后再试。",
+  "auth.phoneLabel": "电话号码",
+  "auth.legalConsent": "我同意条款和隐私政策。",
+  "auth.signupNeedLegal": "请同意条款以完成账户创建。",
+  "auth.signupNeedPhone": "请输入电话号码以完成账户创建。"
 }

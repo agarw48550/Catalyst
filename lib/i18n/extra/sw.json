@@ -589,9 +589,13 @@
   "auth.resendingCode": "Inatuma msimbo mpya…",
   "auth.verifyingCode": "Inakagua msimbo…",
   "auth.codeIncorrect": "Msimbo huo si sahihi. Angalia barua pepe ya hivi karibuni kisha ujaribu tena.",
-  "auth.signupIncomplete": "Msimbo wa barua pepe umekubaliwa, lakini akaunti bado inahitaji hatua moja zaidi. Jaribu tena.",
+  "auth.signupIncomplete": "Msimbo wa barua pepe umekubaliwa. Kamilisha maelezo yaliyobaki ya akaunti.",
   "auth.captchaHint": "Ikiwa ukaguzi wa binadamu utaonekana, ukamilishe na usubiri msimbo wa barua pepe.",
   "auth.captchaStuck": "Ukaguzi wa binadamu haujakamilika. Ukamilishe, kisha jaribu Unda akaunti tena.",
   "auth.codeExpired": "Msimbo huo umeisha muda. Omba mpya.",
-  "apiError.DATA_UNAVAILABLE": "Kazi, wasifu na mahojiano yaliyohifadhiwa hayapatikani kwa sasa. Jaribu tena baadaye."
+  "apiError.DATA_UNAVAILABLE": "Kazi, wasifu na mahojiano yaliyohifadhiwa hayapatikani kwa sasa. Jaribu tena baadaye.",
+  "auth.phoneLabel": "Nambari ya simu",
+  "auth.legalConsent": "Nakubali Masharti na Sera ya Faragha.",
+  "auth.signupNeedLegal": "Kubali masharti ili kumaliza kufungua akaunti.",
+  "auth.signupNeedPhone": "Weka nambari ya simu ili kumaliza kufungua akaunti."
 }

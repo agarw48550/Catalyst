@@ -589,9 +589,13 @@
   "auth.resendingCode": "Envoi d’un nouveau code…",
   "auth.verifyingCode": "Vérification du code…",
   "auth.codeIncorrect": "Ce code est incorrect. Vérifiez le dernier e-mail et réessayez.",
-  "auth.signupIncomplete": "Le code e-mail a été accepté, mais le compte a encore besoin d’une étape. Réessayez.",
+  "auth.signupIncomplete": "Le code e-mail a été accepté. Terminez les informations de compte restantes.",
   "auth.captchaHint": "Si une vérification humaine apparaît, terminez-la et attendez le code e-mail.",
   "auth.captchaStuck": "La vérification humaine n’est pas terminée. Terminez-la, puis réessayez Créer un compte.",
   "auth.codeExpired": "Ce code a expiré. Demandez-en un nouveau.",
-  "apiError.DATA_UNAVAILABLE": "Les offres, CV et entretiens enregistrés sont temporairement indisponibles. Réessayez plus tard."
+  "apiError.DATA_UNAVAILABLE": "Les offres, CV et entretiens enregistrés sont temporairement indisponibles. Réessayez plus tard.",
+  "auth.phoneLabel": "Numéro de téléphone",
+  "auth.legalConsent": "J’accepte les conditions et la politique de confidentialité.",
+  "auth.signupNeedLegal": "Acceptez les conditions pour terminer la création du compte.",
+  "auth.signupNeedPhone": "Saisissez un numéro de téléphone pour terminer la création du compte."
 }

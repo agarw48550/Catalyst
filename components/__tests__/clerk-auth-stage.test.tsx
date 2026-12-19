@@ -7,6 +7,7 @@ const sendEmailCode = vi.fn()
 const verifyEmailCode = vi.fn()
 const finalize = vi.fn()
 const update = vi.fn()
+const setActive = vi.fn()
 
 const signUpState = {
   id: 'su_1',
@@ -21,11 +22,13 @@ const signUpState = {
   password,
   verificationsApi: undefined as unknown,
   finalize,
+  createdSessionId: null as string | null,
 }
 
 vi.mock('@clerk/nextjs', () => ({
   useClerk: () => ({
     loaded: true,
+    setActive,
     client: {
       signUp: {
         __internal_future: signUpState,
@@ -47,6 +50,7 @@ vi.mock('@clerk/nextjs', () => ({
       update,
       verifications: { sendEmailCode, verifyEmailCode },
       finalize,
+      createdSessionId: signUpState.createdSessionId,
     },
     fetchStatus: 'idle',
   }),
@@ -78,7 +82,9 @@ describe('ClerkAuthStage', () => {
     signUpState.status = null
     signUpState.unverifiedFields = []
     signUpState.missingFields = []
+    signUpState.createdSessionId = null
     signUpState.verifications.emailAddress = { status: null, strategy: null }
+    setActive.mockResolvedValue(undefined)
     password.mockImplementation(async () => {
       signUpState.status = 'missing_requirements'
       signUpState.unverifiedFields = ['email_address']
@@ -154,6 +160,7 @@ describe('ClerkAuthStage', () => {
 
     signUpState.status = 'complete'
     signUpState.unverifiedFields = []
+    signUpState.createdSessionId = 'sess_1'
     fireEvent.change(screen.getByLabelText(/email code/i), { target: { value: '712664' } })
     fireEvent.click(screen.getByRole('button', { name: /verify code/i }))
 
@@ -161,7 +168,7 @@ describe('ClerkAuthStage', () => {
       expect(verifyEmailCode).toHaveBeenCalledWith({ code: '712664' })
     })
     expect(sendEmailCode).toHaveBeenCalledTimes(1)
-    expect(finalize).toHaveBeenCalled()
+    expect(setActive).toHaveBeenCalledWith(expect.objectContaining({ session: 'sess_1' }))
   })
 
   it('finishes sign-up after a correct code even when Clerk still required a username', async () => {
@@ -179,7 +186,12 @@ describe('ClerkAuthStage', () => {
     })
     update.mockImplementation(async () => {
       signUpState.missingFields = []
-      signUpState.status = 'complete'
+      if (signUpState.unverifiedFields.includes('email_address')) {
+        signUpState.status = 'missing_requirements'
+      } else {
+        signUpState.status = 'complete'
+        signUpState.createdSessionId = 'sess_1'
+      }
       return { error: null }
     })
 
@@ -202,7 +214,56 @@ describe('ClerkAuthStage', () => {
     await waitFor(() => {
       expect(update).toHaveBeenCalledWith({ username: 'aanya' })
     })
-    expect(finalize).toHaveBeenCalled()
+    expect(setActive).toHaveBeenCalledWith(expect.objectContaining({ session: 'sess_1' }))
     expect(screen.queryByText(/that code did not work/i)).not.toBeInTheDocument()
+  })
+
+  it('updates leftover requirements after a correct code, then sets the session active', async () => {
+    password.mockImplementation(async () => {
+      signUpState.status = 'missing_requirements'
+      signUpState.unverifiedFields = ['email_address']
+      signUpState.missingFields = []
+      return { error: null }
+    })
+    verifyEmailCode.mockImplementation(async () => {
+      signUpState.unverifiedFields = []
+      signUpState.status = 'missing_requirements'
+      signUpState.missingFields = ['username', 'first_name', 'last_name']
+      return { error: null }
+    })
+    update.mockImplementation(async (payload: { username?: string; firstName?: string; lastName?: string }) => {
+      signUpState.missingFields = signUpState.missingFields.filter((field) => {
+        if (field === 'username' && payload.username) return false
+        if (field === 'first_name' && payload.firstName) return false
+        if (field === 'last_name' && payload.lastName) return false
+        return true
+      })
+      if (signUpState.missingFields.length === 0) {
+        signUpState.status = 'complete'
+        signUpState.createdSessionId = 'sess_ready'
+      }
+      return { error: null }
+    })
+
+    render(<ClerkAuthStage mode="sign-up" />)
+    fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'Aanya Mehta' } })
+    fireEvent.change(screen.getByLabelText(/^age$/i), { target: { value: '16' } })
+    fireEvent.change(screen.getByLabelText(/^email$/i), { target: { value: 'aanya@example.com' } })
+    fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: 'password1' } })
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /check your email/i })).toBeInTheDocument()
+    })
+
+    fireEvent.change(screen.getByLabelText(/email code/i), { target: { value: '712664' } })
+    fireEvent.click(screen.getByRole('button', { name: /verify code/i }))
+
+    await waitFor(() => {
+      expect(update).toHaveBeenCalled()
+    })
+    expect(update.mock.invocationCallOrder[0]).toBeLessThan(setActive.mock.invocationCallOrder[0])
+    expect(setActive).toHaveBeenCalledWith(expect.objectContaining({ session: 'sess_ready' }))
+    expect(screen.queryByText(/try again/i)).not.toBeInTheDocument()
   })
 })

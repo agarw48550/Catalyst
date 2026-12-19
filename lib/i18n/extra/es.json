@@ -589,9 +589,13 @@
   "auth.resendingCode": "Enviando un código nuevo…",
   "auth.verifyingCode": "Comprobando el código…",
   "auth.codeIncorrect": "Ese código es incorrecto. Revisa el correo más reciente e inténtalo de nuevo.",
-  "auth.signupIncomplete": "El código del correo se aceptó, pero la cuenta aún necesita un paso más. Inténtalo de nuevo.",
+  "auth.signupIncomplete": "El código del correo se aceptó. Completa los datos de cuenta que faltan.",
   "auth.captchaHint": "Si aparece una comprobación humana, complétala y espera el código del correo.",
   "auth.captchaStuck": "La comprobación humana no terminó. Complétala y vuelve a pulsar Crear cuenta.",
   "auth.codeExpired": "Ese código caducó. Pide uno nuevo.",
-  "apiError.DATA_UNAVAILABLE": "Los empleos, currículums y entrevistas guardados no están disponibles ahora. Inténtalo más tarde."
+  "apiError.DATA_UNAVAILABLE": "Los empleos, currículums y entrevistas guardados no están disponibles ahora. Inténtalo más tarde.",
+  "auth.phoneLabel": "Número de teléfono",
+  "auth.legalConsent": "Acepto los términos y la política de privacidad.",
+  "auth.signupNeedLegal": "Acepta los términos para terminar de crear la cuenta.",
+  "auth.signupNeedPhone": "Escribe un número de teléfono para terminar de crear la cuenta."
 }

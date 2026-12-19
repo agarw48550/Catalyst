@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buildMissingSignUpUpdate,
   classifyVerificationError,
+  mergeSignUpSnapshots,
   needsEmailVerification,
   needsUsername,
   shouldSendEmailCode,
+  splitFullName,
   usernameFromEmail,
 } from '../signup-flow'
 
@@ -50,6 +53,33 @@ describe('signup email verification helpers', () => {
         verifications: { emailAddress: { status: null, strategy: null } },
       })
     ).toBe(true)
+  })
+
+  it('fills every missing Clerk field from the collected sign-up values', () => {
+    expect(splitFullName('Aanya Mehta')).toEqual({ firstName: 'Aanya', lastName: 'Mehta' })
+    expect(
+      buildMissingSignUpUpdate(['username', 'first_name', 'last_name', 'legal_accepted'], {
+        email: 'aanya@example.com',
+        password: 'password1',
+        fullName: 'Aanya Mehta',
+        username: 'aanya',
+        legalAccepted: true,
+      })
+    ).toEqual({
+      username: 'aanya',
+      firstName: 'Aanya',
+      lastName: 'Mehta',
+      legalAccepted: true,
+    })
+  })
+
+  it('treats a complete snapshot as finished even if another Clerk object is stale', () => {
+    expect(
+      mergeSignUpSnapshots([
+        { status: 'missing_requirements', missingFields: ['username'] },
+        { status: 'complete', createdSessionId: 'sess_1', missingFields: [] },
+      ]).status
+    ).toBe('complete')
   })
 
   it('classifies expired and incorrect Clerk code errors', () => {

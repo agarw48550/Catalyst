@@ -1639,7 +1639,7 @@
   z-index: 1;
   width: min(32rem, calc(100% - 2rem));
   margin: 0 auto;
-  padding: 2.5rem 0 4rem;
+  padding: 0.75rem 0 1rem;
   box-sizing: border-box;
 }
 
@@ -1648,7 +1648,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2xs);
-  min-height: 44px;
+  min-height: 36px;
   color: var(--color-muted);
   background: none;
   border: 0;
@@ -1657,11 +1657,17 @@
 }
 
 .hm-auth__sheet {
-  margin-top: var(--space-md);
-  padding: var(--space-lg);
+  margin-top: var(--space-xs);
+  padding: var(--space-md);
   border-radius: var(--radius-card);
   background: var(--color-card);
   box-shadow: var(--shadow-card);
+}
+
+.hm-auth__sheet h1 {
+  font-size: clamp(1.45rem, 2.4vw, 1.85rem);
+  max-width: none;
+  line-height: 1.15;
 }
 
 .hm-auth__kicker {
@@ -1684,8 +1690,22 @@
 .hm-auth__oauth,
 .hm-auth__form {
   display: grid;
-  gap: var(--space-sm);
-  margin-top: var(--space-md);
+  gap: var(--space-xs);
+  margin-top: var(--space-sm);
+}
+
+.hm-auth__legal {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.hm-auth__legal input {
+  width: auto;
+  min-height: 1.1rem;
+  margin-top: 0.2rem;
 }
 
 .hm-auth__form label {

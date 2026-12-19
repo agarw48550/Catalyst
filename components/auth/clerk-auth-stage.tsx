@@ -11,12 +11,15 @@ import { rememberPendingAge } from '@/components/age-gate'
 import { AppleMark, GoogleMark } from '@/components/auth/provider-marks'
 import { parseAge } from '@/lib/jobs/eligibility'
 import {
+  buildMissingSignUpUpdate,
   classifyVerificationError,
   clerkErrorCode,
   clerkErrorText,
+  leftoverInteractiveSignUpFields,
+  mergeSignUpSnapshots,
   needsEmailVerification,
-  needsUsername,
   shouldSendEmailCode,
+  splitFullName,
   usernameFromEmail,
   type SignUpLike,
 } from '@/lib/auth/signup-flow'
@@ -49,12 +52,17 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
   const [fullName, setFullName] = useState('')
   const [age, setAge] = useState('')
   const [code, setCode] = useState('')
+  const [phone, setPhone] = useState('')
+  const [legalAccepted, setLegalAccepted] = useState(false)
+  const [needPhone, setNeedPhone] = useState(false)
+  const [needLegal, setNeedLegal] = useState(false)
   const [pendingCode, setPendingCode] = useState(false)
   const [busyAction, setBusyAction] = useState<BusyAction>(null)
   const [error, setError] = useState<string | null>(null)
   const [fieldError, setFieldError] = useState<FieldError>(null)
   const [resendIn, setResendIn] = useState(0)
   const emailCodeSentFor = useRef<string | null>(null)
+  const signUpCreated = useRef(false)
 
   const clerkLoaded = Boolean(clerk.loaded && signIn && signUp)
   const fetching = signInStatus === 'fetching' || signUpStatus === 'fetching'
@@ -67,31 +75,100 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
     return () => window.clearTimeout(timer)
   }, [resendIn])
 
-  function liveSignUp(): SignUpLike | null {
-    // Prefer the mutable Clerk resource. The hook proxy is live in production,
-    // but tests and some renders expose a snapshot; __internal_future stays current
-    // after password() and verifyEmailCode() resolve.
-    const future = clerk.client?.signUp as unknown as { __internal_future?: SignUpLike } | undefined
-    return future?.__internal_future ?? (signUp as unknown as SignUpLike | null)
+  function signUpSnapshots(): Array<SignUpLike | null> {
+    const classic = clerk.client?.signUp as unknown as (SignUpLike & { __internal_future?: SignUpLike }) | undefined
+    return [classic?.__internal_future ?? null, classic ?? null, (signUp as unknown as SignUpLike | null) ?? null]
   }
 
-  async function ensureUsername() {
-    if (!signUp) return
-    if (!needsUsername(liveSignUp())) return
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      const username = usernameFromEmail(email, attempt)
-      const { error: updateError } = await signUp.update({ username })
-      if (!updateError) return
-      const taken = /identifier_exists|username/.test(`${clerkErrorCode(updateError)} ${clerkErrorText(updateError)}`.toLowerCase())
-      if (!taken || attempt === 4) throw updateError
+  function liveSignUp(): SignUpLike {
+    const snapshots = signUpSnapshots()
+    const merged = mergeSignUpSnapshots(snapshots)
+    const verification = snapshots.map((item) => item?.verifications?.emailAddress).find(Boolean) ?? null
+    return {
+      ...merged,
+      id: merged.id ?? undefined,
+      missingFields: merged.missingFields,
+      unverifiedFields: merged.unverifiedFields,
+      verifications: { emailAddress: verification },
     }
+  }
+
+  function logSignUpProgress(label: string) {
+    if (process.env.NODE_ENV === 'production') return
+    const current = liveSignUp()
+    console.info(`[sign-up] ${label}`, {
+      status: current.status,
+      missingFields: current.missingFields,
+      unverifiedFields: current.unverifiedFields,
+    })
+  }
+
+  function syncInteractiveRequirements() {
+    const leftover = leftoverInteractiveSignUpFields(liveSignUp().missingFields ?? [])
+    setNeedLegal(leftover.legal)
+    setNeedPhone(leftover.phone)
+    return leftover
+  }
+
+  async function fillMissingSignUpFields() {
+    if (!signUp) return
+    logSignUpProgress('before fill')
+    const current = liveSignUp()
+    if (current.status === 'complete') return
+
+    const missing = new Set(current.missingFields ?? [])
+    const emailVerified = !(current.unverifiedFields ?? []).includes('email_address')
+    if (!current.username && (missing.has('username') || (emailVerified && current.status === 'missing_requirements'))) {
+      missing.add('username')
+    }
+
+    if (missing.has('username')) {
+      let filled = false
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const username = usernameFromEmail(email, attempt)
+        const { error: updateError } = await signUp.update({ username })
+        if (!updateError) {
+          filled = true
+          break
+        }
+        const taken = /identifier_exists|username/.test(`${clerkErrorCode(updateError)} ${clerkErrorText(updateError)}`.toLowerCase())
+        if (!taken || attempt === 4) throw updateError
+      }
+      if (filled) missing.delete('username')
+    }
+
+    const payload = buildMissingSignUpUpdate([...missing], {
+      email,
+      password,
+      fullName,
+      username: usernameFromEmail(email),
+      phoneNumber: phone.trim() || undefined,
+      legalAccepted,
+    })
+    delete payload.username
+    if (Object.keys(payload).length > 0) {
+      const { error: updateError } = await signUp.update(payload)
+      if (updateError) throw updateError
+    }
+    logSignUpProgress('after fill')
   }
 
   async function finishIfComplete() {
     const currentSignUp = liveSignUp()
-    if (isSignUp && currentSignUp?.status === 'complete' && signUp) {
+    if (isSignUp && currentSignUp.status === 'complete' && signUp) {
       const parsedAge = parseAge(age)
       if (parsedAge != null) rememberPendingAge(parsedAge)
+      const sessionId = currentSignUp.createdSessionId || signUp.createdSessionId
+      if (sessionId && typeof clerk.setActive === 'function') {
+        await clerk.setActive({
+          session: sessionId,
+          navigate: ({ decorateUrl }) => {
+            const url = decorateUrl('/dashboard')
+            window.location.href = url
+          },
+        })
+        return true
+      }
       await signUp.finalize({
         navigate: ({ decorateUrl }) => {
           const url = decorateUrl('/dashboard')
@@ -126,7 +203,7 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
     if (send.error) {
       throw send.error
     }
-    emailCodeSentFor.current = liveSignUp()?.id || signUpId
+    emailCodeSentFor.current = liveSignUp().id || signUpId
     setResendIn(RESEND_COOLDOWN_S)
   }
 
@@ -176,18 +253,42 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
           return
         }
         rememberPendingAge(parsedAge)
-        const [firstName, ...rest] = fullName.trim().split(/\s+/)
+        const names = splitFullName(fullName)
+        if (signUpCreated.current) {
+          await fillMissingSignUpFields()
+          const leftover = syncInteractiveRequirements()
+          if (leftover.legal || leftover.phone) {
+            setError(leftover.legal ? t('auth.signupNeedLegal') : t('auth.signupNeedPhone'))
+            return
+          }
+          const current = liveSignUp()
+          if (needsEmailVerification(current) || needsEmailVerification(signUp as unknown as SignUpLike)) {
+            await sendSignUpEmailCode()
+            setPendingCode(true)
+            return
+          }
+          if (!(await finishIfComplete())) setError(t('auth.signupFailed'))
+          return
+        }
         // Call password() exactly once. A second create burns the Turnstile token
         // and leaves nothing for Clerk to show in #clerk-captcha.
         const { error: signUpError } = await signUp.password({
           emailAddress: email,
           password,
           username: usernameFromEmail(email),
-          firstName: firstName || undefined,
-          lastName: rest.join(' ') || undefined,
+          firstName: names.firstName || undefined,
+          lastName: names.lastName || undefined,
+          ...(legalAccepted ? { legalAccepted: true } : {}),
         })
         if (signUpError) {
           setError(clerkErrorMessage(signUpError, t('auth.signupFailed')))
+          return
+        }
+        signUpCreated.current = true
+        await fillMissingSignUpFields()
+        const leftover = syncInteractiveRequirements()
+        if (leftover.legal || leftover.phone) {
+          setError(leftover.legal ? t('auth.signupNeedLegal') : t('auth.signupNeedPhone'))
           return
         }
         const current = liveSignUp()
@@ -197,7 +298,11 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
           return
         }
         if (!(await finishIfComplete())) {
-          setError(t('auth.signupFailed'))
+          await fillMissingSignUpFields()
+          if (!(await finishIfComplete())) {
+            logSignUpProgress('still incomplete after create')
+            setError(t('auth.signupFailed'))
+          }
         }
         return
       }
@@ -258,7 +363,12 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
           )
           return
         }
-        await ensureUsername()
+        await fillMissingSignUpFields()
+        const leftover = syncInteractiveRequirements()
+        if (leftover.legal || leftover.phone) {
+          setError(leftover.legal ? t('auth.signupNeedLegal') : t('auth.signupNeedPhone'))
+          return
+        }
       } else {
         if (!signIn) throw new Error(t('auth.clerkUnavailable'))
         const { error: verifyError } = await signIn.emailCode.verifyCode({ code: trimmed })
@@ -276,10 +386,15 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
         }
       }
       if (!(await finishIfComplete())) {
-        const current = liveSignUp()
-        if (isSignUp && current?.status === 'missing_requirements') {
-          setError(t('auth.signupIncomplete'))
-          return
+        if (isSignUp) {
+          await fillMissingSignUpFields()
+          const leftover = syncInteractiveRequirements()
+          if (leftover.legal || leftover.phone) {
+            setError(leftover.legal ? t('auth.signupNeedLegal') : t('auth.signupNeedPhone'))
+            return
+          }
+          if (await finishIfComplete()) return
+          logSignUpProgress('still incomplete after verify')
         }
         setError(t('auth.signupIncomplete'))
       }
@@ -405,6 +520,31 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
                   aria-invalid={fieldError === 'code' ? true : undefined}
                 />
               </label>
+              {needPhone ? (
+                <label htmlFor="auth-phone-code">
+                  {t('auth.phoneLabel')}
+                  <input
+                    id="auth-phone-code"
+                    type="tel"
+                    autoComplete="tel"
+                    value={phone}
+                    onChange={(event) => setPhone(event.target.value)}
+                    required
+                  />
+                </label>
+              ) : null}
+              {needLegal ? (
+                <label htmlFor="auth-legal-code" className="hm-auth__legal">
+                  <input
+                    id="auth-legal-code"
+                    type="checkbox"
+                    checked={legalAccepted}
+                    onChange={(event) => setLegalAccepted(event.target.checked)}
+                    required
+                  />
+                  {t('auth.legalConsent')}
+                </label>
+              ) : null}
               <button type="submit" className="hm-btn hm-btn--primary" disabled={!clerkLoaded || busy}>
                 {busyAction === 'code' ? t('auth.verifyingCode') : t('auth.verifyCode')}
               </button>
@@ -489,6 +629,31 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
                 </div>
               </div>
               {/* Clerk Turnstile mounts here before password()/create. Keep it in the form always. */}
+              {needPhone ? (
+                <label htmlFor="auth-phone">
+                  {t('auth.phoneLabel')}
+                  <input
+                    id="auth-phone"
+                    type="tel"
+                    autoComplete="tel"
+                    value={phone}
+                    onChange={(event) => setPhone(event.target.value)}
+                    required
+                  />
+                </label>
+              ) : null}
+              {needLegal ? (
+                <label htmlFor="auth-legal" className="hm-auth__legal">
+                  <input
+                    id="auth-legal"
+                    type="checkbox"
+                    checked={legalAccepted}
+                    onChange={(event) => setLegalAccepted(event.target.checked)}
+                    required
+                  />
+                  {t('auth.legalConsent')}
+                </label>
+              ) : null}
               <div id="clerk-captcha" className="hm-auth__captcha" />
               <button type="submit" className="hm-btn hm-btn--primary" disabled={!clerkLoaded || busy || fetching}>
                 {busyAction === 'email'
