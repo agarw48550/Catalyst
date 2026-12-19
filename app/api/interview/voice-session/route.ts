@@ -42,6 +42,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Application not found' }, { status: 404 })
     }
 
+    if (!String(application.resume_text || '').trim()) {
+      return NextResponse.json({ error: 'Save a resume for this job before starting the interview.' }, { status: 400 })
+    }
+
     const language = (languageOverride || application.language) as ResumeOutputLanguage
     const customVocabulary = buildCustomVocabulary(
       application.job_title,

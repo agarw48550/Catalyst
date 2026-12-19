@@ -1,17 +1,20 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseServerClient, requireClerkUserId } from '@/lib/supabase-clerk'
 import { jobApplicationCreateSchema } from '@/lib/validations'
+import { savedJobCutoff } from '@/lib/jobs/saved-jobs'
 
 export async function GET() {
   try {
     const userId = await requireClerkUserId()
     const supabase = await createSupabaseServerClient()
+    const cutoff = savedJobCutoff().toISOString()
 
     const { data, error } = await supabase
       .from('job_applications')
-      .select('id, job_title, company, language, research_status, created_at, updated_at')
+      .select('id, job_title, company, language, research_status, created_at, updated_at, resume_text, listing_kind, source_url')
       .eq('user_id', userId)
-      .order('created_at', { ascending: false })
+      .gte('updated_at', cutoff)
+      .order('updated_at', { ascending: false })
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 })
@@ -38,7 +41,7 @@ export async function POST(request: Request) {
       )
     }
 
-    const { jobTitle, company, jobDescription, resumeText, language } = parsed.data
+    const { jobTitle, company, jobDescription, resumeText, language, sourceUrl, listingKind } = parsed.data
     const supabase = await createSupabaseServerClient()
 
     const { data, error } = await supabase
@@ -48,11 +51,13 @@ export async function POST(request: Request) {
         job_title: jobTitle,
         company,
         job_description: jobDescription,
-        resume_text: resumeText,
+        resume_text: resumeText || '',
         language,
-        research_status: 'processing',
+        research_status: 'pending',
+        source_url: sourceUrl || null,
+        listing_kind: listingKind || null,
       })
-      .select('id, job_title, company, language, research_status, created_at')
+      .select('id, job_title, company, language, research_status, created_at, updated_at, resume_text, listing_kind, source_url')
       .single()
 
     if (error || !data) {

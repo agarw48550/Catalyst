@@ -2,14 +2,14 @@
 
 import Link from 'next/link'
 import { Briefcase, LayoutDashboard } from 'lucide-react'
-import { SignInButton, SignUpButton, Show, UserButton } from '@clerk/nextjs'
+import { Show, UserButton } from '@clerk/nextjs'
 import { useLanguage, LanguageToggle } from '@/lib/i18n/context'
 import { ThemeToggle } from '@/components/theme-toggle'
 import '@/app/marketing.css'
 
 const navItems = [
   { href: '/dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard },
-  { href: '/jobs', labelKey: 'nav.jobs', icon: Briefcase },
+  { href: '/dashboard/find', labelKey: 'nav.jobs', icon: Briefcase },
 ] as const
 
 export function AppHeader() {
@@ -37,16 +37,12 @@ export function AppHeader() {
             <ThemeToggle />
             <LanguageToggle />
             <Show when="signed-out">
-              <SignInButton mode="modal" forceRedirectUrl="/dashboard">
-                <button type="button" className="hm-btn hm-btn--ghost hm-nav__login">
-                  {t('nav.login')}
-                </button>
-              </SignInButton>
-              <SignUpButton mode="modal" forceRedirectUrl="/dashboard">
-                <button type="button" className="hm-btn hm-btn--primary hm-nav__cta hm-nav__cta--desktop">
-                  {t('nav.getStarted')}
-                </button>
-              </SignUpButton>
+              <Link href="/auth/login" prefetch={false} className="hm-btn hm-btn--ghost hm-nav__login">
+                {t('nav.login')}
+              </Link>
+              <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary hm-nav__cta hm-nav__cta--desktop">
+                {t('nav.getStarted')}
+              </Link>
             </Show>
             <Show when="signed-in">
               <UserButton />
@@ -62,11 +58,9 @@ export function AppHeader() {
             </Link>
           ))}
           <Show when="signed-out">
-            <SignInButton mode="modal" forceRedirectUrl="/dashboard">
-              <button type="button" className="hm-nav__mobile-login">
-                {t('nav.login')}
-              </button>
-            </SignInButton>
+            <Link href="/auth/login" prefetch={false} className="hm-nav__mobile-login">
+              {t('nav.login')}
+            </Link>
           </Show>
         </nav>
       </div>

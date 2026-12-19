@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseServerClient, requireClerkUserId } from '@/lib/supabase-clerk'
+import { isSavedJobActive } from '@/lib/jobs/saved-jobs'
 import { jobApplicationUpdateSchema } from '@/lib/validations'
 
 interface RouteParams {
@@ -8,7 +9,7 @@ interface RouteParams {
 
 export async function GET(_request: Request, { params }: RouteParams) {
   try {
-    await requireClerkUserId()
+    const userId = await requireClerkUserId()
     const { id } = await params
     const supabase = await createSupabaseServerClient()
 
@@ -16,11 +17,18 @@ export async function GET(_request: Request, { params }: RouteParams) {
       .from('job_applications')
       .select('*')
       .eq('id', id)
+      .eq('user_id', userId)
       .single()
 
-    if (error || !data) {
+    if (error || !data || !isSavedJobActive(data.updated_at)) {
       return NextResponse.json({ error: 'Application not found' }, { status: 404 })
     }
+
+    await supabase
+      .from('job_applications')
+      .update({ updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .eq('user_id', userId)
 
     return NextResponse.json({ application: data })
   } catch (error: unknown) {

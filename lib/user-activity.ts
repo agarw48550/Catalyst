@@ -175,6 +175,16 @@ export async function runInactivityCleanup(now = new Date()): Promise<Inactivity
     return result
   }
 
+  const { savedJobCutoff } = await import('@/lib/jobs/saved-jobs')
+  const staleBefore = savedJobCutoff(now).toISOString()
+  const { error: staleError } = await supabaseAdmin
+    .from('job_applications')
+    .delete()
+    .lt('updated_at', staleBefore)
+  if (staleError) {
+    result.errors.push(`Failed to delete idle saved jobs: ${staleError.message}`)
+  }
+
   const activities = await ensureActivityRows()
   const warningCutoff = new Date(now.getTime() - INACTIVITY_WARNING_DAYS * MS_PER_DAY)
   const deleteCutoff = new Date(now.getTime() - INACTIVITY_DELETE_DAYS * MS_PER_DAY)

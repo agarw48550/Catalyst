@@ -1,14 +1,13 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { ArrowLeft, Loader2 } from 'lucide-react'
 import { AppHeader } from '@/components/app-header'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { ResumeTailorPanel } from '@/components/resume-tailor-panel'
+import { JobResumeStep } from '@/components/job-resume-step'
 import { LiveInterviewPanel } from '@/components/live-interview-panel'
 import { LANG_CYCLE, LANG_LABELS, useLanguage } from '@/lib/i18n/context'
 import type { Language } from '@/lib/i18n/translations'
@@ -21,13 +20,7 @@ interface JobApplication {
   job_description: string
   resume_text: string
   language: string
-  research_status: string
-  company_research: {
-    summary?: string
-    hiringProcess?: string
-    interviewTips?: string[]
-    cultureNotes?: string
-  } | null
+  source_url?: string | null
 }
 
 export default function ApplicationPage() {
@@ -38,6 +31,10 @@ export default function ApplicationPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [savingLanguage, setSavingLanguage] = useState(false)
+  const [step, setStep] = useState<'resume' | 'interview'>('resume')
+  const handleResumeSaved = useCallback((resumeText: string) => {
+    setApplication((current) => current ? { ...current, resume_text: resumeText } : current)
+  }, [])
 
   useEffect(() => {
     async function fetchApplication() {
@@ -45,19 +42,19 @@ export default function ApplicationPage() {
         const res = await fetch(`/api/applications/${id}`)
         if (!res.ok) {
           const payload = await res.json()
-          throw new Error(payload.error || 'Not found')
+          throw new Error(payload.error || t('apps.notFound'))
         }
         const data = await res.json()
         setApplication(data.application)
       } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : 'Failed to load')
+        setError(err instanceof Error ? err.message : t('dash.loadError'))
       } finally {
         setLoading(false)
       }
     }
 
     fetchApplication()
-  }, [id])
+  }, [id, t])
 
   async function handleLanguageChange(nextLanguage: JobApplicationLanguage) {
     if (!application || application.language === nextLanguage) return
@@ -70,12 +67,12 @@ export default function ApplicationPage() {
       })
       if (!res.ok) {
         const payload = await res.json()
-        throw new Error(payload.error || 'Failed to update language')
+        throw new Error(payload.error || t('apps.createError'))
       }
       const data = await res.json()
       setApplication(data.application)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to update language')
+      setError(err instanceof Error ? err.message : t('apps.createError'))
     } finally {
       setSavingLanguage(false)
     }
@@ -83,8 +80,9 @@ export default function ApplicationPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-background" role="status">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" aria-hidden="true" />
+        <p className="text-sm text-muted-foreground">{t('dash.loading')}</p>
       </div>
     )
   }
@@ -104,6 +102,7 @@ export default function ApplicationPage() {
   }
 
   const appLanguage = application.language as Language
+  const hasResume = Boolean(application.resume_text?.trim())
 
   return (
     <div className="min-h-screen bg-background">
@@ -125,12 +124,22 @@ export default function ApplicationPage() {
             </span>
           </div>
           <p className="mt-1 text-lg text-muted-foreground">{application.company}</p>
+          {application.source_url && (
+            <a href={application.source_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm underline">
+              {t('jobs.apply')}
+            </a>
+          )}
+
+          <ol className="mt-4 flex flex-wrap gap-3 text-sm">
+            <li className={step === 'resume' ? 'font-semibold' : 'text-muted-foreground'}>1. {t('apps.stepResume')}</li>
+            <li className={step === 'interview' ? 'font-semibold' : 'text-muted-foreground'}>2. {t('apps.stepInterview')}</li>
+          </ol>
 
           <div className="mt-4 max-w-sm space-y-2">
             <Label htmlFor="applicationLanguage">{t('apps.applicationLanguage')}</Label>
             <select
               id="applicationLanguage"
-              className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+              className="min-h-11 h-11 w-full rounded-[var(--radius-input)] border bg-background px-3 text-sm"
               value={application.language}
               disabled={savingLanguage}
               onChange={(e) => handleLanguageChange(e.target.value as JobApplicationLanguage)}
@@ -143,40 +152,43 @@ export default function ApplicationPage() {
               {savingLanguage ? t('apps.savingLanguage') : t('apps.preferredLanguageHint')}
             </p>
           </div>
-
-          {application.company_research?.summary && (
-            <div className="mt-4 rounded-xl border bg-muted/50 p-4 text-sm">
-              <p className="font-semibold">{t('apps.companyResearch')}</p>
-              <p className="mt-1 text-muted-foreground">{application.company_research.summary}</p>
-            </div>
-          )}
         </div>
 
-        <Tabs defaultValue="resume" className="space-y-6">
-          <TabsList>
-            <TabsTrigger value="resume">{t('apps.resumeTab')}</TabsTrigger>
-            <TabsTrigger value="interview">{t('apps.interviewTab')}</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="resume">
-            <ResumeTailorPanel
+        {step === 'resume' ? (
+          <div className="space-y-6">
+            <JobResumeStep
               applicationId={application.id}
-              initialResumeText={application.resume_text}
+              initialResumeText={application.resume_text || ''}
               jobTitle={application.job_title}
               company={application.company}
-              defaultLanguage={application.language as JobApplicationLanguage}
+              language={application.language as JobApplicationLanguage}
+              onResumeSaved={handleResumeSaved}
             />
-          </TabsContent>
-
-          <TabsContent value="interview">
+            {!hasResume && (
+              <p className="text-sm text-muted-foreground">{t('apps.needResumeToInterview')}</p>
+            )}
+            <Button
+              type="button"
+              className="w-full sm:w-auto"
+              disabled={!hasResume}
+              onClick={() => setStep('interview')}
+            >
+              {t('apps.nextInterview')}
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <Button type="button" variant="outline" onClick={() => setStep('resume')}>
+              {t('apps.stepResume')}
+            </Button>
             <LiveInterviewPanel
               applicationId={application.id}
               jobTitle={application.job_title}
               company={application.company}
               defaultLanguage={application.language as JobApplicationLanguage}
             />
-          </TabsContent>
-        </Tabs>
+          </div>
+        )}
       </main>
     </div>
   )

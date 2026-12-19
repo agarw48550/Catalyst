@@ -13,6 +13,35 @@ describe('jobApplicationCreateSchema', () => {
     expect(result.success).toBe(true)
   })
 
+  it('accepts Tamil and rejects an unknown language code', () => {
+    expect(jobApplicationCreateSchema.safeParse({
+      jobTitle: 'Engineer',
+      company: 'Acme',
+      jobDescription: 'Build things',
+      resumeText: 'Experienced developer',
+      language: 'ta',
+    }).success).toBe(true)
+    expect(jobApplicationCreateSchema.safeParse({
+      jobTitle: 'Engineer',
+      company: 'Acme',
+      jobDescription: 'Build things',
+      resumeText: 'Experienced developer',
+      language: 'xx',
+    }).success).toBe(false)
+  })
+
+  it('accepts a saved job before a resume exists', () => {
+    const result = jobApplicationCreateSchema.safeParse({
+      jobTitle: 'Product intern',
+      company: 'Paperfold',
+      jobDescription: 'Help design the student app.',
+      resumeText: '',
+      listingKind: 'internship',
+      sourceUrl: 'https://example.com/jobs/1',
+    })
+    expect(result.success).toBe(true)
+  })
+
   it('rejects empty job title', () => {
     const result = jobApplicationCreateSchema.safeParse({
       jobTitle: '',

@@ -98,6 +98,7 @@ export const config = {
       apiKey: process.env.OPENROUTER_API_KEY || '',
       baseUrl: 'https://openrouter.ai/api/v1',
       defaultModel: 'nvidia/nemotron-3.5-super-vl:free',
+      lightningModel: 'nvidia/nemotron-3.5-lightning:free',
     },
     huggingface: {
       apiKey: process.env.HUGGINGFACE_API_KEY || '',

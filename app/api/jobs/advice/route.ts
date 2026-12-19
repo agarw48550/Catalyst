@@ -5,7 +5,7 @@ import { buildJobAdvicePrompt, type AdviceLanguage } from '@/lib/jobs/advice'
 import { EXPERIENCE_LEVELS, JOB_TYPES, POSTED_WITHIN, WORKPLACES } from '@/lib/jobs/filters'
 
 const adviceSchema = z.object({
-  language: z.enum(['en', 'hi', 'mr', 'or']).default('en'),
+  language: z.enum(['en', 'hi', 'mr', 'or', 'zh', 'ta', 'ms', 'es', 'fr', 'ar', 'sw']).default('en'),
   resumeText: z.string().max(12000).optional(),
   preferences: z
     .object({

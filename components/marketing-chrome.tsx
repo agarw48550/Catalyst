@@ -72,7 +72,6 @@ export function MarketingFooter() {
         <div className="hm-footer__links">
           <Link href="/features">{t('nav.features')}</Link>
           <Link href="/about">{t('nav.about')}</Link>
-          <Link href="/resume">{t('nav.resume')}</Link>
           <Link href="/jobs">{t('nav.jobs')}</Link>
           <Link href="/auth/login" prefetch={false}>{t('nav.login')}</Link>
           <Link href="/auth/signup" prefetch={false}>{t('nav.getStarted')}</Link>

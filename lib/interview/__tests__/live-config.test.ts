@@ -13,6 +13,13 @@ describe('toBcp47', () => {
     ['hi', 'hi-IN'],
     ['mr', 'mr-IN'],
     ['or', 'or-IN'],
+    ['zh', 'zh-Hans'],
+    ['ta', 'ta'],
+    ['ms', 'ms'],
+    ['es', 'es'],
+    ['fr', 'fr'],
+    ['ar', 'ar'],
+    ['sw', 'sw'],
   ] as const)('maps %s to %s', (language, expected) => {
     expect(toBcp47(language)).toBe(expected)
   })

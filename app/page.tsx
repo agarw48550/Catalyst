@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { useLanguage } from '@/lib/i18n/context'
 import { MarketingFooter, MarketingNav } from '@/components/marketing-chrome'
 import { PaperStage } from '@/components/paper-stage'
+import { BlueprintStage } from '@/components/blueprint-stage'
 import { ScrollReveal } from '@/components/scroll-reveal'
 import '@/app/marketing.css'
 
@@ -41,6 +42,7 @@ export default function HomePage() {
 
   return (
     <div className="hm-site">
+      <BlueprintStage />
       <MarketingNav active="home" />
 
       <main id="main-content">
@@ -69,19 +71,19 @@ export default function HomePage() {
                 <span>01</span>
                 {t('home.path.upload')}
               </li>
-              <li className="hm-path__join" aria-hidden="true">or</li>
+              <li className="hm-path__join hm-path__join--line" aria-hidden="true" />
               <li className="hm-tile hm-tile--mint">
-                <span>01</span>
+                <span>02</span>
                 {t('home.path.build')}
               </li>
               <li className="hm-path__join hm-path__join--line" aria-hidden="true" />
               <li className="hm-tile hm-tile--blue">
-                <span>02</span>
+                <span>03</span>
                 {t('home.path.tailor')}
               </li>
               <li className="hm-path__join hm-path__join--line" aria-hidden="true" />
               <li className="hm-tile">
-                <span>03</span>
+                <span>04</span>
                 {t('home.path.interview')}
               </li>
             </ol>

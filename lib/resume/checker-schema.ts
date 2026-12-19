@@ -3,6 +3,7 @@ import { z } from 'zod'
 export const resumeCheckerResultSchema = z.object({
   offTopic: z.boolean(),
   tailoredResume: z.string().max(6000),
+  disclaimerAcknowledged: z.boolean().optional(),
   atsScore: z.number(),
   scoreBreakdown: z.object({
     keywords: z.number(),

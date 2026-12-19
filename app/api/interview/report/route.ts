@@ -11,6 +11,13 @@ const LANGUAGE_NAMES = {
   hi: 'Hindi',
   mr: 'Marathi',
   or: 'Odia',
+  zh: 'Chinese',
+  ta: 'Tamil',
+  ms: 'Malay',
+  es: 'Spanish',
+  fr: 'French',
+  ar: 'Arabic',
+  sw: 'Swahili',
 } as const
 
 const reportRequestSchema = z.object({

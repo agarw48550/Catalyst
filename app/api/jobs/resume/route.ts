@@ -7,18 +7,17 @@ export async function GET() {
     const supabase = await createSupabaseServerClient()
     const { data, error } = await supabase
       .from('job_applications')
-      .select('resume_text')
+      .select('resume_text, updated_at')
       .eq('user_id', userId)
-      .not('resume_text', 'is', null)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
+      .neq('resume_text', '')
+      .order('updated_at', { ascending: false })
+      .limit(8)
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 })
     }
 
-    const resumeText = data?.resume_text?.trim() || ''
+    const resumeText = (data ?? []).map((row) => row.resume_text?.trim() || '').find(Boolean) || ''
     if (!resumeText) {
       return NextResponse.json({ error: 'No saved resume yet.' }, { status: 404 })
     }

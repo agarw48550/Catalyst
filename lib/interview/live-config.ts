@@ -1,12 +1,20 @@
 import type { ResumeOutputLanguage } from '@/lib/validations'
+import { toLiveBcp47 } from '@/lib/i18n/languages'
 
 export type InterviewPace = 'slow' | 'normal' | 'fast'
 
 const BCP_47_LANGUAGE_CODES: Record<ResumeOutputLanguage, string> = {
-  en: 'en-IN',
-  hi: 'hi-IN',
-  mr: 'mr-IN',
-  or: 'or-IN',
+  en: toLiveBcp47('en'),
+  hi: toLiveBcp47('hi'),
+  mr: toLiveBcp47('mr'),
+  or: toLiveBcp47('or'),
+  zh: toLiveBcp47('zh'),
+  ta: toLiveBcp47('ta'),
+  ms: toLiveBcp47('ms'),
+  es: toLiveBcp47('es'),
+  fr: toLiveBcp47('fr'),
+  ar: toLiveBcp47('ar'),
+  sw: toLiveBcp47('sw'),
 }
 
 // Longer end-of-turn windows so mid-sentence pauses do not advance the interview.

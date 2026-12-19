@@ -2,7 +2,7 @@
 
 - Prefer plain, non-technical English when explaining the product or features for non-engineering audiences.
 - After login or sign-in, send users to the job applications dashboard, not the marketing start page.
-- Treat job applications as the product hub: users add resume, job title, company, language, and job description, then open per-application AI tools (resume tailor and live interview).
+- Treat the signed-in jobs dashboard as the product hub: users find or add a job/internship, save it, draft or reuse a resume for that role, then practice the interview.
 - Support English, Hindi, Marathi, and Odia; let users choose language when creating an application and still change it inside AI features and their dashboards.
 - Live interviews should feel human: occasional compliments (not every turn), clear duration/progress and remaining-question cues, easy/normal/hard difficulty, and a post-interview text report covering what was discussed, strengths, gaps, and improvements.
 - Keep marketing and UI copy aligned with what is actually shipped; do not advertise removed or disabled features.
@@ -17,4 +17,4 @@
 - Core persisted user data includes Supabase `job_applications` and `interview_sessions`; SQL migrations live under `config/migrations/`.
 - Default text/resume model is `gemma-4-31b-it`; live voice interview uses Gemini Live; company research uses Tavily with DuckDuckGo fallback.
 - Outbound email uses Mailgun with Resend failover in `lib/mailers`.
-- Deploy target is Vercel; inactivity cleanup runs daily via `/api/cron/inactivity-cleanup` (warning around day 23, delete stored app data at day 30; Clerk accounts are retained).
+- Deploy target is Vercel; inactivity cleanup runs daily via `/api/cron/inactivity-cleanup` (warning around day 23, delete stored app data at day 30; Clerk accounts are retained). Saved jobs also expire after 60 days without being opened or updated.

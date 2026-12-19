@@ -1,4 +1,5 @@
 const path = require('node:path')
+const { wgslTurbopackRule } = require('@vgpu/wgsl/next')
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -10,6 +11,17 @@ const nextConfig = {
   outputFileTracingRoot: __dirname,
   turbopack: {
     root: path.resolve(__dirname),
+    rules: {
+      '*.wgsl': wgslTurbopackRule({ minify: true }),
+    },
+  },
+  webpack(config) {
+    config.module.rules.push({
+      test: /\.wgsl$/,
+      loader: '@vgpu/wgsl/loader-webpack',
+      options: { minify: true },
+    })
+    return config
   },
   images: {
     domains: [],

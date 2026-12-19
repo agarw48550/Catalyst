@@ -9,6 +9,10 @@ vi.mock('@/components/app-header', () => ({
   AppHeader: () => <div>Header</div>,
 }))
 
+vi.mock('@/components/blueprint-stage', () => ({
+  BlueprintStage: () => <div>Blueprint</div>,
+}))
+
 vi.mock('@clerk/nextjs', () => ({
   useUser: vi.fn(),
 }))
@@ -42,10 +46,10 @@ describe('DashboardPage', () => {
     } as any)
 
     render(<DashboardPage />)
-    expect(screen.queryByText(/add application/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/add a job\/internship/i)).not.toBeInTheDocument()
   })
 
-  it('renders the applications dashboard with empty state', async () => {
+  it('renders the saved jobs dashboard with empty state', async () => {
     mockUseUser.mockReturnValue({
       isLoaded: true,
       user: { firstName: 'Jane', primaryEmailAddress: { emailAddress: 'jane@example.com' } },
@@ -54,10 +58,11 @@ describe('DashboardPage', () => {
     render(<DashboardPage />)
 
     await waitFor(() => {
-      expect(screen.getByText(/no applications yet/i)).toBeInTheDocument()
+      expect(screen.getByText(/no saved jobs yet/i)).toBeInTheDocument()
     })
-    const addLinks = screen.getAllByRole('link', { name: /add application/i })
+    const addLinks = screen.getAllByRole('link', { name: /add a job\/internship/i })
     expect(addLinks[0]).toHaveAttribute('href', '/dashboard/new')
+    expect(screen.getAllByRole('link', { name: /find a job\/internship/i })[0]).toHaveAttribute('href', '/dashboard/find')
   })
 
   it('lists applications when API returns data', async () => {
@@ -69,8 +74,9 @@ describe('DashboardPage', () => {
           job_title: 'Software Engineer',
           company: 'Razorpay',
           language: 'en',
-          research_status: 'complete',
-          created_at: new Date().toISOString(),
+          resume_text: 'Saved resume',
+          listing_kind: 'job',
+          updated_at: new Date().toISOString(),
         }],
       }),
     }) as typeof fetch

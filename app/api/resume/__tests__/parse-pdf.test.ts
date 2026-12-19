@@ -86,7 +86,7 @@ describe('POST /api/resume/parse-pdf', () => {
     const payload = await response.json()
 
     expect(response.status).toBe(200)
-    expect(payload).toEqual({ text: extracted.trim() })
+    expect(payload).toEqual({ text: extracted.trim(), pageCount: 1 })
     expect(response.headers.get('X-Extraction-Method')).toBe('local')
     expect(mockGenerateGeminiOnlyWithContents).not.toHaveBeenCalled()
   })
@@ -105,7 +105,7 @@ describe('POST /api/resume/parse-pdf', () => {
     const payload = await response.json()
 
     expect(response.status).toBe(200)
-    expect(payload).toEqual({ text: 'Jane Doe\nSoftware Engineer' })
+    expect(payload).toEqual({ text: 'Jane Doe\nSoftware Engineer', pageCount: 1 })
     expect(response.headers.get('X-Extraction-Method')).toBe('vision-model')
     expect(mockGenerateGeminiOnlyWithContents).toHaveBeenCalledTimes(1)
   })

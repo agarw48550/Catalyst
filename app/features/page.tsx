@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useLanguage } from '@/lib/i18n/context'
 import { MarketingFooter, MarketingNav } from '@/components/marketing-chrome'
 import { ScrollReveal } from '@/components/scroll-reveal'
+import { BlueprintStage } from '@/components/blueprint-stage'
 import '@/app/marketing.css'
 
 export default function FeaturesPage() {
@@ -11,6 +12,7 @@ export default function FeaturesPage() {
 
   return (
     <div className="hm-site">
+      <BlueprintStage />
       <MarketingNav active="features" />
 
       <main id="main-content">

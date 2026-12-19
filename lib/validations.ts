@@ -16,8 +16,25 @@ const safeString = (max: number) =>
 // ── Resume Tailor ───────────────────────────────────────────────────
 export const RESUME_INPUT_MAX_CHARS = 20_000
 
-export const resumeOutputLanguageSchema = z.enum(['en', 'hi', 'mr', 'or'])
+export const resumeOutputLanguageSchema = z.enum(['en', 'hi', 'mr', 'or', 'zh', 'ta', 'ms', 'es', 'fr', 'ar', 'sw'])
 export type ResumeOutputLanguage = z.infer<typeof resumeOutputLanguageSchema>
+
+const resumeImageSchema = z.object({
+    mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+    data: z.string().min(1).max(1_800_000),
+})
+
+export const resumeReviewSchema = z.object({
+    resumeText: safeString(RESUME_INPUT_MAX_CHARS),
+    jobTitle: z.string().max(200).optional().default(''),
+    company: z.string().max(200).optional().default(''),
+    jobDescription: safeString(RESUME_INPUT_MAX_CHARS).optional(),
+    resumeLanguage: resumeOutputLanguageSchema.optional().default('en'),
+    applicationId: z.string().uuid().optional(),
+    pageCount: z.number().int().min(1).max(20).optional(),
+    pageImages: z.array(resumeImageSchema).max(2).optional(),
+})
+export type ResumeReviewInput = z.infer<typeof resumeReviewSchema>
 
 export const resumeTailorSchema = z.object({
     resumeText: safeString(RESUME_INPUT_MAX_CHARS),
@@ -26,6 +43,10 @@ export const resumeTailorSchema = z.object({
     jobDescription: safeString(RESUME_INPUT_MAX_CHARS).optional(),
     resumeLanguage: resumeOutputLanguageSchema.optional().default('en'),
     applicationId: z.string().uuid().optional(),
+    consentToAiRewrite: z.literal(true),
+    acknowledgeAiMistakes: z.literal(true),
+    pageCount: z.number().int().min(1).max(20).optional(),
+    pageImages: z.array(resumeImageSchema).max(2).optional(),
 })
 export type ResumeTailorInput = z.infer<typeof resumeTailorSchema>
 
@@ -37,8 +58,10 @@ export const jobApplicationCreateSchema = z.object({
     jobTitle: safeString(200),
     company: safeString(200),
     jobDescription: safeString(RESUME_INPUT_MAX_CHARS),
-    resumeText: safeString(RESUME_INPUT_MAX_CHARS),
+    resumeText: z.string().transform(sanitize).pipe(z.string().max(RESUME_INPUT_MAX_CHARS)).optional().default(''),
     language: jobApplicationLanguageSchema.optional().default('en'),
+    sourceUrl: z.string().url().max(2000).optional(),
+    listingKind: z.enum(['job', 'internship']).optional(),
 })
 export type JobApplicationCreateInput = z.infer<typeof jobApplicationCreateSchema>
 

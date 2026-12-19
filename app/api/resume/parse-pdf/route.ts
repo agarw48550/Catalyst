@@ -19,10 +19,11 @@ function stripLeakedPreamble(text: string): string {
   return looksLikePreamble ? lines.slice(1).join('\n').trim() : text
 }
 
-async function extractViaLocalParser(arrayBuffer: ArrayBuffer): Promise<string> {
+async function extractViaLocalParser(arrayBuffer: ArrayBuffer): Promise<{ text: string; pageCount: number | null }> {
   const pdf = await getDocumentProxy(new Uint8Array(arrayBuffer))
-  const { text } = await extractText(pdf, { mergePages: true })
-  return text.trim()
+  const extracted = await extractText(pdf, { mergePages: true })
+  const pageCount = typeof extracted.totalPages === 'number' ? extracted.totalPages : null
+  return { text: extracted.text.trim(), pageCount }
 }
 
 async function extractViaVisionModel(arrayBuffer: ArrayBuffer): Promise<string> {
@@ -68,10 +69,13 @@ export async function POST(request: Request) {
     const arrayBuffer = await file.arrayBuffer()
 
     let text = ''
+    let pageCount: number | null = null
     let usedFallback = false
 
     try {
-      text = await extractViaLocalParser(arrayBuffer)
+      const local = await extractViaLocalParser(arrayBuffer)
+      text = local.text
+      pageCount = local.pageCount
     } catch (localError) {
       console.warn('Local PDF text extraction failed, falling back to vision model:', localError)
     }
@@ -89,7 +93,7 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json(
-      { text: text.trim() },
+      { text: text.trim(), pageCount },
       { headers: { 'X-Extraction-Method': usedFallback ? 'vision-model' : 'local' } }
     )
   } catch (error: any) {

@@ -15,8 +15,11 @@ export const API_ERROR_CODES = [
   'AI_INVALID_JSON',
   'AI_INVALID_FORMAT',
   'TAILOR_FAILED',
+  'REVIEW_FAILED',
+  'REWRITE_CONSENT_REQUIRED',
   'REPORT_FAILED',
   'UNAUTHORIZED',
+  'JOB_MATCH_FAILED',
 ] as const
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number]

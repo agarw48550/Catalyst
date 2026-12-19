@@ -87,6 +87,29 @@
   html:lang(or) body {
     font-family: var(--font-oriya), var(--font-body), var(--font-sans), sans-serif;
   }
+  html:lang(ta) body {
+    font-family: var(--font-tamil), var(--font-body), var(--font-sans), sans-serif;
+  }
+  html:lang(zh) body {
+    font-family: var(--font-sc), var(--font-body), var(--font-sans), sans-serif;
+  }
+  html:lang(ar) body {
+    font-family: var(--font-arabic), var(--font-body), var(--font-sans), sans-serif;
+  }
+  html:lang(zh) h1,
+  html:lang(zh) h2,
+  html:lang(ta) h1,
+  html:lang(ta) h2,
+  html:lang(ar) h1,
+  html:lang(ar) h2,
+  html:lang(hi) h1,
+  html:lang(hi) h2,
+  html:lang(mr) h1,
+  html:lang(mr) h2,
+  html:lang(or) h1,
+  html:lang(or) h2 {
+    letter-spacing: 0;
+  }
 
   *:focus-visible {
     @apply outline-2 outline-offset-2 outline-ring rounded-sm;

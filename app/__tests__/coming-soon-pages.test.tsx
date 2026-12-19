@@ -34,12 +34,13 @@ describe('coming soon product pages', () => {
     expect(screen.getByText(/coming soon/i)).toBeInTheDocument()
   })
 
-  it('renders the live job search page', () => {
+  it('asks visitors to sign in before finding a job', () => {
     render(<JobsPage />)
 
     expect(screen.getByRole('heading', { name: /job search/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /search roles/i })).toBeInTheDocument()
-    expect(screen.queryByText(/job search is on the roadmap/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /sign in to find a job or internship/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /get started/i })).toHaveAttribute('href', '/auth/signup')
+    expect(screen.queryByRole('button', { name: /find matches/i })).not.toBeInTheDocument()
   })
 
   it('renders the career research roadmap page', () => {

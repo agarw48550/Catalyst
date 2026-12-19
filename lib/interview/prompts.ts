@@ -7,6 +7,13 @@ const LANGUAGE_NAMES: Record<ResumeOutputLanguage, string> = {
   hi: 'Hindi',
   mr: 'Marathi',
   or: 'Odia',
+  zh: 'Chinese',
+  ta: 'Tamil',
+  ms: 'Malay',
+  es: 'Spanish',
+  fr: 'French',
+  ar: 'Arabic',
+  sw: 'Swahili',
 }
 
 /** Planned scored questions (intro is separate). */

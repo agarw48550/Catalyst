@@ -5,5 +5,14 @@ import type { ReactNode } from 'react'
 
 /** Clerk only mounts under authenticated / auth route layouts — not on marketing. */
 export function AppClerkProvider({ children }: { children: ReactNode }) {
-  return <ClerkProvider>{children}</ClerkProvider>
+  return (
+    <ClerkProvider
+      signInUrl="/auth/login"
+      signUpUrl="/auth/signup"
+      signInFallbackRedirectUrl="/dashboard"
+      signUpFallbackRedirectUrl="/dashboard"
+    >
+      {children}
+    </ClerkProvider>
+  )
 }

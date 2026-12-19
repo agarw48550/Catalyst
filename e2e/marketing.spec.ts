@@ -25,89 +25,24 @@ test.describe('marketing surfaces', () => {
 })
 
 test.describe('job search', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.route('**/api/jobs/search?*', async (route) => {
-      const url = new URL(route.request().url())
-      const query = url.searchParams.get('query') || ''
-      if (query.toLowerCase().includes('empty')) {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ ok: true, jobs: [], page: 1, hasMore: false, notice: 'remote_only', adzunaConfigured: false }),
-        })
-        return
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          ok: true,
-          page: 1,
-          hasMore: false,
-          notice: 'remote_only',
-          adzunaConfigured: false,
-          jobs: [
-            {
-              id: 'job-1',
-              title: 'Product Designer',
-              company: 'Paperfold',
-              location: 'Remote · India',
-              description: 'Design resume and interview flows with React and Figma.',
-              salary: '₹18L – ₹28L',
-              salaryAmount: 1800000,
-              postedDate: '2026-03-01',
-              url: 'https://example.com/jobs/1',
-              workplace: 'remote',
-              jobType: 'Full-time',
-              level: 'Mid',
-              source: 'jobicy',
-            },
-          ],
-        }),
-      })
-    })
-
-    await page.route('**/api/jobs/advice', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          advice: 'Fit\nStrong design overlap.\n\nWhy it suits them\nRemote product work.\n\nGaps to close\nAdd ATS export proof.\n\nHow to tailor the application\nLead with India interview practice.',
-        }),
-      })
-    })
-  })
-
-  test('filters, results cards, prefs, and advice', async ({ page }) => {
+  test('public jobs page asks people to sign in before finding roles', async ({ page }) => {
     await page.goto('/jobs')
-    await page.evaluate(() => localStorage.removeItem('catalyst-job-preferences'))
-    await page.reload()
-
-    await page.getByLabel(/role or keywords/i).fill('product designer')
-    await page.getByLabel(/workplace/i).selectOption('remote')
-    await page.getByRole('button', { name: /save preferences/i }).click()
-    await expect(page.getByText(/preferences saved/i)).toBeVisible()
-
-    await page.getByRole('button', { name: /^search roles$/i }).click()
-    await expect(page.getByRole('heading', { name: /product designer/i })).toBeVisible()
-    await expect(page.getByText(/keyword fit/i).first()).toBeVisible()
-    await expect(page.getByText(/₹18L/i)).toBeVisible()
-
-    await page.getByRole('button', { name: /get fit advice/i }).click()
-    await expect(page.getByText(/strong design overlap/i)).toBeVisible()
-
-    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('catalyst-job-preferences') || '{}'))
-    expect(saved.query).toMatch(/product designer/i)
-    expect(saved.workplace).toBe('remote')
+    await expect(page.getByRole('heading', { name: /job search/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /sign in to find a job or internship/i })).toBeVisible()
+    await expect(page.getByRole('link', { name: /get started/i }).first()).toBeVisible()
+    await expect(page.getByRole('button', { name: /find matches/i })).toHaveCount(0)
     await noHorizontalScroll(page)
   })
+})
 
-  test('empty state after a filtered search', async ({ page }) => {
-    await page.goto('/jobs')
-    await page.getByLabel(/role or keywords/i).fill('empty role')
-    await page.getByRole('button', { name: /^search roles$/i }).click()
-    await expect(page.getByRole('heading', { name: /no roles yet/i })).toBeVisible()
-    await expect(page.getByRole('button', { name: /search again/i })).toBeVisible()
+test.describe('auth surfaces', () => {
+  test('login page is the custom Clerk stage', async ({ page }) => {
+    await page.goto('/auth/login')
+    await expect(page.getByRole('heading', { name: /welcome back/i })).toBeVisible()
+    await expect(page.getByRole('button', { name: /continue with google/i })).toBeVisible()
+    await expect(page.getByRole('button', { name: /continue with apple/i })).toBeVisible()
+    await expect(page.getByLabel(/^email$/i)).toBeVisible()
+    await noHorizontalScroll(page)
   })
 })
 
