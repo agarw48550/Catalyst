@@ -8,7 +8,7 @@ import {
   isClosedOrStaleListing,
   looksLikeAuthWall,
 } from '@/lib/jobs/listing-extract'
-import { fallbackApplySteps, fallbackWhySuggested } from '@/lib/jobs/match-copy'
+import { extractWhyFacts, fallbackApplySteps, fallbackWhySuggested } from '@/lib/jobs/match-copy'
 import { jobMatchResultSchema, keepKnownMatches, normalizeUrl, type JobMatchItem } from '@/lib/jobs/match-schema'
 import { jobPollSchema, type JobPoll } from '@/lib/jobs/poll'
 import { LANGUAGE_NAMES } from '@/lib/i18n/languages'
@@ -54,13 +54,20 @@ function sanitizeMatchItem(match: JobMatchItem, poll?: JobPoll): JobMatchItem {
     }).description || cleanListingText(match.details || '')
   const location = cleanListingText(match.location || '')
   let whySuggested = cleanListingText(match.whySuggested || '')
-  if (poll && location && !/^not remote:/i.test(location) && !/^see listing$/i.test(location)) {
-    const locationToken = location.split(',')[0]?.trim() || location
-    if (locationToken && !whySuggested.toLowerCase().includes(locationToken.toLowerCase())) {
-      whySuggested = fallbackWhySuggested(poll, {
-        verifiedLocation: location,
-        verifiedRemote: /\bremote\b/i.test(location),
-      })
+  if (poll) {
+    const facts = extractWhyFacts(poll, {
+      title: match.title,
+      description: details,
+      location,
+      verifiedRemote: /\bremote\b/i.test(location) || /\bremote\b/i.test(match.whySuggested || ''),
+    })
+    const generic =
+      !whySuggested ||
+      /^this listing fits your search for /i.test(whySuggested) ||
+      (facts.verifiedLocation &&
+        !whySuggested.toLowerCase().includes(String(facts.verifiedLocation).split(',')[0].toLowerCase()))
+    if (generic) {
+      whySuggested = fallbackWhySuggested(poll, facts)
     }
   }
   return {
@@ -99,14 +106,15 @@ function fallbackMatchesFromCandidates(
           jobType: candidate.jobType || poll.kind,
           source: candidate.source,
           details: candidate.description,
-          whySuggested: fallbackWhySuggested(poll, {
-            verifiedRemote: Boolean(candidate.verifiedRemote),
-            verifiedLocation: candidate.verifiedRemote
-              ? 'Remote'
-              : candidate.location && !/^not remote:/i.test(candidate.location)
-                ? candidate.location
-                : null,
-          }),
+          whySuggested: fallbackWhySuggested(
+            poll,
+            extractWhyFacts(poll, {
+              title: candidate.title,
+              description: candidate.description,
+              location: candidate.location,
+              verifiedRemote: Boolean(candidate.verifiedRemote),
+            })
+          ),
           steps: fallbackApplySteps(poll),
         },
         poll
@@ -131,6 +139,7 @@ If the poll asks for Remote, prefer candidates with verifiedRemote true. Never c
 Keep location as the listing's real location (or its "Not remote: …" label). Do not copy the poll location onto the listing.
 Keep details to 2–3 clean sentences about the role — no nav, login, FAQ, or course upsell text.
 When the listing location is verified (for example Singapore), mention that place in whySuggested.
+In whySuggested, name concrete matched facts from the listing: verified remote, a skill or tool, pay, or duration — not only a generic “fits your search” line.
 
 POLL:
 ${JSON.stringify(poll)}

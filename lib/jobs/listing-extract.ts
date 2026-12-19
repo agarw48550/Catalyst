@@ -1,4 +1,4 @@
-import { cleanListingText, stripHtml } from './listing-text'
+import { cleanListingText, isSearchIndexUrl, stripHtml } from './listing-text'
 
 export type ExtractSource = 'jsonld' | 'og' | 'snippet' | 'readability' | 'title'
 
@@ -85,6 +85,54 @@ const LINKEDIN_CRITERIA =
 
 const BROKEN_REDACTION =
   /\b(?:email us at\b.*(?:\[email hidden\]|email subject:)|\[email hidden\]|email subject:)/i
+
+const CHECKMARK_LIST = /[✔✓☑✅]|you will receive\s*:/i
+
+const MONTH_INDEX: Record<string, number> = {
+  january: 0,
+  jan: 0,
+  february: 1,
+  feb: 1,
+  march: 2,
+  mar: 2,
+  april: 3,
+  apr: 3,
+  may: 4,
+  june: 5,
+  jun: 5,
+  july: 6,
+  jul: 6,
+  august: 7,
+  aug: 7,
+  september: 8,
+  sept: 8,
+  sep: 8,
+  october: 9,
+  oct: 9,
+  november: 10,
+  nov: 10,
+  december: 11,
+  dec: 11,
+}
+
+const ROLE_STOPWORDS = new Set([
+  'the',
+  'and',
+  'for',
+  'with',
+  'from',
+  'into',
+  'junior',
+  'senior',
+  'entry',
+  'level',
+  'role',
+  'job',
+  'jobs',
+  'intern',
+  'internship',
+  'remote',
+])
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -225,7 +273,10 @@ export function parseJobPostingJsonLd(raw: string): ExtractedListing | null {
       const description = scoreAndKeepSentences(cleanListingText(String(posting.description || '')), 3)
       if (!description && !textField(posting.title)) continue
       const datePosted = textField(posting.datePosted) || undefined
-      const validThrough = textField(posting.validThrough) || undefined
+      const validThrough =
+        textField(posting.validThrough) ||
+        deadlineIsoFromText(String(posting.description || ''), description) ||
+        undefined
       const trustedLocation = location
         ? sanitizeLocationValue(location, { fromJsonLd: true })
         : ''
@@ -240,7 +291,11 @@ export function parseJobPostingJsonLd(raw: string): ExtractedListing | null {
         validThrough,
         salary: salaryFromJsonLd(posting),
         source: 'jsonld',
-        closed: isClosedOrStaleListing({ description, datePosted, validThrough }),
+        closed: isClosedOrStaleListing({
+          description: `${String(posting.description || '')} ${description}`,
+          datePosted,
+          validThrough,
+        }),
       }
     } catch {
       // try next block
@@ -285,14 +340,36 @@ function camelCaseRunOnScore(sentence: string): number {
   return runs.length
 }
 
+/** Slug-like scraped titles: "data analyst internship remote usa jobs $20 an hour…" */
+export function isSlugLikeSentence(sentence: string): boolean {
+  const text = sentence.trim()
+  if (!text) return true
+  if (CHECKMARK_LIST.test(text)) return true
+  // Starts lowercase and looks like a URL slug / SERP title
+  if (/^[a-z0-9]/.test(text)) {
+    const words = text.split(/\s+/)
+    if (words.length >= 4 && !/[.!?]$/.test(text) && /\$\d|\b(?:jobs?|hour|remote|usa|uk)\b/i.test(text)) {
+      return true
+    }
+    if (words.length >= 5 && !/[A-Z]/.test(text.slice(1, 48))) return true
+  }
+  // Hyphenated slug fragments without verbs
+  if (/^[a-z0-9]+(?:[\s-]+[a-z0-9$]+)+$/i.test(text) && !hasVerb(text) && !DUTY_HINT.test(text)) {
+    return true
+  }
+  return false
+}
+
 export function scoreSentence(sentence: string): number {
   let score = 0
+  if (isSlugLikeSentence(sentence)) return -20
   if (sentence.length >= 40) score += 2
   if (sentence.length >= 80) score += 1
   if (hasVerb(sentence)) score += 3
   else score -= 4
   if (DUTY_HINT.test(sentence)) score += 4
   if (MARKETING_HINT.test(sentence)) score -= 6
+  if (CHECKMARK_LIST.test(sentence)) score -= 12
   // Company-only blurbs without role duties
   if (
     !DUTY_HINT.test(sentence) &&
@@ -328,17 +405,21 @@ function stripPageChrome(text: string): string {
 export function scoreAndKeepSentences(text: string, maxSentences = 3): string {
   const cleaned = stripPageChrome(stripMarkdownMedia(text)).replace(/\s+/g, ' ').trim()
   if (!cleaned) return ''
-  const parts = cleaned.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [cleaned]
+  // Split checkmark perk lists into their own units so they can be dropped.
+  const normalized = cleaned.replace(/\s*[✔✓☑✅]\s*/g, '. ')
+  const parts = normalized.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [normalized]
   return parts
     .map((part) => part.replace(/^:+\s*/, '').trim())
     .filter((part) => part.length > 12)
     .filter((part) => !BROKEN_REDACTION.test(part))
     .filter((part) => !/^(?:seniority level|employment type)\b/i.test(part))
+    .filter((part) => !isSlugLikeSentence(part))
+    .filter((part) => !CHECKMARK_LIST.test(part))
     .map((part) => ({ part, score: scoreSentence(part) }))
     .filter((row) => row.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, maxSentences)
-    .sort((a, b) => cleaned.indexOf(a.part) - cleaned.indexOf(b.part))
+    .sort((a, b) => normalized.indexOf(a.part) - normalized.indexOf(b.part))
     .map((row) => row.part)
     .join(' ')
     .trim()
@@ -416,6 +497,54 @@ export function isOlderThanSixMonths(input: {
   return age != null && age > STALE_MS
 }
 
+/** Parse dates like "10th September 2025", "2025-09-10", or "Sep 10, 2025". */
+export function parseFlexibleDate(raw: string): number | null {
+  const text = raw.trim()
+  if (!text) return null
+  const iso = Date.parse(text)
+  if (!Number.isNaN(iso)) return iso
+
+  const dayMonthYear = text.match(
+    /\b(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?\s+(\d{4})\b/
+  )
+  if (dayMonthYear) {
+    const month = MONTH_INDEX[dayMonthYear[2].toLowerCase()]
+    if (month != null) {
+      const stamp = Date.UTC(Number(dayMonthYear[3]), month, Number(dayMonthYear[1]), 23, 59, 59)
+      if (!Number.isNaN(stamp)) return stamp
+    }
+  }
+
+  const monthDayYear = text.match(/\b([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b/)
+  if (monthDayYear) {
+    const month = MONTH_INDEX[monthDayYear[1].toLowerCase()]
+    if (month != null) {
+      const stamp = Date.UTC(Number(monthDayYear[3]), month, Number(monthDayYear[2]), 23, 59, 59)
+      if (!Number.isNaN(stamp)) return stamp
+    }
+  }
+  return null
+}
+
+/** Pull application deadline / validThrough from JSON-LD or body copy. */
+export function extractDeadlineMs(text: string): number | null {
+  if (!text) return null
+  const patterns = [
+    /(?:application\s+)?deadline\s*:?\s*([^.!\n]+)/i,
+    /apply\s+by\s*:?\s*([^.!\n]+)/i,
+    /last\s+date(?:\s+(?:to\s+apply|for\s+application))?s?\s*:?\s*([^.!\n]+)/i,
+    /valid(?:\s*through|_through)\s*:?\s*([^\s,;.]+)/i,
+    /applications?\s+close(?:s|d)?\s*(?:on)?\s*:?\s*([^.!\n]+)/i,
+  ]
+  for (const pattern of patterns) {
+    const match = text.match(pattern)
+    if (!match?.[1]) continue
+    const parsed = parseFlexibleDate(match[1])
+    if (parsed != null) return parsed
+  }
+  return null
+}
+
 export function isClosedOrStaleListing(input: {
   description?: string
   title?: string
@@ -426,14 +555,33 @@ export function isClosedOrStaleListing(input: {
   const haystack = `${input.title || ''} ${input.description || ''}`
   if (CLOSED_HINT.test(haystack)) return true
   const now = input.now ?? Date.now()
+
+  const deadline = extractDeadlineMs(haystack)
+  if (deadline != null && deadline < now) return true
+
   for (const raw of [input.validThrough, input.datePosted]) {
     if (!raw) continue
-    const parsed = Date.parse(raw)
+    const parsed = parseFlexibleDate(raw) ?? Date.parse(raw)
     if (Number.isNaN(parsed)) continue
     if (input.validThrough && raw === input.validThrough && parsed < now) return true
     if (input.datePosted && raw === input.datePosted && now - parsed > STALE_MS) return true
   }
   return false
+}
+
+/** Require poll role keywords in the listing title (or JobPosting title). */
+export function titleMatchesPollField(title: string, field: string): boolean {
+  const role = field.trim().toLowerCase()
+  if (!role) return true
+  const words = role
+    .split(/[^a-z0-9+]+/i)
+    .map((word) => word.trim())
+    .filter((word) => word.length >= 3 && !ROLE_STOPWORDS.has(word))
+  if (words.length === 0) return true
+  const hay = title.toLowerCase()
+  const hits = words.filter((word) => hay.includes(word))
+  if (words.length === 1) return hits.length === 1
+  return hits.length >= Math.ceil(words.length * 0.5)
 }
 
 /** Accept only geocodable / known places or JSON-LD jobLocation values. */
@@ -469,6 +617,14 @@ export function sanitizeLocationValue(
   return isPlausibleLocation(raw, options) ? raw : ''
 }
 
+function deadlineIsoFromText(...chunks: string[]): string | undefined {
+  for (const chunk of chunks) {
+    const ms = extractDeadlineMs(chunk)
+    if (ms != null) return new Date(ms).toISOString()
+  }
+  return undefined
+}
+
 function fromPlainDescription(
   description: string,
   source: ExtractSource,
@@ -476,18 +632,21 @@ function fromPlainDescription(
 ): ExtractedListing {
   const text =
     scoreAndKeepSentences(cleanListingText(description), 3) || cleanListingText(extras.title || '')
+  const validThrough =
+    extras.validThrough || deadlineIsoFromText(description, text, extras.title || '')
   return {
     ...extras,
     description: text,
+    validThrough,
     remote: extras.remote ?? (looksRemote(text) ? true : null),
     source,
     closed:
       extras.closed ??
       isClosedOrStaleListing({
-        description: text,
+        description: `${description} ${text}`,
         title: extras.title,
         datePosted: extras.datePosted,
-        validThrough: extras.validThrough,
+        validThrough,
       }),
   }
 }
@@ -565,13 +724,19 @@ export function isPreferredAtsHost(url: string): boolean {
 }
 
 export function isAggregatorLanding(url: string, title = ''): boolean {
+  if (isSearchIndexUrl(url)) return true
   const host = hostOf(url)
   if (/jobnewspost\.com/i.test(host) || /apply\.jobnewspost\.com/i.test(url)) return true
   if (AGGREGATOR_HOST.test(host) && /\/(?:job|jobs|view|apply)\b/i.test(url) === false) {
-    // soft
+    return true
   }
+  // Indeed / Glassdoor search index paths even when they look job-ish
+  if (/indeed\./i.test(host) && /\/q-[^/]+jobs\.html/i.test(url)) return true
+  if (/glassdoor\./i.test(host) && /SRCH_/i.test(url)) return true
+  if (/linkedin\.com/i.test(host) && /\/jobs\/search/i.test(url)) return true
   if (/\bhiring\s+alert\b/i.test(title)) return true
   if (/[»>]\s*apply\s+today\b/i.test(title) || /\bapply\s+now!\s*$/i.test(title)) return true
+  if (/\blaunched\s+free\b/i.test(title) && /\bcourse\b/i.test(title)) return true
   if (/jobnewspost/i.test(url)) return true
   return false
 }

@@ -18,6 +18,7 @@ import {
   listingSourceScore,
   looksLikeAuthWall,
   resolveCandidateLocation,
+  titleMatchesPollField,
   wantsRemoteSearch,
   type ExtractedListing,
 } from './listing-extract'
@@ -55,6 +56,7 @@ export interface FilterStageStats {
   authWall: number
   closedStale: number
   youthSenior: number
+  irrelevant: number
   kept: number
   verifiedRemote: number
 }
@@ -205,6 +207,7 @@ export function filterCandidatesWithStats(
     authWall: 0,
     closedStale: 0,
     youthSenior: 0,
+    irrelevant: 0,
     kept: 0,
     verifiedRemote: 0,
   }
@@ -216,6 +219,10 @@ export function filterCandidatesWithStats(
     }
     if (isAggregatorLanding(candidate.url, candidate.title)) {
       stats.aggregator += 1
+      continue
+    }
+    if (!titleMatchesPollField(candidate.title, poll.field)) {
+      stats.irrelevant += 1
       continue
     }
     if (looksLikeAuthWall(candidate.description)) {

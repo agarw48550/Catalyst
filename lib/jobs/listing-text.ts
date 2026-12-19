@@ -63,8 +63,15 @@ const BLOCKED_HOST =
 const BLOCKED_PATH =
   /linkedin\.com\/(?:posts|feed|pulse|in\/|recent-activity)/i
 
+/** Search-results / index pages that are not a single job posting. */
+const SEARCH_INDEX_URL =
+  /indeed\.[^/]+\/q-[^/]*jobs\.html|\/jobs\?[^#]*\bq=|linkedin\.com\/jobs\/search|glassdoor\.[^/]+\/(?:Job\/)?(?:jobs-)?SRCH_|indeed\.[^/]+\/jobs\b|glassdoor\.[^/]+\/Job\/jobs\.htm|\/jobsearch\b|\/search\/?\?(?:[^#]*\b(?:q|query|keywords)=)/i
+
 const SPAM_TITLE =
   /\bhiring\s+alert\b|[»>]\s*apply\s+today\b|\bapply\s+now!\s*$/i
+
+const COURSE_AGGREGATOR_TITLE =
+  /\b(?:launched\s+free|free\s+(?:data|online)\s+.*?internship|online\s+internship.*?course|-\s*course\s*jo)\b/i
 
 /**
  * Convert scraped markdown/HTML into plain text safe for job cards.
@@ -119,6 +126,17 @@ export function isBlockedListingHost(url: string): boolean {
   return false
 }
 
+export function isSearchIndexUrl(url: string): boolean {
+  if (!url) return false
+  try {
+    const parsed = new URL(url)
+    const target = `${parsed.hostname}${parsed.pathname}${parsed.search}`
+    return SEARCH_INDEX_URL.test(target) || SEARCH_INDEX_URL.test(url)
+  } catch {
+    return SEARCH_INDEX_URL.test(url)
+  }
+}
+
 export function looksLikeUnsafeOrNonListing(input: {
   title: string
   url: string
@@ -128,11 +146,13 @@ export function looksLikeUnsafeOrNonListing(input: {
   const description = input.description || ''
   const url = input.url || ''
   if (isBlockedListingHost(url)) return true
+  if (isSearchIndexUrl(url)) return true
   if (SPAM_TITLE.test(title)) return true
+  if (COURSE_AGGREGATOR_TITLE.test(title)) return true
   if (/\bon\s+facebook\b/i.test(title) || /\bon\s+instagram\b/i.test(title)) return true
   if (/\bREMOTE\s+RECRUITMENT\b/i.test(title) && /facebook/i.test(title)) return true
   if (/apply\s+online/i.test(title) && /job\s*20\d{2}/i.test(title)) return true
-  if (/\/(?:blog|guides?|articles?|videos?|playlist)\b/i.test(url)) return true
+  if (/\/(?:blog|guides?|articles?|videos?|playlist|course|courses)\b/i.test(url)) return true
   const haystack = `${title} ${url} ${description}`
   if (
     /\b(guide|round[- ]?up|playlist|how\s+to|top\s+\d+|best\s+\d+|newsletter|webinar|podcast|career\s+advice)\b/i.test(

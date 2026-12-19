@@ -35,7 +35,7 @@ describe('gatherJobCandidates', () => {
     mockSearchLiveJobs.mockResolvedValue({
       jobs: [
         {
-          title: 'Intern',
+          title: 'Product Design Intern',
           company: 'Paperfold',
           location: 'Remote',
           description: 'Design work',
@@ -46,8 +46,8 @@ describe('gatherJobCandidates', () => {
       ],
     })
     mockSearchTavily.mockResolvedValue([
-      { title: 'Intern', url: 'https://example.com/jobs/1', content: 'Design internship' },
-      { title: 'Intern copy', url: 'https://example.com/jobs/1/', content: 'Duplicate' },
+      { title: 'Product Design Intern', url: 'https://example.com/jobs/1', content: 'Design internship' },
+      { title: 'Product Design Intern copy', url: 'https://example.com/jobs/1/', content: 'Duplicate' },
     ])
 
     const candidates = await gatherJobCandidates(
@@ -90,7 +90,7 @@ describe('gatherJobCandidates', () => {
     const candidates = await gatherJobCandidates(
       {
         kind: 'internship',
-        field: 'data',
+        field: 'product design',
         location: 'India',
         workplace: 'any',
         experience: 'entry',

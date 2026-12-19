@@ -9,14 +9,18 @@ import {
   isOlderThanSixMonths,
   isPlausibleLocation,
   isPreferredAtsHost,
+  isSlugLikeSentence,
   listingSourceScore,
   looksLikeAuthWall,
+  parseFlexibleDate,
   parseJobPostingJsonLd,
   parseRelativeAgeMs,
   resolveCandidateLocation,
   scoreAndKeepSentences,
+  titleMatchesPollField,
   wantsRemoteSearch,
 } from '../listing-extract'
+import { isSearchIndexUrl, looksLikeUnsafeOrNonListing } from '../listing-text'
 
 const STRIPE_JUNK =
   'apply on stripe. · Java Programming and Software Engineering Fundamentals Frequently asked questions… We build payments APIs for developers worldwide.'
@@ -292,5 +296,68 @@ describe('aggregator vs ATS ranking', () => {
         source: 'web',
       })
     )
+  })
+})
+
+describe('search-index URLs and title relevance', () => {
+  it('rejects Indeed /q- search pages, LinkedIn search, Glassdoor SRCH_, and course aggregators', () => {
+    expect(
+      isSearchIndexUrl('https://www.indeed.com/q-data-analyst-internship-remote-usa-jobs.html')
+    ).toBe(true)
+    expect(isSearchIndexUrl('https://www.linkedin.com/jobs/search/?keywords=data')).toBe(true)
+    expect(
+      isSearchIndexUrl('https://www.glassdoor.com/Job/jobs-SRCH_IL.0,13_IC1147401.htm')
+    ).toBe(true)
+    expect(isAggregatorLanding('https://www.indeed.com/q-data-analyst-internship-remote-usa-jobs.html')).toBe(
+      true
+    )
+    expect(
+      looksLikeUnsafeOrNonListing({
+        title: 'Tata Launched Free Data Analyst Online Internship Program - Course Jo…',
+        url: 'https://courses.example.com/tata-data-analyst',
+        description: 'Enroll free',
+      })
+    ).toBe(true)
+  })
+
+  it('requires poll role keywords in the listing title', () => {
+    expect(titleMatchesPollField('Data Analyst Intern', 'data analyst')).toBe(true)
+    expect(titleMatchesPollField('Remote Data Analyst — NTT DATA', 'data analyst')).toBe(true)
+    expect(titleMatchesPollField('Software Engineer Intern', 'underwater basket weaving')).toBe(false)
+    expect(titleMatchesPollField('Basket Weaving Intern', 'underwater basket weaving')).toBe(true)
+  })
+})
+
+describe('application deadlines', () => {
+  it('drops listings whose Application Deadline is already past', () => {
+    expect(parseFlexibleDate('10th September 2025')).toBe(
+      Date.UTC(2025, 8, 10, 23, 59, 59)
+    )
+    expect(
+      isClosedOrStaleListing({
+        description:
+          'Data Analyst Internship - Work From Home. Application Deadline: 10th September 2025. You will support reporting.',
+        now: Date.parse('2026-12-19T00:00:00.000Z'),
+      })
+    ).toBe(true)
+    expect(
+      isClosedOrStaleListing({
+        description: 'Apply by 15th March 2027 for this data analyst internship.',
+        now: Date.parse('2026-12-19T00:00:00.000Z'),
+      })
+    ).toBe(false)
+  })
+})
+
+describe('summary quality', () => {
+  it('rejects slug-like and checkmark perk summaries', () => {
+    expect(
+      isSlugLikeSentence('data analyst internship remote usa jobs $20 an hour')
+    ).toBe(true)
+    const perks =
+      'You will receive: ✔ Hands-on training ✔ Certificate ✔ Mentorship. You will analyze weekly dashboards for the ops team.'
+    const cleaned = scoreAndKeepSentences(perks)
+    expect(cleaned).toMatch(/analyze weekly dashboards/i)
+    expect(cleaned).not.toMatch(/✔|Hands-on training/)
   })
 })

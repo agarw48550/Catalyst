@@ -29,19 +29,90 @@ const SEE_LISTING: Record<Language, string> = {
   sw: 'Angalia orodha',
 }
 
+const COMMON_TOOLS = [
+  'SQL',
+  'Python',
+  'Excel',
+  'Tableau',
+  'Power BI',
+  'Figma',
+  'JavaScript',
+  'TypeScript',
+  'React',
+  'Java',
+  'R',
+  'AWS',
+  'Salesforce',
+  'Photoshop',
+  'Illustrator',
+]
+
 function langOf(poll: JobPoll): Language {
   return (poll.language in FALLBACK_STEPS ? poll.language : 'en') as Language
 }
 
+export interface WhySuggestedOptions {
+  verifiedLocation?: string | null
+  verifiedRemote?: boolean
+  matchedSkill?: string | null
+  salary?: string | null
+  duration?: string | null
+}
+
+/** Pull concrete match facts from a listing for the Why line. */
+export function extractWhyFacts(
+  poll: JobPoll,
+  listing: { title?: string; description?: string; location?: string; verifiedRemote?: boolean; salary?: string | null }
+): WhySuggestedOptions {
+  const haystack = `${listing.title || ''} ${listing.description || ''}`
+  const skillBits = (poll.skills || '')
+    .split(/[,;/|]/)
+    .map((bit) => bit.trim())
+    .filter((bit) => bit.length >= 2)
+  const matchedSkill =
+    skillBits.find((skill) => new RegExp(`\\b${escapeRegExp(skill)}\\b`, 'i').test(haystack)) ||
+    COMMON_TOOLS.find((tool) => new RegExp(`\\b${escapeRegExp(tool)}\\b`, 'i').test(haystack)) ||
+    null
+
+  const salaryMatch =
+    haystack.match(/(?:\$|₹|£|€)\s?\d[\d,]*(?:\s*[-–]\s*(?:\$|₹|£|€)?\s?\d[\d,]*)?(?:\s*(?:\/|per)\s*(?:hour|hr|month|mo|year|yr))?/i) ||
+    haystack.match(/\b\d+\s*(?:k|lakh|lac)\b(?:\s*(?:\/|per)\s*(?:month|year))?/i)
+  const durationMatch = haystack.match(/\b(\d+\s*[-–]?\s*\d*\s*(?:month|months|week|weeks))\b/i)
+
+  const location = (listing.location || '').trim()
+  return {
+    verifiedRemote: Boolean(listing.verifiedRemote),
+    verifiedLocation:
+      listing.verifiedRemote
+        ? 'Remote'
+        : location && !/^not remote:/i.test(location) && !/^see listing$/i.test(location)
+          ? location
+          : null,
+    matchedSkill,
+    salary: listing.salary || salaryMatch?.[0] || null,
+    duration: durationMatch?.[1] || null,
+  }
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function joinFacts(facts: string[]): string {
+  if (facts.length === 0) return ''
+  if (facts.length === 1) return facts[0]
+  if (facts.length === 2) return `${facts[0]}, and ${facts[1]}`
+  return `${facts.slice(0, -1).join(', ')}, and ${facts[facts.length - 1]}`
+}
+
 export function fallbackWhySuggested(
   poll: JobPoll,
-  options: { verifiedLocation?: string | null; verifiedRemote?: boolean } = {}
+  options: WhySuggestedOptions = {}
 ): string {
   const field = poll.field.trim() || 'this role'
   const wantsRemote =
     poll.workplace === 'remote' || /\bremote\b/i.test(poll.location.trim())
   const rawLocation = (options.verifiedLocation || '').trim()
-  // Only name a place when we verified it on the listing (not a bare poll stamp).
   const location =
     options.verifiedRemote && wantsRemote
       ? 'Remote'
@@ -50,6 +121,28 @@ export function fallbackWhySuggested(
           !/^not remote:/i.test(rawLocation)
         ? rawLocation
         : ''
+
+  const facts: string[] = []
+  if (options.verifiedRemote) facts.push('remote work is verified on the listing')
+  if (options.matchedSkill) facts.push(`it mentions ${options.matchedSkill}`)
+  if (options.salary) facts.push(`pay is listed around ${options.salary}`)
+  if (options.duration) facts.push(`the role runs about ${options.duration}`)
+  const factClause = joinFacts(facts)
+
+  // English gets the concrete fact clause; other languages keep the short location form.
+  if (langOf(poll) === 'en') {
+    if (factClause && location) {
+      return `This listing fits your search for ${field} in ${location}: ${factClause}.`
+    }
+    if (factClause) {
+      return `This listing fits your search for ${field}: ${factClause}.`
+    }
+    if (location) {
+      return `This listing fits your search for ${field} in ${location}.`
+    }
+    return `This listing fits your search for ${field}.`
+  }
+
   switch (langOf(poll)) {
     case 'hi':
       return location
