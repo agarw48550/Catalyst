@@ -528,7 +528,7 @@ export const translations = {
         'auth.signupNeedPhone': 'Enter a phone number to finish creating the account.',
         'auth.captchaHint': 'If a human check appears, complete it and wait for the email code.',
         'auth.captchaStuck': 'The human check has not finished. Complete it, then try Create Account again.',
-        'apiError.DATA_UNAVAILABLE': 'Saved jobs, resumes, and interviews are temporarily unavailable. Please try again later.',
+        'apiError.DATA_UNAVAILABLE': 'Saved jobs are paused in this preview (cloud storage is not connected). You can still search and try the other tools.',
         'resume.reviewSubmit': 'Review my resume',
         'resume.reviewing': 'Reviewing your resume',
         'resume.reviewTitle': 'How to improve this resume',

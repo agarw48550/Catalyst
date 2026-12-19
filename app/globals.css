@@ -11,62 +11,90 @@
 
 @layer base {
   :root {
-    /* Bridge Hum tokens into existing shadcn HSL vars for app chrome */
-    --background: 45 40% 97%;
-    --foreground: 240 12% 18%;
-    --card: 45 35% 99%;
-    --card-foreground: 240 12% 18%;
-    --popover: 45 35% 99%;
-    --popover-foreground: 240 12% 18%;
-    /* Pear yellow — keep app chrome aligned with marketing accent, not neon lime */
-    --primary: 84 88% 58%;
-    --primary-foreground: 240 12% 16%;
-    --secondary: 152 42% 36%;
-    --secondary-foreground: 45 40% 97%;
-    --muted: 45 28% 93%;
-    --muted-foreground: 240 8% 42%;
-    --accent: 152 42% 36%;
-    --accent-foreground: 45 40% 97%;
-    --destructive: 22 85% 52%;
-    --destructive-foreground: 45 40% 97%;
-    --border: 45 18% 86%;
-    --input: 45 35% 99%;
-    --ring: 250 70% 48%;
-    --chart-1: 96 88% 52%;
-    --chart-2: 152 42% 36%;
-    --chart-3: 240 12% 18%;
-    --chart-4: 22 85% 58%;
-    --chart-5: 250 55% 55%;
+    /* Neutral cool gray shell (not cream). Muted ≥4.5:1 on background. */
+    --background: 220 16% 97%;
+    --foreground: 222 22% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 22% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 22% 12%;
+    /* Pear fill with dark ink — AA on the primary button */
+    --primary: 84 78% 48%;
+    --primary-foreground: 222 22% 10%;
+    --secondary: 152 40% 28%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 220 14% 92%;
+    --muted-foreground: 222 12% 32%;
+    --accent: 152 35% 32%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 4 72% 42%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 12% 78%;
+    --input: 0 0% 100%;
+    --ring: 222 70% 42%;
+    --chart-1: 84 70% 42%;
+    --chart-2: 152 35% 32%;
+    --chart-3: 222 22% 12%;
+    --chart-4: 22 75% 48%;
+    --chart-5: 250 55% 48%;
     --radius: 1rem;
+    --shadow-card: 0 1px 2px hsl(222 22% 12% / 0.06), 0 10px 28px -16px hsl(222 22% 12% / 0.18);
+
+    /* Hum marketing aliases — always paired with shadcn theme */
+    --color-paper: hsl(var(--background));
+    --color-paper-2: hsl(var(--muted));
+    --color-paper-3: hsl(var(--muted));
+    --color-ink: hsl(var(--foreground));
+    --color-ink-2: hsl(var(--foreground));
+    --color-muted: hsl(var(--muted-foreground));
+    --color-rule: hsl(var(--border));
+    --color-card: hsl(var(--card));
+    --color-edge: hsl(var(--border));
+    --color-fringe: hsl(var(--background));
+    --color-accent: hsl(var(--primary));
+    --color-accent-deep: hsl(var(--primary));
+    --color-accent-ink: hsl(var(--primary-foreground));
+    --color-accent-2: hsl(var(--ring));
+    --color-accent-3: hsl(var(--destructive));
+    --color-mint: hsl(var(--secondary));
+    --color-mint-deep: hsl(var(--secondary));
+    --color-mint-ink: hsl(var(--secondary-foreground));
+    --color-focus: hsl(var(--ring));
+    --color-error: hsl(var(--destructive));
+    --color-success: hsl(152 40% 28%);
+    /* Eyebrow/kicker text — paired for AA on background */
+    --kicker: 152 42% 28%;
   }
 
   .dark {
-    /* Keep shadcn HSL bridge aligned with Hum dark tokens (AA body ≥4.5:1) */
-    --background: 240 12% 12%;
-    --foreground: 45 25% 96%;
-    --card: 240 10% 16%;
-    --card-foreground: 45 25% 96%;
-    --popover: 240 10% 16%;
-    --popover-foreground: 45 25% 96%;
-    --primary: 84 78% 56%;
-    --primary-foreground: 240 12% 12%;
-    --secondary: 152 30% 42%;
-    --secondary-foreground: 45 25% 96%;
-    --muted: 240 8% 20%;
-    --muted-foreground: 45 10% 78%;
-    --accent: 152 30% 42%;
-    --accent-foreground: 45 25% 96%;
-    --destructive: 22 70% 55%;
-    --destructive-foreground: 45 25% 96%;
-    --border: 240 8% 28%;
-    --input: 240 10% 16%;
-    --ring: 250 65% 62%;
-    --chart-1: 84 78% 56%;
-    --chart-2: 152 35% 40%;
-    --chart-3: 45 30% 96%;
-    --chart-4: 22 75% 55%;
+    --background: 222 16% 9%;
+    --foreground: 40 20% 96%;
+    --card: 222 14% 13%;
+    --card-foreground: 40 20% 96%;
+    --popover: 222 14% 13%;
+    --popover-foreground: 40 20% 96%;
+    --primary: 84 72% 48%;
+    --primary-foreground: 222 22% 8%;
+    --secondary: 152 32% 38%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 222 12% 16%;
+    --muted-foreground: 40 10% 78%;
+    --accent: 152 32% 38%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 4 70% 55%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 222 10% 26%;
+    --input: 222 14% 13%;
+    --ring: 220 70% 62%;
+    --chart-1: 84 72% 48%;
+    --chart-2: 152 32% 38%;
+    --chart-3: 40 20% 96%;
+    --chart-4: 22 70% 55%;
     --chart-5: 250 55% 62%;
     --radius: 1rem;
+    --shadow-card: 0 1px 2px hsl(0 0% 0% / 0.4), 0 12px 28px -14px hsl(0 0% 0% / 0.55);
+    --color-success: hsl(152 40% 55%);
+    --kicker: 152 40% 72%;
   }
 }
 
@@ -141,13 +169,8 @@
       sans-serif;
   }
 
-  /* Solid accent ink — not a low-contrast gradient over busy backgrounds */
   .gradient-text {
-    color: var(--color-mint-deep);
-  }
-
-  .hm-app-shell .gradient-text {
-    color: var(--color-ink);
+    color: hsl(var(--secondary));
   }
 
   .page-transition {

@@ -1,74 +1,78 @@
 import { describe, expect, it } from 'vitest'
-import {
-  WCAG_AA_BODY,
-  WCAG_AA_LARGE,
-  contrastFromOklchPair,
-  parseOklch,
-} from '../contrast'
+import { WCAG_AA_BODY, WCAG_AA_LARGE, contrastRatio } from '../contrast'
 
-/** Mirror of light/dark Hum tokens used by the signed-in shell (app/tokens.css). */
+/** Relative luminance from sRGB channel 0–1 */
+function srgbLum(channel: number): number {
+  return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+}
+
+function hslToLum(h: number, sPct: number, lPct: number): number {
+  const s = sPct / 100
+  const l = lPct / 100
+  const c = (1 - Math.abs(2 * l - 1)) * s
+  const hp = h / 60
+  const x = c * (1 - Math.abs((hp % 2) - 1))
+  let r = 0
+  let g = 0
+  let b = 0
+  if (hp >= 0 && hp < 1) [r, g, b] = [c, x, 0]
+  else if (hp < 2) [r, g, b] = [x, c, 0]
+  else if (hp < 3) [r, g, b] = [0, c, x]
+  else if (hp < 4) [r, g, b] = [0, x, c]
+  else if (hp < 5) [r, g, b] = [x, 0, c]
+  else [r, g, b] = [c, 0, x]
+  const m = l - c / 2
+  return srgbLum(r + m) * 0.2126 + srgbLum(g + m) * 0.7152 + srgbLum(b + m) * 0.0722
+}
+
+function contrastHsl(
+  fg: [number, number, number],
+  bg: [number, number, number]
+): number {
+  return contrastRatio(hslToLum(...fg), hslToLum(...bg))
+}
+
+/** Mirrors app/globals.css shell tokens. */
 const light = {
-  paper: 'oklch(97% 0.012 95)',
-  card: 'oklch(99% 0.004 95)',
-  ink: 'oklch(20% 0.014 255)',
-  ink2: 'oklch(28% 0.014 255)',
-  muted: 'oklch(40% 0.014 255)',
-  mintDeep: 'oklch(42% 0.11 155)',
-  accentInk: 'oklch(20% 0.014 255)',
-  accent: 'oklch(87% 0.175 96)',
+  background: [220, 16, 97] as [number, number, number],
+  foreground: [222, 22, 12] as [number, number, number],
+  card: [0, 0, 100] as [number, number, number],
+  cardForeground: [222, 22, 12] as [number, number, number],
+  mutedForeground: [222, 12, 32] as [number, number, number],
+  primary: [84, 78, 48] as [number, number, number],
+  primaryForeground: [222, 22, 10] as [number, number, number],
+  border: [220, 12, 78] as [number, number, number],
 }
 
 const dark = {
-  paper: 'oklch(17% 0.012 255)',
-  card: 'oklch(22% 0.012 255)',
-  ink: 'oklch(96% 0.008 95)',
-  ink2: 'oklch(88% 0.01 95)',
-  muted: 'oklch(78% 0.012 95)',
-  mintDeep: 'oklch(82% 0.1 155)',
-  accentInk: 'oklch(18% 0.014 255)',
-  accent: 'oklch(84% 0.16 96)',
+  background: [222, 16, 9] as [number, number, number],
+  foreground: [40, 20, 96] as [number, number, number],
+  card: [222, 14, 13] as [number, number, number],
+  cardForeground: [40, 20, 96] as [number, number, number],
+  mutedForeground: [40, 10, 78] as [number, number, number],
+  primary: [84, 72, 48] as [number, number, number],
+  primaryForeground: [222, 22, 8] as [number, number, number],
 }
 
-function expectAaBody(fg: string, bg: string, label: string) {
-  const ratio = contrastFromOklchPair(fg, bg)
-  expect(ratio, label).not.toBeNull()
-  expect(ratio!, `${label} ratio ${ratio}`).toBeGreaterThanOrEqual(WCAG_AA_BODY)
-}
-
-function expectAaLarge(fg: string, bg: string, label: string) {
-  const ratio = contrastFromOklchPair(fg, bg)
-  expect(ratio, label).not.toBeNull()
-  expect(ratio!, `${label} ratio ${ratio}`).toBeGreaterThanOrEqual(WCAG_AA_LARGE)
-}
-
-describe('dashboard Hum token contrast (WCAG AA)', () => {
-  it('parses oklch token strings', () => {
-    expect(parseOklch(light.ink)).toEqual({ l: 0.2, c: 0.014, h: 255 })
-    expect(parseOklch(dark.paper)?.l).toBeCloseTo(0.17, 5)
+describe('dashboard theme token contrast (WCAG AA)', () => {
+  it('light mode pairs meet AA body contrast', () => {
+    expect(contrastHsl(light.foreground, light.background)).toBeGreaterThanOrEqual(WCAG_AA_BODY)
+    expect(contrastHsl(light.cardForeground, light.card)).toBeGreaterThanOrEqual(WCAG_AA_BODY)
+    expect(contrastHsl(light.mutedForeground, light.background)).toBeGreaterThanOrEqual(WCAG_AA_BODY)
+    expect(contrastHsl(light.mutedForeground, light.card)).toBeGreaterThanOrEqual(WCAG_AA_BODY)
+    expect(contrastHsl(light.primaryForeground, light.primary)).toBeGreaterThanOrEqual(WCAG_AA_BODY)
   })
 
-  it('meets AA body contrast for light-mode shell text on paper/card', () => {
-    expectAaBody(light.ink, light.paper, 'ink on paper')
-    expectAaBody(light.ink, light.card, 'ink on card')
-    expectAaBody(light.ink2, light.paper, 'ink-2 on paper')
-    expectAaBody(light.muted, light.paper, 'muted on paper')
-    expectAaBody(light.muted, light.card, 'muted on card')
-    expectAaBody(light.mintDeep, light.paper, 'mint-deep kicker on paper')
-    expectAaBody(light.accentInk, light.accent, 'accent-ink on accent button')
+  it('dark mode pairs meet AA body contrast', () => {
+    expect(contrastHsl(dark.foreground, dark.background)).toBeGreaterThanOrEqual(WCAG_AA_BODY)
+    expect(contrastHsl(dark.cardForeground, dark.card)).toBeGreaterThanOrEqual(WCAG_AA_BODY)
+    expect(contrastHsl(dark.mutedForeground, dark.background)).toBeGreaterThanOrEqual(WCAG_AA_BODY)
+    expect(contrastHsl(dark.mutedForeground, dark.card)).toBeGreaterThanOrEqual(WCAG_AA_BODY)
+    expect(contrastHsl(dark.primaryForeground, dark.primary)).toBeGreaterThanOrEqual(WCAG_AA_BODY)
   })
 
-  it('meets AA body contrast for dark-mode shell text on paper/card', () => {
-    expectAaBody(dark.ink, dark.paper, 'ink on paper')
-    expectAaBody(dark.ink, dark.card, 'ink on card')
-    expectAaBody(dark.ink2, dark.paper, 'ink-2 on paper')
-    expectAaBody(dark.muted, dark.paper, 'muted on paper')
-    expectAaBody(dark.muted, dark.card, 'muted on card')
-    expectAaBody(dark.mintDeep, dark.paper, 'mint-deep kicker on paper')
-    expectAaBody(dark.accentInk, dark.accent, 'accent-ink on accent button')
-  })
-
-  it('meets AA large-text contrast for headings (≥3:1)', () => {
-    expectAaLarge(light.ink, light.paper, 'light heading')
-    expectAaLarge(dark.ink, dark.paper, 'dark heading')
+  it('headings meet AA large-text contrast', () => {
+    expect(contrastHsl(light.foreground, light.background)).toBeGreaterThanOrEqual(WCAG_AA_LARGE)
+    expect(contrastHsl(dark.foreground, dark.background)).toBeGreaterThanOrEqual(WCAG_AA_LARGE)
   })
 })

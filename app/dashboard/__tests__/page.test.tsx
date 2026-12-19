@@ -136,8 +136,9 @@ describe('DashboardPage', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText(/saved jobs, resumes, and interviews are temporarily unavailable/i)
+        screen.getByText(/saved jobs are paused in this preview|temporarily unavailable/i)
       ).toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveClass('hm-dash__notice')
     })
   })
 })

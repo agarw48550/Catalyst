@@ -77,9 +77,11 @@ export default function DashboardPage() {
 
   if (!isLoaded) {
     return (
-      <div className="hm-dash hm-dash--status" role="status">
-        <Loader2 className="h-8 w-8 animate-spin" aria-hidden="true" />
-        <p>{t('dash.opening')}</p>
+      <div className="hm-app-shell">
+        <div className="hm-dash hm-dash--status" role="status">
+          <Loader2 className="h-8 w-8 animate-spin" aria-hidden="true" />
+          <p>{t('dash.opening')}</p>
+        </div>
       </div>
     )
   }
@@ -90,7 +92,7 @@ export default function DashboardPage() {
         <div>
           <p className="hm-dash__kicker">{t('apps.badge')}</p>
           <h1>
-            {t('dash.welcome')}, <span className="gradient-text">{displayName}</span>
+            {t('dash.welcome')}, {displayName}
           </h1>
           <p className="hm-dash__lead">{t('apps.dashboardDesc')}</p>
           <p className="hm-dash__note">{t('dash.savedNote')}</p>
@@ -114,7 +116,18 @@ export default function DashboardPage() {
       </ol>
 
       {errorMessage && (
-        <div className="hm-dash__alert" role="alert">
+        <div
+          className={
+            errorCode === 'DATA_UNAVAILABLE' || /temporarily unavailable/i.test(errorMessage)
+              ? 'hm-dash__notice'
+              : 'hm-dash__alert'
+          }
+          role={
+            errorCode === 'DATA_UNAVAILABLE' || /temporarily unavailable/i.test(errorMessage)
+              ? 'status'
+              : 'alert'
+          }
+        >
           {errorMessage}
         </div>
       )}
@@ -129,6 +142,16 @@ export default function DashboardPage() {
           <Briefcase className="h-10 w-10" aria-hidden="true" />
           <h2>{t('apps.emptyTitle')}</h2>
           <p>{t('apps.emptyDesc')}</p>
+          <div className="hm-dash__actions" style={{ marginTop: '0.5rem' }}>
+            <Link href="/dashboard/find" className="hm-btn hm-btn--primary">
+              <Search className="h-5 w-5" aria-hidden="true" />
+              {t('dash.findJob')}
+            </Link>
+            <Link href="/dashboard/new" className="hm-btn">
+              <Plus className="h-5 w-5" aria-hidden="true" />
+              {t('dash.addJob')}
+            </Link>
+          </div>
         </section>
       ) : applications.length > 0 ? (
         <section className="hm-dash__list" aria-label={t('apps.badge')}>

@@ -78,9 +78,9 @@ describe('JobApplicationForm', () => {
     fireEvent.change(screen.getByLabelText('Job Description *'), { target: { value: 'Help design the student app.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save this job' }))
 
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent(/temporarily unavailable/i)
-    expect(alert.textContent).not.toMatch(/^Error:/)
-    expect(alert.className).toMatch(/muted/)
+    const notice = await screen.findByRole('status')
+    expect(notice).toHaveTextContent(/paused in this preview|temporarily unavailable|cloud storage/i)
+    expect(notice.textContent).not.toMatch(/^Error:/)
+    expect(notice.className).toMatch(/notice/)
   })
 })

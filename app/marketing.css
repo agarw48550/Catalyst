@@ -1008,7 +1008,7 @@
 .hm-sheet--mint {
   inset: 16% 16% 10% 14%;
   transform: translate3d(7%, -2%, 10px) rotateZ(2.5deg);
-  background: color-mix(in oklab, var(--color-mint) 88%, white);
+  background: color-mix(in oklab, var(--color-mint) 88%, var(--color-card));
   box-shadow: 0 10px 24px -16px color-mix(in oklab, var(--color-ink) 35%, transparent);
 }
 
@@ -1021,7 +1021,7 @@
   gap: 0.18rem;
   overflow: hidden;
   background:
-    linear-gradient(165deg, color-mix(in oklab, var(--color-card) 88%, white), var(--color-card));
+    linear-gradient(165deg, color-mix(in oklab, var(--color-card) 88%, var(--color-paper-2)), var(--color-card));
 }
 
 .hm-sheet--front > * {
@@ -1992,40 +1992,102 @@
   outline-offset: 2px;
 }
 
-/* Signed-in app shell: calm solid surface, no busy blueprint behind text */
+/* Signed-in app shell: paired theme tokens only (bg ↔ text), no cream/blueprint */
 .hm-app-shell {
   position: relative;
   isolation: isolate;
   min-height: 100vh;
   min-height: 100dvh;
-  background: var(--color-paper);
-  color: var(--color-ink);
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
 }
 
 .hm-app-shell .hm-nav {
-  background: var(--color-paper);
+  background: hsl(var(--background));
 }
 
 .hm-app-shell .hm-nav__pill {
-  border: 1px solid var(--color-edge);
-  background: var(--color-card);
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+  color: hsl(var(--card-foreground));
+  box-shadow: var(--shadow-card);
+}
+
+.hm-app-shell .hm-nav__brand,
+.hm-app-shell .hm-nav__word {
+  color: hsl(var(--card-foreground)) !important;
 }
 
 .hm-app-shell .hm-nav__links a,
 .hm-app-shell .hm-nav__mobile a {
-  color: var(--color-ink-2) !important;
+  color: hsl(var(--foreground)) !important;
 }
 
 .hm-app-shell .hm-nav__links a:hover,
 .hm-app-shell .hm-nav__mobile a:hover {
-  color: var(--color-ink) !important;
+  color: hsl(var(--foreground)) !important;
+  background: hsl(var(--muted));
+}
+
+.hm-app-shell .hm-btn {
+  background: hsl(var(--card));
+  color: hsl(var(--card-foreground));
+  box-shadow: inset 0 0 0 1px hsl(var(--border)), 0 4px 0 0 hsl(var(--border));
+}
+
+.hm-app-shell .hm-btn--primary {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  box-shadow: 0 4px 0 0 color-mix(in oklab, hsl(var(--primary)) 70%, black);
+}
+
+.hm-app-shell .hm-btn--ghost {
+  background: transparent;
+  color: hsl(var(--foreground));
+  box-shadow: inset 0 0 0 1px hsl(var(--border));
+}
+
+.hm-app-shell .hm-jobs,
+.hm-app-shell .hm-jobs__panel,
+.hm-app-shell .hm-jobs__advice,
+.hm-app-shell .hm-jobs__empty,
+.hm-app-shell .hm-jobs__loading,
+.hm-app-shell .hm-jobs input,
+.hm-app-shell .hm-jobs select,
+.hm-app-shell .hm-jobs textarea,
+.hm-app-shell label,
+.hm-app-shell .lead {
+  color: hsl(var(--foreground));
+}
+
+.hm-app-shell .hm-jobs__panel,
+.hm-app-shell .hm-jobs__advice,
+.hm-app-shell .hm-jobs__empty,
+.hm-app-shell .hm-jobs__loading {
+  background: hsl(var(--card));
+  border-color: hsl(var(--border));
+  color: hsl(var(--card-foreground));
+}
+
+.hm-app-shell .hm-jobs input:not([type="radio"]):not([type="checkbox"]),
+.hm-app-shell .hm-jobs select,
+.hm-app-shell .hm-jobs textarea {
+  background: hsl(var(--input));
+  color: hsl(var(--foreground));
+  border-color: hsl(var(--border));
+}
+
+.hm-app-shell .hm-jobs .lead,
+.hm-app-shell .hm-jobs__panel-head p,
+.hm-app-shell .text-muted-foreground {
+  color: hsl(var(--muted-foreground)) !important;
 }
 
 .hm-dash {
   display: grid;
-  gap: var(--space-lg);
-  padding-block: var(--space-lg) var(--space-3xl);
-  color: var(--color-ink);
+  gap: var(--space-md);
+  padding-block: var(--space-md) var(--space-xl);
+  color: hsl(var(--foreground));
 }
 
 .hm-dash--status {
@@ -2035,8 +2097,8 @@
   place-content: center;
   justify-items: center;
   gap: var(--space-sm);
-  background: var(--color-paper);
-  color: var(--color-ink);
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
 }
 
 .hm-dash__hero {
@@ -2053,7 +2115,7 @@
 
 .hm-dash__kicker {
   margin: 0;
-  color: var(--color-mint-deep);
+  color: hsl(var(--kicker));
   font-weight: 600;
   font-size: var(--text-sm);
   letter-spacing: 0.02em;
@@ -2061,26 +2123,26 @@
 }
 
 .hm-dash h1 {
-  margin: 0.4rem 0 0;
+  margin: 0.35rem 0 0;
   max-width: none;
-  color: var(--color-ink);
-  font-size: clamp(1.75rem, 2.5vw + 1rem, 2.75rem);
+  color: hsl(var(--foreground));
+  font-size: clamp(1.65rem, 2.2vw + 1rem, 2.35rem);
   letter-spacing: var(--tracking-display);
-  line-height: 1.1;
+  line-height: 1.15;
 }
 
 .hm-dash__lead {
-  margin: 0.6rem 0 0;
+  margin: 0.5rem 0 0;
   max-width: 40rem;
-  color: var(--color-ink-2);
-  font-size: var(--text-lead);
-  line-height: 1.45;
+  color: hsl(var(--muted-foreground));
+  font-size: var(--text-md);
+  line-height: 1.5;
 }
 
 .hm-dash__note {
-  margin: 0.45rem 0 0;
+  margin: 0.35rem 0 0;
   max-width: 40rem;
-  color: var(--color-muted);
+  color: hsl(var(--muted-foreground));
   font-size: var(--text-sm);
   line-height: 1.5;
 }
@@ -2116,11 +2178,11 @@
   display: grid;
   gap: 0.35rem;
   padding: var(--space-sm) var(--space-md);
-  border: 1px solid var(--color-edge);
+  border: 1px solid hsl(var(--border));
   border-radius: var(--radius-stock);
-  background: var(--color-card);
+  background: hsl(var(--card));
   box-shadow: var(--shadow-card);
-  color: var(--color-ink);
+  color: hsl(var(--card-foreground));
   font-weight: 600;
 }
 
@@ -2131,17 +2193,28 @@
   display: grid;
   place-items: center;
   border-radius: 999px;
-  background: var(--color-accent);
-  color: var(--color-accent-ink);
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
   font-size: 0.85rem;
 }
 
 .hm-dash__alert {
   padding: var(--space-sm) var(--space-md);
-  border: 1px solid color-mix(in oklab, var(--color-error) 35%, var(--color-edge));
+  border: 1px solid hsl(var(--destructive));
   border-radius: var(--radius-stock);
-  background: color-mix(in oklab, var(--color-error) 12%, var(--color-card));
-  color: var(--color-error);
+  background: color-mix(in oklab, hsl(var(--destructive)) 12%, hsl(var(--card)));
+  color: hsl(var(--destructive));
+}
+
+/* Calm availability notice — not an error */
+.hm-dash__notice {
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-stock);
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+  font-size: var(--text-sm);
+  line-height: 1.5;
 }
 
 .hm-dash__empty,
@@ -2149,30 +2222,39 @@
   display: grid;
   justify-items: center;
   gap: var(--space-sm);
-  padding: var(--space-xl) var(--space-md);
-  border: 1px solid var(--color-edge);
+  padding: var(--space-lg) var(--space-md);
+  border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: var(--color-card);
+  background: hsl(var(--card));
   box-shadow: var(--shadow-card);
   text-align: center;
-  color: var(--color-ink);
+  color: hsl(var(--card-foreground));
 }
 
 .hm-dash__empty svg {
-  color: var(--color-ink-2);
+  color: hsl(var(--muted-foreground));
 }
 
 .hm-dash__form-card {
   justify-items: stretch;
   text-align: left;
-  margin-top: var(--space-md);
+  margin-top: 0;
+}
+
+/* Nested shadcn Card inside the shell form surface must not paint a second cream frame */
+.hm-dash__form-card > [class*='rounded-lg'],
+.hm-app-shell .hm-dash__form-card .bg-card {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: inherit;
 }
 
 .hm-dash__empty h2,
 .hm-dash__card h2 {
   margin: 0;
   max-width: none;
-  color: var(--color-ink);
+  color: hsl(var(--card-foreground));
   font-size: var(--text-xl);
   line-height: 1.2;
 }
@@ -2180,7 +2262,7 @@
 .hm-dash__empty p,
 .hm-dash__card p {
   margin: 0;
-  color: var(--color-muted);
+  color: hsl(var(--muted-foreground));
 }
 
 .hm-dash__list {
@@ -2192,22 +2274,22 @@
   display: grid;
   gap: var(--space-sm);
   padding: var(--space-md);
-  border: 1px solid var(--color-edge);
+  border: 1px solid hsl(var(--border));
   border-radius: var(--radius-card);
-  background: var(--color-card);
+  background: hsl(var(--card));
   box-shadow: var(--shadow-card);
   text-decoration: none !important;
-  color: var(--color-ink);
+  color: hsl(var(--card-foreground));
   transition: border-color var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
 }
 
 .hm-dash__card:hover {
-  border-color: color-mix(in oklab, var(--color-mint-deep) 45%, var(--color-edge));
+  border-color: hsl(var(--ring));
   box-shadow: var(--shadow-card);
 }
 
 .hm-dash__card:focus-visible {
-  outline: 2px solid var(--color-focus);
+  outline: 2px solid hsl(var(--ring));
   outline-offset: 2px;
 }
 
@@ -2219,7 +2301,7 @@
 }
 
 .hm-dash__kind {
-  color: var(--color-mint-deep) !important;
+  color: hsl(var(--kicker)) !important;
   font-size: var(--text-sm);
   font-weight: 600;
 }
@@ -2229,9 +2311,29 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-xs);
-  color: var(--color-ink-2);
+  color: hsl(var(--muted-foreground));
   font-size: var(--text-sm);
   font-weight: 600;
+}
+
+.hm-app-shell .hm-choice__card {
+  background: hsl(var(--muted));
+  border: 1px solid hsl(var(--border));
+  color: hsl(var(--foreground));
+}
+
+.hm-app-shell .hm-choice__card.is-selected {
+  background: hsl(var(--card));
+  border-color: hsl(var(--ring));
+  color: hsl(var(--card-foreground));
+}
+
+.hm-app-shell .hm-choice__title {
+  color: hsl(var(--foreground));
+}
+
+.hm-app-shell .hm-choice__copy {
+  color: hsl(var(--muted-foreground));
 }
 
 @media (max-width: 24.375rem) {

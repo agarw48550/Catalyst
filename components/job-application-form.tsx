@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RESUME_INPUT_MAX_CHARS, type JobApplicationLanguage } from '@/lib/validations'
@@ -77,12 +76,11 @@ export function JobApplicationForm({ onSuccess }: JobApplicationFormProps) {
     : errorText
 
   return (
-    <Card className="border-0 shadow-sm">
-      <CardHeader>
-        <CardTitle>{t('apps.createTitle')}</CardTitle>
-        <CardDescription>{t('apps.createDesc')}</CardDescription>
-      </CardHeader>
-      <CardContent>
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">{t('apps.createTitle')}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{t('apps.createDesc')}</p>
+      </div>
         <form onSubmit={handleSubmit} className="space-y-5">
           <fieldset className="hm-choice">
             <legend>{t('apps.kindLabel')}</legend>
@@ -151,7 +149,14 @@ export function JobApplicationForm({ onSuccess }: JobApplicationFormProps) {
           </div>
 
           {error && (
-            <div className="rounded-md bg-muted/50 p-3 text-sm text-muted-foreground" role="alert">
+            <div
+              className={
+                errorCode === 'DATA_UNAVAILABLE'
+                  ? 'hm-dash__notice'
+                  : 'rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive'
+              }
+              role={errorCode === 'DATA_UNAVAILABLE' ? 'status' : 'alert'}
+            >
               {error}
             </div>
           )}
@@ -160,7 +165,6 @@ export function JobApplicationForm({ onSuccess }: JobApplicationFormProps) {
             {submitting ? t('apps.savingJob') : t('apps.saveJob')}
           </Button>
         </form>
-      </CardContent>
-    </Card>
+    </div>
   )
 }
