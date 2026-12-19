@@ -52,8 +52,10 @@ const BOILERPLATE_PATTERNS: RegExp[] = [
   /\bFrequently asked questions\b/gi,
   /\bJava Programming and Software Engineering Fundamentals\b/gi,
   /\b(?:Seniority level|Employment type|Job function|Industries)\b[^.]*(?:[.!]|$)/gi,
+  /\b(?:How long is the internship|What (?:is|are) the (?:role|hours|requirements))\b[:?.!\s·|]*/gi,
   // Orphaned FAQ answer fragments left after the question was stripped
   /(?:^|[.!?]\s*):+\s+/g,
+  /^\s*[·•]+\s*/g,
 ]
 
 /** Social networks and teen-unsafe personal-post hosts (jobs paths on LinkedIn stay allowed). */

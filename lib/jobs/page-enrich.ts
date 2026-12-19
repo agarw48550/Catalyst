@@ -1,7 +1,7 @@
 import { extractListingContent, type ExtractedListing } from './listing-extract'
 
-export const PAGE_ENRICH_TIMEOUT_MS = 2500
-export const PAGE_ENRICH_TOP_N = 6
+export const PAGE_ENRICH_TIMEOUT_MS = 2000
+export const PAGE_ENRICH_TOP_N = 4
 
 const pageCache = new Map<string, string>()
 

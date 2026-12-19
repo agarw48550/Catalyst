@@ -5,13 +5,16 @@ import {
   formatNotRemoteLabel,
   inferLocationFromText,
   isAggregatorLanding,
+  isAggregatorListingTitle,
   isClosedOrStaleListing,
   isOlderThanSixMonths,
   isPlausibleLocation,
   isPreferredAtsHost,
   isSlugLikeSentence,
+  isVerifiedRemoteListing,
   listingSourceScore,
   looksLikeAuthWall,
+  looksLikeMultiPostingPage,
   parseFlexibleDate,
   parseJobPostingJsonLd,
   parseRelativeAgeMs,
@@ -183,12 +186,12 @@ describe('remote honesty helpers', () => {
     })
   })
 
-  it('accepts TELECOMMUTE and Remote in the title as verified remote', () => {
+  it('accepts TELECOMMUTE or body remote/WFH, not title-only or hybrid', () => {
     expect(
       resolveCandidateLocation({
         location: '',
         title: 'Remote Data Analyst — NTT DATA',
-        description: 'Analyze datasets for enterprise clients.',
+        description: 'Fully remote data analyst role. Analyze datasets for enterprise clients.',
         jsonLdRemote: false,
         pollWantsRemote: true,
       })
@@ -203,6 +206,35 @@ describe('remote honesty helpers', () => {
         pollWantsRemote: true,
       })
     ).toMatchObject({ isRemote: true, verifiedRemote: true })
+
+    // Title says Remote but body does not — not verified
+    expect(
+      isVerifiedRemoteListing({
+        title: 'Remote Data Analyst — NTT DATA',
+        description: 'Analyze datasets for enterprise clients.',
+      })
+    ).toBe(false)
+
+    // BESTELL-style hybrid in Singapore must not claim remote
+    expect(
+      resolveCandidateLocation({
+        location: 'Ubi, Singapore',
+        title: 'Design Intern',
+        description: 'Hybrid internship based in our Ubi office in Singapore. Remote days available some weeks.',
+        pollWantsRemote: false,
+      })
+    ).toMatchObject({
+      verifiedRemote: false,
+      location: 'Ubi, Singapore',
+    })
+    expect(
+      resolveCandidateLocation({
+        location: 'Ubi, Singapore',
+        title: 'Design Intern',
+        description: 'Hybrid internship based in our Ubi office in Singapore.',
+        pollWantsRemote: false,
+      }).location
+    ).not.toMatch(/^remote$/i)
   })
 })
 
@@ -320,6 +352,26 @@ describe('search-index URLs and title relevance', () => {
     ).toBe(true)
   })
 
+  it('rejects plural Jobs/Internships aggregator landings like Jobfound, NoDesk, InternEarn', () => {
+    expect(
+      isAggregatorListingTitle('Remote Data Analyst Jobs — Work From Home (2026) | Jobfound')
+    ).toBe(true)
+    expect(isAggregatorListingTitle('Remote Data Analyst Jobs - NoDesk')).toBe(true)
+    expect(isAggregatorListingTitle('Remote IT & Software Internships')).toBe(true)
+    expect(
+      isAggregatorLanding(
+        'https://jobfound.com/remote-data-analyst',
+        'Remote Data Analyst Jobs — Work From Home (2026) | Jobfound'
+      )
+    ).toBe(true)
+    expect(isAggregatorListingTitle('Remote Data Analyst at NTT DATA')).toBe(false)
+    expect(
+      looksLikeMultiPostingPage(
+        'Apply now Data Analyst. View job Designer. See listing Engineer. Open positions this week.'
+      )
+    ).toBe(true)
+  })
+
   it('requires poll role keywords in the listing title', () => {
     expect(titleMatchesPollField('Data Analyst Intern', 'data analyst')).toBe(true)
     expect(titleMatchesPollField('Remote Data Analyst — NTT DATA', 'data analyst')).toBe(true)
@@ -359,5 +411,19 @@ describe('summary quality', () => {
     const cleaned = scoreAndKeepSentences(perks)
     expect(cleaned).toMatch(/analyze weekly dashboards/i)
     expect(cleaned).not.toMatch(/✔|Hands-on training/)
+  })
+
+  it('strips Stripe FAQ headings and 18@OCT metadata runs', () => {
+    const stripe =
+      '· How long is the internship This is approximately a 3-month internship. You will support product design work.'
+    const stripeClean = scoreAndKeepSentences(stripe)
+    expect(stripeClean).toMatch(/3-month internship|support product design/i)
+    expect(stripeClean).not.toMatch(/^·|How long is the internship/i)
+
+    const oct =
+      '–Singapore $800 - $1,000 per month Internship No experience required SG Responsibilities Menu Design for cafe boards. You will design weekly menus.'
+    const octClean = scoreAndKeepSentences(oct)
+    expect(octClean).toMatch(/design weekly menus|Menu Design/i)
+    expect(octClean).not.toMatch(/^–Singapore|No experience required SG/i)
   })
 })

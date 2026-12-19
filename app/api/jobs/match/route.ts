@@ -59,7 +59,9 @@ function sanitizeMatchItem(match: JobMatchItem, poll?: JobPoll): JobMatchItem {
       title: match.title,
       description: details,
       location,
-      verifiedRemote: /\bremote\b/i.test(location) || /\bremote\b/i.test(match.whySuggested || ''),
+      verifiedRemote:
+        /\bremote\b/i.test(location) &&
+        (poll.workplace === 'remote' || /\bremote\b/i.test(poll.location.trim())),
     })
     const generic =
       !whySuggested ||

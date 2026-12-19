@@ -27,6 +27,15 @@ export interface ExtractListingOptions {
 const REMOTE_HINT =
   /\b(remote|work[\s-]?from[\s-]?home|wfh|telecommute|anywhere|distributed|fully remote)\b/i
 
+const HYBRID_ONSITE_HINT =
+  /\b(?:hybrid|on[\s-]?site|in[\s-]?office|in[\s-]?person|office[\s-]?based|at\s+our\s+(?:office|hq|headquarters))\b/i
+
+const AGGREGATOR_TITLE =
+  /\b(?:jobs|internships)\b\s*[—\-|:].+\|\s*[A-Za-z][\w .-]{1,40}\s*$/i
+
+const AGGREGATOR_HOST_EXTRA =
+  /(?:^|\.)(?:jobfound|nodesk|internearn|weworkremotely|remoteok|remotive|workingnomads|flexjobs|remote\.co)\b/i
+
 const CLOSED_HINT =
   /\b(?:no longer accepting applications|this position is already closed|position has been filled|job has been closed|no longer available|applications? (?:are|have been) closed)\b/i
 
@@ -78,7 +87,10 @@ const DUTY_HINT =
   /\b(?:responsib|duties|require|requirement|you will|you'll|you will be|must have|should have|qualifications?|experience with|looking for|support(?:ing)?|analy[sz]|design(?:ing)?|build(?:ing)?|develop(?:ing)?|manage|help(?:ing)?|work(?:ing)? (?:with|on|across)|internship (?:offer|role|program))\b/i
 
 const MARKETING_HINT =
-  /\b(?:build creative skills|employers actually pay|unlock your|transform your career|level up your|click here|subscribe now|learn more today|skills employers)\b/i
+  /\b(?:build creative skills|employers actually pay|unlock your|transform your career|level up your|click here|subscribe now|learn more today|skills employers|you'?ll walk away with|ready to build skills|monthly internship allowance|we are a (?:leading|global|fast[- ]growing)|our mission is|join our (?:amazing|passionate) team|about (?:the )?company|founded in \d{4})\b/i
+
+const FAQ_QUESTION =
+  /\b(?:How long is the internship|What (?:is|are) the (?:role|hours|requirements)|When does (?:the|this) (?:internship|role) (?:start|end)|Is (?:the|this) (?:role|internship) paid)\b[:?.!\s·|]*/gi
 
 const LINKEDIN_CRITERIA =
   /\b(?:Seniority level|Employment type|Job function|Industries)\b\s*[^.]*(?:[.!]|$)/gi
@@ -389,6 +401,7 @@ function stripPageChrome(text: string): string {
   let out = stripMarkdownMedia(text)
     .replace(/…+/g, '. ')
     .replace(LINKEDIN_CRITERIA, ' ')
+    .replace(FAQ_QUESTION, ' ')
     .replace(
       /\s*[·•|]\s*[^.!?\n]*(?:Fundamentals|Frequently asked questions|Certificate|from Prosple|View or apply|Sponsor Us|Refreshed hourly)[^.!?\n]*/gi,
       '. '
@@ -396,6 +409,22 @@ function stripPageChrome(text: string): string {
     // Orphaned FAQ answers left after the question label was stripped: ": This is …"
     .replace(/(?:^|[.!?]\s*):+\s+/g, '. ')
     .replace(/^\s*:+\s*/g, '')
+    // Leading · / bullet crumbs: "· How long…" or "· This is…"
+    .replace(/^\s*[·•]+\s*/g, '')
+    .replace(/\s+[·•]+\s+/g, '. ')
+    // Leading metadata runs: "–Singapore $800 - $1,000 per month Internship No experience required SG Responsibilities…"
+    .replace(
+      /^[\s–—\-]*[A-Za-z][\w .-]{0,40}?(?:\$|₹|£|€)\s?[\d,][^.!?]{0,120}?(?:No experience required|Internship|Full[\s-]?time|Part[\s-]?time)[^.!?]{0,60}?(?=Responsibilities|Requirements|About the role|What you.?ll|You will|Menu Design)/i,
+      ''
+    )
+    .replace(
+      /^[\s–—\-]*(?:[A-Za-z][\w .-]{1,40}\s+)?(?:\$|₹|£|€)\s?[\d,]+(?:\s*[-–]\s*(?:\$|₹|£|€)?\s?[\d,]+)?\s*(?:per\s+)?(?:month|mo|year|yr)?[^.!?]{0,80}?(?=Responsibilities|Requirements|You will|Menu Design)/i,
+      ''
+    )
+    .replace(
+      /^[\s–—\-]*[A-Za-z][\w .-]{1,40}\s+(?:\$|₹|£|€)[^.!?]{0,100}?(?:No experience required\s+)?[A-Z]{2}\s+(?=Responsibilities|Requirements|Menu)/i,
+      ''
+    )
   for (const pattern of PAGE_CHROME_PATTERNS) {
     out = out.replace(pattern, ' ')
   }
@@ -403,7 +432,8 @@ function stripPageChrome(text: string): string {
 }
 
 export function scoreAndKeepSentences(text: string, maxSentences = 3): string {
-  const cleaned = stripPageChrome(stripMarkdownMedia(text)).replace(/\s+/g, ' ').trim()
+  const sectioned = preferRoleSections(stripMarkdownMedia(text))
+  const cleaned = stripPageChrome(sectioned).replace(/\s+/g, ' ').trim()
   if (!cleaned) return ''
   // Split checkmark perk lists into their own units so they can be dropped.
   const normalized = cleaned.replace(/\s*[✔✓☑✅]\s*/g, '. ')
@@ -425,6 +455,19 @@ export function scoreAndKeepSentences(text: string, maxSentences = 3): string {
     .trim()
 }
 
+/** Prefer Responsibilities / Requirements sections when present. */
+export function preferRoleSections(text: string): string {
+  if (!text) return ''
+  const section = text.match(
+    /(?:^|\n)\s*(?:Responsibilities|Requirements|What you(?:'|’)ll do|About the role|Role overview|Key responsibilities)\b[:\s]*([\s\S]{40,1200}?)(?=\n\s*(?:Benefits|Perks|About (?:us|the company)|How to apply|Equal opportunity|$))/i
+  )
+  if (section?.[1]) return section[1].trim()
+  const inline = text.match(
+    /\b(?:Responsibilities|Requirements)\b[:\s]+([\s\S]{40,800}?)(?=\b(?:Benefits|Perks|About us|How to apply)\b|$)/i
+  )
+  return inline?.[1]?.trim() || text
+}
+
 /** Lightweight readability: drop chrome, keep scored prose. */
 export function extractMainListingText(raw: string, maxSentences = 3): string {
   if (!raw) return ''
@@ -436,6 +479,7 @@ export function extractMainListingText(raw: string, maxSentences = 3): string {
     .replace(/<!--[\s\S]*?-->/g, ' ')
 
   let text = stripHtml(html, { preserveBreaks: true })
+  text = preferRoleSections(text)
   text = stripPageChrome(text)
   text = cleanListingText(text)
   return scoreAndKeepSentences(text, maxSentences)
@@ -447,6 +491,27 @@ export function takeFirstSentences(text: string, max = 3): string {
 
 export function looksRemote(text: string): boolean {
   return REMOTE_HINT.test(text)
+}
+
+/**
+ * Verified remote only when:
+ * - schema.org jobLocationType is TELECOMMUTE, or
+ * - the body says remote / WFH without a hybrid or on-site qualifier.
+ * A title that merely starts with "Remote" is not enough.
+ */
+export function isVerifiedRemoteListing(input: {
+  description?: string
+  title?: string
+  location?: string
+  jsonLdRemote?: boolean
+}): boolean {
+  if (input.jsonLdRemote === true) return true
+  const body = `${input.description || ''}`.trim()
+  if (!body) return false
+  if (HYBRID_ONSITE_HINT.test(body) || HYBRID_ONSITE_HINT.test(input.location || '')) return false
+  if (HYBRID_ONSITE_HINT.test(input.title || '')) return false
+  // Body must itself claim remote/WFH (not only the title).
+  return REMOTE_HINT.test(body)
 }
 
 /** Parse "1 year ago" / "8 months ago" / "3w ago" into age in ms, or null. */
@@ -638,7 +703,15 @@ function fromPlainDescription(
     ...extras,
     description: text,
     validThrough,
-    remote: extras.remote ?? (looksRemote(text) ? true : null),
+    remote:
+      extras.remote ??
+      (isVerifiedRemoteListing({
+        description: text,
+        title: extras.title,
+        location: extras.location,
+      })
+        ? true
+        : null),
     source,
     closed:
       extras.closed ??
@@ -723,9 +796,51 @@ export function isPreferredAtsHost(url: string): boolean {
   return ATS_HOST.test(hostOf(url)) || ATS_HOST.test(url)
 }
 
-export function isAggregatorLanding(url: string, title = ''): boolean {
+/** Plural "Jobs" / "Internships" boards that list many postings. */
+export function isAggregatorListingTitle(title: string): boolean {
+  const t = title.trim()
+  if (!t) return false
+  // "Remote Data Analyst Jobs — Work From Home (2026) | Jobfound"
+  if (AGGREGATOR_TITLE.test(t)) return true
+  // "Remote Data Analyst Jobs - NoDesk"
+  if (/\bjobs\b\s*[-—|:]\s*[A-Za-z]/i.test(t)) return true
+  // "Remote IT & Software Internships" style boards (plural + category, no employer)
+  if (
+    /\binternships\b/i.test(t) &&
+    /\b(?:remote|it\s*&\s*software|software|data|design|marketing)\b/i.test(t) &&
+    !/\bat\b|\b[—|]\s*[A-Z]/.test(t)
+  ) {
+    return true
+  }
+  if (/\b(?:jobfound|nodesk|internearn|we work remotely|nodesk)\b/i.test(t)) return true
+  // Several postings implied: "Jobs" plural without a single role employer
+  if (/\bjobs\b/i.test(t) && /\b(?:remote|work from home|wfh)\b/i.test(t) && !/\bintern\b/i.test(t)) {
+    return true
+  }
+  // "X Jobs | SiteName" or "X Internships | SiteName"
+  if (/\b(?:jobs|internships)\b.+\|\s*[A-Za-z]/i.test(t)) return true
+  return false
+}
+
+/** Body that lists several openings rather than one role. */
+export function looksLikeMultiPostingPage(text: string): boolean {
+  if (!text) return false
+  const jobMarkers = text.match(
+    /\b(?:apply now|view job|see (?:job|listing)|open positions?|current openings?|featured jobs?)\b/gi
+  )
+  if (jobMarkers && jobMarkers.length >= 3) return true
+  const roleLines = text.match(
+    /(?:^|\n)\s*(?:[-•*]|\d+[.)])\s*[A-Z][^\n]{8,60}\b(?:intern|analyst|engineer|designer|developer|manager)\b/gi
+  )
+  return Boolean(roleLines && roleLines.length >= 3)
+}
+
+export function isAggregatorLanding(url: string, title = '', description = ''): boolean {
   if (isSearchIndexUrl(url)) return true
+  if (isAggregatorListingTitle(title)) return true
+  if (looksLikeMultiPostingPage(description)) return true
   const host = hostOf(url)
+  if (AGGREGATOR_HOST_EXTRA.test(host)) return true
   if (/jobnewspost\.com/i.test(host) || /apply\.jobnewspost\.com/i.test(url)) return true
   if (AGGREGATOR_HOST.test(host) && /\/(?:job|jobs|view|apply)\b/i.test(url) === false) {
     return true
@@ -753,7 +868,7 @@ export function listingSourceScore(input: {
   let score = 0
   if (isPreferredAtsHost(input.url)) score += 40
   if (input.source === 'adzuna' || input.source === 'jobicy') score += 15
-  if (isAggregatorLanding(input.url, input.title)) score -= 50
+  if (isAggregatorLanding(input.url, input.title, input.description)) score -= 50
   if (/hiring\s+alert/i.test(input.title)) score -= 30
   if (/apply\s+(today|now)/i.test(input.title)) score -= 20
   if (/iagora|jora\.|prosple|jobnewspost/i.test(input.url)) score -= 25
@@ -785,7 +900,13 @@ export function wantsRemoteSearch(poll: { location?: string; workplace?: string 
 /** Pull a place name from prose when structured location is missing. */
 export function inferLocationFromText(text: string): string {
   if (!text) return ''
-  if (looksRemote(text) && !/\bin\s+[A-Z][a-z]+/.test(text)) return 'Remote'
+  if (
+    isVerifiedRemoteListing({ description: text }) &&
+    !/\bin\s+[A-Z][a-z]+/.test(text) &&
+    !HYBRID_ONSITE_HINT.test(text)
+  ) {
+    return 'Remote'
+  }
   const match = text.match(
     /\bin\s+([A-Z][A-Za-z.]+(?:\s+[A-Z][A-Za-z.]+){0,2}(?:,\s*[A-Z]{2})?)\b/
   )
@@ -806,30 +927,46 @@ export function resolveCandidateLocation(input: {
   const structured = sanitizeLocationValue(input.location.trim(), {
     fromJsonLd: input.locationFromJsonLd,
   })
-  const inferred = !structured ? inferLocationFromText(input.description || '') : ''
-  const raw = (structured || inferred).trim()
-  const haystack = `${raw} ${input.title || ''} ${input.description || ''}`
-  const isRemote =
-    input.jsonLdRemote === true ||
-    looksRemote(haystack) ||
-    /\bremote\b/i.test(input.title || '') ||
-    /^remote$/i.test(raw)
+  // Don't treat a bare "Remote" location label as a place when body is hybrid/onsite.
+  const structuredSafe =
+    /^remote$/i.test(structured) &&
+    !isVerifiedRemoteListing({
+      description: input.description,
+      title: input.title,
+      location: structured,
+      jsonLdRemote: input.jsonLdRemote,
+    })
+      ? ''
+      : structured
+  const inferred = !structuredSafe ? inferLocationFromText(input.description || '') : ''
+  const raw = (structuredSafe || inferred).trim()
+  const verifiedRemote = isVerifiedRemoteListing({
+    description: input.description,
+    title: input.title,
+    location: raw,
+    jsonLdRemote: input.jsonLdRemote,
+  })
   if (input.pollWantsRemote) {
-    if (isRemote) {
+    if (verifiedRemote) {
       const place =
         raw && !/^remote$/i.test(raw) && isPlausibleLocation(raw, { fromJsonLd: input.locationFromJsonLd })
           ? raw
           : 'Remote'
       return { location: place, isRemote: true, verifiedRemote: true }
     }
-    if (raw && !/^see listing$/i.test(raw)) {
+    if (raw && !/^see listing$/i.test(raw) && !/^remote$/i.test(raw)) {
       return { location: formatNotRemoteLabel(raw), isRemote: false, verifiedRemote: false }
     }
     return { location: formatNotRemoteLabel('location not stated'), isRemote: false, verifiedRemote: false }
   }
+  // Non-remote searches: never stamp location as "Remote".
+  const place =
+    raw && !/^see listing$/i.test(raw) && !/^remote$/i.test(raw)
+      ? raw
+      : ''
   return {
-    location: raw && !/^see listing$/i.test(raw) ? raw : '',
-    isRemote,
-    verifiedRemote: isRemote,
+    location: place,
+    isRemote: verifiedRemote,
+    verifiedRemote,
   }
 }

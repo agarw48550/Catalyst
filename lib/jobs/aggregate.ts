@@ -120,8 +120,16 @@ function listingToCandidate(job: JobListing, poll: JobPoll): JobCandidate {
     snippet: job.description || '',
     title: job.title,
   })
-  // Board sources already carry workplace/location; keep remote signal from Jobicy/Adzuna.
-  if (job.workplace === 'remote' && extracted.remote == null) {
+  // Jobicy is a remote-jobs board. Other boards need body/TELECOMMUTE evidence.
+  if (
+    extracted.remote == null &&
+    (job.source === 'jobicy' ||
+      (job.workplace === 'remote' &&
+        /\b(remote|work[\s-]?from[\s-]?home|wfh|telecommute|fully remote)\b/i.test(
+          `${job.description || ''} ${job.location || ''}`
+        ) &&
+        !/\b(?:hybrid|on[\s-]?site|in[\s-]?office)\b/i.test(`${job.description || ''} ${job.location || ''}`)))
+  ) {
     extracted.remote = true
   }
   return buildCandidateFromExtract(
@@ -172,8 +180,15 @@ function applyEnrichment(candidate: JobCandidate, extracted: ExtractedListing, p
     ...extracted,
     location: extracted.location || priorLocation || undefined,
     locationFromJsonLd: extracted.locationFromJsonLd,
-    // Keep verified remote when the live page omits TELECOMMUTE but the board said remote.
-    remote: extracted.remote === true ? true : candidate.verifiedRemote ? true : extracted.remote,
+    // Prefer page TELECOMMUTE / body remote; keep board remote only when enrich did not contradict.
+    remote:
+      extracted.remote === true
+        ? true
+        : extracted.remote === false
+          ? false
+          : candidate.verifiedRemote && candidate.source === 'jobicy'
+            ? true
+            : extracted.remote,
     company: extracted.company || (candidate.company !== seeListingLabel('en') ? candidate.company : undefined),
     title: extracted.title || candidate.title,
   }
@@ -217,7 +232,7 @@ export function filterCandidatesWithStats(
       stats.notListing += 1
       continue
     }
-    if (isAggregatorLanding(candidate.url, candidate.title)) {
+    if (isAggregatorLanding(candidate.url, candidate.title, candidate.description)) {
       stats.aggregator += 1
       continue
     }
@@ -376,7 +391,7 @@ async function boardCandidates(
       unpaged: true,
       extraAdzunaPages: overrides.extraAdzunaPages ?? 0,
       limit: 50,
-      timeoutMs: 4000,
+      timeoutMs: 3000,
     }
   ).catch(() => null)
 
@@ -393,7 +408,7 @@ async function webCandidates(
   const remoteBits = wantsRemoteSearch(poll) ? 'remote OR "work from home"' : ''
   const webQuery = `${query} ${remoteBits} ${poll.location || ''} ${poll.kind} apply`.replace(/\s+/g, ' ').trim()
   try {
-    const web = await searchTavily(webQuery, 8)
+    const web = await searchTavily(webQuery, 6)
     const mapped = web.filter((item) => item.url).map((item) => webToCandidate(item, poll))
     return filterCandidatesWithStats(mapped, poll, age, 'web-tavily').kept
   } catch {
@@ -486,22 +501,12 @@ export async function gatherJobCandidates(
     })
   }
 
-  // Sparse widen only when still below the floor (keeps graphic-design searches near 4s).
+  // Sparse widen only when still below the floor — keep widen narrow so cold path stays ≤4s.
   if (collected.length < MATCH_CANDIDATE_FLOOR) {
     const widen = await Promise.all([
       boardCandidates(poll, age, { extraAdzunaPages: 1 }),
-      ...(!pollRemote
-        ? [
-            boardCandidates(poll, age, {
-              location: '',
-              workplace: 'remote' as Workplace,
-              extraAdzunaPages: 1,
-            }),
-            webCandidates({ ...poll, location: '', workplace: 'remote' }, age, query),
-          ]
-        : []),
       ...relatedSearchQueries(poll)
-        .slice(0, 2)
+        .slice(0, 1)
         .map((relatedQuery) =>
           boardCandidates(poll, age, {
             query: relatedQuery,
@@ -518,8 +523,8 @@ export async function gatherJobCandidates(
   if (!options.skipEnrich && ranked.length > 0) {
     ranked = await enrichTopListings(ranked, {
       fetchImpl: options.fetchImpl,
-      timeoutMs: 2500,
-      topN: 6,
+      timeoutMs: 2000,
+      topN: 4,
       apply: (candidate, extracted) => applyEnrichment(candidate, extracted, poll),
     })
     ranked = filterCandidatesWithStats(ranked, poll, age, 'after-enrich').kept

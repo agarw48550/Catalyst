@@ -77,21 +77,47 @@ export function extractWhyFacts(
   const salaryMatch =
     haystack.match(/(?:\$|₹|£|€)\s?\d[\d,]*(?:\s*[-–]\s*(?:\$|₹|£|€)?\s?\d[\d,]*)?(?:\s*(?:\/|per)\s*(?:hour|hr|month|mo|year|yr))?/i) ||
     haystack.match(/\b\d+\s*(?:k|lakh|lac)\b(?:\s*(?:\/|per)\s*(?:month|year))?/i)
-  const durationMatch = haystack.match(/\b(\d+\s*[-–]?\s*\d*\s*(?:month|months|week|weeks))\b/i)
+  const durationMatch = haystack.match(/\b(\d+\s*[-–]?\s*\d*\s*(?:month|months|week|weeks)s?)\b/i)
 
   const location = (listing.location || '').trim()
+  const wantsRemote =
+    poll.workplace === 'remote' || /\bremote\b/i.test((poll.location || '').trim())
+  // Never invent "Remote" as the place when the user searched a city.
+  const verifiedLocation =
+    listing.verifiedRemote && wantsRemote
+      ? 'Remote'
+      : location &&
+          !/^remote$/i.test(location) &&
+          !/^not remote:/i.test(location) &&
+          !/^see listing$/i.test(location)
+        ? location
+        : null
+
   return {
-    verifiedRemote: Boolean(listing.verifiedRemote),
-    verifiedLocation:
-      listing.verifiedRemote
-        ? 'Remote'
-        : location && !/^not remote:/i.test(location) && !/^see listing$/i.test(location)
-          ? location
-          : null,
+    verifiedRemote: Boolean(listing.verifiedRemote) && wantsRemote,
+    verifiedLocation,
     matchedSkill,
     salary: listing.salary || salaryMatch?.[0] || null,
-    duration: durationMatch?.[1] || null,
+    duration: formatDurationPhrase(durationMatch?.[1] || null),
   }
+}
+
+/** "3-month" / "3 month" → "3 months" for Why copy. */
+export function formatDurationPhrase(raw: string | null | undefined): string | null {
+  if (!raw) return null
+  const text = raw.trim().toLowerCase().replace(/\s+/g, ' ')
+  const range = text.match(/^(\d+)\s*[-–]\s*(\d+)\s*(month|week)s?$/)
+  if (range) {
+    const unit = range[3].startsWith('month') ? 'months' : 'weeks'
+    return `${range[1]}-${range[2]} ${unit}`
+  }
+  const single = text.match(/^(\d+)\s*-?\s*(month|week)s?$/)
+  if (single) {
+    const n = Number(single[1])
+    const unit = single[2].startsWith('month') ? (n === 1 ? 'month' : 'months') : n === 1 ? 'week' : 'weeks'
+    return `${n} ${unit}`
+  }
+  return raw.trim()
 }
 
 function escapeRegExp(value: string): string {
@@ -113,17 +139,19 @@ export function fallbackWhySuggested(
   const wantsRemote =
     poll.workplace === 'remote' || /\bremote\b/i.test(poll.location.trim())
   const rawLocation = (options.verifiedLocation || '').trim()
+  // Never write "in Remote" unless the search itself asked for Remote.
   const location =
     options.verifiedRemote && wantsRemote
       ? 'Remote'
       : rawLocation &&
+          !/^remote$/i.test(rawLocation) &&
           !/^see listing$/i.test(rawLocation) &&
           !/^not remote:/i.test(rawLocation)
         ? rawLocation
         : ''
 
   const facts: string[] = []
-  if (options.verifiedRemote) facts.push('remote work is verified on the listing')
+  if (options.verifiedRemote && wantsRemote) facts.push('remote work is verified on the listing')
   if (options.matchedSkill) facts.push(`it mentions ${options.matchedSkill}`)
   if (options.salary) facts.push(`pay is listed around ${options.salary}`)
   if (options.duration) facts.push(`the role runs about ${options.duration}`)
