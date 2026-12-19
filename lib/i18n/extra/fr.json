@@ -531,6 +531,7 @@
   "dash.addJob": "Ajouter un emploi/stage",
   "dash.savedNote": "Un emploi enregistré reste jusqu'à ce qu'il reste inutilisé pendant 2 mois. L'ouvrir ou enregistrer un CV le conserve.",
   "dash.loading": "Chargement de vos emplois enregistrés",
+  "dash.opening": "Ouverture de votre tableau de bord",
   "dash.loadError": "Impossible de charger vos emplois enregistrés",
   "dash.resumeReady": "CV enregistré",
   "dash.resumeNeeded": "CV nécessaire",

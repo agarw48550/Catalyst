@@ -531,6 +531,7 @@
   "dash.addJob": "Añadir un trabajo/prácticas",
   "dash.savedNote": "Un trabajo guardado permanece hasta que no se utiliza durante 2 meses. Abrirlo o guardar un currículum lo conserva.",
   "dash.loading": "Cargando tus trabajos guardados",
+  "dash.opening": "Abriendo tu panel",
   "dash.loadError": "No se pudieron cargar tus trabajos guardados",
   "dash.resumeReady": "Reanudar guardado",
   "dash.resumeNeeded": "Currículum necesario",

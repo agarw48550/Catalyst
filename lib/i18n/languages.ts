@@ -36,7 +36,7 @@ export const LANGUAGE_SHORT: Record<Language, string> = {
   mr: 'मरा',
   or: 'ଓଡ',
   zh: '中文',
-  ta: 'த',
+  ta: 'தமிழ்',
   ms: 'MS',
   es: 'ES',
   fr: 'FR',

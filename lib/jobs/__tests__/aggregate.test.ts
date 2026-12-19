@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 
+const { mockSearchTavily, mockSearchLiveJobs } = vi.hoisted(() => ({
+  mockSearchTavily: vi.fn(),
+  mockSearchLiveJobs: vi.fn(),
+}))
+
 vi.mock('@/lib/search/tavily', () => ({
-  searchTavily: vi.fn(async () => [
-    { title: 'Intern', url: 'https://example.com/jobs/1', content: 'Design internship' },
-    { title: 'Intern copy', url: 'https://example.com/jobs/1/', content: 'Duplicate' },
-  ]),
+  searchTavily: mockSearchTavily,
 }))
 
 vi.mock('@/lib/search/duckduckgo', () => ({
@@ -12,25 +14,31 @@ vi.mock('@/lib/search/duckduckgo', () => ({
 }))
 
 vi.mock('../search', () => ({
-  searchLiveJobs: vi.fn(async () => ({
-    jobs: [
-      {
-        title: 'Intern',
-        company: 'Paperfold',
-        location: 'Remote',
-        description: 'Design work',
-        url: 'https://example.com/jobs/1',
-        jobType: 'internship',
-        source: 'jobicy',
-      },
-    ],
-  })),
+  searchLiveJobs: mockSearchLiveJobs,
 }))
 
 import { gatherJobCandidates } from '../aggregate'
 
 describe('gatherJobCandidates', () => {
   it('dedupes listings by URL across boards and web search', async () => {
+    mockSearchLiveJobs.mockResolvedValue({
+      jobs: [
+        {
+          title: 'Intern',
+          company: 'Paperfold',
+          location: 'Remote',
+          description: 'Design work',
+          url: 'https://example.com/jobs/1',
+          jobType: 'internship',
+          source: 'jobicy',
+        },
+      ],
+    })
+    mockSearchTavily.mockResolvedValue([
+      { title: 'Intern', url: 'https://example.com/jobs/1', content: 'Design internship' },
+      { title: 'Intern copy', url: 'https://example.com/jobs/1/', content: 'Duplicate' },
+    ])
+
     const candidates = await gatherJobCandidates({
       kind: 'internship',
       field: 'product design',
@@ -43,5 +51,44 @@ describe('gatherJobCandidates', () => {
     })
     expect(candidates).toHaveLength(1)
     expect(candidates[0].url).toContain('example.com/jobs/1')
+  })
+
+  it('strips markdown and drops senior web results for under-18 internship searches', async () => {
+    mockSearchLiveJobs.mockResolvedValue({ jobs: [] })
+    mockSearchTavily.mockResolvedValue([
+      {
+        title: '## Senior Data Analyst',
+        url: 'https://jobs.example.com/senior-analyst',
+        content: '### Requires 6+ years\n\nLead the analytics team',
+      },
+      {
+        title: 'Top 10 internships guide',
+        url: 'https://blog.example.com/guides/internships',
+        content: 'A roundup of roles',
+      },
+      {
+        title: 'Product Design Intern',
+        url: 'https://jobs.example.com/design-intern',
+        content: '## About the role\n\nWork with designers.',
+      },
+    ])
+
+    const candidates = await gatherJobCandidates(
+      {
+        kind: 'internship',
+        field: 'data',
+        location: 'India',
+        workplace: 'any',
+        experience: 'entry',
+        skills: '',
+        startTiming: 'flexible',
+        language: 'en',
+      },
+      { age: 16 }
+    )
+
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0].title).toBe('Product Design Intern')
+    expect(candidates[0].description).not.toMatch(/#/)
   })
 })

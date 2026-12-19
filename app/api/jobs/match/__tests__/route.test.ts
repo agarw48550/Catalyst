@@ -153,4 +153,42 @@ describe('POST /api/jobs/match', () => {
     expect(payload.matches).toHaveLength(1)
     expect(mockCallOpenRouter).not.toHaveBeenCalled()
   })
+
+  it('strips markdown and drops senior roles for under-18 internship fallbacks', async () => {
+    mockConfig.optional.openrouter.apiKey = ''
+    delete process.env.OPENROUTER_API_KEY
+    mockClerkClient.mockResolvedValue({
+      users: {
+        getUser: vi.fn().mockResolvedValue({ publicMetadata: { age: 16 } }),
+      },
+    })
+    mockGatherJobCandidates.mockResolvedValue([
+      {
+        title: '## Senior Data Analyst',
+        company: 'Acme',
+        location: 'Mumbai',
+        description: '### Requires 6+ years',
+        url: 'https://example.com/jobs/senior',
+        jobType: 'internship',
+        source: 'web',
+      },
+      {
+        title: 'Design Intern',
+        company: 'Paperfold',
+        location: 'Mumbai',
+        description: '## Join the team',
+        url: 'https://example.com/jobs/intern',
+        jobType: 'internship',
+        source: 'web',
+      },
+    ])
+
+    const response = await POST(makeRequest({ ...validPoll, kind: 'internship', experience: 'entry' }))
+    const payload = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(payload.matches).toHaveLength(1)
+    expect(payload.matches[0].title).toBe('Design Intern')
+    expect(payload.matches[0].details).toBe('Join the team')
+  })
 })

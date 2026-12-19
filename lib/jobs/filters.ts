@@ -51,6 +51,11 @@ export interface JobSearchEnv {
 const SENIOR = /\b(senior|sr\.?|lead|principal|staff|director|head)\b/i
 const ENTRY = /\b(junior|jr\.?|entry|graduate|intern|internship|associate)\b/i
 const MID = /\b(mid[-\s]?level|intermediate)\b/i
+const YEARS_EXPERIENCE = /\b(\d+)\s*\+?\s*(?:years?|yrs?)\b/i
+const NON_LISTING =
+  /\b(guide|round[- ]?up|playlist|how\s+to|top\s+\d+|best\s+\d+|blog|article|newsletter|webinar|podcast|tips?|career\s+advice)\b/i
+const NON_LISTING_HOST =
+  /youtube\.com|youtu\.be|vimeo\.com|tiktok\.com|linkedin\.com\/pulse|medium\.com|substack\.com/i
 
 export function countryCode(value: string | undefined): string {
   const code = (value || 'in').trim().toLowerCase()
@@ -91,6 +96,60 @@ export function stripHtml(value: string): string {
     .replace(/&#(\d+);/g, (_, digits: string) => String.fromCodePoint(Number(digits)))
     .replace(/\s+/g, ' ')
     .trim()
+}
+
+/** Remove markdown markers so job cards show readable plain text. */
+export function stripMarkdown(value: string): string {
+  return value
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`[^`]*`/g, ' ')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/_([^_]+)_/g, '$1')
+    .replace(/^>\s+/gm, '')
+    .replace(/^[-*+]\s+/gm, '')
+    .replace(/^\d+\.\s+/gm, '')
+    .replace(/\[\.{0,3}\]/g, ' ')
+    .replace(/#{2,}/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+export function cleanListingText(value: string): string {
+  return stripMarkdown(stripHtml(value))
+}
+
+export function looksLikeJobListing(input: { title: string; url: string; description?: string }): boolean {
+  const url = input.url || ''
+  if (!url || NON_LISTING_HOST.test(url)) return false
+  const haystack = `${input.title} ${url} ${input.description || ''}`
+  if (NON_LISTING.test(haystack)) return false
+  if (/\/(blog|guides?|articles?|videos?|playlist)\b/i.test(url)) return false
+  return true
+}
+
+export function isSeniorOrExperiencedRole(text: string): boolean {
+  if (SENIOR.test(text) || /\b(vp|vice president|head of)\b/i.test(text)) return true
+  const years = text.match(YEARS_EXPERIENCE)
+  if (years && Number(years[1]) >= 3) return true
+  return false
+}
+
+/** Drop senior / multi-year roles for under-18 users and internship searches. */
+export function shouldDropForYouthOrInternship(
+  input: { title: string; description?: string; jobType?: string | null },
+  options: { age?: number | null; kind?: 'job' | 'internship'; experience?: ExperienceLevel }
+): boolean {
+  const preferEntry =
+    options.kind === 'internship' ||
+    (options.age != null && options.age < 18) ||
+    options.experience === 'entry'
+  if (!preferEntry) return false
+  return isSeniorOrExperiencedRole(`${input.title} ${input.description || ''} ${input.jobType || ''}`)
 }
 
 export function parseSalaryAmount(value: string | null | undefined): number | null {

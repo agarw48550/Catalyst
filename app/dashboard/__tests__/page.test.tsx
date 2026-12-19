@@ -46,6 +46,7 @@ describe('DashboardPage', () => {
     } as any)
 
     render(<DashboardPage />)
+    expect(screen.getByText(/opening your dashboard/i)).toBeInTheDocument()
     expect(screen.queryByText(/add a job\/internship/i)).not.toBeInTheDocument()
   })
 

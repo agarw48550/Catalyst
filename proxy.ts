@@ -14,6 +14,8 @@ const isProtectedRoute = createRouteMatcher([
   '/api/profile(.*)',
 ])
 
+const isSignedInRedirectRoute = createRouteMatcher(['/auth(.*)', '/interview', '/interview/(.*)'])
+
 const bypassAuth = process.env.E2E_AUTH_BYPASS === '1'
 
 export default bypassAuth
@@ -21,12 +23,17 @@ export default bypassAuth
       return NextResponse.next()
     }
   : clerkMiddleware(async (auth, req) => {
+      const session = await auth()
+      if (session.userId && isSignedInRedirectRoute(req)) {
+        return NextResponse.redirect(new URL('/dashboard', req.url))
+      }
       if (isProtectedRoute(req)) await auth.protect()
     })
 
 /**
- * Clerk runs only on auth/app/API surfaces — not on marketing pages —
- * so public Lighthouse Best Practices is not capped by *.clerk.accounts.dev cookies.
+ * Clerk runs on auth/app/API surfaces and interview (for signed-in redirects).
+ * Marketing pages stay out of the matcher so public Lighthouse is not capped
+ * by *.clerk.accounts.dev cookies.
  */
 export const config = {
   matcher: [
@@ -34,6 +41,8 @@ export const config = {
     '/applications(.*)',
     '/resume(.*)',
     '/settings(.*)',
+    '/interview',
+    '/interview/(.*)',
     '/auth(.*)',
     '/check-email(.*)',
     '/api(.*)',

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { apiErrorBody } from '@/lib/api/error-codes'
 import { callOpenRouter, cleanAIResponse, JOBS_LIGHTNING_MODEL } from '@/lib/ai/openrouter'
 import { gatherJobCandidates, type JobCandidate } from '@/lib/jobs/aggregate'
+import { cleanListingText, shouldDropForYouthOrInternship } from '@/lib/jobs/filters'
 import { jobMatchResultSchema, keepKnownMatches, normalizeUrl, type JobMatchItem } from '@/lib/jobs/match-schema'
 import { jobPollSchema, type JobPoll } from '@/lib/jobs/poll'
 import { LANGUAGE_NAMES } from '@/lib/i18n/languages'
@@ -39,22 +40,50 @@ async function callOpenRouterWithTimeout(
   }
 }
 
-function fallbackMatchesFromCandidates(candidates: JobCandidate[], poll: JobPoll): JobMatchItem[] {
-  return candidates.slice(0, 8).map((candidate) => ({
-    url: candidate.url,
-    title: candidate.title,
-    company: candidate.company,
-    location: candidate.location || '',
-    jobType: candidate.jobType || poll.kind,
-    source: candidate.source,
-    details: candidate.description,
-    whySuggested: `This listing fits your search for ${poll.field}${poll.location ? ` in ${poll.location}` : ''}.`,
-    steps: [
-      'Open the listing link.',
-      'Read the role and requirements.',
-      'Apply on the employer site.',
-    ],
-  }))
+function sanitizeMatchItem(match: JobMatchItem): JobMatchItem {
+  return {
+    ...match,
+    title: cleanListingText(match.title),
+    company: cleanListingText(match.company),
+    location: cleanListingText(match.location || ''),
+    details: cleanListingText(match.details || ''),
+    whySuggested: cleanListingText(match.whySuggested || ''),
+    steps: (match.steps || []).map((step) => cleanListingText(step)).filter(Boolean),
+  }
+}
+
+function fallbackMatchesFromCandidates(
+  candidates: JobCandidate[],
+  poll: JobPoll,
+  age: number | null
+): JobMatchItem[] {
+  return candidates
+    .filter(
+      (candidate) =>
+        !shouldDropForYouthOrInternship(candidate, {
+          age,
+          kind: poll.kind,
+          experience: poll.experience,
+        })
+    )
+    .slice(0, 8)
+    .map((candidate) =>
+      sanitizeMatchItem({
+        url: candidate.url,
+        title: candidate.title,
+        company: candidate.company,
+        location: candidate.location || '',
+        jobType: candidate.jobType || poll.kind,
+        source: candidate.source,
+        details: candidate.description,
+        whySuggested: `This listing fits your search for ${poll.field}${poll.location ? ` in ${poll.location}` : ''}.`,
+        steps: [
+          'Open the listing link.',
+          'Read the role and requirements.',
+          'Apply on the employer site.',
+        ],
+      })
+    )
 }
 
 async function matchWithAi(
@@ -99,6 +128,15 @@ Return ONLY JSON:
 
     const allowed = new Set(candidates.map((candidate) => normalizeUrl(candidate.url)))
     const matches = keepKnownMatches(validation.data.matches, allowed)
+      .map(sanitizeMatchItem)
+      .filter(
+        (match) =>
+          !shouldDropForYouthOrInternship(match, {
+            age: null,
+            kind: poll.kind,
+            experience: poll.experience,
+          })
+      )
     if (matches.length === 0) return null
 
     return { matches, model: result.model }
@@ -136,17 +174,27 @@ export async function POST(request: Request) {
       return NextResponse.json(apiErrorBody('INVALID_INPUT', 'You need to be at least 12 to look for jobs or internships.'), { status: 403 })
     }
 
-    const candidates = await gatherJobCandidates(poll)
+    const candidates = await gatherJobCandidates(poll, { age })
     if (candidates.length === 0) {
       return NextResponse.json({ matches: [], candidates: 0 })
     }
 
     const ai = await matchWithAi(candidates, poll)
     if (ai) {
-      return NextResponse.json({ matches: ai.matches, candidates: candidates.length, model: ai.model })
+      const matches = ai.matches.filter(
+        (match) =>
+          !shouldDropForYouthOrInternship(match, {
+            age,
+            kind: poll.kind,
+            experience: poll.experience,
+          })
+      )
+      if (matches.length > 0) {
+        return NextResponse.json({ matches, candidates: candidates.length, model: ai.model })
+      }
     }
 
-    const matches = fallbackMatchesFromCandidates(candidates, poll)
+    const matches = fallbackMatchesFromCandidates(candidates, poll, age)
     return NextResponse.json({ matches, candidates: candidates.length })
   } catch (error: unknown) {
     if (isMissingSupabaseEnv(error)) {

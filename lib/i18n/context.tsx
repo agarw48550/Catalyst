@@ -40,15 +40,15 @@ function applyDocumentLanguage(lang: Language) {
 }
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-    const [lang, setLangState] = useState<Language>('en')
+    const [lang, setLangState] = useState<Language>(() => {
+        if (typeof window === 'undefined') return 'en'
+        const saved = localStorage.getItem('catalyst-lang')
+        return isLanguage(saved) ? saved : 'en'
+    })
 
     useEffect(() => {
-        const saved = localStorage.getItem('catalyst-lang')
-        if (isLanguage(saved)) {
-            setLangState(saved)
-            applyDocumentLanguage(saved)
-        }
-    }, [])
+        applyDocumentLanguage(lang)
+    }, [lang])
 
     const setLang = useCallback((newLang: Language) => {
         setLangState(newLang)

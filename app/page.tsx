@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { useLanguage } from '@/lib/i18n/context'
 import { MarketingFooter, MarketingNav } from '@/components/marketing-chrome'
+import { GetStartedLink } from '@/components/get-started-link'
 import { PaperStage } from '@/components/paper-stage'
 import { BlueprintStage } from '@/components/blueprint-stage'
 import { ScrollReveal } from '@/components/scroll-reveal'
@@ -55,9 +56,7 @@ export default function HomePage() {
                   {t('home.subtitle')}
                 </p>
                 <div className="hm-hero__actions" style={{ ['--i' as string]: 2 }}>
-                  <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary">
-                    {t('nav.getStarted')}
-                  </Link>
+                  <GetStartedLink />
                   <Link href="/jobs" className="hm-btn">
                     {t('jobs.search')}
                   </Link>
@@ -104,9 +103,7 @@ export default function HomePage() {
                   <li>{t('home.live.bullet4')}</li>
                 </ul>
                 <div style={{ marginTop: 'var(--space-lg)' }}>
-                  <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary">
-                    {t('nav.getStarted')}
-                  </Link>
+                  <GetStartedLink />
                 </div>
               </ScrollReveal>
 

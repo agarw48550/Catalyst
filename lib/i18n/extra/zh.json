@@ -531,6 +531,7 @@
   "dash.addJob": "添加工作/实习",
   "dash.savedNote": "已保存的职位会一直保留，直到连续 2 个月未使用。打开或保存简历可保留它。",
   "dash.loading": "加载您保存的职位",
+  "dash.opening": "正在打开仪表盘",
   "dash.loadError": "无法加载您保存的职位",
   "dash.resumeReady": "简历已保存",
   "dash.resumeNeeded": "需要简历",

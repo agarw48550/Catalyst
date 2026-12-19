@@ -531,6 +531,7 @@
   "dash.addJob": "Ongeza kazi / mafunzo",
   "dash.savedNote": "Kazi iliyohifadhiwa hudumu hadi ikae bila kutumika kwa miezi 2. Kuifungua au kuhifadhi wasifu huihifadhi.",
   "dash.loading": "Inapakia kazi ulizohifadhi",
+  "dash.opening": "Inafungua dashibodi yako",
   "dash.loadError": "Haikuweza kupakia kazi ulizohifadhi",
   "dash.resumeReady": "Endelea kuhifadhiwa",
   "dash.resumeNeeded": "Rejea inahitajika",

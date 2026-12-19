@@ -531,6 +531,7 @@
   "dash.addJob": "Tambah pekerjaan/magang",
   "dash.savedNote": "Kerja yang disimpan kekal sehingga ia tidak digunakan selama 2 bulan. Membukanya atau menyimpan resume menyimpannya.",
   "dash.loading": "Memuatkan kerja tersimpan anda",
+  "dash.opening": "Membuka papan pemuka anda",
   "dash.loadError": "Tidak dapat memuatkan kerja anda yang disimpan",
   "dash.resumeReady": "Resume disimpan",
   "dash.resumeNeeded": "Resume diperlukan",

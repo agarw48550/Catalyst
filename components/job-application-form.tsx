@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RESUME_INPUT_MAX_CHARS, type JobApplicationLanguage } from '@/lib/validations'
 import { resolveApiError } from '@/lib/api/resolve-api-error'
+import { isApiErrorCode, type ApiErrorCode } from '@/lib/api/error-codes'
 import { LANG_CYCLE, LANG_LABELS, useLanguage } from '@/lib/i18n/context'
 import '@/app/marketing.css'
 
@@ -25,12 +26,14 @@ export function JobApplicationForm({ onSuccess }: JobApplicationFormProps) {
   const [jobDescription, setJobDescription] = useState('')
   const [language, setLanguage] = useState<JobApplicationLanguage>(lang)
   const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [errorCode, setErrorCode] = useState<ApiErrorCode | null>(null)
+  const [errorText, setErrorText] = useState<string | null>(null)
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
     setSubmitting(true)
-    setError(null)
+    setErrorCode(null)
+    setErrorText(null)
 
     try {
       const createRes = await fetch('/api/applications', {
@@ -48,7 +51,13 @@ export function JobApplicationForm({ onSuccess }: JobApplicationFormProps) {
 
       if (!createRes.ok) {
         const payload = await createRes.json()
-        throw new Error(resolveApiError(payload, t, 'apps.createError'))
+        if (isApiErrorCode(payload?.errorCode)) {
+          setErrorCode(payload.errorCode)
+        } else {
+          setErrorText(resolveApiError(payload, t, 'apps.createError'))
+        }
+        setSubmitting(false)
+        return
       }
 
       const { application } = await createRes.json()
@@ -58,10 +67,14 @@ export function JobApplicationForm({ onSuccess }: JobApplicationFormProps) {
         router.push(`/applications/${application.id}`)
       }
     } catch (submitError: unknown) {
-      setError(submitError instanceof Error ? submitError.message : t('apps.createError'))
+      setErrorText(submitError instanceof Error ? submitError.message : t('apps.createError'))
       setSubmitting(false)
     }
   }
+
+  const error = errorCode
+    ? t(`apiError.${errorCode}` as 'apiError.DATA_UNAVAILABLE')
+    : errorText
 
   return (
     <Card className="border-0 shadow-sm">

@@ -6,18 +6,20 @@ import { JobPollForm } from '@/components/job-poll'
 import { JobMatchCard } from '@/components/job-match-card'
 import type { JobPoll } from '@/lib/jobs/poll'
 import type { JobMatchItem } from '@/lib/jobs/match-schema'
-import { ScrollReveal } from '@/components/scroll-reveal'
 import { resolveApiError } from '@/lib/api/resolve-api-error'
+import { isApiErrorCode, type ApiErrorCode } from '@/lib/api/error-codes'
 
 export function JobResearch() {
   const { t } = useLanguage()
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [errorCode, setErrorCode] = useState<ApiErrorCode | null>(null)
+  const [errorText, setErrorText] = useState<string | null>(null)
   const [matches, setMatches] = useState<JobMatchItem[] | null>(null)
 
   async function runMatch(poll: JobPoll) {
     setBusy(true)
-    setError(null)
+    setErrorCode(null)
+    setErrorText(null)
     try {
       const response = await fetch('/api/jobs/match', {
         method: 'POST',
@@ -26,16 +28,26 @@ export function JobResearch() {
       })
       const payload = await response.json()
       if (!response.ok) {
-        throw new Error(resolveApiError(payload, t, 'apiError.JOB_MATCH_FAILED'))
+        if (isApiErrorCode(payload?.errorCode)) {
+          setErrorCode(payload.errorCode)
+        } else {
+          setErrorText(resolveApiError(payload, t, 'apiError.JOB_MATCH_FAILED'))
+        }
+        setMatches(null)
+        return
       }
       setMatches(payload.matches || [])
     } catch (matchError: unknown) {
       setMatches(null)
-      setError(matchError instanceof Error ? matchError.message : t('jobs.notice.error'))
+      setErrorText(matchError instanceof Error ? matchError.message : t('jobs.notice.error'))
     } finally {
       setBusy(false)
     }
   }
+
+  const error = errorCode
+    ? t(`apiError.${errorCode}` as 'apiError.JOB_MATCH_FAILED')
+    : errorText
 
   return (
     <div className="hm-jobs">
@@ -70,9 +82,7 @@ export function JobResearch() {
             <h2>{t('jobs.results')}</h2>
             <div className="hm-jobs__list">
               {matches.map((match) => (
-                <ScrollReveal key={match.url}>
-                  <JobMatchCard match={match} />
-                </ScrollReveal>
+                <JobMatchCard key={match.url} match={match} />
               ))}
             </div>
           </>

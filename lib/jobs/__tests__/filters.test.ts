@@ -8,7 +8,11 @@ import {
   parseJobSearchFilters,
   parseSalaryAmount,
   sortListings,
+  cleanListingText,
+  looksLikeJobListing,
+  shouldDropForYouthOrInternship,
   stripHtml,
+  stripMarkdown,
   type JobListing,
   type JobSearchEnv,
   type JobSearchFilters,
@@ -327,6 +331,60 @@ describe('applyListingFilters', () => {
       now
     )
     expect(matched.map((job) => job.id)).toEqual(['support'])
+  })
+})
+
+describe('listing text cleanup and youth filters', () => {
+  it('strips markdown markers from scraped descriptions', () => {
+    expect(stripMarkdown('## Senior role\n\n- Apply now\n\n[link](https://x.test)')).toBe(
+      'Senior role Apply now link'
+    )
+    expect(cleanListingText('<p>## Hello</p> **world** [...]')).toBe('Hello world')
+  })
+
+  it('rejects guides, roundups, and video pages', () => {
+    expect(
+      looksLikeJobListing({
+        title: 'Top 10 internships guide',
+        url: 'https://blog.example.com/guides/internships',
+        description: 'A roundup of roles',
+      })
+    ).toBe(false)
+    expect(
+      looksLikeJobListing({
+        title: 'How to get hired',
+        url: 'https://www.youtube.com/watch?v=abc',
+        description: 'Video tips',
+      })
+    ).toBe(false)
+    expect(
+      looksLikeJobListing({
+        title: 'Design Intern',
+        url: 'https://jobs.example.com/design-intern',
+        description: 'Join our product team',
+      })
+    ).toBe(true)
+  })
+
+  it('drops senior and multi-year roles for under-18 and internship searches', () => {
+    expect(
+      shouldDropForYouthOrInternship(
+        { title: 'Senior Data Analyst', description: 'Lead analytics' },
+        { age: 16, kind: 'internship' }
+      )
+    ).toBe(true)
+    expect(
+      shouldDropForYouthOrInternship(
+        { title: 'Lead Data Analyst (6–10 yrs)', description: 'Requires 6 years' },
+        { age: 16, kind: 'job', experience: 'entry' }
+      )
+    ).toBe(true)
+    expect(
+      shouldDropForYouthOrInternship(
+        { title: 'Design Intern', description: 'Entry level' },
+        { age: 16, kind: 'internship' }
+      )
+    ).toBe(false)
   })
 })
 

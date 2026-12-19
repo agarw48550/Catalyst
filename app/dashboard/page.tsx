@@ -7,6 +7,7 @@ import { Briefcase, Loader2, ArrowRight, Plus, Search } from 'lucide-react'
 import { AppHeader } from '@/components/app-header'
 import { BlueprintStage } from '@/components/blueprint-stage'
 import { resolveApiError } from '@/lib/api/resolve-api-error'
+import { isApiErrorCode, type ApiErrorCode } from '@/lib/api/error-codes'
 import { LANG_LABELS, useLanguage } from '@/lib/i18n/context'
 import type { Language } from '@/lib/i18n/translations'
 import '@/app/marketing.css'
@@ -26,19 +27,30 @@ export default function DashboardPage() {
   const { t } = useLanguage()
   const [applications, setApplications] = useState<ApplicationSummary[]>([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [errorCode, setErrorCode] = useState<ApiErrorCode | null>(null)
+  const [errorText, setErrorText] = useState<string | null>(null)
 
   useEffect(() => {
     async function fetchApplications() {
+      setLoading(true)
+      setErrorCode(null)
+      setErrorText(null)
       try {
         const res = await fetch('/api/applications')
         const data = await res.json().catch(() => ({}))
         if (!res.ok) {
-          throw new Error(resolveApiError(data, t, 'dash.loadError'))
+          if (isApiErrorCode(data?.errorCode)) {
+            setErrorCode(data.errorCode)
+          } else {
+            setErrorText(resolveApiError(data, t, 'dash.loadError'))
+          }
+          setApplications([])
+          return
         }
         setApplications(data.applications ?? [])
-      } catch (loadError: unknown) {
-        setError(loadError instanceof Error ? loadError.message : t('dash.dataUnavailable'))
+      } catch {
+        setErrorText(t('dash.dataUnavailable'))
+        setApplications([])
       } finally {
         setLoading(false)
       }
@@ -61,11 +73,15 @@ export default function DashboardPage() {
     || user?.primaryEmailAddress?.emailAddress?.split('@')[0]
     || 'there'
 
-  if (!isLoaded || loading) {
+  const errorMessage = errorCode
+    ? t(`apiError.${errorCode}` as 'apiError.DATA_UNAVAILABLE')
+    : errorText
+
+  if (!isLoaded) {
     return (
       <div className="hm-dash hm-dash--status" role="status">
         <Loader2 className="h-8 w-8 animate-spin" aria-hidden="true" />
-        <p>{t('dash.loading')}</p>
+        <p>{t('dash.opening')}</p>
       </div>
     )
   }
@@ -103,19 +119,24 @@ export default function DashboardPage() {
           <li>{t('dash.stepInterview')}</li>
         </ol>
 
-        {error && (
+        {errorMessage && (
           <div className="hm-dash__alert" role="alert">
-            {error}
+            {errorMessage}
           </div>
         )}
 
-        {applications.length === 0 ? (
+        {loading ? (
+          <div className="hm-dash__empty" role="status">
+            <Loader2 className="h-8 w-8 animate-spin" aria-hidden="true" />
+            <p>{t('dash.loading')}</p>
+          </div>
+        ) : applications.length === 0 && !errorMessage ? (
           <section className="hm-dash__empty">
             <Briefcase className="h-10 w-10" aria-hidden="true" />
             <h2>{t('apps.emptyTitle')}</h2>
             <p>{t('apps.emptyDesc')}</p>
           </section>
-        ) : (
+        ) : applications.length > 0 ? (
           <section className="hm-dash__list" aria-label={t('apps.badge')}>
             {applications.map((app) => {
               const hasResume = Boolean(app.resume_text?.trim())
@@ -137,7 +158,7 @@ export default function DashboardPage() {
               )
             })}
           </section>
-        )}
+        ) : null}
       </main>
     </div>
   )

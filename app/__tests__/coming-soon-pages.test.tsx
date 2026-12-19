@@ -16,6 +16,15 @@ vi.mock('@clerk/nextjs', () => ({
   UserProfile: () => <div>Clerk account</div>,
 }))
 
+vi.mock('next/dynamic', () => ({
+  default: () => {
+    function DynamicUserProfile() {
+      return <div>Clerk account</div>
+    }
+    return DynamicUserProfile
+  },
+}))
+
 vi.mock('@/components/marketing-chrome', () => ({
   MarketingNav: () => <div>Nav</div>,
   MarketingFooter: () => <div>Footer</div>,
