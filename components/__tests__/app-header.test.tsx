@@ -18,8 +18,10 @@ vi.mock('@/lib/i18n/context', () => ({
       ({
         'nav.dashboard': 'Dashboard',
         'nav.resume': 'Resume',
+        'nav.jobs': 'Jobs',
         'nav.login': 'Login',
         'nav.signup': 'Sign Up',
+        'nav.getStarted': 'Get Started',
       }[key] || key),
   }),
   LanguageToggle: () => <button type="button">Language</button>,
@@ -32,10 +34,12 @@ vi.mock('@/components/theme-toggle', () => ({
 import { AppHeader } from '../app-header'
 
 describe('AppHeader', () => {
-  it('renders only dashboard link in the main navigation', () => {
+  it('links the dashboard and live job search', () => {
     render(<AppHeader />)
 
-    expect(screen.getByRole('link', { name: /dashboard/i })).toHaveAttribute('href', '/dashboard')
+    expect(screen.getAllByRole('link', { name: /dashboard/i }).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('link', { name: /^jobs$/i }).length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: /get started/i })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /resume/i })).not.toBeInTheDocument()
   })
 
@@ -43,8 +47,7 @@ describe('AppHeader', () => {
     render(<AppHeader />)
 
     expect(screen.queryByRole('link', { name: /interview/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /jobs/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /research/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^research$/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /settings/i })).not.toBeInTheDocument()
   })
 })

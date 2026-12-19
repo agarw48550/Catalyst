@@ -7,18 +7,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Label } from '@/components/ui/label'
 import { Progress } from '@/components/ui/progress'
 import { LoadingBar } from '@/components/ui/loading-bar'
+import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { generateResumePdfHtml } from '@/lib/resume-pdf'
+import type { ResumeCheckerResult } from '@/lib/resume/checker-schema'
 import { RESUME_INPUT_MAX_CHARS, type ResumeOutputLanguage } from '@/lib/validations'
 import { LANG_CYCLE, LANG_LABELS, useLanguage } from '@/lib/i18n/context'
-
-interface TailorResult {
-  tailoredResume: string
-  atsScore: number
-  matchedSkills: string[]
-  missingSkills: string[]
-  suggestions: string[]
-  summary: string
-}
 
 interface ResumeTailorPanelProps {
   applicationId: string
@@ -44,7 +37,7 @@ export function ResumeTailorPanel({
     if (defaultLanguage) setResumeLanguage(defaultLanguage)
   }, [defaultLanguage])
   const [error, setError] = useState<string | null>(null)
-  const [result, setResult] = useState<TailorResult | null>(null)
+  const [result, setResult] = useState<ResumeCheckerResult | null>(null)
   const [copied, setCopied] = useState(false)
   const [pdfLoading, setPdfLoading] = useState(false)
   const [pdfFileName, setPdfFileName] = useState<string | null>(null)
@@ -69,7 +62,7 @@ export function ResumeTailorPanel({
       const response = await fetch('/api/resume/parse-pdf', { method: 'POST', body: formData })
       if (!response.ok) {
         const payload = await response.json()
-        throw new Error(payload.error || t('resume.errorParseFailed'))
+        throw new Error(resolveApiError(payload, t, 'resume.errorParseFailed'))
       }
       const payload = await response.json()
       const text = payload.text.slice(0, RESUME_INPUT_MAX_CHARS)
@@ -106,12 +99,12 @@ export function ResumeTailorPanel({
 
       if (!response.ok) {
         const payload = await response.json()
-        throw new Error(payload.error || t('resume.errorTailorFailed'))
+        throw new Error(resolveApiError(payload, t, 'apiError.TAILOR_FAILED'))
       }
 
       setResult(await response.json())
     } catch (submitError: unknown) {
-      setError(submitError instanceof Error ? submitError.message : t('resume.errorTailorFailed'))
+      setError(submitError instanceof Error ? submitError.message : t('apiError.TAILOR_FAILED'))
     } finally {
       setLoading(false)
     }
@@ -211,10 +204,111 @@ export function ResumeTailorPanel({
                 <CardTitle>{t('resume.atsScoreTitle')}</CardTitle>
                 <CardDescription>{result.summary}</CardDescription>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-6">
                 <div className="flex items-center gap-4">
                   <Progress value={result.atsScore} className="flex-1" />
                   <span className="text-2xl font-black">{result.atsScore}%</span>
+                </div>
+                <div className="space-y-3">
+                  <h3 className="text-sm font-semibold">{t('resume.scoreBreakdown')}</h3>
+                  {([
+                    ['keywords', 'resume.scoreKeywords'],
+                    ['impact', 'resume.scoreImpact'],
+                    ['structure', 'resume.scoreStructure'],
+                    ['relevance', 'resume.scoreRelevance'],
+                  ] as const).map(([key, label]) => {
+                    const score = result.scoreBreakdown[key]
+                    return (
+                      <div key={key} className="space-y-1.5">
+                        <div className="flex items-center justify-between text-sm">
+                          <span>{t(label)}</span>
+                          <span className="font-semibold">{score}/25</span>
+                        </div>
+                        <Progress
+                          value={Math.min(100, Math.max(0, score * 4))}
+                          aria-label={`${t(label)}: ${score} / 25`}
+                          className="h-2"
+                        />
+                      </div>
+                    )
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border-0 shadow-sm">
+              <CardHeader>
+                <CardTitle>{t('resume.priorityFixesTitle')}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ol className="space-y-3">
+                  {result.priorityFixes.map((fix, index) => (
+                    <li key={`${fix.priority}-${fix.title}`} className="flex gap-3 rounded-lg border p-3">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+                        {index + 1}
+                      </span>
+                      <div className="space-y-1">
+                        <p className="font-semibold">{fix.title}</p>
+                        <p className="text-sm text-muted-foreground">{fix.detail}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </CardContent>
+            </Card>
+
+            <Card className="border-0 shadow-sm">
+              <CardHeader>
+                <CardTitle>{t('resume.bulletRewritesTitle')}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {result.bulletRewrites.map((rewrite, index) => (
+                  <div key={`${index}-${rewrite.before}`} className="space-y-3 rounded-lg border p-4">
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('resume.beforeLabel')}</p>
+                      <p className="text-sm line-through decoration-destructive/60">{rewrite.before}</p>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-primary">{t('resume.afterLabel')}</p>
+                      <p className="text-sm font-medium">{rewrite.after}</p>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      <span className="font-semibold">{t('resume.whyLabel')}: </span>
+                      {rewrite.why}
+                    </p>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            <Card className="border-0 shadow-sm">
+              <CardHeader>
+                <CardTitle>{t('resume.skillsTitle')}</CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <h3 className="text-sm font-semibold">{t('resume.matchedSkills')}</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {result.matchedSkills.length > 0
+                      ? result.matchedSkills.map((skill) => (
+                          <span key={skill} className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">
+                            {skill}
+                          </span>
+                        ))
+                      : <span className="text-sm text-muted-foreground">{t('resume.noMatchedSkills')}</span>}
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <h3 className="text-sm font-semibold">{t('resume.missingSkills')}</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {result.missingSkills.length > 0
+                      ? result.missingSkills.map((skill) => (
+                          <span key={skill} className="rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+                            {skill}
+                          </span>
+                        ))
+                      : <span className="text-sm text-muted-foreground">{t('resume.noMissingSkills')}</span>}
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -242,8 +336,20 @@ export function ResumeTailorPanel({
 
         {!result && !loading && (
           <Card className="border-0 shadow-sm">
-            <CardContent className="pt-6 text-sm text-muted-foreground">
-              <p>{t('apps.resumeEmpty')}</p>
+            <CardHeader>
+              <CardTitle>{t('resume.before.title')}</CardTitle>
+              <CardDescription>{t('apps.resumeEmpty')}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5 text-sm">
+              <ul className="space-y-2 text-muted-foreground">
+                <li>{t('resume.before.bullet1')}</li>
+                <li>{t('resume.before.bullet2')}</li>
+                <li>{t('resume.before.bullet3')}</li>
+              </ul>
+              <div className="rounded-lg bg-muted p-4">
+                <p className="font-semibold text-foreground">{t('resume.atsInfo.title')}</p>
+                <p className="mt-1 text-muted-foreground">{t('resume.atsInfo.desc')}</p>
+              </div>
             </CardContent>
           </Card>
         )}

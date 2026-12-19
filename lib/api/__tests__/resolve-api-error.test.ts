@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest'
+import { resolveApiError } from '@/lib/api/resolve-api-error'
+import { translations } from '@/lib/i18n/translations'
+
+describe('resolveApiError', () => {
+  const t = (key: keyof typeof translations.en) => translations.hi[key] || translations.en[key]
+
+  it('maps a stable errorCode through i18n', () => {
+    expect(resolveApiError({ errorCode: 'NOT_PDF', error: 'Only PDF files are accepted' }, t, 'resume.errorParseFailed')).toBe(
+      translations.hi['apiError.NOT_PDF'],
+    )
+  })
+
+  it('falls back to English error text when no code is present', () => {
+    expect(resolveApiError({ error: 'Legacy failure' }, t, 'resume.errorParseFailed')).toBe('Legacy failure')
+  })
+
+  it('falls back to the provided translation key', () => {
+    expect(resolveApiError({}, t, 'apiError.REPORT_FAILED')).toBe(translations.hi['apiError.REPORT_FAILED'])
+  })
+})

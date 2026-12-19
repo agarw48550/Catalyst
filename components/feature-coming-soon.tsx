@@ -2,10 +2,11 @@
 
 import Link from 'next/link'
 import { ArrowRight, FileText, Rocket, Sparkles } from 'lucide-react'
-import { AppHeader } from '@/components/app-header'
+import { MarketingFooter, MarketingNav } from '@/components/marketing-chrome'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { useLanguage } from '@/lib/i18n/context'
+import '@/app/marketing.css'
 
 interface FeatureComingSoonProps {
   featureName: string
@@ -21,19 +22,16 @@ export function FeatureComingSoon({
   const { t } = useLanguage()
 
   return (
-    <div className="min-h-screen bg-background selection:bg-primary selection:text-white">
-      <AppHeader />
+    <div className="hm-site min-h-screen">
+      <MarketingNav />
 
       <main id="main-content" className="container mx-auto px-4 py-12">
-        <section className="relative overflow-hidden rounded-[2rem] border bg-card px-6 py-12 shadow-sm md:px-10 md:py-16">
-          <div className="absolute inset-0 harbor-surface" />
-          <div className="relative mx-auto max-w-4xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.2em] text-primary">
-              {t('common.comingSoon')}
-            </div>
+        <section className="rounded-[1.5rem] border bg-card px-6 py-12 shadow-sm md:px-10 md:py-16">
+          <div className="mx-auto max-w-4xl">
+            <p className="text-sm font-medium text-muted-foreground">{t('common.comingSoon')}</p>
 
-            <div className="mt-6 max-w-3xl">
-              <h1 className="text-4xl font-black tracking-tight text-foreground sm:text-5xl">
+            <div className="mt-4 max-w-3xl">
+              <h1 className="text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
                 {featureName} {t('comingSoon.headingSuffix')}
               </h1>
               <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
@@ -42,31 +40,31 @@ export function FeatureComingSoon({
             </div>
 
             <div className="mt-10 grid gap-6 lg:grid-cols-[1.35fr_0.95fr]">
-              <Card className="border-0 bg-slate-950 text-white shadow-xl shadow-slate-950/10">
+              <Card className="border-0 bg-[var(--color-ink)] text-[var(--color-paper)] shadow-sm">
                 <CardContent className="p-8">
                   <div className="flex items-center gap-3">
                     <div className="rounded-2xl bg-white/10 p-3">
-                      <Rocket className="h-6 w-6 text-primary" />
+                      <Rocket className="h-6 w-6 text-[var(--color-accent)]" />
                     </div>
                     <div>
-                      <p className="text-sm font-semibold uppercase tracking-[0.18em] text-white/60">
+                      <p className="text-sm font-medium text-white/70">
                         {t('home.live.label')}
                       </p>
-                      <h2 className="text-2xl font-black">{t('dash.resumeBuilder')}</h2>
+                      <h2 className="text-2xl font-semibold">{t('dash.resumeBuilder')}</h2>
                     </div>
                   </div>
 
-                  <p className="mt-5 text-sm leading-6 text-slate-300">
+                  <p className="mt-5 text-sm leading-6 text-white/75">
                     {t('featuresPage.resume.desc')}
                   </p>
 
                   <div className="mt-6 flex flex-wrap gap-3">
-                    <Button asChild size="lg" className="rounded-xl font-bold">
+                    <Button asChild size="lg" className="rounded-xl font-semibold">
                       <Link href="/resume">
                         {t('dash.openBuilder')} <ArrowRight className="ml-2 h-4 w-4" />
                       </Link>
                     </Button>
-                    <Button asChild size="lg" variant="secondary" className="rounded-xl font-bold">
+                    <Button asChild size="lg" variant="secondary" className="rounded-xl font-semibold">
                       <Link href="/dashboard">{t('comingSoon.backToDashboard')}</Link>
                     </Button>
                   </div>
@@ -76,14 +74,14 @@ export function FeatureComingSoon({
               <Card className="shadow-sm">
                 <CardContent className="p-8">
                   <div className="flex items-center gap-3">
-                    <div className="rounded-2xl bg-primary/10 p-3 text-primary">
+                    <div className="rounded-2xl bg-primary/15 p-3 text-foreground">
                       <Sparkles className="h-6 w-6" />
                     </div>
                     <div>
-                      <p className="text-sm font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                      <p className="text-sm font-medium text-muted-foreground">
                         {t('featuresPage.roadmap.title')}
                       </p>
-                      <h2 className="text-2xl font-black text-foreground">
+                      <h2 className="text-2xl font-semibold text-foreground">
                         {featureName}
                       </h2>
                     </div>
@@ -104,12 +102,13 @@ export function FeatureComingSoon({
             </div>
 
             <div className="mt-8 flex items-start gap-3 rounded-2xl border bg-muted/40 px-4 py-4 text-sm text-muted-foreground">
-              <FileText className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              <FileText className="mt-0.5 h-4 w-4 shrink-0 text-foreground" />
               <p>{t('comingSoon.footerNote')}</p>
             </div>
           </div>
         </section>
       </main>
+      <MarketingFooter />
     </div>
   )
 }

@@ -160,10 +160,16 @@ All required environment variables are documented in `.env.local.example`. Key v
 - `MAILGUN_API_KEY`, `MAILGUN_DOMAIN`: For Mailgun
 - `RESEND_API_KEY`: For Resend
 
-### Job APIs (at least one recommended)
-- `NCS_API_KEY`: National Career Service India
-- `JOOBLE_API_KEY`: Jooble API
-- `ADZUNA_APP_ID`, `ADZUNA_API_KEY`: Adzuna API
+### Job search
+Remote role search works without a key through [Jobicy](https://jobicy.com/api/v2/remote-jobs). Results name Jobicy and open the original posting.
+
+India on-site and hybrid search, plus salary, job-type, and date filters, use Adzuna. Create a free key at [developer.adzuna.com](https://developer.adzuna.com/). Without it, the job page explains that those filters are unavailable and still searches remote roles.
+
+- `ADZUNA_APP_ID`, `ADZUNA_API_KEY`: Adzuna app id and key
+- `ADZUNA_API_URL`: optional, defaults to `https://api.adzuna.com/v1/api`
+- `ADZUNA_COUNTRY`: optional two-letter country, defaults to `in`
+- `JOBICY_API_URL`: optional override for the keyless remote feed
+- `JOOBLE_API_KEY`: legacy Jooble key, not required for the live search page
 
 ### Feature Flags
 - `NEXT_PUBLIC_ENABLE_DEBUG_DASHBOARD`: Enable debug dashboard (true/false)

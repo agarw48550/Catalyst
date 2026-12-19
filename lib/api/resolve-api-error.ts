@@ -1,0 +1,35 @@
+import { isApiErrorCode, type ApiErrorCode } from '@/lib/api/error-codes'
+import type { TranslationKey } from '@/lib/i18n/translations'
+
+type Translate = (key: TranslationKey) => string
+
+const FALLBACK_KEY: Record<ApiErrorCode, TranslationKey> = {
+  NO_FILE: 'apiError.NO_FILE',
+  NOT_PDF: 'apiError.NOT_PDF',
+  FILE_TOO_LARGE: 'apiError.FILE_TOO_LARGE',
+  PDF_EXTRACT_FAILED: 'apiError.PDF_EXTRACT_FAILED',
+  PDF_PARSE_FAILED: 'apiError.PDF_PARSE_FAILED',
+  INVALID_INPUT: 'apiError.INVALID_INPUT',
+  APPLICATION_NOT_FOUND: 'apiError.APPLICATION_NOT_FOUND',
+  JOB_DESCRIPTION_REQUIRED: 'apiError.JOB_DESCRIPTION_REQUIRED',
+  OFF_TOPIC: 'apiError.OFF_TOPIC',
+  AI_INVALID_JSON: 'apiError.AI_INVALID_JSON',
+  AI_INVALID_FORMAT: 'apiError.AI_INVALID_FORMAT',
+  TAILOR_FAILED: 'apiError.TAILOR_FAILED',
+  REPORT_FAILED: 'apiError.REPORT_FAILED',
+  UNAUTHORIZED: 'apiError.UNAUTHORIZED',
+}
+
+export function resolveApiError(
+  payload: { errorCode?: unknown; error?: unknown } | null | undefined,
+  t: Translate,
+  fallbackKey: TranslationKey,
+): string {
+  if (payload && isApiErrorCode(payload.errorCode)) {
+    return t(FALLBACK_KEY[payload.errorCode])
+  }
+  if (payload && typeof payload.error === 'string' && payload.error.trim()) {
+    return payload.error
+  }
+  return t(fallbackKey)
+}

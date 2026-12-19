@@ -1,0 +1,27 @@
+[
+ {
+  "shape": "Bento Grid",
+  "theme": "hum",
+  "axes": "light/rounded-sans/chromatic-yellow",
+  "hero": "Corridor",
+  "nav": "floating pill",
+  "footer": "statement",
+  "imagery": "the product",
+  "photos": [],
+  "entry": "sign up",
+  "fingerprint": "13537b",
+  "sections": [
+   "Hero",
+   "Live bento",
+   "Pinned how-it-works",
+   "Footer"
+  ],
+  "signature": "dual-path resume then live interview",
+  "waived": [
+   "47b"
+  ],
+  "prompt": "Catalyst career help playful editorial technical therapy-support Singapore students rural India",
+  "date": "2026-12-04",
+  "mode": "build"
+ }
+]

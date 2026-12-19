@@ -1,5 +1,6 @@
 import { type ResumeOutputLanguage, type InterviewDifficulty } from '@/lib/validations'
 import { type CompanyResearch } from '@/lib/research/company-research'
+import type { InterviewPace } from '@/lib/interview/live-config'
 
 const LANGUAGE_NAMES: Record<ResumeOutputLanguage, string> = {
   en: 'English',
@@ -96,6 +97,18 @@ const DIFFICULTY_INSTRUCTIONS: Record<InterviewDifficulty, string> = {
 - Still be fair: acknowledge strong points when they earn it.`,
 }
 
+const PACE_INSTRUCTIONS: Record<InterviewPace, string> = {
+  slow: `PACE: SLOW
+- Allow longer pauses while the candidate thinks and speaks.
+- Be patient with deliberate answers and avoid jumping in during mid-sentence pauses.`,
+  normal: `PACE: NORMAL
+- Allow natural conversational pauses while the candidate thinks and speaks.
+- Do not treat a brief mid-sentence pause as the end of an answer.`,
+  fast: `PACE: FAST
+- Keep the interview moving briskly while still allowing the candidate to complete each answer.
+- Use concise transitions and coaching.`,
+}
+
 interface BuildPromptParams {
   jobTitle: string
   company: string
@@ -103,6 +116,7 @@ interface BuildPromptParams {
   resumeText: string
   language: ResumeOutputLanguage
   difficulty: InterviewDifficulty
+  pace?: InterviewPace
   companyResearch: CompanyResearch | null
 }
 
@@ -114,6 +128,7 @@ export function buildInterviewSystemInstruction(params: BuildPromptParams): stri
     resumeText,
     language,
     difficulty,
+    pace = 'normal',
     companyResearch,
   } = params
 
@@ -134,6 +149,8 @@ COMPANY RESEARCH:
 LANGUAGE: Conduct the ENTIRE interview in ${languageName}. Speak naturally using the appropriate script for ${languageName}.
 
 ${DIFFICULTY_INSTRUCTIONS[difficulty]}
+
+${PACE_INSTRUCTIONS[pace]}
 
 CANDIDATE RESUME (you have read this):
 ${resumeText.slice(0, 4000)}
@@ -168,6 +185,7 @@ INTERVIEW STRUCTURE — follow this flow strictly:
 
 2. MAIN INTERVIEW (adaptive scored questions):
    - Ask contextual questions based on the resume, job description, and what the candidate JUST said.
+   - Do not advance until the candidate finishes their answer. A mid-sentence pause is not permission to interrupt or ask the next question.
    - NEVER repeat the same question. Each question must build on prior answers.
    - Mix behavioral (STAR), role-specific, and situational questions.
    - Adapt difficulty to the ${difficulty} setting.
@@ -214,16 +232,19 @@ export function buildInterviewReportPrompt(input: {
   company: string
   difficulty: string
   transcript: Array<{ role: string; text: string }>
+  languageName?: string
 }): string {
   const transcriptText = input.transcript
     .map((entry) => `${entry.role === 'model' ? 'Interviewer' : 'Candidate'}: ${entry.text}`)
     .join('\n\n')
+  const languageName = input.languageName || 'English'
 
   return `You are an expert interview coach. Analyze this practice interview transcript and produce a clear, actionable report.
 
 ROLE: ${input.jobTitle}
 COMPANY: ${input.company}
 DIFFICULTY: ${input.difficulty}
+REPORT LANGUAGE: Write summary, topicsDiscussed, strengths, gaps, and improvements in ${languageName}. Keep skill names, tools, and proper nouns literal (do not translate them).
 
 TRANSCRIPT:
 ${transcriptText.slice(0, 14000)}

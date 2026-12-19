@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { LoadingBar } from '@/components/ui/loading-bar'
 import { Progress } from '@/components/ui/progress'
-import { Mic, MicOff, Phone, PhoneOff, Loader2, Volume2, Clock, CheckCircle2 } from 'lucide-react'
+import { Mic, MicOff, Phone, PhoneOff, Loader2, Volume2, Clock, CheckCircle2, RotateCcw } from 'lucide-react'
+import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { useLanguage } from '@/lib/i18n/context'
 import type { InterviewDifficulty, ResumeOutputLanguage } from '@/lib/validations'
 import {
@@ -14,6 +15,7 @@ import {
   INTERVIEW_QUESTION_COUNT,
   type InterviewReport,
 } from '@/lib/interview/prompts'
+import { buildLiveSetup, type InterviewPace } from '@/lib/interview/live-config'
 
 interface VoiceInterviewProps {
   applicationId: string
@@ -21,6 +23,7 @@ interface VoiceInterviewProps {
   company: string
   difficulty: InterviewDifficulty
   language?: ResumeOutputLanguage
+  pace?: InterviewPace
   onComplete: () => void
 }
 
@@ -32,12 +35,26 @@ interface InterviewProgressState {
   statusNote: string
 }
 
-type ConnectionStatus = 'idle' | 'connecting' | 'connected' | 'speaking' | 'listening' | 'error' | 'ended'
+type ConnectionStatus = 'idle' | 'connecting' | 'reconnecting' | 'connected' | 'speaking' | 'listening' | 'thinking' | 'error' | 'ended'
+
+interface LiveConnectionArgs {
+  apiKey: string
+  websocketUrl: string
+  systemInstruction: string
+  model: string
+  language: ResumeOutputLanguage
+  pace: InterviewPace
+  customVocabulary: string[]
+  stream: MediaStream
+  audioContext: AudioContext
+  remainingModels: string[]
+  reconnectAttempt?: number
+}
 
 const LIVE_MODEL_FALLBACKS = [
+  'gemini-4-live',
   'gemini-3.1-flash-live-preview',
   'gemini-3-flash-live',
-  'gemini-2.5-flash-native-audio-preview-12-2025',
 ] as const
 
 function appendTranscript(
@@ -53,12 +70,23 @@ function appendTranscript(
   return [...prev, { role, text }]
 }
 
+function buildResumePrompt(entries: { role: 'user' | 'model'; text: string }[]) {
+  const summary = entries
+    .slice(-8)
+    .map((entry) => `${entry.role === 'model' ? 'Interviewer' : 'Candidate'}: ${entry.text.trim()}`)
+    .join('\n')
+    .slice(-2000)
+
+  return `Resume the interview after a brief connection interruption. Do not repeat the opening or restart completed questions. Continue naturally from this transcript summary:\n${summary || 'No transcript was captured before the interruption.'}`
+}
+
 export function VoiceInterview({
   applicationId,
   jobRole,
   company,
   difficulty,
   language = 'en',
+  pace = 'normal',
   onComplete,
 }: VoiceInterviewProps) {
   const { t } = useLanguage()
@@ -102,6 +130,7 @@ export function VoiceInterview({
   const intentionalCloseRef = useRef(false)
   const mutedRef = useRef(false)
   const sessionIdRef = useRef<string | null>(null)
+  const recoverConnectionRef = useRef<(args: LiveConnectionArgs, nextAttempt: number) => void>(() => undefined)
 
   useEffect(() => { statusRef.current = status }, [status])
   useEffect(() => { transcriptRef.current = transcript }, [transcript])
@@ -272,17 +301,18 @@ export function VoiceInterview({
           jobTitle: jobRole,
           company,
           difficulty,
+          language,
           transcript: currentTranscript,
         }),
       })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
-        throw new Error(err.error || 'Failed to generate report')
+        throw new Error(resolveApiError(err, t, 'apiError.REPORT_FAILED'))
       }
       const data = await res.json()
       setReport(data.report as InterviewReport)
     } catch (err: unknown) {
-      setReportError(err instanceof Error ? err.message : 'Failed to generate report')
+      setReportError(err instanceof Error ? err.message : t('apiError.REPORT_FAILED'))
     } finally {
       setReportLoading(false)
     }
@@ -420,6 +450,9 @@ export function VoiceInterview({
       if (content.inputTranscription?.text) {
         setTranscript((prev) => appendTranscript(prev, 'user', content.inputTranscription.text))
       }
+      if (content.inputTranscription?.finished) {
+        setStatus('thinking')
+      }
 
       // Prefer dedicated output transcription; avoid also appending part.text
       // when both are present (that doubles transcript lines).
@@ -464,18 +497,20 @@ export function VoiceInterview({
     }
   }, [clearAudioPlayback, handleToolCalls, playAudioQueue, releaseMicIfIdle, startAudioCapture])
 
-  const connectWithModel = useCallback(async (
-    args: {
-      apiKey: string
-      websocketUrl: string
-      systemInstruction: string
-      model: string
-      stream: MediaStream
-      audioContext: AudioContext
-      remainingModels: string[]
-    }
-  ) => {
-    const { apiKey, websocketUrl, systemInstruction, model, stream, audioContext, remainingModels } = args
+  const connectWithModel = useCallback(async (args: LiveConnectionArgs) => {
+    const {
+      apiKey,
+      websocketUrl,
+      systemInstruction,
+      model,
+      language,
+      pace,
+      customVocabulary,
+      stream,
+      audioContext,
+      remainingModels,
+      reconnectAttempt = 0,
+    } = args
     intentionalCloseRef.current = false
     setActiveModel(model)
 
@@ -483,6 +518,7 @@ export function VoiceInterview({
       const ws = new WebSocket(`${websocketUrl}?key=${encodeURIComponent(apiKey)}`)
       wsRef.current = ws
       let settled = false
+      let suppressCloseRecovery = false
 
       const settleOk = () => {
         if (settled) return
@@ -493,36 +529,33 @@ export function VoiceInterview({
       const settleErr = (message: string) => {
         if (settled) return
         settled = true
+        suppressCloseRecovery = true
         clearTimeout(timeoutId)
         reject(new Error(message))
       }
 
       const timeoutId = window.setTimeout(() => {
-        intentionalCloseRef.current = true
-        try { ws.close() } catch { /* ignore */ }
         if (remainingModels.length > 0) {
           settleErr(`MODEL_RETRY:timeout:${model}`)
         } else {
           settleErr(`Timed out connecting to ${model}. Check that GEMINI_API_KEY is a valid Google AI Studio key with Live API access.`)
         }
+        try { ws.close() } catch { /* ignore */ }
       }, 12000)
 
       ws.onopen = () => {
         // Live API supports ONLY one response modality. Use AUDIO + transcriptions + progress tools.
         ws.send(JSON.stringify({
-          setup: {
-            model: model.startsWith('models/') ? model : `models/${model}`,
-            generationConfig: {
-              responseModalities: ['AUDIO'],
-              speechConfig: {
-                voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Aoede' } },
-              },
-            },
-            systemInstruction: { parts: [{ text: systemInstruction }] },
+          setup: buildLiveSetup({
+            model,
+            systemInstruction,
+            language,
+            pace,
+            jobTitle: jobRole,
+            company,
+            skills: customVocabulary,
             tools: INTERVIEW_LIVE_TOOLS,
-            inputAudioTranscription: {},
-            outputAudioTranscription: {},
-          },
+          }),
         }))
       }
 
@@ -534,11 +567,23 @@ export function VoiceInterview({
               ws,
               audioContext,
               stream,
-              settleOk,
+              () => {
+                if (reconnectAttempt > 0 && ws.readyState === WebSocket.OPEN) {
+                  ws.send(JSON.stringify({
+                    clientContent: {
+                      turns: [{
+                        role: 'user',
+                        parts: [{ text: buildResumePrompt(transcriptRef.current) }],
+                      }],
+                      turnComplete: true,
+                    },
+                  }))
+                }
+                settleOk()
+              },
               (message) => {
-                intentionalCloseRef.current = true
-                try { ws.close() } catch { /* ignore */ }
                 settleErr(message)
+                try { ws.close() } catch { /* ignore */ }
               },
             )
           } catch {
@@ -577,13 +622,15 @@ export function VoiceInterview({
           return
         }
 
+        if (suppressCloseRecovery) return
+
         if (intentionalCloseRef.current) {
           cleanup()
           return
         }
 
         if (statusRef.current !== 'error' && statusRef.current !== 'ended') {
-          finishInterviewRef.current()
+          recoverConnectionRef.current(args, reconnectAttempt + 1)
         } else {
           cleanup()
         }
@@ -597,6 +644,9 @@ export function VoiceInterview({
           websocketUrl,
           systemInstruction,
           model: next,
+          language,
+          pace,
+          customVocabulary,
           stream,
           audioContext,
           remainingModels: rest,
@@ -604,7 +654,35 @@ export function VoiceInterview({
       }
       throw err instanceof Error ? err : new Error(message)
     })
-  }, [handleServerPayload])
+  }, [company, handleServerPayload, jobRole])
+
+  const recoverConnection = useCallback(async (args: LiveConnectionArgs, nextAttempt: number) => {
+    if (finishingRef.current || intentionalCloseRef.current) return
+    if (nextAttempt > 2) {
+      finishInterviewRef.current()
+      return
+    }
+
+    stopAudioCapture()
+    clearAudioPlayback()
+    setStatus('reconnecting')
+
+    try {
+      await connectWithModel({
+        ...args,
+        remainingModels: [],
+        reconnectAttempt: nextAttempt,
+      })
+    } catch {
+      if (finishingRef.current || intentionalCloseRef.current) return
+      if (nextAttempt < 2) {
+        recoverConnectionRef.current(args, nextAttempt + 1)
+      } else {
+        finishInterviewRef.current()
+      }
+    }
+  }, [clearAudioPlayback, connectWithModel])
+  recoverConnectionRef.current = recoverConnection
 
   const startSession = useCallback(async () => {
     setStatus('connecting')
@@ -629,14 +707,23 @@ export function VoiceInterview({
       const res = await fetch('/api/interview/voice-session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ applicationId, difficulty, language }),
+        body: JSON.stringify({ applicationId, difficulty, language, pace }),
       })
       if (!res.ok) {
         const err = await res.json()
         throw new Error(err.error || 'Failed to create session')
       }
       const data = await res.json()
-      const { apiKey, model, systemInstruction, websocketUrl, sessionId: newSessionId } = data
+      const {
+        apiKey,
+        model,
+        systemInstruction,
+        websocketUrl,
+        sessionId: newSessionId,
+        language: sessionLanguage = language,
+        pace: sessionPace = pace,
+        customVocabulary = [],
+      } = data
       setSessionId(newSessionId)
       if (typeof data.questionCount === 'number') {
         setQuestionCount(data.questionCount)
@@ -671,6 +758,9 @@ export function VoiceInterview({
         websocketUrl,
         systemInstruction,
         model: candidates[0],
+        language: sessionLanguage,
+        pace: sessionPace,
+        customVocabulary,
         stream,
         audioContext,
         remainingModels: candidates.slice(1),
@@ -682,7 +772,7 @@ export function VoiceInterview({
       setStatus('error')
       cleanup()
     }
-  }, [applicationId, clearAudioPlayback, connectWithModel, difficulty, language])
+  }, [applicationId, clearAudioPlayback, connectWithModel, difficulty, language, pace])
 
   function endSession() {
     finishInterview()
@@ -696,17 +786,40 @@ export function VoiceInterview({
     })
   }
 
+  function repeatQuestion() {
+    const ws = wsRef.current
+    if (
+      (statusRef.current !== 'listening' && statusRef.current !== 'thinking')
+      || ws?.readyState !== WebSocket.OPEN
+    ) return
+
+    ws.send(JSON.stringify({
+      clientContent: {
+        turns: [{
+          role: 'user',
+          parts: [{
+            text: 'Repeat your last interview question only. Do not give the answer, ask a new question, update interview progress, or advance the interview.',
+          }],
+        }],
+        turnComplete: true,
+      },
+    }))
+    setStatus('thinking')
+  }
+
   const statusConfig: Record<ConnectionStatus, { label: string; color: string; dot: string }> = {
     idle: { label: 'Ready to start', color: 'text-muted-foreground', dot: 'bg-muted-foreground' },
     connecting: { label: 'Connecting...', color: 'text-amber-600 dark:text-amber-400', dot: 'bg-amber-500 animate-pulse' },
+    reconnecting: { label: 'Reconnecting...', color: 'text-amber-600 dark:text-amber-400', dot: 'bg-amber-500 animate-pulse' },
     connected: { label: 'Interview started', color: 'text-secondary', dot: 'bg-secondary' },
     speaking: { label: 'Interviewer speaking...', color: 'text-secondary', dot: 'bg-secondary animate-pulse' },
     listening: { label: 'Your turn — listening...', color: 'text-primary', dot: 'bg-primary animate-pulse' },
+    thinking: { label: t('apps.interviewThinking'), color: 'text-amber-600 dark:text-amber-400', dot: 'bg-amber-500 animate-pulse' },
     error: { label: 'Error', color: 'text-destructive', dot: 'bg-destructive' },
     ended: { label: 'Interview complete', color: 'text-muted-foreground', dot: 'bg-muted-foreground' },
   }
 
-  const isLive = status === 'connected' || status === 'speaking' || status === 'listening'
+  const isLive = status === 'reconnecting' || status === 'connected' || status === 'speaking' || status === 'listening' || status === 'thinking'
 
   return (
     <div className="space-y-4">
@@ -826,6 +939,15 @@ export function VoiceInterview({
                 >
                   {isMuted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
                   {isMuted ? 'Unmute' : 'Mute'}
+                </Button>
+                <Button
+                  onClick={repeatQuestion}
+                  variant="outline"
+                  disabled={status !== 'listening' && status !== 'thinking'}
+                  className="h-12 gap-2 rounded-xl px-6 font-semibold shadow-harbor"
+                >
+                  <RotateCcw className="h-5 w-5" />
+                  {t('apps.interviewRepeatQuestion')}
                 </Button>
                 <Button onClick={endSession} variant="destructive" className="h-12 gap-2 rounded-xl px-6 font-bold shadow-harbor-md">
                   <PhoneOff className="h-5 w-5" /> End Interview
