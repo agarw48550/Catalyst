@@ -162,7 +162,10 @@ export function generateResumeDocx(text: string): Uint8Array {
 }
 
 export function resumeDocxBlob(text: string): Blob {
-  return new Blob([generateResumeDocx(text)], {
+  const bytes = generateResumeDocx(text)
+  const copy = new Uint8Array(bytes.byteLength)
+  copy.set(bytes)
+  return new Blob([copy], {
     type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   })
 }

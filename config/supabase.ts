@@ -231,6 +231,57 @@ export type Database = {
         }
         Relationships: []
       }
+      cold_email_drafts: {
+        Row: {
+          id: string
+          user_id: string
+          company_key: string
+          company: string
+          to_address: string
+          subject: string
+          body: string
+          contact_page: string | null
+          interests: string | null
+          evidence_url: string | null
+          resume_application_id: string | null
+          resume_attached: boolean
+          updated_at: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          company_key: string
+          company: string
+          to_address?: string
+          subject?: string
+          body?: string
+          contact_page?: string | null
+          interests?: string | null
+          evidence_url?: string | null
+          resume_application_id?: string | null
+          resume_attached?: boolean
+          updated_at?: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          company_key?: string
+          company?: string
+          to_address?: string
+          subject?: string
+          body?: string
+          contact_page?: string | null
+          interests?: string | null
+          evidence_url?: string | null
+          resume_application_id?: string | null
+          resume_attached?: boolean
+          updated_at?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
