@@ -51,6 +51,31 @@ function extractFacts(text: string, location?: string): CardFacts {
   }
 }
 
+function dropForeignListingsDump(text: string, title?: string): string {
+  // Marketing board dumps often concatenate several employers; keep the first role-sized chunk.
+  const parts = text.split(/\n{2,}|(?<=\.)\s+(?=[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,3}\s+(?:is hiring|Internship|Graduate|Job\b))/)
+  if (parts.length <= 1) return text
+  const titleBit = (title || '').trim().toLowerCase()
+  const preferred =
+    parts.find((part) => titleBit && part.toLowerCase().includes(titleBit.slice(0, Math.min(24, titleBit.length)))) ||
+    parts[0]
+  return preferred.trim()
+}
+
+function fixMidSentenceStart(text: string): string {
+  const trimmed = text.trim()
+  if (!trimmed) return trimmed
+  // Drop orphaned clause fragments that start mid-sentence.
+  if (/^(?:and|or|but|with|for|to|of|in|on|as|including)\b/i.test(trimmed)) {
+    const next = trimmed.replace(/^[a-z]+(?:\s+[a-z]+)?\s+/i, '').trim()
+    if (next.length > 40) return next.charAt(0).toUpperCase() + next.slice(1)
+  }
+  if (/^[a-z]/.test(trimmed)) {
+    return trimmed.charAt(0).toUpperCase() + trimmed.slice(1)
+  }
+  return trimmed
+}
+
 export function buildCardCopy(input: {
   title?: string
   details?: string
@@ -58,19 +83,20 @@ export function buildCardCopy(input: {
 }): CardCopy {
   const raw = stripHtml(input.details || '', { preserveBreaks: true })
   const withoutNav = dropRepeatedTitle(raw.replace(NAV_BOILER, ' '), input.title || '')
+  const focused = dropForeignListingsDump(withoutNav, input.title)
   const extracted =
-    extractListingContent(withoutNav, { snippet: withoutNav, title: input.title }).description ||
-    scoreAndKeepSentences(cleanListingText(withoutNav), 3) ||
-    cleanListingText(withoutNav)
-  let summary = scoreAndKeepSentences(extracted, 3) || extracted.slice(0, 280)
+    extractListingContent(focused, { snippet: focused, title: input.title }).description ||
+    scoreAndKeepSentences(cleanListingText(focused), 3) ||
+    cleanListingText(focused)
+  let summary = fixMidSentenceStart(scoreAndKeepSentences(extracted, 3) || extracted.slice(0, 280))
   const title = (input.title || '').trim()
   if (title && summary.replace(/\s+/g, ' ').toLowerCase() === title.toLowerCase()) {
     summary = ''
   }
-  const full = cleanListingText(withoutNav).slice(0, 2_000)
+  const full = cleanListingText(focused).slice(0, 2_000)
   return {
     summary: summary.trim(),
-    facts: extractFacts(withoutNav, input.location),
+    facts: extractFacts(focused, input.location),
     full: full.trim(),
   }
 }

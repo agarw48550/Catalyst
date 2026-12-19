@@ -56,6 +56,7 @@ export async function enrichListingFromUrl(
   const employer = extractEmployerFromHtml(html, {
     title: input.title,
     fallbackCompany: extracted.company,
+    url: input.url,
   })
   return {
     ...extracted,

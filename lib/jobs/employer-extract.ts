@@ -9,8 +9,34 @@ export function extractOgSiteName(html: string): string | null {
     html.match(/<meta[^>]+property=["']og:site_name["'][^>]*content=["']([^"']+)["']/i)?.[1] ||
     html.match(/<meta[^>]+content=["']([^"']+)["'][^>]*property=["']og:site_name["']/i)?.[1]
   const value = match?.trim()
-  if (!value || /targetjobs|indeed|linkedin|glassdoor|techgig|prosple|jora/i.test(value)) return null
+  if (
+    !value ||
+    /^(?:targetjobs|indeed|linkedin|glassdoor|techgig|prosple|jora|internsg|mycareersfuture)$/i.test(value) ||
+    /targetjobs|indeed|linkedin|glassdoor|techgig|prosple|jora|internsg/i.test(value)
+  ) {
+    return null
+  }
   return value
+}
+
+export function employerFromInternSgUrl(url: string): string | null {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./i, '').toLowerCase()
+    if (!/internsg\.com$/i.test(host)) return null
+    const parts = new URL(url).pathname.split('/').filter(Boolean)
+    // Common shapes: /company/<slug>/... or /<company-slug>/<role>
+    const companyIdx = parts.findIndex((part) => /^compan(?:y|ies)$/i.test(part))
+    const slug = companyIdx >= 0 ? parts[companyIdx + 1] : parts[0]
+    if (!slug || /^(?:jobs?|internships?|search|about|login|register)$/i.test(slug)) return null
+    const name = slug
+      .replace(/[-_]+/g, ' ')
+      .replace(/\b\w/g, (char) => char.toUpperCase())
+      .trim()
+    if (name.length < 2 || ROLE_WORDS.test(name)) return null
+    return name
+  } catch {
+    return null
+  }
 }
 
 export function extractEmployerFromText(text: string, title?: string): string | null {
@@ -35,10 +61,10 @@ export function extractEmployerFromText(text: string, title?: string): string | 
 
 export function extractEmployerFromHtml(
   html: string,
-  options: { title?: string; fallbackCompany?: string } = {}
+  options: { title?: string; fallbackCompany?: string; url?: string } = {}
 ): { company: string; companyDomain?: string } {
   const json = parseJobPostingJsonLd(html)
-  if (json?.company && !isUnknownCompany(json.company)) {
+  if (json?.company && !isUnknownCompany(json.company) && !/^(?:glassdoor|indeed|linkedin)$/i.test(json.company)) {
     let companyDomain: string | undefined
     const orgUrl =
       html.match(/"hiringOrganization"\s*:\s*\{[^}]*?"url"\s*:\s*"([^"]+)"/i)?.[1] ||
@@ -59,7 +85,12 @@ export function extractEmployerFromHtml(
   const fromText = extractEmployerFromText(html.replace(/<[^>]+>/g, ' '), options.title)
   if (fromText) return { company: fromText }
 
-  if (!isUnknownCompany(options.fallbackCompany)) {
+  if (options.url) {
+    const fromIntern = employerFromInternSgUrl(options.url)
+    if (fromIntern) return { company: fromIntern }
+  }
+
+  if (!isUnknownCompany(options.fallbackCompany) && !/^(?:glassdoor|indeed|linkedin)$/i.test(String(options.fallbackCompany))) {
     return { company: String(options.fallbackCompany).trim() }
   }
   return { company: '' }

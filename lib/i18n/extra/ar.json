@@ -642,5 +642,10 @@
   "interview.noMic": "لم يتم العثور على ميكروفون. استخدم التمرين النصي.",
   "apiError.TEXT_INTERVIEW_FAILED": "تعذر متابعة التمرين النصي. حاول مرة أخرى.",
   "apps.undoRemove": "تراجع",
-  "interview.switchToText": "التبديل إلى النص"
+  "interview.switchToText": "التبديل إلى النص",
+  "interview.textTimeout": "استغرق بدء التمرين النصي وقتًا طويلاً. تحقق من الاتصال ثم أعد المحاولة.",
+  "interview.retry": "إعادة المحاولة",
+  "jobs.searchStage.sources": "جارٍ البحث في مصادر الوظائف…",
+  "jobs.searchStage.refine": "جارٍ التحقق من الوظائف المفتوحة…",
+  "jobs.searchStage.rank": "جارٍ ترتيب النتائج…"
 }

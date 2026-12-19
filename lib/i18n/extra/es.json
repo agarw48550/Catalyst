@@ -642,5 +642,10 @@
   "interview.noMic": "No se encontró micrófono. Usa la práctica por texto.",
   "apiError.TEXT_INTERVIEW_FAILED": "La práctica por texto no pudo continuar. Inténtalo de nuevo.",
   "apps.undoRemove": "Deshacer",
-  "interview.switchToText": "Cambiar a texto"
+  "interview.switchToText": "Cambiar a texto",
+  "interview.textTimeout": "La práctica de texto tardó demasiado en empezar. Revisa la conexión e inténtalo de nuevo.",
+  "interview.retry": "Reintentar",
+  "jobs.searchStage.sources": "Buscando fuentes de empleo…",
+  "jobs.searchStage.refine": "Comprobando puestos abiertos…",
+  "jobs.searchStage.rank": "Ordenando coincidencias…"
 }

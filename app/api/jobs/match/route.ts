@@ -20,6 +20,8 @@ import { config } from '@/config'
 import { dedupeMatchCards } from '@/lib/jobs/card-copy'
 import { validateListingUrls } from '@/lib/jobs/url-validate'
 import { resolveCompanyName } from '@/lib/jobs/company-from-title'
+import { canonicalizeListingUrl } from '@/lib/jobs/listing-url'
+import { capGlassdoorCandidates } from '@/lib/jobs/aggregate'
 
 export const maxDuration = 60
 
@@ -52,7 +54,13 @@ async function callOpenRouterWithTimeout(
 }
 
 async function finalizeMatches(matches: JobMatchItem[]): Promise<JobMatchItem[]> {
-  const validated = await validateListingUrls(dedupeMatchCards(matches), {
+  const normalized = dedupeMatchCards(
+    matches.map((match) => ({
+      ...match,
+      url: canonicalizeListingUrl(match.url) || match.url,
+    }))
+  )
+  const validated = await validateListingUrls(normalized, {
     budgetMs: 4_500,
     minKeep: 5,
     timeoutMs: 2_000,
@@ -71,10 +79,14 @@ async function finalizeMatches(matches: JobMatchItem[]): Promise<JobMatchItem[]>
     droppedExpired: validated.length - open.length,
   })
   // Never restore expired / closed listings just to fill the set.
-  return dedupeMatchCards(open)
+  return capGlassdoorCandidates(dedupeMatchCards(open), 2)
 }
 
-function sanitizeMatchItem(match: JobMatchItem, poll?: JobPoll): JobMatchItem {
+function sanitizeMatchItem(
+  match: JobMatchItem,
+  poll?: JobPoll,
+  profile: { age?: number | null } = {}
+): JobMatchItem {
   const details =
     extractListingContent(match.details || '', {
       snippet: match.details || '',
@@ -83,14 +95,18 @@ function sanitizeMatchItem(match: JobMatchItem, poll?: JobPoll): JobMatchItem {
   const location = cleanListingText(match.location || '')
   let whySuggested = cleanListingText(match.whySuggested || '')
   if (poll) {
-    const facts = extractWhyFacts(poll, {
-      title: match.title,
-      description: details,
-      location,
-      verifiedRemote:
-        /\bremote\b/i.test(location) &&
-        (poll.workplace === 'remote' || /\bremote\b/i.test(poll.location.trim())),
-    })
+    const facts = extractWhyFacts(
+      poll,
+      {
+        title: match.title,
+        description: details,
+        location,
+        verifiedRemote:
+          /\bremote\b/i.test(location) &&
+          (poll.workplace === 'remote' || /\bremote\b/i.test(poll.location.trim())),
+      },
+      { age: profile.age ?? null, interests: poll.field }
+    )
     const generic =
       !whySuggested ||
       /^this listing fits your search for /i.test(whySuggested) ||
@@ -101,12 +117,13 @@ function sanitizeMatchItem(match: JobMatchItem, poll?: JobPoll): JobMatchItem {
       whySuggested = fallbackWhySuggested(poll, facts)
     }
   }
+  const company = cleanListingText(
+    resolveCompanyName({ company: match.company, title: match.title }) || match.company
+  )
   return {
     ...match,
     title: cleanListingText(match.title),
-    company: cleanListingText(
-      resolveCompanyName({ company: match.company, title: match.title }) || match.company
-    ),
+    company: /^(?:glassdoor|indeed|linkedin)$/i.test(company) ? '' : company,
     companyDomain: match.companyDomain,
     location,
     details,
@@ -143,16 +160,22 @@ function fallbackMatchesFromCandidates(
           details: candidate.description,
           whySuggested: fallbackWhySuggested(
             poll,
-            extractWhyFacts(poll, {
-              title: candidate.title,
-              description: candidate.description,
-              location: candidate.location,
-              verifiedRemote: Boolean(candidate.verifiedRemote),
-            })
+            extractWhyFacts(
+              poll,
+              {
+                title: candidate.title,
+                description: candidate.description,
+                location: candidate.location,
+                verifiedRemote: Boolean(candidate.verifiedRemote),
+                salary: candidate.salary,
+              },
+              { age, interests: poll.field }
+            )
           ),
           steps: fallbackApplySteps(poll),
         },
-        poll
+        poll,
+        { age }
       )
     )
 }
@@ -160,6 +183,7 @@ function fallbackMatchesFromCandidates(
 async function matchWithAi(
   candidates: JobCandidate[],
   poll: JobPoll,
+  age: number | null = null,
 ): Promise<{ matches: JobMatchItem[]; model: string } | null> {
   const apiKey = process.env.OPENROUTER_API_KEY || config.optional.openrouter.apiKey
   if (!apiKey) return null
@@ -205,13 +229,13 @@ Return ONLY JSON:
 
     const allowed = new Set(candidates.map((candidate) => normalizeUrl(candidate.url)))
     const matches = keepKnownMatches(validation.data.matches, allowed)
-      .map((match) => sanitizeMatchItem(match, poll))
+      .map((match) => sanitizeMatchItem(match, poll, { age }))
       .filter(
         (match) =>
           !looksLikeAuthWall(match.details || '') &&
           !isClosedOrStaleListing({ title: match.title, description: match.details }) &&
           !shouldDropForYouthOrInternship(match, {
-            age: null,
+            age,
             kind: poll.kind,
             experience: poll.experience,
           })
@@ -262,7 +286,7 @@ export async function POST(request: Request) {
       })
     }
 
-    const ai = await matchWithAi(candidates, poll)
+    const ai = await matchWithAi(candidates, poll, age)
     if (ai) {
       const matches = await finalizeMatches(
         ai.matches.filter(

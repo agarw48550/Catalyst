@@ -57,26 +57,38 @@ export interface WhySuggestedOptions {
   matchedSkill?: string | null
   salary?: string | null
   duration?: string | null
+  age?: number | null
+  interests?: string | null
 }
 
 /** Pull concrete match facts from a listing for the Why line. */
 export function extractWhyFacts(
   poll: JobPoll,
-  listing: { title?: string; description?: string; location?: string; verifiedRemote?: boolean; salary?: string | null }
+  listing: {
+    title?: string
+    description?: string
+    location?: string
+    verifiedRemote?: boolean
+    /** Only pass JSON-LD baseSalary (or another trusted structured salary). */
+    salary?: string | null
+  },
+  profile: { age?: number | null; interests?: string | null } = {}
 ): WhySuggestedOptions {
   const haystack = `${listing.title || ''} ${listing.description || ''}`
   const skillBits = (poll.skills || '')
     .split(/[,;/|]/)
     .map((bit) => bit.trim())
     .filter((bit) => bit.length >= 2)
+  const interestBits = String(profile.interests || '')
+    .split(/[,;/|]/)
+    .map((bit) => bit.trim())
+    .filter((bit) => bit.length >= 2)
   const matchedSkill =
     skillBits.find((skill) => new RegExp(`\\b${escapeRegExp(skill)}\\b`, 'i').test(haystack)) ||
+    interestBits.find((skill) => new RegExp(`\\b${escapeRegExp(skill)}\\b`, 'i').test(haystack)) ||
     COMMON_TOOLS.find((tool) => new RegExp(`\\b${escapeRegExp(tool)}\\b`, 'i').test(haystack)) ||
     null
 
-  const salaryMatch =
-    haystack.match(/(?:\$|₹|£|€)\s?\d[\d,]*(?:\s*[-–]\s*(?:\$|₹|£|€)?\s?\d[\d,]*)?(?:\s*(?:\/|per)\s*(?:hour|hr|month|mo|year|yr))?/i) ||
-    haystack.match(/\b\d+\s*(?:k|lakh|lac)\b(?:\s*(?:\/|per)\s*(?:month|year))?/i)
   const durationMatch = haystack.match(/\b(\d+\s*[-–]?\s*\d*\s*(?:month|months|week|weeks)s?)\b/i)
 
   const location = (listing.location || '').trim()
@@ -97,8 +109,11 @@ export function extractWhyFacts(
     verifiedRemote: Boolean(listing.verifiedRemote) && wantsRemote,
     verifiedLocation,
     matchedSkill,
-    salary: listing.salary || salaryMatch?.[0] || null,
+    // Never scrape $5-style noise from mixed HTML — only structured salary.
+    salary: listing.salary || null,
     duration: formatDurationPhrase(durationMatch?.[1] || null),
+    age: profile.age ?? null,
+    interests: profile.interests || poll.field || null,
   }
 }
 
@@ -151,10 +166,16 @@ export function fallbackWhySuggested(
         : ''
 
   const facts: string[] = []
+  if (options.age != null && options.age < 18 && poll.kind === 'internship') {
+    facts.push('it looks like a youth-friendly internship')
+  }
   if (options.verifiedRemote && wantsRemote) facts.push('remote work is verified on the listing')
   if (options.matchedSkill) facts.push(`it mentions ${options.matchedSkill}`)
   if (options.salary) facts.push(`pay is listed around ${options.salary}`)
   if (options.duration) facts.push(`the role runs about ${options.duration}`)
+  if (options.interests && !options.matchedSkill) {
+    facts.push(`it matches your interest in ${options.interests}`)
+  }
   const factClause = joinFacts(facts)
 
   // English gets the concrete fact clause; other languages keep the short location form.

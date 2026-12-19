@@ -642,5 +642,10 @@
   "interview.noMic": "Tiada mikrofon dijumpai. Guna latihan teks.",
   "apiError.TEXT_INTERVIEW_FAILED": "Latihan teks tidak dapat diteruskan. Cuba lagi.",
   "apps.undoRemove": "Buat asal",
-  "interview.switchToText": "Tukar ke teks"
+  "interview.switchToText": "Tukar ke teks",
+  "interview.textTimeout": "Latihan teks mengambil masa terlalu lama untuk bermula. Semak sambungan, kemudian cuba lagi.",
+  "interview.retry": "Cuba lagi",
+  "jobs.searchStage.sources": "Mencari sumber kerja…",
+  "jobs.searchStage.refine": "Menyemak jawatan terbuka…",
+  "jobs.searchStage.rank": "Menyusun padanan…"
 }

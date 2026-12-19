@@ -38,8 +38,13 @@ export function companyLogoUrl(input: {
 }
 
 export function companyInitial(company: string): string {
-  const letter = company.trim().charAt(0)
-  return letter ? letter.toUpperCase() : '?'
+  const trimmed = company.trim()
+  if (!trimmed || /^(?:\?|n\/?a|unknown|see listing|employer on listing|company)$/i.test(trimmed)) {
+    return '?'
+  }
+  // Prefer the first letter/number so translated placeholders and titles stay consistent.
+  const match = trimmed.match(/[A-Za-z0-9\u00C0-\u024F\u0900-\u097F\u0B00-\u0B7F]/)
+  return match ? match[0].toUpperCase() : '?'
 }
 
 export function companyBadgeColor(company: string): string {

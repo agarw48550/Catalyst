@@ -642,5 +642,10 @@
   "interview.noMic": "Hakuna maikrofoni iliyopatikana. Tumia mazoezi ya maandishi.",
   "apiError.TEXT_INTERVIEW_FAILED": "Mazoezi ya maandishi hayakuweza kuendelea. Jaribu tena.",
   "apps.undoRemove": "Tendua",
-  "interview.switchToText": "Badili kwenda maandishi"
+  "interview.switchToText": "Badili kwenda maandishi",
+  "interview.textTimeout": "Mazoezi ya maandishi yalichukua muda mrefu kuanza. Angalia muunganisho kisha jaribu tena.",
+  "interview.retry": "Jaribu tena",
+  "jobs.searchStage.sources": "Inatafuta vyanzo vya kazi…",
+  "jobs.searchStage.refine": "Inakagua nafasi zilizo wazi…",
+  "jobs.searchStage.rank": "Inapanga mechi…"
 }

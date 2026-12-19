@@ -166,6 +166,12 @@ describe('closed and stale listings', () => {
         now: Date.parse('2026-12-19'),
       })
     ).toBe(false)
+    expect(
+      isClosedOrStaleListing({
+        description: 'Start date: 3 Nov 2025. Marketing internship in Singapore.',
+        now: Date.parse('2026-12-19'),
+      })
+    ).toBe(true)
   })
 })
 

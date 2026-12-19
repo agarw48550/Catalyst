@@ -65,10 +65,12 @@ describe('POST /api/interview/text-turn', () => {
     })
   })
 
-  it('returns a prose reply from a mocked OpenRouter turn', async () => {
-    mockCallOpenRouter.mockResolvedValue({
+  it('returns a prose reply from a mocked Gemini turn', async () => {
+    mockGenerateWithFallback.mockResolvedValue({
       text: '<think>plan</think>\nHello — tell me about a design project you led.',
-      model: 'openrouter/nvidia/nemotron-3.5-lightning:free',
+      model: 'gemma-4-31b-it',
+      fallbackUsed: false,
+      keyUsed: 'primary',
     })
 
     const response = await POST(
@@ -84,12 +86,15 @@ describe('POST /api/interview/text-turn', () => {
     expect(response.status).toBe(200)
     expect(payload.reply).toMatch(/design project/i)
     expect(payload.reply).not.toMatch(/<think>/)
+    expect(mockCallOpenRouter).not.toHaveBeenCalled()
   })
 
   it('does not JSON-slice interview prose that mentions braces', async () => {
-    mockCallOpenRouter.mockResolvedValue({
+    mockGenerateWithFallback.mockResolvedValue({
       text: 'Nice. How did you use {Figma} components on that project?',
-      model: 'openrouter/test',
+      model: 'gemma-4-31b-it',
+      fallbackUsed: false,
+      keyUsed: 'primary',
     })
 
     const response = await POST(
@@ -105,9 +110,28 @@ describe('POST /api/interview/text-turn', () => {
     expect(payload.reply).toContain('{Figma}')
   })
 
-  it('returns TEXT_INTERVIEW_FAILED when the provider reply is empty', async () => {
-    mockCallOpenRouter.mockResolvedValue({ text: '   ', model: 'openrouter/test' })
+  it('falls back to OpenRouter when Gemini is empty', async () => {
+    mockGenerateWithFallback.mockResolvedValue({ text: '   ', model: 'gemma', fallbackUsed: false, keyUsed: 'primary' })
+    mockCallOpenRouter.mockResolvedValue({
+      text: 'Welcome. What drew you to this design role?',
+      model: 'openrouter/test',
+    })
+
+    const response = await POST(
+      makeRequest({
+        applicationId: 'app-1',
+        message: 'Please start the interview.',
+        history: [],
+      })
+    )
+    const payload = await response.json()
+    expect(response.status).toBe(200)
+    expect(payload.reply).toMatch(/design role/i)
+  })
+
+  it('returns TEXT_INTERVIEW_FAILED when every provider reply is empty', async () => {
     mockGenerateWithFallback.mockResolvedValue({ text: '', model: 'gemma', fallbackUsed: false, keyUsed: 'primary' })
+    mockCallOpenRouter.mockResolvedValue({ text: '   ', model: 'openrouter/test' })
 
     const response = await POST(
       makeRequest({

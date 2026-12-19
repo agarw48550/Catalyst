@@ -24,7 +24,7 @@ const DEAD_STATUS = new Set([404, 410])
 
 /** Narrow soft-dead phrases — avoid bare "404" / generic "not found". */
 const SOFT_DEAD =
-  /\b(?:page not found|job not found|listing not found|this job has been filled|job has been filled|position has been filled|listing has expired|this job has expired|job posting has expired|\bexpired\b|applications?\s+closed|applications?\s+are\s+closed|no longer accepting applications|this vacancy has closed|posting is closed|role has been filled|no longer available)\b/i
+  /\b(?:page not found|job not found|listing not found|this job has been filled|job has been filled|position has been filled|this position is already closed|listing has expired|this job has expired|job posting has expired|\bexpired\b|applications?\s+closed|applications?\s+are\s+closed|no longer accepting(?:\s+applications)?|this vacancy has closed|posting is closed|role has been filled|no longer available)\b/i
 
 const BLOG_HOST =
   /(?:^|\.)(?:medium|substack|wordpress|blogger|blogspot|hashnode|dev\.to|thenewviews|techcrunch|forbes|businessinsider)\./i
@@ -98,13 +98,30 @@ function stripToText(html: string, limit = 12_000): string {
 
 export function pageLooksDead(html: string): boolean {
   // Check raw markup first — some boards put "Expired" / "Applications closed" in badges.
-  if (/\bApplications?\s+closed\b/i.test(html) || /\bExpired\b/i.test(html)) return true
+  if (
+    /\bApplications?\s+closed\b/i.test(html) ||
+    /\bExpired\b/i.test(html) ||
+    /\bThis position is already closed\b/i.test(html) ||
+    /\bno longer accepting\b/i.test(html)
+  ) {
+    return true
+  }
   const text = stripToText(html)
   if (SOFT_DEAD.test(text)) return true
   if (isClosedOrStaleListing({ title: '', description: text })) return true
   const json = parseJobPostingJsonLd(html)
   if (json?.closed) return true
   if (json?.validThrough && isClosedOrStaleListing({ validThrough: json.validThrough, description: text })) {
+    return true
+  }
+  // Drop very old postings / start dates (~90 days).
+  if (
+    isClosedOrStaleListing({
+      title: '',
+      description: text,
+      datePosted: json?.datePosted,
+    })
+  ) {
     return true
   }
   return false
@@ -131,8 +148,12 @@ export function pageLooksLikeBlogOrArticle(html: string, pageUrl: string): boole
   return false
 }
 
-function employerFromHtml(html: string, title?: string): { company?: string; companyDomain?: string } {
-  const found = extractEmployerFromHtml(html, { title })
+function employerFromHtml(
+  html: string,
+  title?: string,
+  pageUrl?: string
+): { company?: string; companyDomain?: string } {
+  const found = extractEmployerFromHtml(html, { title, url: pageUrl })
   return {
     company: found.company || undefined,
     companyDomain: found.companyDomain,
@@ -243,7 +264,7 @@ export async function validateListingUrl(
       if (pageLooksLikeBlogOrArticle(html, getFinal)) {
         return remember(trimmed, { url: trimmed, status: 'dead', reason: 'not-job-posting' })
       }
-      const employer = employerFromHtml(html)
+      const employer = employerFromHtml(html, undefined, getFinal)
       const canonical = extractCanonicalUrl(html, getFinal)
       return remember(trimmed, {
         url: canonical || getFinal,

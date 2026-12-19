@@ -22,35 +22,62 @@ const bodySchema = z.object({
   language: z.string().optional().default('en'),
 })
 
+async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${label}_TIMEOUT`)), ms)
+      }),
+    ])
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
 async function generateInterviewReply(prompt: string): Promise<{ reply: string; model: string }> {
+  // Prefer Gemini first — OpenRouter free models often hang and never return a first question.
+  try {
+    const gemini = await withTimeout(
+      generateWithFallback({
+        prompt,
+        model: 'gemma-4-31b-it',
+        maxTokens: 400,
+        temperature: 0.5,
+      }),
+      8_000,
+      'GEMINI'
+    )
+    const reply = cleanProseResponse(gemini.text)
+    if (reply) return { reply, model: gemini.model }
+    console.warn('[interview.text-turn] Gemini returned empty prose')
+  } catch (error) {
+    console.warn('[interview.text-turn] Gemini failed; trying OpenRouter', error)
+  }
+
   const openRouterKey = process.env.OPENROUTER_API_KEY
   if (openRouterKey) {
     try {
-      const result = await callOpenRouter({
-        prompt,
-        model: JOBS_LIGHTNING_MODEL,
-        maxTokens: 500,
-        temperature: 0.5,
-      })
+      const result = await withTimeout(
+        callOpenRouter({
+          prompt,
+          model: JOBS_LIGHTNING_MODEL,
+          maxTokens: 400,
+          temperature: 0.5,
+        }),
+        8_000,
+        'OPENROUTER'
+      )
       const reply = cleanProseResponse(result.text)
       if (reply) return { reply, model: result.model }
       console.warn('[interview.text-turn] OpenRouter returned empty prose')
     } catch (error) {
-      console.warn('[interview.text-turn] OpenRouter failed; trying Gemini', error)
+      console.warn('[interview.text-turn] OpenRouter failed', error)
     }
   }
 
-  const gemini = await generateWithFallback({
-    prompt,
-    model: 'gemma-4-31b-it',
-    maxTokens: 500,
-    temperature: 0.5,
-  })
-  const reply = cleanProseResponse(gemini.text)
-  if (!reply) {
-    throw new Error('EMPTY_INTERVIEW_REPLY')
-  }
-  return { reply, model: gemini.model }
+  throw new Error('EMPTY_INTERVIEW_REPLY')
 }
 
 export async function POST(request: Request) {

@@ -642,5 +642,10 @@
   "interview.noMic": "Aucun micro trouvé. Utilisez la pratique texte.",
   "apiError.TEXT_INTERVIEW_FAILED": "La pratique texte n’a pas pu continuer. Réessayez.",
   "apps.undoRemove": "Annuler",
-  "interview.switchToText": "Passer au texte"
+  "interview.switchToText": "Passer au texte",
+  "interview.textTimeout": "La pratique texte a mis trop de temps à démarrer. Vérifiez la connexion, puis réessayez.",
+  "interview.retry": "Réessayer",
+  "jobs.searchStage.sources": "Recherche des sources d’offres…",
+  "jobs.searchStage.refine": "Vérification des postes ouverts…",
+  "jobs.searchStage.rank": "Classement des correspondances…"
 }

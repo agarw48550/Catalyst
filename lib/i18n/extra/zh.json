@@ -642,5 +642,10 @@
   "interview.noMic": "未找到麦克风。请改用文字练习。",
   "apiError.TEXT_INTERVIEW_FAILED": "文字练习无法继续。请再试一次。",
   "apps.undoRemove": "撤销",
-  "interview.switchToText": "改用文字"
+  "interview.switchToText": "改用文字",
+  "interview.textTimeout": "文字练习启动时间过长。请检查网络后重试。",
+  "interview.retry": "重试",
+  "jobs.searchStage.sources": "正在搜索职位来源…",
+  "jobs.searchStage.refine": "正在核对有效职位…",
+  "jobs.searchStage.rank": "正在整理匹配结果…"
 }

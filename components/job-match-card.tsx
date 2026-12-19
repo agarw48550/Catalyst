@@ -112,9 +112,9 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
     <article className={`hm-jobs__card${saved ? ' is-saved' : ''}`}>
       <div className="hm-jobs__identity">
         <CompanyLogo
-          company={company || match.title}
+          company={company || t('jobs.employerUnknown')}
           url={match.url}
-          companyDomain={(match as JobMatchItem & { companyDomain?: string }).companyDomain}
+          companyDomain={match.companyDomain}
         />
         <div>
           <h3>{match.title}</h3>

@@ -1,11 +1,22 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLanguage } from '@/lib/i18n/context'
 import { resolveApiError } from '@/lib/api/resolve-api-error'
 import type { ResumeOutputLanguage } from '@/lib/validations'
 
 type Turn = { role: 'interviewer' | 'candidate'; text: string }
+
+const TEXT_TURN_TIMEOUT_MS = 45_000
+
+function isAbortOrTimeout(error: unknown): boolean {
+  if (!(error instanceof Error)) return false
+  return (
+    error.name === 'AbortError' ||
+    error.name === 'TimeoutError' ||
+    /signal timed out|timed out|aborted|timeout/i.test(error.message)
+  )
+}
 
 export function TextInterview({
   applicationId,
@@ -13,12 +24,14 @@ export function TextInterview({
   company,
   language,
   onExit,
+  autoStart = true,
 }: {
   applicationId: string
   jobRole: string
   company: string
   language: ResumeOutputLanguage
   onExit: () => void
+  autoStart?: boolean
 }) {
   const { t } = useLanguage()
   const [history, setHistory] = useState<Turn[]>([])
@@ -26,10 +39,13 @@ export function TextInterview({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [started, setStarted] = useState(false)
+  const autoStartedRef = useRef(false)
+  const abortRef = useRef<AbortController | null>(null)
 
-  async function send(message: string) {
+  async function send(message: string, options: { kickoff?: boolean } = {}) {
     const trimmed = message.trim()
-    if (!trimmed || busy) return
+    const kickoff = Boolean(options.kickoff)
+    if ((!trimmed && !kickoff) || busy) return
     setBusy(true)
     setError(null)
     const nextHistory = started
@@ -39,6 +55,12 @@ export function TextInterview({
       setHistory(nextHistory)
       setDraft('')
     }
+
+    abortRef.current?.abort()
+    const controller = new AbortController()
+    abortRef.current = controller
+    const timer = window.setTimeout(() => controller.abort(), TEXT_TURN_TIMEOUT_MS)
+
     try {
       const res = await fetch('/api/interview/text-turn', {
         method: 'POST',
@@ -49,7 +71,7 @@ export function TextInterview({
           history: started ? nextHistory.slice(0, -1) : [],
           language,
         }),
-        signal: AbortSignal.timeout(25_000),
+        signal: controller.signal,
       })
       const payload = await res.json().catch(() => ({}))
       if (!res.ok) {
@@ -64,10 +86,36 @@ export function TextInterview({
       )
       setStarted(true)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t('apiError.TEXT_INTERVIEW_FAILED'))
+      if (controller.signal.aborted && isAbortOrTimeout(err)) {
+        setError(t('interview.textTimeout'))
+      } else if (isAbortOrTimeout(err)) {
+        setError(t('interview.textTimeout'))
+      } else {
+        setError(err instanceof Error ? err.message : t('apiError.TEXT_INTERVIEW_FAILED'))
+      }
     } finally {
+      window.clearTimeout(timer)
+      if (abortRef.current === controller) abortRef.current = null
       setBusy(false)
     }
+  }
+
+  useEffect(() => {
+    if (!autoStart || autoStartedRef.current) return
+    autoStartedRef.current = true
+    void send('start', { kickoff: true })
+    return () => {
+      abortRef.current?.abort()
+    }
+    // Kick off once when the panel opens — do not re-run on language flips mid-session.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart, applicationId])
+
+  function retryStart() {
+    setError(null)
+    setStarted(false)
+    setHistory([])
+    void send('start', { kickoff: true })
   }
 
   return (
@@ -85,15 +133,20 @@ export function TextInterview({
         </button>
       </div>
 
-      {!started ? (
+      {!started && !busy && !error ? (
         <button
           type="button"
           className="hm-btn hm-btn--primary"
-          disabled={busy}
-          onClick={() => void send('start')}
+          onClick={() => void send('start', { kickoff: true })}
         >
-          {busy ? t('interview.textStarting') : t('interview.startText')}
+          {t('interview.startText')}
         </button>
+      ) : null}
+
+      {busy && !started ? (
+        <p className="text-sm text-muted-foreground" role="status">
+          {t('interview.textStarting')}
+        </p>
       ) : null}
 
       <div className="space-y-3 rounded-xl border border-border/80 bg-card p-4" aria-live="polite">
@@ -112,9 +165,12 @@ export function TextInterview({
       </div>
 
       {error ? (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
+        <div className="space-y-3 rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive" role="alert">
+          <p>{error}</p>
+          <button type="button" className="hm-btn" onClick={retryStart} disabled={busy}>
+            {t('interview.retry')}
+          </button>
+        </div>
       ) : null}
 
       {started ? (

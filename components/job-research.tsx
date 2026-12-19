@@ -23,6 +23,8 @@ const EMPTY_POLL: JobPoll = {
   language: 'en',
 }
 
+type SearchStage = 'sources' | 'refine' | 'rank' | null
+
 function pollFromSearchParams(params: URLSearchParams, language: JobPoll['language']): JobPoll {
   const field = (params.get('field') || '').trim().slice(0, 120)
   const location = (params.get('location') || '').trim().slice(0, 80)
@@ -44,6 +46,7 @@ export function JobResearch() {
   const searchParams = useSearchParams()
   const [poll, setPoll] = useState<JobPoll>(() => pollFromSearchParams(searchParams, lang))
   const [busy, setBusy] = useState(false)
+  const [stage, setStage] = useState<SearchStage>(null)
   const [errorCode, setErrorCode] = useState<ApiErrorCode | null>(null)
   const [errorText, setErrorText] = useState<string | null>(null)
   const [matches, setMatches] = useState<JobMatchItem[] | null>(null)
@@ -58,6 +61,7 @@ export function JobResearch() {
     const requestPoll = { ...nextPoll, language: lang }
     setPoll(requestPoll)
     setBusy(true)
+    setStage('sources')
     setErrorCode(null)
     setErrorText(null)
     setSuggestions([])
@@ -71,6 +75,8 @@ export function JobResearch() {
         window.localStorage
       )
     }
+    const refineTimer = window.setTimeout(() => setStage('refine'), 4_000)
+    const rankTimer = window.setTimeout(() => setStage('rank'), 10_000)
     try {
       const response = await fetch('/api/jobs/match', {
         method: 'POST',
@@ -94,6 +100,9 @@ export function JobResearch() {
       setSuggestions([])
       setErrorText(matchError instanceof Error ? matchError.message : t('jobs.notice.error'))
     } finally {
+      window.clearTimeout(refineTimer)
+      window.clearTimeout(rankTimer)
+      setStage(null)
       setBusy(false)
     }
   }
@@ -106,6 +115,15 @@ export function JobResearch() {
   const error = errorCode
     ? t(`apiError.${errorCode}` as 'apiError.JOB_MATCH_FAILED')
     : errorText
+
+  const stageLabel =
+    stage === 'sources'
+      ? t('jobs.searchStage.sources')
+      : stage === 'refine'
+        ? t('jobs.searchStage.refine')
+        : stage === 'rank'
+          ? t('jobs.searchStage.rank')
+          : t('jobs.searching')
 
   return (
     <div className="hm-jobs">
@@ -126,7 +144,7 @@ export function JobResearch() {
         {busy && (
           <div className="hm-jobs__loading" role="status">
             <h2>{t('jobs.searching')}</h2>
-            <p>{t('jobs.filtersLead')}</p>
+            <p>{stageLabel}</p>
           </div>
         )}
         {matches && matches.length === 0 && !busy && !error && (

@@ -26,6 +26,8 @@ import {
 } from './listing-extract'
 import { enrichTopListings } from './page-enrich'
 import { resolveCompanyName, isUnknownCompany } from './company-from-title'
+import { canonicalizeListingUrl } from './listing-url'
+import { employerFromInternSgUrl } from './employer-extract'
 
 export interface JobCandidate {
   title: string
@@ -41,6 +43,8 @@ export interface JobCandidate {
   validThrough?: string
   /** Real employer domain from JobPosting / page — never invented from the title. */
   companyDomain?: string
+  /** Structured salary from JobPosting baseSalary only. */
+  salary?: string
 }
 
 export interface GatherJobCandidatesOptions {
@@ -61,8 +65,40 @@ export interface FilterStageStats {
   closedStale: number
   youthSenior: number
   irrelevant: number
+  location: number
   kept: number
   verifiedRemote: number
+}
+
+function locationFitsPoll(candidate: JobCandidate, poll: JobPoll): boolean {
+  const wanted = (poll.location || '').trim()
+  if (!wanted || wantsRemoteSearch(poll)) return true
+  const place = (candidate.location || '').replace(/^Not remote:\s*/i, '').trim()
+  if (!place || /^see listing$/i.test(place) || /^remote$/i.test(place)) {
+    // Unknown place — keep; Glassdoor/LinkedIn often omit location in snippets.
+    return !/taguig|manila|philippines|jakarta|kuala lumpur|bangkok|ho chi minh|mumbai|bengaluru|bangalore|delhi|hyderabad|chennai|pune/i.test(
+      `${candidate.title} ${candidate.description}`
+    )
+  }
+  const wantedBits = wanted
+    .toLowerCase()
+    .split(/[^a-z0-9]+/i)
+    .filter((bit) => bit.length >= 2)
+  const hay = place.toLowerCase()
+  if (wantedBits.some((bit) => hay.includes(bit))) return true
+  // Singapore searches should not keep Philippines / other-country roles.
+  if (/\bsingapore\b|\bsg\b/i.test(wanted)) {
+    return /\bsingapore\b|\bsg\b/i.test(hay)
+  }
+  return false
+}
+
+function isGlassdoorUrl(url: string): boolean {
+  try {
+    return /glassdoor\./i.test(new URL(url).hostname)
+  } catch {
+    return /glassdoor\./i.test(url)
+  }
 }
 
 function logFilterStages(label: string, stats: FilterStageStats): void {
@@ -80,6 +116,7 @@ function buildCandidateFromExtract(
     datePosted?: string
     validThrough?: string
     companyDomain?: string
+    salary?: string
   },
   extracted: ExtractedListing,
   poll: JobPoll,
@@ -123,6 +160,7 @@ function buildCandidateFromExtract(
     datePosted: extracted.datePosted || base.datePosted,
     validThrough: extracted.validThrough || base.validThrough,
     companyDomain: extracted.companyDomain || base.companyDomain,
+    salary: extracted.salary || base.salary,
   }
 }
 
@@ -163,23 +201,44 @@ function webToCandidate(
   item: { title: string; url: string; content: string },
   poll: JobPoll
 ): JobCandidate {
+  const url = canonicalizeListingUrl(item.url) || item.url
   const extracted = extractListingContent('', {
     snippet: item.content || '',
     title: item.title,
   })
+  const company =
+    (!isUnknownCompany(extracted.company) && !/^(?:glassdoor|indeed|linkedin)$/i.test(extracted.company || '')
+      ? extracted.company
+      : '') ||
+    employerFromInternSgUrl(url) ||
+    ''
   return buildCandidateFromExtract(
     {
       title: item.title,
-      company: '',
+      company,
       location: '',
-      url: item.url,
+      url,
       jobType: poll.kind,
       source: 'web',
     },
-    extracted,
+    { ...extracted, company: company || extracted.company },
     poll,
     item.content || ''
   )
+}
+
+/** Prefer ATS / verified sources; keep at most 2 Glassdoor cards. */
+export function capGlassdoorCandidates<T extends { url: string }>(items: T[], maxGlassdoor = 2): T[] {
+  let glassdoorKept = 0
+  const out: T[] = []
+  for (const item of items) {
+    if (isGlassdoorUrl(item.url)) {
+      if (glassdoorKept >= maxGlassdoor) continue
+      glassdoorKept += 1
+    }
+    out.push(item)
+  }
+  return out
 }
 
 function applyEnrichment(candidate: JobCandidate, extracted: ExtractedListing, poll: JobPoll): JobCandidate {
@@ -239,6 +298,7 @@ export function filterCandidatesWithStats(
     closedStale: 0,
     youthSenior: 0,
     irrelevant: 0,
+    location: 0,
     kept: 0,
     verifiedRemote: 0,
   }
@@ -269,6 +329,10 @@ export function filterCandidatesWithStats(
       })
     ) {
       stats.closedStale += 1
+      continue
+    }
+    if (!locationFitsPoll(candidate, poll)) {
+      stats.location += 1
       continue
     }
     if (
@@ -311,6 +375,8 @@ function rankCandidates(candidates: JobCandidate[], poll: JobPoll): JobCandidate
       const remoteDelta = Number(Boolean(b.verifiedRemote)) - Number(Boolean(a.verifiedRemote))
       if (remoteDelta !== 0) return remoteDelta
     }
+    const glassdoorDelta = Number(isGlassdoorUrl(a.url)) - Number(isGlassdoorUrl(b.url))
+    if (glassdoorDelta !== 0) return glassdoorDelta
     return (
       listingSourceScore({
         url: b.url,
@@ -610,9 +676,11 @@ export async function gatherJobCandidates(
     }
   }
 
+  ranked = capGlassdoorCandidates(ranked, 2)
   console.info('[jobs.match] final', {
     count: ranked.length,
     verifiedRemote: ranked.filter((c) => c.verifiedRemote).length,
+    glassdoor: ranked.filter((c) => isGlassdoorUrl(c.url)).length,
   })
   return ranked
 }

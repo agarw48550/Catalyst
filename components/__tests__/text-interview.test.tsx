@@ -1,0 +1,99 @@
+/** @vitest-environment jsdom */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { TextInterview } from '../text-interview'
+
+vi.mock('@/lib/i18n/context', () => ({
+  useLanguage: () => ({
+    t: (key: string) =>
+      ({
+        'interview.textTitle': 'Text practice',
+        'interview.exitText': 'Exit',
+        'interview.startText': 'Start text practice',
+        'interview.textStarting': 'Starting…',
+        'interview.textEmpty': 'Your conversation will show here.',
+        'interview.textThinking': 'Thinking…',
+        'interview.sendAnswer': 'Send answer',
+        'interview.yourAnswer': 'Your answer',
+        'interview.interviewer': 'Interviewer',
+        'interview.you': 'You',
+        'interview.textTimeout': 'Text practice took too long to start. Check your connection, then retry.',
+        'interview.retry': 'Retry',
+        'apiError.TEXT_INTERVIEW_FAILED': 'Text practice could not continue. Please try again.',
+      })[key] || key,
+    lang: 'en',
+  }),
+}))
+
+describe('TextInterview', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(JSON.stringify({ reply: 'Hello — tell me about a project you led.' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      )
+    )
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  it('auto-starts and posts to /api/interview/text-turn without AbortSignal.timeout', async () => {
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout')
+    render(
+      <TextInterview
+        applicationId="app-1"
+        jobRole="Design Intern"
+        company="Acme"
+        language="en"
+        onExit={() => undefined}
+        autoStart
+      />
+    )
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalled()
+    })
+    const call = vi.mocked(fetch).mock.calls[0]
+    expect(String(call[0])).toContain('/api/interview/text-turn')
+    const init = call[1] as RequestInit
+    expect(init.signal).toBeInstanceOf(AbortSignal)
+    expect(timeoutSpy).not.toHaveBeenCalled()
+    timeoutSpy.mockRestore()
+    await screen.findByText(/tell me about a project/i)
+  })
+
+  it('shows a friendly timeout message and Retry instead of raw signal timed out', async () => {
+    vi.mocked(fetch).mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          const err = new Error('signal timed out')
+          err.name = 'TimeoutError'
+          reject(err)
+        })
+    )
+
+    render(
+      <TextInterview
+        applicationId="app-1"
+        jobRole="Design Intern"
+        company="Acme"
+        language="en"
+        onExit={() => undefined}
+        autoStart
+      />
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/took too long to start/i)
+    expect(screen.queryByText(/signal timed out/i)).toBeNull()
+    expect(screen.getByRole('button', { name: /retry/i })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /retry/i }))
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+  })
+})

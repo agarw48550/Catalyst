@@ -39,7 +39,10 @@ const AGGREGATOR_HOST_EXTRA =
   /(?:^|\.)(?:jobfound|nodesk|internearn|weworkremotely|remoteok|remotive|workingnomads|flexjobs|remote\.co)\b/i
 
 const CLOSED_HINT =
-  /\b(?:no longer accepting applications|this position is already closed|position has been filled|job has been closed|no longer available|applications?\s+closed|applications? (?:are|have been) closed|listing has expired|this job has expired|job posting has expired|\bexpired\b|this vacancy has closed|posting is closed|role has been filled|no longer open)\b/i
+  /\b(?:no longer accepting(?:\s+applications)?|this position is already closed|position has been filled|job has been closed|no longer available|applications?\s+closed|applications? (?:are|have been) closed|listing has expired|this job has expired|job posting has expired|\bexpired\b|this vacancy has closed|posting is closed|role has been filled|no longer open)\b/i
+
+const START_DATE_HINT =
+  /\b(?:start(?:s|ing)?(?:\s+date)?|commence(?:s|ment)?|begin(?:s|ning)?)\b[:\s]+([A-Za-z0-9 ,./-]{6,40})/i
 
 const AUTH_WALL_HINT =
   /\b(?:sign in|log in|login|join now|register|create (?:an )?account|are you a jobseeker or an employer|get jora app|be among the first \d+ applicants|sign in to access|user agreement|privacy policy)\b/i
@@ -75,7 +78,7 @@ const ATS_HOST =
 const AGGREGATOR_HOST =
   /(?:^|\.)(?:jobnewspost|jobs2careers|jobisjob|careerjet|jooble|neuvoo|adzuna|indeed|glassdoor|ziprecruiter|jora|iagora|prosple|talent\.com|simplyhired)\.(?:com|com\.au|sg|in)\b/i
 
-const STALE_MS = 1000 * 60 * 60 * 24 * 183 // ~6 months
+const STALE_MS = 1000 * 60 * 60 * 24 * 90 // ~90 days
 
 /** Places we trust without JSON-LD (cities, countries, regions). */
 const KNOWN_PLACE =
@@ -558,7 +561,7 @@ export function listingAgeMs(input: {
   return parseRelativeAgeMs(`${input.title || ''} ${input.description || ''}`)
 }
 
-/** True when listing is older than ~6 months (for down-ranking). */
+/** True when listing is older than the stale window (~90 days; for down-ranking). */
 export function isOlderThanSixMonths(input: {
   description?: string
   title?: string
@@ -631,6 +634,12 @@ export function isClosedOrStaleListing(input: {
   const deadline = extractDeadlineMs(haystack)
   if (deadline != null && deadline < now) return true
 
+  const startMatch = haystack.match(START_DATE_HINT)
+  if (startMatch?.[1]) {
+    const startMs = parseFlexibleDate(startMatch[1]) ?? Date.parse(startMatch[1])
+    if (!Number.isNaN(startMs) && now - startMs > STALE_MS) return true
+  }
+
   for (const raw of [input.validThrough, input.datePosted]) {
     if (!raw) continue
     const parsed = parseFlexibleDate(raw) ?? Date.parse(raw)
@@ -638,6 +647,14 @@ export function isClosedOrStaleListing(input: {
     if (input.validThrough && raw === input.validThrough && parsed < now) return true
     if (input.datePosted && raw === input.datePosted && now - parsed > STALE_MS) return true
   }
+
+  const age = listingAgeMs({
+    title: input.title,
+    description: input.description,
+    datePosted: input.datePosted,
+    now,
+  })
+  if (age != null && age > STALE_MS) return true
   return false
 }
 
@@ -879,6 +896,7 @@ export function listingSourceScore(input: {
   if (/hiring\s+alert/i.test(input.title)) score -= 30
   if (/apply\s+(today|now)/i.test(input.title)) score -= 20
   if (/iagora|jora\.|prosple|jobnewspost/i.test(input.url)) score -= 25
+  if (/glassdoor\./i.test(input.url)) score -= 40
   // Down-rank listings older than ~6 months (e.g. LinkedIn "1 year ago")
   if (
     isOlderThanSixMonths({

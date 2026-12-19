@@ -642,5 +642,10 @@
   "interview.noMic": "மைக் கிடைக்கவில்லை. உரைப் பயிற்சியைப் பயன்படுத்துங்கள்.",
   "apiError.TEXT_INTERVIEW_FAILED": "உரைப் பயிற்சி தொடர முடியவில்லை. மீண்டும் முயலவும்.",
   "apps.undoRemove": "செயல்தவிர்",
-  "interview.switchToText": "உரைக்கு மாறு"
+  "interview.switchToText": "உரைக்கு மாறு",
+  "interview.textTimeout": "உரைப் பயிற்சி தொடங்க அதிக நேரம் எடுத்தது. இணைப்பைச் சரிபார்த்து மீண்டும் முயலவும்.",
+  "interview.retry": "மீண்டும் முயலவும்",
+  "jobs.searchStage.sources": "வேலை ஆதாரங்களைத் தேடுகிறது…",
+  "jobs.searchStage.refine": "திறந்த பதவிகளைச் சரிபார்க்கிறது…",
+  "jobs.searchStage.rank": "பொருத்தங்களை வரிசைப்படுத்துகிறது…"
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { canonicalizeListingUrl } from './listing-url'
 
 export const jobMatchItemSchema = z.object({
   url: z.string().url(),
@@ -26,6 +27,8 @@ export function keepKnownMatches(matches: JobMatchItem[], allowedUrls: Set<strin
 }
 
 export function normalizeUrl(url: string): string {
+  const canonical = canonicalizeListingUrl(url)
+  if (canonical) return canonical
   try {
     const parsed = new URL(url)
     parsed.hash = ''

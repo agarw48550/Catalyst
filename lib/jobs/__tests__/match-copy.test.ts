@@ -22,22 +22,39 @@ const singaporePoll = {
 
 describe('fallbackWhySuggested', () => {
   it('names concrete matched facts instead of a generic line only', () => {
-    const facts = extractWhyFacts(remotePoll, {
-      title: 'Remote Data Analyst',
-      description: 'Fully remote role using SQL and Excel. Pay $25 an hour. 3-month internship.',
-      location: 'Remote',
-      verifiedRemote: true,
-    })
+    const facts = extractWhyFacts(
+      remotePoll,
+      {
+        title: 'Remote Data Analyst',
+        description: 'Fully remote role using SQL and Excel. Pay $25 an hour. 3-month internship.',
+        location: 'Remote',
+        verifiedRemote: true,
+        salary: '$25 an hour',
+      },
+      { age: 16, interests: 'data analyst' }
+    )
     expect(facts.verifiedRemote).toBe(true)
     expect(facts.matchedSkill).toMatch(/SQL|Excel/i)
     expect(facts.salary).toMatch(/\$25/)
     expect(facts.duration).toBe('3 months')
 
-    const why = fallbackWhySuggested(remotePoll, facts)
+    const why = fallbackWhySuggested(remotePoll, {
+      ...facts,
+      // Unstructured $5 noise must never be cited without structured salary.
+      salary: facts.salary,
+    })
     expect(why).toMatch(/data analyst/i)
     expect(why).toMatch(/remote work is verified/i)
     expect(why).toMatch(/about 3 months/i)
     expect(why).not.toBe('This listing fits your search for data analyst in Remote.')
+
+    expect(
+      extractWhyFacts(remotePoll, {
+        title: 'Analyst',
+        description: 'See also other roles paying $5. Fully remote SQL work.',
+        verifiedRemote: true,
+      }).salary
+    ).toBeNull()
   })
 
   it('never writes in Remote for a Singapore search, and keeps the verified city', () => {

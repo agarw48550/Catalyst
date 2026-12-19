@@ -26,5 +26,7 @@ describe('company logo helpers', () => {
       })
     ).toBe('acme.com')
     expect(companyInitial('Riverlane')).toBe('R')
+    expect(companyInitial('Employer on listing')).toBe('?')
+    expect(companyInitial('CSIT')).toBe('C')
   })
 })

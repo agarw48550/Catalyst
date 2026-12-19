@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { extractEmployerFromHtml, extractEmployerFromText } from '../employer-extract'
+import { employerFromInternSgUrl, extractEmployerFromHtml, extractEmployerFromText } from '../employer-extract'
 import { pageLooksDead, pageLooksLikeBlogOrArticle } from '../url-validate'
 
 describe('employer extraction', () => {
@@ -19,7 +19,18 @@ describe('employer extraction', () => {
   it('finds employer phrases in page text', () => {
     expect(extractEmployerFromText('Join Riverlane as a Software Engineering Intern in Cambridge.')).toBe('Riverlane')
   })
+
+  it('reads InternSG company slugs and ignores Glassdoor as employer', () => {
+    expect(employerFromInternSgUrl('https://www.internsg.com/ncs/marketing-intern/')).toBe('Ncs')
+    expect(extractOgIgnored()).toBeNull()
+  })
 })
+
+function extractOgIgnored() {
+  return extractEmployerFromHtml(
+    '<html><head><meta property="og:site_name" content="Glassdoor" /></head><body>Job</body></html>'
+  ).company || null
+}
 
 describe('expired and article rejection', () => {
   it('flags Applications closed / Expired targetjobs markup as dead', () => {
