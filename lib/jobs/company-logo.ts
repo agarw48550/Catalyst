@@ -1,5 +1,5 @@
 const AGGREGATOR_HOST =
-  /(?:^|\.)(?:adzuna|jobicy|indeed|glassdoor|linkedin|jooble|jora|iagora|prosple|jobfound|nodesk|internearn|weworkremotely|remoteok|remotive|workingnomads|flexjobs|remote\.co|google|bing|greenhouse|lever|myworkdayjobs|ashbyhq|workable|jobvite|targetjobs|thenewviews|mycareersfuture|brightnetwork|gradcracker|prospects\.ac|handshake|wellfound|angel\.co|techgig|content\.techgig)\./i
+  /(?:^|\.)(?:adzuna|jobicy|indeed|glassdoor|linkedin|jooble|jora|iagora|prosple|jobfound|nodesk|internearn|internsg|weworkremotely|remoteok|remotive|workingnomads|flexjobs|remote\.co|google|bing|greenhouse|lever|myworkdayjobs|ashbyhq|workable|jobvite|targetjobs|thenewviews|mycareersfuture|brightnetwork|gradcracker|prospects\.ac|handshake|wellfound|angel\.co|techgig|content\.techgig|naukri|jobstreet|seek)\./i
 
 /**
  * Prefer an explicit employer domain from JobPosting / page extract.

@@ -143,31 +143,6 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-function joinFacts(facts: string[]): string {
-  if (facts.length === 0) return ''
-  if (facts.length === 1) return facts[0]
-  if (facts.length === 2) return `${facts[0]}, and ${facts[1]}`
-  return `${facts.slice(0, -1).join(', ')}, and ${facts[facts.length - 1]}`
-}
-
-/** Short role label for Why copy — never the raw page title. */
-function shortRoleLabel(title: string | null | undefined, field: string): string {
-  let role = (title || '').replace(/\s+/g, ' ').trim()
-  role = role
-    .replace(
-      /\s*[|\-–—·]\s*(?:Linked\s*In(?:\s+Jobs?)?|Glassdoor|Indeed|InternSG|JobStreet|MyCareersFuture).*$/i,
-      ''
-    )
-    .replace(/\s*[|–—].*$/, '')
-    .replace(/\([^)]*\)/g, '')
-    .replace(/\s+at\s+.+$/i, '')
-    .trim()
-  if (!role || role.length > 48 || /centre for|job listing|careers page|open opportunities/i.test(role)) {
-    return field
-  }
-  return role
-}
-
 export function fallbackWhySuggested(
   poll: JobPoll,
   options: WhySuggestedOptions = {}
@@ -187,30 +162,39 @@ export function fallbackWhySuggested(
         ? rawLocation
         : ''
 
-  const facts: string[] = []
-  if (options.verifiedRemote && wantsRemote) facts.push('remote work is verified on the listing')
-  if (options.matchedSkill) facts.push(`it mentions ${options.matchedSkill}`)
-  if (options.salary) facts.push(`pay is listed around ${options.salary}`)
-  if (options.duration) facts.push(`the role runs about ${options.duration}`)
-  if (
-    facts.length === 0 &&
-    options.age != null &&
-    options.age < 18 &&
-    poll.kind === 'internship'
-  ) {
-    facts.push('it is open to students')
-  }
-  const factClause = joinFacts(facts)
-  const profile = (options.interests || field).trim() || field
+  const pollSkill =
+    (poll.skills || '')
+      .split(/[,;/|]/)
+      .map((bit) => bit.trim())
+      .find((bit) => bit.length >= 2) || null
 
-  // One short sentence: role + this student's search. Never prefix the raw page title.
+  // One concrete listing detail — never the raw title or a repeated query phrase.
+  const listingDetail =
+    options.matchedSkill
+      ? `It mentions ${options.matchedSkill}`
+      : options.verifiedRemote && wantsRemote
+        ? 'Remote work is verified on the listing'
+        : location
+          ? `It is listed in ${location}`
+          : options.duration
+            ? `It runs about ${options.duration}`
+            : options.salary
+              ? `Pay is listed around ${options.salary}`
+              : poll.kind === 'internship'
+                ? 'It is posted as an internship'
+                : 'The listing is still open'
+
+  // One concrete profile detail — skills first, then search kind, not the full query echo.
+  const profileDetail = pollSkill
+    ? `you want to use ${pollSkill}`
+    : options.age != null && options.age < 18
+      ? 'you are looking for student-friendly roles'
+      : poll.kind === 'internship'
+        ? 'you are looking for an internship'
+        : `you are exploring ${field}`
+
   if (langOf(poll) === 'en') {
-    const role = shortRoleLabel(options.title, field)
-    const place = location ? ` in ${location}` : ''
-    if (factClause) {
-      return `This ${role} listing${place} matches your ${profile} search because ${factClause}.`
-    }
-    return `This ${role} listing${place} matches your ${profile} search.`
+    return `${listingDetail}, which fits because ${profileDetail}.`
   }
 
   switch (langOf(poll)) {

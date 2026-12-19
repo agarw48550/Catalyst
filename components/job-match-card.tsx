@@ -9,6 +9,7 @@ import type { TranslationKey } from '@/lib/i18n/translations'
 import { buildCardCopy, listingSourceLabel } from '@/lib/jobs/card-copy'
 import { canonicalizeListingUrl } from '@/lib/jobs/listing-url'
 import { isUnknownCompany, resolveCompanyName } from '@/lib/jobs/company-from-title'
+import { employerFromGlassdoorUrl, employerFromInternSgUrl } from '@/lib/jobs/employer-extract'
 import { CompanyLogo } from '@/components/company-logo'
 import { useToast } from '@/hooks/use-toast'
 
@@ -30,10 +31,16 @@ const SOURCE_KEYS: Record<string, TranslationKey> = {
 }
 
 function displayCompany(match: JobMatchItem): string {
-  return resolveCompanyName({
-    company: match.company,
-    title: match.title,
-  })
+  return (
+    resolveCompanyName({
+      company: match.company,
+      title: match.title,
+      url: match.url,
+    }) ||
+    employerFromGlassdoorUrl(match.url) ||
+    employerFromInternSgUrl(match.url) ||
+    ''
+  )
 }
 
 export function JobMatchCard({ match }: { match: JobMatchItem }) {

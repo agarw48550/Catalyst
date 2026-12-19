@@ -83,5 +83,20 @@ describe('job card copy', () => {
     })
     expect(ncs.full).toMatch(/campaign reporting/i)
     expect(ncs.full).not.toMatch(/Employer provided|Marketing Specialist Singapore \$5K/i)
+
+    const seek = buildCardCopy({
+      title: 'Marketing Intern',
+      details:
+        'Own weekly campaign reports for school outreach. SEEK & 30d+ EAGLESVIEW MARKETING GROUP PTE. LTD.',
+    })
+    expect(seek.full).toMatch(/campaign reports/i)
+    expect(seek.full).not.toMatch(/SEEK|EAGLESVIEW|PTE/i)
+
+    const vertis = buildCardCopy({
+      title: 'Design Intern',
+      details:
+        'Everything starts with people We design with care. Everything starts with people We design with care. Ship weekly prototypes.',
+    })
+    expect(vertis.full.match(/starts with people/gi)?.length || 0).toBeLessThan(2)
   })
 })

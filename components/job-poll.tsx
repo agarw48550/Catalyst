@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useUser } from '@clerk/nextjs'
 import { EXPERIENCE_LEVELS, WORKPLACES } from '@/lib/jobs/filters'
 import type { JobPoll } from '@/lib/jobs/poll'
@@ -23,13 +23,28 @@ export function JobPollForm({
 }) {
   const { t, lang } = useLanguage()
   const { user } = useUser()
-  const eligibility = eligibilityForAge(ageFromMetadata(user?.publicMetadata))
+  const age = ageFromMetadata(user?.publicMetadata)
+  const eligibility = eligibilityForAge(age)
   const poll = value
 
   const kindBlocked = useMemo(() => {
     if (!eligibility.ok) return true
     return poll.kind === 'job' ? !eligibility.canJob : !eligibility.canInternship
   }, [eligibility, poll.kind])
+
+  const didSetYouthDefault = useRef(false)
+  useEffect(() => {
+    if (didSetYouthDefault.current) return
+    if (age != null && age < 18 && poll.resultMode == null) {
+      didSetYouthDefault.current = true
+      onChange({ ...poll, resultMode: 'reach_out', language: lang })
+    }
+    // Only seed once when age becomes known; do not re-run on every poll edit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [age])
+
+  const resultMode =
+    poll.resultMode || (age != null && age < 18 ? 'reach_out' : 'listings')
 
   function update<K extends keyof JobPoll>(key: K, next: JobPoll[K]) {
     onChange({ ...poll, [key]: next, language: lang })
@@ -161,8 +176,39 @@ export function JobPollForm({
         </div>
       </fieldset>
 
+      <fieldset className="hm-choice">
+        <legend>{t('jobs.poll.resultMode')}</legend>
+        <p className="hm-choice__hint">{t('jobs.poll.resultModeHint')}</p>
+        <div className="hm-choice__grid">
+          <label className={`hm-choice__card${resultMode === 'reach_out' ? ' is-selected' : ''}`}>
+            <input
+              type="radio"
+              name="resultMode"
+              checked={resultMode === 'reach_out'}
+              onChange={() => update('resultMode', 'reach_out')}
+            />
+            <span className="hm-choice__title">{t('jobs.poll.reachOut')}</span>
+            <span className="hm-choice__copy">{t('jobs.poll.reachOutHint')}</span>
+          </label>
+          <label className={`hm-choice__card${resultMode === 'listings' ? ' is-selected' : ''}`}>
+            <input
+              type="radio"
+              name="resultMode"
+              checked={resultMode === 'listings'}
+              onChange={() => update('resultMode', 'listings')}
+            />
+            <span className="hm-choice__title">{t('jobs.poll.listings')}</span>
+            <span className="hm-choice__copy">{t('jobs.poll.listingsHint')}</span>
+          </label>
+        </div>
+      </fieldset>
+
       <button type="submit" className="hm-btn hm-btn--primary" disabled={busy || kindBlocked}>
-        {busy ? t('jobs.searching') : t('jobs.findMatches')}
+        {busy
+          ? t('jobs.searching')
+          : resultMode === 'reach_out'
+            ? t('jobs.findReachOut')
+            : t('jobs.findMatches')}
       </button>
     </form>
   )

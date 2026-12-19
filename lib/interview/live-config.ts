@@ -61,6 +61,34 @@ export function toBcp47(language: ResumeOutputLanguage): string {
   return BCP_47_LANGUAGE_CODES[language]
 }
 
+/**
+ * Varied Gemini Live prebuilt voices (gender + tone). All work with Live speechConfig
+ * and the session languageCode; pick once per voice session and keep it.
+ */
+export const INTERVIEW_VOICE_POOL = [
+  'Aoede', // breezy, female
+  'Kore', // firm, female
+  'Leda', // youthful, female
+  'Zephyr', // bright, female
+  'Puck', // upbeat, male
+  'Charon', // informative, male
+  'Fenrir', // excitable, male
+  'Orus', // firm, male
+  'Iapetus', // clear, male
+  'Sulafat', // warm, female
+] as const
+
+export type InterviewVoiceName = (typeof INTERVIEW_VOICE_POOL)[number]
+
+/** Pick one interviewer voice for a new live session. Stable for that session when reused. */
+export function pickInterviewVoice(
+  _language: ResumeOutputLanguage = 'en',
+  random: () => number = Math.random,
+): InterviewVoiceName {
+  const index = Math.floor(random() * INTERVIEW_VOICE_POOL.length)
+  return INTERVIEW_VOICE_POOL[Math.min(Math.max(index, 0), INTERVIEW_VOICE_POOL.length - 1)]
+}
+
 export function paceToVad(pace: InterviewPace): {
   silenceDurationMs: number
   prefixPaddingMs: number
@@ -96,6 +124,7 @@ export function buildLiveSetup(params: {
   company: string
   skills: string[]
   tools: unknown
+  voiceName?: InterviewVoiceName | string
 }) {
   const {
     model,
@@ -106,6 +135,7 @@ export function buildLiveSetup(params: {
     company,
     skills,
     tools,
+    voiceName = 'Aoede',
   } = params
 
   return {
@@ -114,7 +144,7 @@ export function buildLiveSetup(params: {
       responseModalities: ['AUDIO'],
       speechConfig: {
         languageCode: toBcp47(language),
-        voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Aoede' } },
+        voiceConfig: { prebuiltVoiceConfig: { voiceName } },
       },
     },
     realtimeInputConfig: {

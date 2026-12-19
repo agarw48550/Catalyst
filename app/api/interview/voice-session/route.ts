@@ -3,7 +3,7 @@ import { config } from '@/config'
 import { createSupabaseServerClient, requireClerkUserId } from '@/lib/supabase-clerk'
 import { interviewSessionSchema } from '@/lib/validations'
 import { buildInterviewSystemInstruction, INTERVIEW_DURATION_MINUTES, INTERVIEW_QUESTION_COUNT } from '@/lib/interview/prompts'
-import { buildCustomVocabulary, extractSkillKeywords } from '@/lib/interview/live-config'
+import { buildCustomVocabulary, extractSkillKeywords, pickInterviewVoice } from '@/lib/interview/live-config'
 import {
   createGeminiLiveEphemeralToken,
   GEMINI_LIVE_CONSTRAINED_WEBSOCKET_URL,
@@ -94,6 +94,9 @@ export async function POST(request: Request) {
       newSessionExpireMinutes: 5,
     })
 
+    // Pick once per session — client must reuse this voice for reconnects; never show it in UI.
+    const voiceName = pickInterviewVoice(language)
+
     return NextResponse.json({
       sessionId: session.id,
       authToken: ephemeral.name,
@@ -105,6 +108,7 @@ export async function POST(request: Request) {
       language,
       pace,
       customVocabulary,
+      voiceName,
     })
   } catch (error: unknown) {
     if (isMissingSupabaseEnv(error)) {

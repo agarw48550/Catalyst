@@ -4,14 +4,22 @@
  */
 export function generateResumePdfHtml(opts: {
   tailoredResume: string
-  atsScore: number
-  matchedSkills: string[]
-  missingSkills: string[]
-  summary: string
+  atsScore?: number
+  matchedSkills?: string[]
+  missingSkills?: string[]
+  summary?: string
   jobTitle?: string
   company?: string
 }): string {
-  const { tailoredResume, atsScore, matchedSkills, summary, jobTitle, company } = opts
+  const {
+    tailoredResume,
+    atsScore,
+    matchedSkills = [],
+    summary = '',
+    jobTitle,
+    company,
+  } = opts
+  const showAts = typeof atsScore === 'number'
 
   // Try to parse structured sections from the resume text
   const lines = tailoredResume.split('\n')
@@ -146,16 +154,17 @@ export function generateResumePdfHtml(opts: {
     ${jobTitle ? `<p style="font-size:10pt;color:#37474f;margin-top:2px;font-style:italic;">Applying for: ${esc(jobTitle)}${company ? ' at ' + esc(company) : ''}</p>` : ''}
   </div>
 
-  <!-- ATS Score Badge -->
+  <!-- ATS Score Badge (tailored results only) -->
+  ${showAts ? `
   <div style="display:flex;align-items:center;gap:12px;padding:10px 16px;margin-bottom:18px;background:linear-gradient(135deg,#e8eaf6,#f3e5f5);border-radius:8px;" class="no-print">
-    <div style="width:48px;height:48px;border-radius:50%;background:${atsScore >= 80 ? '#4caf50' : atsScore >= 60 ? '#ff9800' : '#f44336'};color:white;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14pt;">
+    <div style="width:48px;height:48px;border-radius:50%;background:${atsScore! >= 80 ? '#4caf50' : atsScore! >= 60 ? '#ff9800' : '#f44336'};color:white;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14pt;">
       ${atsScore}
     </div>
     <div>
       <div style="font-size:10pt;font-weight:600;color:#1a237e;">ATS Compatibility Score</div>
       <div style="font-size:8.5pt;color:#555;">${esc(summary)}</div>
     </div>
-  </div>
+  </div>` : ''}
 
   <!-- Skills -->
   ${matchedSkills.length > 0 ? `

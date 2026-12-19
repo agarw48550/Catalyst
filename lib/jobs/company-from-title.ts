@@ -12,6 +12,12 @@ const TEAM_OR_DEPARTMENT =
 const ROLE_IN_PARENS =
   /^(?:intern(?:ship)?|graduate|remote|full[\s-]?time|part[\s-]?time|contract|singapore|india)$/i
 
+const ROLE_PHRASE =
+  /\b(?:intern(?:ship)?|engineer(?:ing)?|developer|designer|analyst|marketing|software|graduate|assistant|associate|manager|specialist|coordinator|executive)\b/i
+
+const ROLE_SUFFIX =
+  /\s*[-–—|·]\s*(?:(?:senior|junior|entry[\s-]?level)\s+)?(?:software\s+)?(?:engineer(?:ing)?|developer|designer|analyst|intern(?:ship)?|graduate|marketing|manager|assistant|associate|specialist|coordinator|executive).*$/i
+
 export function isUnknownCompany(value: string | null | undefined): boolean {
   const trimmed = (value || '').trim()
   return !trimmed || SEE_LISTING.test(trimmed) || PLACEHOLDER_COMPANY.test(trimmed)
@@ -51,6 +57,24 @@ export function isTeamOrDepartmentName(value: string | null | undefined, title?:
   return false
 }
 
+function looksLikeRole(value: string): boolean {
+  return ROLE_PHRASE.test(value)
+}
+
+/** Drop trailing job-title fragments stuck onto an employer name. */
+export function stripRoleFromCompany(value: string): string {
+  let name = value.replace(/\s+/g, ' ').trim()
+  if (!name) return ''
+  name = name.replace(ROLE_SUFFIX, '').trim()
+  name = name
+    .replace(
+      /\s+(?:(?:senior|junior|entry[\s-]?level)\s+)?(?:software\s+)?(?:engineer(?:ing)?|developer|designer|analyst|intern(?:ship)?|graduate|marketing)\s*(?:intern)?$/i,
+      ''
+    )
+    .trim()
+  return name
+}
+
 export function companyFromTitle(title: string): string | null {
   const cleaned = stripBoardSuffix(title)
   if (!cleaned) return null
@@ -64,8 +88,28 @@ export function companyFromTitle(title: string): string | null {
       !ROLE_IN_PARENS.test(paren) &&
       (TEAM_OR_DEPARTMENT.test(paren) || isTeamOrDepartmentName(paren, cleaned) || org.split(/\s+/).length >= 2)
     ) {
-      return org
+      return stripRoleFromCompany(org)
     }
+  }
+
+  const dashed = cleaned.match(/^(.+?)\s*[-–—|·]\s+(.+)$/)
+  if (dashed) {
+    const left = dashed[1].trim()
+    const right = dashed[2].trim()
+    if (looksLikeRole(right) && !looksLikeRole(left) && left.length >= 2) {
+      return stripRoleFromCompany(left)
+    }
+    if (looksLikeRole(left) && !looksLikeRole(right) && right.length >= 2 && !isJobBoardName(right)) {
+      return stripRoleFromCompany(right)
+    }
+  }
+
+  // Leading employer before a role phrase: "NCS Marketing Intern"
+  const leading = cleaned.match(
+    /^([A-Z][A-Za-z0-9&.\'-]{1,40}(?:\s+[A-Z][A-Za-z0-9&.\'-]{1,30}){0,3})\s+(?=(?:software|marketing|data|product|design|full[\s-]?stack|frontend|backend|graphic).*\b(?:intern|engineer|analyst|developer|designer)\b|\b(?:intern|internship|engineer|analyst|developer|designer)\b)/
+  )
+  if (leading?.[1] && !looksLikeRole(leading[1]) && !isJobBoardName(leading[1])) {
+    return stripRoleFromCompany(leading[1])
   }
 
   const patterns = [
@@ -76,20 +120,19 @@ export function companyFromTitle(title: string): string | null {
     const match = cleaned.match(pattern)
     const candidate = match?.[1]?.trim()
     if (!candidate) continue
-    if (/internship|graduate|software|engineering|analyst|intern|remote|full[\s-]?time/i.test(candidate)) {
-      continue
-    }
+    if (looksLikeRole(candidate)) continue
     if (isJobBoardName(candidate) || isTeamOrDepartmentName(candidate, cleaned)) continue
-    if (candidate.length >= 2) return candidate
+    if (candidate.length >= 2) return stripRoleFromCompany(candidate)
   }
   return null
 }
 
 function usableEmployer(value: string | null | undefined, title?: string | null): string {
-  const trimmed = String(value || '').replace(/\s+/g, ' ').trim()
+  const trimmed = stripRoleFromCompany(String(value || '').replace(/\s+/g, ' ').trim())
   if (isUnknownCompany(trimmed) || isJobBoardName(trimmed) || isTeamOrDepartmentName(trimmed, title)) {
     return ''
   }
+  if (looksLikeRole(trimmed) && trimmed.split(/\s+/).length <= 4) return ''
   return trimmed
 }
 
@@ -97,6 +140,7 @@ export function resolveCompanyName(input: {
   company?: string | null
   title?: string | null
   extracted?: string | null
+  url?: string | null
 }): string {
   const title = input.title || ''
   return (

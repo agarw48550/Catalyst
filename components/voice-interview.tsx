@@ -47,6 +47,7 @@ interface LiveConnectionArgs {
   language: ResumeOutputLanguage
   pace: InterviewPace
   customVocabulary: string[]
+  voiceName: string
   stream: MediaStream
   audioContext: AudioContext
   remainingModels: string[]
@@ -513,6 +514,7 @@ export function VoiceInterview({
       language,
       pace,
       customVocabulary,
+      voiceName,
       stream,
       audioContext,
       remainingModels,
@@ -554,6 +556,7 @@ export function VoiceInterview({
 
       ws.onopen = () => {
         // Live API supports ONLY one response modality. Use AUDIO + transcriptions + progress tools.
+        // voiceName is fixed for the session (chosen server-side); never switch mid-interview.
         ws.send(JSON.stringify({
           setup: buildLiveSetup({
             model,
@@ -564,6 +567,7 @@ export function VoiceInterview({
             company,
             skills: customVocabulary,
             tools: INTERVIEW_LIVE_TOOLS,
+            voiceName,
           }),
         }))
       }
@@ -656,6 +660,7 @@ export function VoiceInterview({
           language,
           pace,
           customVocabulary,
+          voiceName,
           stream,
           audioContext,
           remainingModels: rest,
@@ -745,8 +750,13 @@ export function VoiceInterview({
             language: sessionLanguage = language,
             pace: sessionPace = pace,
             customVocabulary = [],
+            voiceName: sessionVoiceName,
           } = data
           setSessionId(newSessionId)
+          const voiceName =
+            typeof sessionVoiceName === 'string' && sessionVoiceName.trim()
+              ? sessionVoiceName.trim()
+              : 'Aoede'
           if (typeof data.questionCount === 'number') {
             setQuestionCount(data.questionCount)
             setProgress((prev) => ({ ...prev, totalQuestions: data.questionCount }))
@@ -807,6 +817,7 @@ export function VoiceInterview({
               language: sessionLanguage,
               pace: sessionPace,
               customVocabulary,
+              voiceName,
               stream,
               audioContext,
               remainingModels: candidates.slice(1),

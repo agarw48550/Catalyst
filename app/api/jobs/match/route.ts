@@ -20,8 +20,18 @@ import { config } from '@/config'
 import { dedupeMatchCards } from '@/lib/jobs/card-copy'
 import { validateListingUrls } from '@/lib/jobs/url-validate'
 import { resolveCompanyName } from '@/lib/jobs/company-from-title'
+import { employerFromGlassdoorUrl, employerFromInternSgUrl } from '@/lib/jobs/employer-extract'
 import { canonicalizeListingUrl } from '@/lib/jobs/listing-url'
 import { capGlassdoorCandidates } from '@/lib/jobs/aggregate'
+
+function resolveMatchCompany(match: { company?: string; title?: string; url?: string }): string {
+  return (
+    resolveCompanyName({ company: match.company, title: match.title, url: match.url }) ||
+    employerFromGlassdoorUrl(match.url || '') ||
+    employerFromInternSgUrl(match.url || '') ||
+    ''
+  )
+}
 
 export const maxDuration = 30
 
@@ -102,9 +112,7 @@ function sanitizeMatchItem(
       title: match.title,
     }).description || cleanListingText(match.details || '')
   const location = cleanListingText(match.location || '')
-  const company = cleanListingText(
-    resolveCompanyName({ company: match.company, title: match.title }) || ''
-  )
+  const company = cleanListingText(resolveMatchCompany(match))
   let whySuggested = cleanListingText(match.whySuggested || '')
   if (poll) {
     const facts = extractWhyFacts(
@@ -271,12 +279,13 @@ async function runMatch(poll: JobPoll, age: number | null, onPartial?: (matches:
   }
 
   const heuristic = fallbackMatchesFromCandidates(candidates, poll, age)
-  if (heuristic.length > 0) onPartial?.(heuristic)
 
+  // Validate before any streamed cards so closed/blog/spam never flash in the UI.
   const [ai, validatedHeuristic] = await Promise.all([
     matchWithAi(candidates, poll, age),
     finalizeMatches(heuristic),
   ])
+  if (validatedHeuristic.length > 0) onPartial?.(validatedHeuristic)
 
   if (ai) {
     const matches = await finalizeMatches(

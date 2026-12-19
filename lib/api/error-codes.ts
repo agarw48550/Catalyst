@@ -25,6 +25,9 @@ export const API_ERROR_CODES = [
   'SAVE_FAILED',
   'LOAD_FAILED',
   'TEXT_INTERVIEW_FAILED',
+  'INVALID_GOOGLE_DOC_URL',
+  'GOOGLE_DOC_NOT_SHARED',
+  'GOOGLE_DOC_IMPORT_FAILED',
 ] as const
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number]

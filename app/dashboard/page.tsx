@@ -15,6 +15,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { AppShell } from '@/components/app-shell'
+import { ColdEmailDraftsPanel } from '@/components/cold-email-drafts-panel'
 import { CompanyLogo } from '@/components/company-logo'
 import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { isApiErrorCode, type ApiErrorCode } from '@/lib/api/error-codes'
@@ -252,6 +253,8 @@ export default function DashboardPage() {
           <p>{errorMessage}</p>
         </div>
       )}
+
+      <ColdEmailDraftsPanel />
 
       <section className="hm-dash__panel" aria-labelledby="dash-saved-heading">
         <div className="hm-dash__panel-head">

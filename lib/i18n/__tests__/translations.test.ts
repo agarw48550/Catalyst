@@ -7,7 +7,13 @@ import { LANGUAGES } from '../languages'
 import { translations } from '../translations'
 
 const enKeys = Object.keys(translations.en).sort()
-const ALLOW_IDENTICAL = new Set(['builder.linkedin', 'resume.pdfButton'])
+const ALLOW_IDENTICAL = new Set([
+  'builder.linkedin',
+  'resume.pdfButton',
+  'resume.downloadDocx',
+  'resume.googleDocsPlaceholder',
+  'coldEmail.toPlaceholder',
+])
 
 describe('translations completeness', () => {
     it.each(LANGUAGES.filter((code) => code !== 'en'))('%s has every key that English has', (language) => {

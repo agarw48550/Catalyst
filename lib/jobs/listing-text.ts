@@ -60,7 +60,7 @@ const BOILERPLATE_PATTERNS: RegExp[] = [
 
 /** Social networks and teen-unsafe personal-post hosts (jobs paths on LinkedIn stay allowed). */
 const BLOCKED_HOST =
-  /(?:^|\.)(?:facebook|fb|instagram|twitter|x|tiktok|threads|snapchat)\.com\b|(?:^|\.)(?:facebook|fb)\.com\b|(?:^|\.)t\.co\b|(?:^|\.)barristery\.in\b|(?:^|\.)(?:apply\.)?jobnewspost\.com\b/i
+  /(?:^|\.)(?:facebook|fb|instagram|twitter|x|tiktok|threads|snapchat)\.com\b|(?:^|\.)(?:facebook|fb)\.com\b|(?:^|\.)t\.co\b|(?:^|\.)barristery\.in\b|(?:^|\.)(?:apply\.)?jobnewspost\.com\b|(?:^|\.)papercutsg\.com\b/i
 
 const BLOCKED_PATH =
   /linkedin\.com\/(?:posts|feed|pulse|in\/|recent-activity)/i

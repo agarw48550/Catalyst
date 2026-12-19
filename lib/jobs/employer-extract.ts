@@ -20,21 +20,114 @@ export function extractOgSiteName(html: string): string | null {
   return value
 }
 
+function titleCaseSlug(slug: string): string {
+  const spaced = slug.replace(/[-_]+/g, ' ').trim()
+  if (!spaced) return ''
+  if (!spaced.includes(' ') && spaced.length <= 4) return spaced.toUpperCase()
+  return spaced.replace(/\b\w/g, (char) => char.toUpperCase())
+}
+
+const GLASSDOOR_ROLE_TOKEN =
+  /^(?:intern(?:ship)?|software|engineer(?:ing)?|developer|designer|analyst|marketing|graduate|assistant|associate|manager|specialist|coordinator|executive|senior|junior|entry|level|remote|singapore|india|full|part|time|job|listing)$/i
+
+const INTERNSG_ROLE_START =
+  /^(?:software|marketing|product|graphic|business|video|data|interior|full|part|senior|junior|entry|design|engineering|engineer|developer|designer|analyst|intern|internship|graduate|trainee|assistant|associate|manager|specialist|coordinator|executive|development|editing|content|architecture|short|form)$/i
+
+/** Company slug from an InternSG /job/<company>-<role>[-n]/ path segment. */
+export function companySlugFromInternSgJob(jobSlug: string): string {
+  let slug = jobSlug.replace(/-\d+$/i, '')
+  const throughLegal = slug.match(/^(.*?-(?:pte-ltd|pte|ltd|llc|inc|llp))(?:-|$)/i)
+  if (throughLegal) return throughLegal[1]
+
+  const tokens = slug.split(/[-_]+/).filter(Boolean)
+  const companyTokens: string[] = []
+  for (const token of tokens) {
+    if (companyTokens.length > 0 && INTERNSG_ROLE_START.test(token)) break
+    companyTokens.push(token)
+  }
+  return (companyTokens.length > 0 ? companyTokens : tokens).join('-')
+}
+
+/** Parse employer from InternSG /job/<company>-<role>/ or /company/<slug>/ URLs. */
 export function employerFromInternSgUrl(url: string): string | null {
   try {
     const host = new URL(url).hostname.replace(/^www\./i, '').toLowerCase()
     if (!/internsg\.com$/i.test(host)) return null
     const parts = new URL(url).pathname.split('/').filter(Boolean)
-    // Common shapes: /company/<slug>/... or /<company-slug>/<role>
     const companyIdx = parts.findIndex((part) => /^compan(?:y|ies)$/i.test(part))
-    const slug = companyIdx >= 0 ? parts[companyIdx + 1] : parts[0]
-    if (!slug || /^(?:jobs?|internships?|search|about|login|register)$/i.test(slug)) return null
-    const spaced = slug.replace(/[-_]+/g, ' ').trim()
-    const name =
-      !spaced.includes(' ') && spaced.length <= 4
-        ? spaced.toUpperCase()
-        : spaced.replace(/\b\w/g, (char) => char.toUpperCase())
-    if (name.length < 2 || ROLE_WORDS.test(name)) return null
+    if (companyIdx >= 0) {
+      const slug = parts[companyIdx + 1]
+      if (!slug || /^(?:jobs?|internships?|search|about|login|register)$/i.test(slug)) return null
+      const name = formatInternSgCompany(slug.split(/[-_]+/).filter(Boolean))
+      if (name.length < 2 || ROLE_WORDS.test(name)) return null
+      return name
+    }
+
+    // /job/aid-pte-ltd-product-design-intern-61/ → Aid Pte. Ltd.
+    // /job/lucky-enterprises-singapore-pte-ltd-graphic-product-design-intern/
+    //   → Lucky Enterprises Singapore Pte. Ltd.
+    const jobIdx = parts.findIndex((part) => /^jobs?$/i.test(part))
+    const jobSlug = jobIdx >= 0 ? parts[jobIdx + 1] : null
+    if (!jobSlug) {
+      const legacy = parts[0]
+      if (!legacy || /^(?:jobs?|internships?|search|about|login|register)$/i.test(legacy)) return null
+      const name = formatInternSgCompany(legacy.split(/[-_]+/).filter(Boolean))
+      if (name.length < 2 || ROLE_WORDS.test(name)) return null
+      return name
+    }
+
+    const tokens = companySlugFromInternSgJob(jobSlug).split(/[-_]+/).filter(Boolean)
+    if (tokens.length === 0) return null
+    const name = formatInternSgCompany(tokens)
+    if (name.length < 2 || ROLE_WORDS.test(name) || isJobBoardName(name)) return null
+    return name
+  } catch {
+    return null
+  }
+}
+
+function formatInternSgCompany(tokens: string[]): string {
+  if (tokens.length === 0) return ''
+  const formatted = tokens.map((token, index, all) => {
+    const lower = token.toLowerCase()
+    if (lower === 'pte') return 'Pte.'
+    if (lower === 'ltd') return 'Ltd.'
+    if (lower === 'llc' || lower === 'llp' || lower === 'plc') return lower.toUpperCase()
+    if (lower === 'inc') return 'Inc.'
+    if (all.length === 1 && token.length <= 4) return token.toUpperCase()
+    return token.replace(/\b\w/g, (char) => char.toUpperCase())
+  })
+  return formatted
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\bPte\b\.?/gi, 'Pte.')
+    .replace(/\bLtd\b\.?/gi, 'Ltd.')
+}
+
+/** Parse employer from Glassdoor job-listing slugs such as marketing-intern-ncs-JV_…. */
+export function employerFromGlassdoorUrl(url: string): string | null {
+  try {
+    const parsed = new URL(url)
+    const host = parsed.hostname.replace(/^www\./i, '').toLowerCase()
+    if (!/glassdoor\./i.test(host)) return null
+    const segment =
+      parsed.pathname.match(/\/(?:job-listing|Job)\/([^/?#]+)/i)?.[1] ||
+      parsed.pathname.split('/').filter(Boolean).pop() ||
+      ''
+    const beforeJv = segment.split(/-JV_/i)[0] || segment
+    const tokens = beforeJv.split(/[-_]+/).filter(Boolean)
+    if (tokens.length === 0) return null
+    const companyTokens: string[] = []
+    for (let i = tokens.length - 1; i >= 0; i -= 1) {
+      const token = tokens[i]
+      if (GLASSDOOR_ROLE_TOKEN.test(token)) break
+      companyTokens.unshift(token)
+      if (companyTokens.length >= 4) break
+    }
+    if (companyTokens.length === 0) return null
+    const name = titleCaseSlug(companyTokens.join('-'))
+    if (name.length < 2 || ROLE_WORDS.test(name) || isJobBoardName(name)) return null
     return name
   } catch {
     return null
@@ -95,6 +188,8 @@ export function extractEmployerFromHtml(
   }
 
   if (options.url) {
+    const fromGlassdoor = employerFromGlassdoorUrl(options.url)
+    if (fromGlassdoor) return { company: fromGlassdoor }
     const fromIntern = employerFromInternSgUrl(options.url)
     if (fromIntern) return { company: fromIntern }
   }

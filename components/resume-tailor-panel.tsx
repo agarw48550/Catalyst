@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Progress } from '@/components/ui/progress'
 import { LoadingBar } from '@/components/ui/loading-bar'
 import { resolveApiError } from '@/lib/api/resolve-api-error'
+import { downloadResumeDocx } from '@/lib/resume-docx'
 import { generateResumePdfHtml } from '@/lib/resume-pdf'
 import type { ResumeCheckerResult } from '@/lib/resume/checker-schema'
 import type { ResumeReviewResult } from '@/lib/resume/review-schema'
@@ -48,6 +49,10 @@ export function ResumeTailorPanel({
   const [pdfLoading, setPdfLoading] = useState(false)
   const [pdfFileName, setPdfFileName] = useState<string | null>(null)
   const [pageCount, setPageCount] = useState<number | null>(null)
+  const [dragOver, setDragOver] = useState(false)
+  const [docsUrl, setDocsUrl] = useState('')
+  const [docsLoading, setDocsLoading] = useState(false)
+  const [docsPdfUrl, setDocsPdfUrl] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -68,11 +73,13 @@ export function ResumeTailorPanel({
     return () => window.clearTimeout(timer)
   }, [applicationId, initialResumeText, onResumeSaved, resumeText])
 
-  async function handlePdfUpload(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
-    if (!file) return
-    if (file.type !== 'application/pdf') {
+  async function parsePdfFile(file: File) {
+    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
       setError(t('resume.errorNonPdf'))
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError(t('resume.errorTooLarge'))
       return
     }
     setPdfLoading(true)
@@ -88,21 +95,56 @@ export function ResumeTailorPanel({
       }
       const payload = await response.json()
       const text = String(payload.text || '').slice(0, RESUME_INPUT_MAX_CHARS)
+      // Prefill for review — autosave debounce handles persist after the student edits/keeps it.
       setResumeText(text)
       setPageCount(typeof payload.pageCount === 'number' ? payload.pageCount : null)
       setReview(null)
       setResult(null)
-      await fetch(`/api/applications/${applicationId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ resumeText: text }),
-      })
-      onResumeSaved?.(text)
     } catch (uploadError: unknown) {
       setError(uploadError instanceof Error ? uploadError.message : t('resume.errorParseFailed'))
       setPdfFileName(null)
     } finally {
       setPdfLoading(false)
+      if (fileInputRef.current) fileInputRef.current.value = ''
+    }
+  }
+
+  function handlePdfUpload(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (file) void parsePdfFile(file)
+  }
+
+  function handleDrop(event: React.DragEvent<HTMLDivElement>) {
+    event.preventDefault()
+    setDragOver(false)
+    const file = event.dataTransfer.files?.[0]
+    if (file) void parsePdfFile(file)
+  }
+
+  async function importGoogleDoc() {
+    if (!docsUrl.trim()) return
+    setDocsLoading(true)
+    setError(null)
+    try {
+      const response = await fetch('/api/resume/import-google-doc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: docsUrl.trim() }),
+      })
+      const payload = await response.json()
+      if (!response.ok) {
+        throw new Error(resolveApiError(payload, t, 'apiError.GOOGLE_DOC_IMPORT_FAILED'))
+      }
+      const text = String(payload.text || '').slice(0, RESUME_INPUT_MAX_CHARS)
+      setResumeText(text)
+      setDocsPdfUrl(typeof payload.pdfExportUrl === 'string' ? payload.pdfExportUrl : null)
+      setReview(null)
+      setResult(null)
+    } catch (importError: unknown) {
+      setError(importError instanceof Error ? importError.message : t('apiError.GOOGLE_DOC_IMPORT_FAILED'))
+      setDocsPdfUrl(null)
+    } finally {
+      setDocsLoading(false)
     }
   }
 
@@ -172,22 +214,38 @@ export function ResumeTailorPanel({
     setTimeout(() => setCopied(false), 2000)
   }
 
-  function handleDownloadPdf() {
-    if (!result) return
-    const html = generateResumePdfHtml({
-      tailoredResume: result.tailoredResume,
-      atsScore: result.atsScore,
-      matchedSkills: result.matchedSkills,
-      missingSkills: result.missingSkills,
-      summary: result.summary,
-      jobTitle,
-      company,
-    })
+  function openResumePdf(html: string) {
     const printWindow = window.open('', '_blank')
     if (!printWindow) return
     printWindow.document.write(html)
     printWindow.document.close()
     printWindow.focus()
+  }
+
+  function handleDownloadPdf() {
+    if (!result) return
+    openResumePdf(
+      generateResumePdfHtml({
+        tailoredResume: result.tailoredResume,
+        atsScore: result.atsScore,
+        matchedSkills: result.matchedSkills,
+        missingSkills: result.missingSkills,
+        summary: result.summary,
+        jobTitle,
+        company,
+      }),
+    )
+  }
+
+  function handleDownloadSavedPdf() {
+    if (!resumeText.trim()) return
+    openResumePdf(
+      generateResumePdfHtml({
+        tailoredResume: resumeText,
+        jobTitle,
+        company,
+      }),
+    )
   }
 
   return (
@@ -200,30 +258,96 @@ export function ResumeTailorPanel({
         <CardContent>
           <form onSubmit={handleReview} className="space-y-5">
             <div className="space-y-2">
-              <Label htmlFor="resume-text">{t('apps.optionalResume')}</Label>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" variant="outline" className="gap-1.5" onClick={() => fileInputRef.current?.click()} disabled={pdfLoading}>
-                  <Upload className="h-4 w-4" />
-                  {pdfLoading ? t('resume.parsingPdf') : t('resume.uploadPdf')}
-                </Button>
-                {pdfFileName && (
-                  <span className="inline-flex min-h-11 items-center gap-1 rounded-full bg-muted px-3 py-1 text-xs">
-                    <FileText className="h-3 w-3" />{pdfFileName}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label htmlFor="resume-text">{t('apps.optionalResume')}</Label>
+                {resumeText.trim() && (
+                  <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={handleDownloadSavedPdf}>
+                    <Download className="h-3.5 w-3.5" />
+                    {t('resume.downloadSaved')}
+                  </Button>
+                )}
+              </div>
+              <div
+                role="button"
+                tabIndex={0}
+                className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-[var(--radius-input)] border border-dashed px-4 py-6 text-center transition-colors ${
+                  dragOver ? 'border-primary bg-primary/5' : 'border-muted-foreground/30 bg-muted/20'
+                }`}
+                onClick={() => fileInputRef.current?.click()}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    fileInputRef.current?.click()
+                  }
+                }}
+                onDragEnter={(event) => {
+                  event.preventDefault()
+                  setDragOver(true)
+                }}
+                onDragOver={(event) => {
+                  event.preventDefault()
+                  setDragOver(true)
+                }}
+                onDragLeave={(event) => {
+                  event.preventDefault()
+                  setDragOver(false)
+                }}
+                onDrop={handleDrop}
+              >
+                <Upload className="h-4 w-4 text-muted-foreground" />
+                <p className="text-sm font-medium">
+                  {pdfLoading ? t('resume.parsingPdf') : t('resume.dropHint')}
+                </p>
+                {pdfFileName && !pdfLoading && (
+                  <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                    <FileText className="h-3 w-3" />
+                    {pdfFileName}
                     <button
                       type="button"
-                      className="inline-flex min-h-11 min-w-11 items-center justify-center"
-                      aria-label={t('resume.editResume')}
-                      onClick={() => { setPdfFileName(null); if (fileInputRef.current) fileInputRef.current.value = '' }}
+                      className="inline-flex min-h-8 min-w-8 items-center justify-center"
+                      aria-label={t('resume.removePdf')}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        setPdfFileName(null)
+                        if (fileInputRef.current) fileInputRef.current.value = ''
+                      }}
                     >
                       <X className="h-3 w-3" />
                     </button>
                   </span>
                 )}
               </div>
-              <input ref={fileInputRef} type="file" accept="application/pdf" className="hidden" onChange={handlePdfUpload} />
+              <input ref={fileInputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={handlePdfUpload} />
+              {pdfLoading && <LoadingBar active estimatedTime={4} label={t('resume.parsingLabel')} />}
+              <div className="space-y-2">
+                <Label htmlFor="tailor-google-docs-url">{t('resume.googleDocsLabel')}</Label>
+                <p className="text-xs text-muted-foreground">{t('resume.googleDocsHint')}</p>
+                <input
+                  id="tailor-google-docs-url"
+                  type="url"
+                  className="min-h-11 h-11 w-full rounded-[var(--radius-input)] border bg-background px-3 text-sm"
+                  placeholder={t('resume.googleDocsPlaceholder')}
+                  value={docsUrl}
+                  onChange={(event) => setDocsUrl(event.target.value)}
+                />
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" disabled={docsLoading || !docsUrl.trim()} onClick={() => void importGoogleDoc()}>
+                    {docsLoading ? t('resume.googleDocsImporting') : t('resume.googleDocsImport')}
+                  </Button>
+                  {docsPdfUrl && (
+                    <Button type="button" variant="outline" asChild>
+                      <a href={docsPdfUrl} target="_blank" rel="noreferrer">
+                        {t('resume.googleDocsPdf')}
+                      </a>
+                    </Button>
+                  )}
+                </div>
+              </div>
+              {docsLoading && <LoadingBar active estimatedTime={4} label={t('resume.googleDocsImporting')} />}
               <textarea
                 id="resume-text"
                 className="min-h-40 w-full rounded-[var(--radius-input)] border bg-background p-3 text-sm"
+                placeholder={t('resume.resumePlaceholder')}
                 value={resumeText}
                 onChange={(event) => setResumeText(event.target.value.slice(0, RESUME_INPUT_MAX_CHARS))}
               />
@@ -332,6 +456,14 @@ export function ResumeTailorPanel({
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" onClick={handleDownloadPdf} className="gap-1.5">
                   <Download className="h-3.5 w-3.5" />{t('resume.pdfButton')}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => downloadResumeDocx(result.tailoredResume, 'tailored-resume.docx')}
+                >
+                  <Download className="h-3.5 w-3.5" />{t('resume.downloadDocx')}
                 </Button>
                 <Button variant="outline" size="sm" onClick={handleCopy}>
                   {copied ? t('resume.copiedButton') : t('resume.copyButton')}

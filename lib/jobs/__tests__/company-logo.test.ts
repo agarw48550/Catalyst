@@ -29,4 +29,20 @@ describe('company logo helpers', () => {
     expect(companyInitial('Employer on listing')).toBe('?')
     expect(companyInitial('CSIT')).toBe('C')
   })
+
+  it('never uses an InternSG job-board favicon for the company logo', () => {
+    expect(
+      companyDomain({
+        url: 'https://www.internsg.com/job/aid-pte-ltd-product-design-intern-61/',
+        company: 'Aid Pte. Ltd.',
+      })
+    ).toBeNull()
+    expect(
+      companyLogoUrl({
+        url: 'https://www.internsg.com/job/aid-pte-ltd-product-design-intern-61/',
+        company: 'Aid Pte. Ltd.',
+      })
+    ).toBeNull()
+    expect(companyInitial('Aid Pte. Ltd.')).toBe('A')
+  })
 })

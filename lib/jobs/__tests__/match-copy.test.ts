@@ -21,7 +21,7 @@ const singaporePoll = {
 }
 
 describe('fallbackWhySuggested', () => {
-  it('names concrete matched facts instead of a generic line only', () => {
+  it('pairs one listing detail with one profile detail', () => {
     const facts = extractWhyFacts(
       remotePoll,
       {
@@ -40,12 +40,10 @@ describe('fallbackWhySuggested', () => {
 
     const why = fallbackWhySuggested(remotePoll, {
       ...facts,
-      // Unstructured $5 noise must never be cited without structured salary.
       salary: facts.salary,
     })
-    expect(why).toMatch(/data analyst/i)
-    expect(why).toMatch(/remote work is verified/i)
-    expect(why).toMatch(/about 3 months/i)
+    expect(why).toMatch(/It mentions (?:SQL|Excel)/i)
+    expect(why).toMatch(/you want to use (?:SQL|Excel)/i)
     expect(why).not.toMatch(/youth-friendly/i)
     expect(why.split(/[.!?]/).filter(Boolean)).toHaveLength(1)
     expect(why).not.toBe('This listing fits your search for data analyst in Remote.')
@@ -75,7 +73,7 @@ describe('fallbackWhySuggested', () => {
       verifiedRemote: true,
       verifiedLocation: 'Singapore',
     })
-    expect(why).toMatch(/in Singapore/i)
+    expect(why).toMatch(/listed in Singapore/i)
     expect(why).not.toMatch(/in Remote/i)
     expect(why).not.toMatch(/remote work is verified/i)
     expect(why).not.toMatch(/Centre for/i)
@@ -93,7 +91,8 @@ describe('fallbackWhySuggested', () => {
         verifiedLocation: 'Singapore',
       }
     )
-    expect(why).toMatch(/software engineering/i)
+    expect(why).toMatch(/listed in Singapore/i)
+    expect(why).toMatch(/student-friendly|internship/i)
     expect(why).not.toMatch(/Centre for Strategic Infocomm Technologies/)
     expect(why).not.toMatch(/IT Applications/)
     expect(why).not.toMatch(/youth-friendly internship/)

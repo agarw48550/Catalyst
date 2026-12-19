@@ -93,6 +93,8 @@ describe('POST /api/interview/voice-session', () => {
     expect(response.status).toBe(200)
     expect(payload.authToken).toBe('auth_tokens/ephemeral-1')
     expect(payload.apiKey).toBeUndefined()
+    expect(typeof payload.voiceName).toBe('string')
+    expect(payload.voiceName.length).toBeGreaterThan(0)
     expect(JSON.stringify(payload)).not.toContain('server-secret-key')
     expect(mockCreateGeminiLiveEphemeralToken).toHaveBeenCalledWith(
       expect.objectContaining({ apiKey: 'server-secret-key' })

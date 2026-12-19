@@ -9,6 +9,7 @@ import {
   jobSearchEnvFromProcess,
   looksLikeJobListing,
   shouldDropForYouthOrInternship,
+  under18ListingScore,
   type ExperienceLevel,
   type JobListing,
   type Workplace,
@@ -27,7 +28,21 @@ import {
 import { enrichTopListings } from './page-enrich'
 import { resolveCompanyName } from './company-from-title'
 import { canonicalizeListingUrl, listingIdentityKey } from './listing-url'
-import { employerFromInternSgUrl } from './employer-extract'
+import { employerFromGlassdoorUrl, employerFromInternSgUrl } from './employer-extract'
+
+function resolveCandidateCompany(input: {
+  company?: string | null
+  title?: string | null
+  extracted?: string | null
+  url?: string | null
+}): string {
+  return (
+    resolveCompanyName(input) ||
+    employerFromGlassdoorUrl(input.url || '') ||
+    employerFromInternSgUrl(input.url || '') ||
+    ''
+  )
+}
 
 export interface JobCandidate {
   title: string
@@ -149,10 +164,11 @@ function buildCandidateFromExtract(
     pollWantsRemote: pollRemote,
   })
   const company = cleanListingText(
-    resolveCompanyName({
+    resolveCandidateCompany({
       company: base.company,
       title,
       extracted: extracted.company,
+      url: base.url,
     })
   )
 
@@ -215,13 +231,12 @@ function webToCandidate(
     title: item.title,
   })
   const company =
-    resolveCompanyName({
+    resolveCandidateCompany({
       extracted: extracted.company,
       title: item.title,
-      company: employerFromInternSgUrl(url),
-    }) ||
-    employerFromInternSgUrl(url) ||
-    ''
+      company: employerFromInternSgUrl(url) || employerFromGlassdoorUrl(url),
+      url,
+    }) || ''
   return buildCandidateFromExtract(
     {
       title: item.title,
@@ -256,10 +271,11 @@ function applyEnrichment(candidate: JobCandidate, extracted: ExtractedListing, p
   const priorLocation = candidate.location.startsWith('Not remote:')
     ? candidate.location.replace(/^Not remote:\s*/i, '')
     : candidate.location
-  const company = resolveCompanyName({
+  const company = resolveCandidateCompany({
     extracted: extracted.company,
     company: candidate.company,
     title: extracted.title || candidate.title,
+    url: candidate.url,
   })
   const merged: ExtractedListing = {
     ...extracted,
@@ -379,9 +395,20 @@ function dedupeCandidates(candidates: JobCandidate[]): JobCandidate[] {
   })
 }
 
-function rankCandidates(candidates: JobCandidate[], poll: JobPoll): JobCandidate[] {
+function rankCandidates(
+  candidates: JobCandidate[],
+  poll: JobPoll,
+  age?: number | null
+): JobCandidate[] {
   const pollRemote = wantsRemoteSearch(poll)
+  const under18 = age != null && age < 18
   return [...candidates].sort((a, b) => {
+    if (under18) {
+      const youthDelta =
+        under18ListingScore(`${b.title} ${b.description || ''}`) -
+        under18ListingScore(`${a.title} ${a.description || ''}`)
+      if (youthDelta !== 0) return youthDelta
+    }
     if (pollRemote) {
       const remoteDelta = Number(Boolean(b.verifiedRemote)) - Number(Boolean(a.verifiedRemote))
       if (remoteDelta !== 0) return remoteDelta
@@ -668,7 +695,7 @@ export async function gatherJobCandidates(
     collected = dedupeCandidates([...collected, ...widen.flat()])
   }
 
-  let ranked = applyRemoteHonesty(rankCandidates(collected, poll), poll)
+  let ranked = applyRemoteHonesty(rankCandidates(collected, poll, age), poll)
 
   if (!options.skipEnrich && ranked.length > 0) {
     const enrichBudgetMs = 1_500
@@ -688,9 +715,9 @@ export async function gatherJobCandidates(
     ranked = filterCandidatesWithStats(ranked, poll, age, 'after-enrich').kept
     if (ranked.length === 0 && collected.length > 0) {
       console.warn('[jobs.match] enrich filter emptied set; restoring pre-enrich ranked')
-      ranked = applyRemoteHonesty(rankCandidates(collected, poll), poll).slice(0, 10)
+      ranked = applyRemoteHonesty(rankCandidates(collected, poll, age), poll).slice(0, 10)
     } else {
-      ranked = applyRemoteHonesty(rankCandidates(ranked, poll), poll)
+      ranked = applyRemoteHonesty(rankCandidates(ranked, poll, age), poll)
     }
   }
 

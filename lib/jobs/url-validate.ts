@@ -30,7 +30,7 @@ const SOFT_DEAD =
   /\b(?:page not found|job not found|listing not found|this job has been filled|job has been filled|position has been filled|this position is already closed|listing has expired|this job has expired|job posting has expired|\bexpired\b|applications?\s+closed|applications?\s+are\s+closed|no longer accepting(?:\s+applications)?|this vacancy has closed|posting is closed|role has been filled|no longer available)\b/i
 
 const BLOG_HOST =
-  /(?:^|\.)(?:medium|substack|wordpress|blogger|blogspot|hashnode|dev\.to|thenewviews|techcrunch|forbes|businessinsider)\./i
+  /(?:^|\.)(?:medium|substack|wordpress|blogger|blogspot|hashnode|dev\.to|thenewviews|techcrunch|forbes|businessinsider|papercutsg)\./i
 
 const BLOG_PATH =
   /\/(?:blog|article|news|stories|posts?|career-advice|articleshow|advice|resources\/articles?)\b/i

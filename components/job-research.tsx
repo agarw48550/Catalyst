@@ -2,12 +2,16 @@
 
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { useUser } from '@clerk/nextjs'
 import { useLanguage } from '@/lib/i18n/context'
 import { JobPollForm } from '@/components/job-poll'
 import { JobMatchCard } from '@/components/job-match-card'
+import { OutreachCompanyCard } from '@/components/outreach-company-card'
 import { applySuggestionToPoll } from '@/lib/jobs/aggregate'
 import type { JobPoll } from '@/lib/jobs/poll'
 import type { JobMatchItem } from '@/lib/jobs/match-schema'
+import type { OutreachCompany } from '@/lib/jobs/outreach-companies'
+import { ageFromMetadata } from '@/lib/jobs/eligibility'
 import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { isApiErrorCode, type ApiErrorCode } from '@/lib/api/error-codes'
 import { pushRecentSearch } from '@/lib/dashboard/search-chips'
@@ -29,6 +33,7 @@ function pollFromSearchParams(params: URLSearchParams, language: JobPoll['langua
   const kind = params.get('kind') === 'job' ? 'job' : 'internship'
   const workplace =
     /\bremote\b/i.test(location) || params.get('workplace') === 'remote' ? 'remote' : 'any'
+  const resultMode = params.get('mode') === 'listings' ? 'listings' : params.get('mode') === 'reach_out' ? 'reach_out' : undefined
   return {
     ...EMPTY_POLL,
     kind,
@@ -36,18 +41,22 @@ function pollFromSearchParams(params: URLSearchParams, language: JobPoll['langua
     location,
     workplace,
     language,
+    resultMode,
   }
 }
 
 export function JobResearch() {
   const { t, lang } = useLanguage()
+  const { user } = useUser()
   const searchParams = useSearchParams()
+  const age = ageFromMetadata(user?.publicMetadata)
   const [poll, setPoll] = useState<JobPoll>(() => pollFromSearchParams(searchParams, lang))
   const [busy, setBusy] = useState(false)
   const [stage, setStage] = useState<SearchStage>(null)
   const [errorCode, setErrorCode] = useState<ApiErrorCode | null>(null)
   const [errorText, setErrorText] = useState<string | null>(null)
   const [matches, setMatches] = useState<JobMatchItem[] | null>(null)
+  const [outreach, setOutreach] = useState<OutreachCompany[] | null>(null)
   const [suggestions, setSuggestions] = useState<string[]>([])
 
   useEffect(() => {
@@ -55,14 +64,25 @@ export function JobResearch() {
     if (next.field) setPoll(next)
   }, [searchParams, lang])
 
+  useEffect(() => {
+    if (age != null && age < 18 && poll.resultMode == null && !poll.field) {
+      setPoll((current) => ({ ...current, resultMode: 'reach_out' }))
+    }
+  }, [age, poll.field, poll.resultMode])
+
   async function runMatch(nextPoll: JobPoll) {
-    const requestPoll = { ...nextPoll, language: lang }
+    const mode =
+      nextPoll.resultMode ||
+      (age != null && age < 18 ? 'reach_out' : 'listings')
+    const requestPoll = { ...nextPoll, language: lang, resultMode: mode }
     setPoll(requestPoll)
     setBusy(true)
     setStage('sources')
     setErrorCode(null)
     setErrorText(null)
     setSuggestions([])
+    setMatches(null)
+    setOutreach(null)
     if (typeof window !== 'undefined' && requestPoll.field.trim().length >= 2) {
       pushRecentSearch(
         {
@@ -76,6 +96,24 @@ export function JobResearch() {
     const refineTimer = window.setTimeout(() => setStage('refine'), 4_000)
     const rankTimer = window.setTimeout(() => setStage('rank'), 10_000)
     try {
+      if (mode === 'reach_out') {
+        const response = await fetch('/api/jobs/outreach', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(requestPoll),
+        })
+        const payload = await response.json()
+        if (!response.ok) {
+          if (isApiErrorCode(payload?.errorCode)) setErrorCode(payload.errorCode)
+          else setErrorText(resolveApiError(payload, t, 'apiError.JOB_MATCH_FAILED'))
+          setOutreach(null)
+          return
+        }
+        setOutreach(Array.isArray(payload.companies) ? payload.companies : [])
+        setMatches(null)
+        return
+      }
+
       const response = await fetch('/api/jobs/match', {
         method: 'POST',
         headers: {
@@ -136,6 +174,7 @@ export function JobResearch() {
       setSuggestions(Array.isArray(payload.suggestions) ? payload.suggestions.map(String) : [])
     } catch (matchError: unknown) {
       setMatches(null)
+      setOutreach(null)
       setSuggestions([])
       setErrorText(matchError instanceof Error ? matchError.message : t('jobs.notice.error'))
     } finally {
@@ -164,6 +203,12 @@ export function JobResearch() {
           ? t('jobs.searchStage.rank')
           : t('jobs.searching')
 
+  const showingOutreach = outreach !== null
+  const empty =
+    !busy &&
+    !error &&
+    ((showingOutreach && outreach.length === 0) || (!showingOutreach && matches && matches.length === 0))
+
   return (
     <div className="hm-jobs">
       <section className="hm-wrap">
@@ -186,10 +231,10 @@ export function JobResearch() {
             <p>{stageLabel}</p>
           </div>
         )}
-        {matches && matches.length === 0 && !busy && !error && (
+        {empty && (
           <div className="hm-jobs__empty">
-            <h2>{t('jobs.emptyTitle')}</h2>
-            <p>{t('jobs.empty')}</p>
+            <h2>{showingOutreach ? t('jobs.outreach.emptyTitle') : t('jobs.emptyTitle')}</h2>
+            <p>{showingOutreach ? t('jobs.outreach.empty') : t('jobs.empty')}</p>
             {suggestions.length > 0 && (
               <>
                 <p>{t('jobs.emptySuggestions')}</p>
@@ -209,6 +254,17 @@ export function JobResearch() {
               </>
             )}
           </div>
+        )}
+        {outreach && outreach.length > 0 && (
+          <>
+            <h2>{t('jobs.outreach.results')}</h2>
+            <p className="hm-dash__note">{t('jobs.outreach.resultsLead')}</p>
+            <div className="hm-jobs__list">
+              {outreach.map((company) => (
+                <OutreachCompanyCard key={`${company.company}-${company.evidence.url}`} company={company} />
+              ))}
+            </div>
+          </>
         )}
         {matches && matches.length > 0 && (
           <>

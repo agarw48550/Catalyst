@@ -10,8 +10,11 @@ import {
   sortListings,
   cleanListingText,
   looksLikeJobListing,
+  listingLooksUnder18Blocked,
+  listingLooksUnder18Friendly,
   shouldDropForYouthOrInternship,
   stripHtml,
+  under18ListingScore,
   type JobListing,
   type JobSearchEnv,
   type JobSearchFilters,
@@ -386,6 +389,46 @@ describe('listing text cleanup and youth filters', () => {
         { age: 16, kind: 'internship' }
       )
     ).toBe(false)
+  })
+
+  it('drops degree-required and year-long roles for under-18 profiles', () => {
+    expect(
+      shouldDropForYouthOrInternship(
+        {
+          title: 'Software Engineering Intern',
+          description: 'Must be a university student pursuing a bachelor degree. Final-year preferred.',
+        },
+        { age: 16, kind: 'internship' }
+      )
+    ).toBe(true)
+    expect(
+      shouldDropForYouthOrInternship(
+        {
+          title: 'Design Intern',
+          description: 'Year-long full-time internship for undergraduates.',
+        },
+        { age: 16, kind: 'internship' }
+      )
+    ).toBe(true)
+    expect(
+      shouldDropForYouthOrInternship(
+        {
+          title: 'Holiday work attachment',
+          description: '2–4 week school holiday work shadowing for secondary students.',
+        },
+        { age: 16, kind: 'internship' }
+      )
+    ).toBe(false)
+  })
+
+  it('scores short school-friendly listings above degree/year-long ones', () => {
+    expect(
+      listingLooksUnder18Blocked('Bachelor degree required. Final-year university students only.')
+    ).toBe(true)
+    expect(listingLooksUnder18Friendly('2 week work shadowing for JC students in June')).toBe(true)
+    expect(under18ListingScore('2–6 week school holiday work attachment')).toBeGreaterThan(
+      under18ListingScore('12-month undergraduate internship, degree preferred')
+    )
   })
 })
 

@@ -10,6 +10,8 @@ export const jobPollSchema = z.object({
   skills: z.string().trim().max(240).optional().default(''),
   startTiming: z.enum(['asap', 'month', 'flexible']).optional(),
   language: z.enum(['en', 'hi', 'mr', 'or', 'zh', 'ta', 'ms', 'es', 'fr', 'ar', 'sw']).optional().default('en'),
+  /** Listings vs companies to cold-email. Under-18 UI defaults to reach_out. */
+  resultMode: z.enum(['listings', 'reach_out']).optional(),
 })
 
 export type JobPoll = z.infer<typeof jobPollSchema>

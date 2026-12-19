@@ -63,6 +63,18 @@ const ENTRY = /\b(junior|jr\.?|entry|graduate|intern|internship|associate)\b/i
 const MID = /\b(mid[-\s]?level|intermediate)\b/i
 const YEARS_EXPERIENCE = /\b(\d+)\s*\+?\s*(?:years?|yrs?)\b/i
 
+/** University / degree gates that don't fit secondary-school students. */
+const UNDER18_DEGREE_OR_UNI =
+  /\b(?:bachelor'?s?|ba\/?bs|b\.?\s*sc|b\.?\s*eng|undergraduate|university student|enrolled in (?:a )?(?:university|college)|must be (?:a )?(?:university|college) student|pursuing (?:a )?(?:degree|bachelor)|degree (?:required|preferred)|final[-\s]?year|penultimate(?:[-\s]?year)?|graduating (?:class|year)|masters?\b|mba\b)/i
+
+/** Long paid placements that read as gap-year / full-time programmes. */
+const UNDER18_LONG_DURATION =
+  /\b(?:(?:6|7|8|9|10|11|12)\s*[-–]?\s*(?:12\s*)?(?:months?|mos?)|year[-\s]?long|12[-\s]?month|one[-\s]?year(?:\s+internship)?|full[-\s]?time intern(?:ship)?(?:\s+for)?\s+(?:6|7|8|9|10|11|12)\s*months?)/i
+
+/** Signals that a listing is actually school-friendly (prefer / keep). */
+const UNDER18_FRIENDLY =
+  /\b(?:high[-\s]?school|secondary school|jc\b|junior college|ib student|work[-\s]?shadow(?:ing)?|job[-\s]?shadow(?:ing)?|work attachment|school holiday|moe\s*ecg|1\s*[-–]\s*8\s*weeks?|(?:1|2|3|4|5|6|7|8)\s*[-–]?\s*weeks?|part[-\s]?time intern)/i
+
 export function countryCode(value: string | undefined): string {
   const code = (value || 'in').trim().toLowerCase()
   return /^[a-z]{2}$/.test(code) ? code : 'in'
@@ -125,17 +137,42 @@ export function isSeniorOrExperiencedRole(text: string): boolean {
   return false
 }
 
-/** Drop senior / multi-year roles for under-18 users and internship searches. */
+export function listingLooksUnder18Friendly(text: string): boolean {
+  return UNDER18_FRIENDLY.test(text)
+}
+
+export function listingLooksUnder18Blocked(text: string): boolean {
+  if (listingLooksUnder18Friendly(text)) {
+    // Friendly signals win over generic "degree preferred" noise in the same blurb.
+    if (!UNDER18_LONG_DURATION.test(text) && !/\bfinal[-\s]?year|penultimate/i.test(text)) {
+      return false
+    }
+  }
+  return UNDER18_DEGREE_OR_UNI.test(text) || UNDER18_LONG_DURATION.test(text)
+}
+
+/** Drop senior / multi-year / uni-gated roles for under-18 users and internship searches. */
 export function shouldDropForYouthOrInternship(
   input: { title: string; description?: string; jobType?: string | null },
   options: { age?: number | null; kind?: 'job' | 'internship'; experience?: ExperienceLevel }
 ): boolean {
+  const text = `${input.title} ${input.description || ''} ${input.jobType || ''}`
+  const under18 = options.age != null && options.age < 18
   const preferEntry =
-    options.kind === 'internship' ||
-    (options.age != null && options.age < 18) ||
-    options.experience === 'entry'
+    options.kind === 'internship' || under18 || options.experience === 'entry'
   if (!preferEntry) return false
-  return isSeniorOrExperiencedRole(`${input.title} ${input.description || ''} ${input.jobType || ''}`)
+  if (isSeniorOrExperiencedRole(text)) return true
+  if (under18 && listingLooksUnder18Blocked(text)) return true
+  return false
+}
+
+/** Soft rank boost for short / shadowing / holiday placements (under-18 search). */
+export function under18ListingScore(text: string): number {
+  let score = 0
+  if (listingLooksUnder18Friendly(text)) score += 3
+  if (/\b(?:june|nov(?:ember)?|dec(?:ember)?|school holiday|june holiday)\b/i.test(text)) score += 1
+  if (listingLooksUnder18Blocked(text)) score -= 4
+  return score
 }
 
 export function parseSalaryAmount(value: string | null | undefined): number | null {

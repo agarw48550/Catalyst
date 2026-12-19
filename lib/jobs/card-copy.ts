@@ -71,9 +71,12 @@ function repairJoinedHeading(text: string): string {
 function stripRelatedJobsDump(text: string): string {
   return text
     .replace(
-      /\b(?:similar jobs|related jobs|jobs you may (?:like|be interested in)|people also viewed|more jobs (?:from|like this)|recommended jobs)\b[\s\S]*$/i,
+      /\b(?:similar jobs|related jobs|jobs you may (?:like|be interested in)|people also viewed|more jobs (?:from|like this)|recommended jobs|see also|other openings)\b[\s\S]*$/i,
       ' '
     )
+    // Glassdoor / SEEK related-ad dumps: "SEEK & 30d+ EAGLESVIEW MARKETING GROUP PTE."
+    .replace(/\bSEEK\b[\s&]*\d*\s*d\+?[^\n.]{0,140}/gi, ' ')
+    .replace(/\b\d+\s*d\+[^\n.]{0,100}\b(?:PTE\.?|LTD\.?|LLC|INC\.?)\b\.?/gi, ' ')
     .replace(
       /\b(?:[A-Z][\w&.+/-]*\s+){0,6}[A-Z][\w&.+/-]*\s+(?:Singapore|India|Remote)\s+\$\d+(?:\.\d+)?\s*[kK](?:\s*\(Employer provided\))?/g,
       ' '
@@ -101,7 +104,12 @@ function dropRepeatedHeadings(text: string): string {
 }
 
 function dropRepeatedFragments(text: string): string {
-  const sentences = text
+  // Mid-sentence repeats such as "starts with people We design… starts with people We design…"
+  let cleaned = text.replace(
+    /\b((?:[A-Za-z][A-Za-z'’-]*)(?:\s+[A-Za-z][A-Za-z'’-]*){2,12})\b(?:[\s,;:-]+\1\b)+/gi,
+    '$1'
+  )
+  const sentences = cleaned
     .split(/(?<=[.!?])\s+/)
     .map((bit) => bit.trim())
     .filter(Boolean)
@@ -110,6 +118,11 @@ function dropRepeatedFragments(text: string): string {
   for (const sentence of sentences) {
     const key = sentence.toLowerCase().replace(/\s+/g, ' ')
     if (seen.has(key)) continue
+    // Also drop near-duplicates that share a long leading phrase.
+    const lead = key.slice(0, Math.min(48, key.length))
+    if ([...seen].some((prior) => prior.startsWith(lead) || lead.startsWith(prior.slice(0, 48)))) {
+      continue
+    }
     seen.add(key)
     kept.push(sentence)
   }

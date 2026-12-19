@@ -22,6 +22,19 @@ describe('employer extraction', () => {
 
   it('reads InternSG company slugs and ignores Glassdoor as employer', () => {
     expect(employerFromInternSgUrl('https://www.internsg.com/ncs/marketing-intern/')).toBe('NCS')
+    expect(
+      employerFromInternSgUrl('https://www.internsg.com/job/aid-pte-ltd-product-design-intern-61/')
+    ).toBe('Aid Pte. Ltd.')
+    expect(
+      employerFromInternSgUrl(
+        'https://www.internsg.com/job/lucky-enterprises-singapore-pte-ltd-graphic-product-design-intern/'
+      )
+    ).toBe('Lucky Enterprises Singapore Pte. Ltd.')
+    expect(
+      employerFromInternSgUrl(
+        'https://www.internsg.com/job/bellman-foundry-software-engineer-intern/'
+      )
+    ).toBe('Bellman Foundry')
     expect(extractOgIgnored()).toBeNull()
     expect(
       extractEmployerFromHtml(

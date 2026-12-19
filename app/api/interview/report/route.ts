@@ -87,11 +87,11 @@ function parseReport(text: string): InterviewReport {
 function fallbackReport(transcriptLength: number): InterviewReport {
   return {
     summary: transcriptLength < 2
-      ? 'The interview ended before enough conversation was captured to score deeply. Try another full session for a richer report.'
+      ? 'Your interview ended before enough conversation was captured to score deeply. Try another full session for a richer report.'
       : 'We reviewed your practice interview and prepared starter coaching notes. Re-run if this summary feels incomplete.',
     topicsDiscussed: ['Introduction and role fit'],
-    strengths: ['Showed up and completed a live practice session'],
-    gaps: ['Transcript was limited — key themes may be missing from this report'],
+    strengths: ['You showed up and completed a live practice session'],
+    gaps: ['Your transcript was limited — key themes may be missing from this report'],
     improvements: [
       'Aim for fuller STAR examples (Situation, Task, Action, Result)',
       'Practice quantifying impact with numbers where possible',
