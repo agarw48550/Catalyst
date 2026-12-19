@@ -38,7 +38,7 @@ interface InterviewProgressState {
 type ConnectionStatus = 'idle' | 'connecting' | 'reconnecting' | 'connected' | 'speaking' | 'listening' | 'thinking' | 'error' | 'ended'
 
 interface LiveConnectionArgs {
-  apiKey: string
+  authToken: string
   websocketUrl: string
   systemInstruction: string
   model: string
@@ -499,7 +499,7 @@ export function VoiceInterview({
 
   const connectWithModel = useCallback(async (args: LiveConnectionArgs) => {
     const {
-      apiKey,
+      authToken,
       websocketUrl,
       systemInstruction,
       model,
@@ -515,7 +515,10 @@ export function VoiceInterview({
     setActiveModel(model)
 
     await new Promise<void>((resolve, reject) => {
-      const ws = new WebSocket(`${websocketUrl}?key=${encodeURIComponent(apiKey)}`)
+      // Ephemeral Live tokens use access_token on the Constrained endpoint — never GEMINI_API_KEY.
+      const wsUrl = new URL(websocketUrl)
+      wsUrl.searchParams.set('access_token', authToken)
+      const ws = new WebSocket(wsUrl.toString())
       wsRef.current = ws
       let settled = false
       let suppressCloseRecovery = false
@@ -538,7 +541,7 @@ export function VoiceInterview({
         if (remainingModels.length > 0) {
           settleErr(`MODEL_RETRY:timeout:${model}`)
         } else {
-          settleErr(`Timed out connecting to ${model}. Check that GEMINI_API_KEY is a valid Google AI Studio key with Live API access.`)
+          settleErr(`Timed out connecting to ${model}. Refresh and start the interview again.`)
         }
         try { ws.close() } catch { /* ignore */ }
       }, 12000)
@@ -618,7 +621,7 @@ export function VoiceInterview({
             return
           }
           const detail = event.reason || `code ${event.code}`
-          settleErr(`Interview connection closed before start (${detail}). Check GEMINI_API_KEY and Live model access.`)
+          settleErr(`Interview connection closed before start (${detail}). Refresh and try again.`)
           return
         }
 
@@ -640,7 +643,7 @@ export function VoiceInterview({
       if (message.startsWith('MODEL_RETRY:') && remainingModels.length > 0) {
         const [next, ...rest] = remainingModels
         return connectWithModel({
-          apiKey,
+          authToken,
           websocketUrl,
           systemInstruction,
           model: next,
@@ -715,7 +718,7 @@ export function VoiceInterview({
       }
       const data = await res.json()
       const {
-        apiKey,
+        authToken,
         model,
         systemInstruction,
         websocketUrl,
@@ -734,7 +737,7 @@ export function VoiceInterview({
         setProgress((prev) => ({ ...prev, estimatedMinutesRemaining: data.durationMinutes.max }))
       }
 
-      if (!apiKey) throw new Error(t('apiError.REPORT_FAILED'))
+      if (!authToken || typeof authToken !== 'string') throw new Error(t('apiError.REPORT_FAILED'))
 
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
@@ -754,7 +757,7 @@ export function VoiceInterview({
       const candidates = [preferred, ...LIVE_MODEL_FALLBACKS.filter((m) => m !== preferred)]
 
       await connectWithModel({
-        apiKey,
+        authToken,
         websocketUrl,
         systemInstruction,
         model: candidates[0],

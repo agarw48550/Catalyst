@@ -76,8 +76,8 @@ function sessionResponse() {
   return {
     ok: true,
     json: async () => ({
-      apiKey: 'key',
-      websocketUrl: 'wss://live.example.test',
+      authToken: 'auth_tokens/test-token',
+      websocketUrl: 'wss://live.example.test/ws',
       model: 'gemini-live',
       systemInstruction: 'Interview the candidate for this role.',
       sessionId: 'session-1',

@@ -2,8 +2,12 @@ import { NextResponse } from 'next/server'
 import { config } from '@/config'
 import { createSupabaseServerClient, requireClerkUserId } from '@/lib/supabase-clerk'
 import { interviewSessionSchema } from '@/lib/validations'
-import { buildInterviewSystemInstruction, GEMINI_LIVE_WEBSOCKET_URL, INTERVIEW_DURATION_MINUTES, INTERVIEW_QUESTION_COUNT } from '@/lib/interview/prompts'
+import { buildInterviewSystemInstruction, INTERVIEW_DURATION_MINUTES, INTERVIEW_QUESTION_COUNT } from '@/lib/interview/prompts'
 import { buildCustomVocabulary, extractSkillKeywords } from '@/lib/interview/live-config'
+import {
+  createGeminiLiveEphemeralToken,
+  GEMINI_LIVE_CONSTRAINED_WEBSOCKET_URL,
+} from '@/lib/ai/gemini-ephemeral-token'
 import type { CompanyResearch } from '@/lib/research/company-research'
 import type { ResumeOutputLanguage } from '@/lib/validations'
 import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
@@ -82,12 +86,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: sessionError?.message || 'Failed to create session' }, { status: 500 })
     }
 
+    // Never return GEMINI_API_KEY to the browser. Mint a short-lived Live token instead.
+    const ephemeral = await createGeminiLiveEphemeralToken({
+      apiKey,
+      uses: 5,
+      expireMinutes: 30,
+      newSessionExpireMinutes: 5,
+    })
+
     return NextResponse.json({
       sessionId: session.id,
-      apiKey,
+      authToken: ephemeral.name,
       model: config.gemini.liveModel,
       systemInstruction,
-      websocketUrl: GEMINI_LIVE_WEBSOCKET_URL,
+      websocketUrl: GEMINI_LIVE_CONSTRAINED_WEBSOCKET_URL,
       questionCount: INTERVIEW_QUESTION_COUNT[difficulty],
       durationMinutes: INTERVIEW_DURATION_MINUTES[difficulty],
       language,
