@@ -1,7 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import { Suspense } from 'react'
+import { ArrowLeft, Loader2 } from 'lucide-react'
 import { AppShell } from '@/components/app-shell'
 import { JobResearch } from '@/components/job-research'
 import { useLanguage } from '@/lib/i18n/context'
@@ -17,7 +18,16 @@ export default function FindJobsPage() {
           {t('apps.backToDashboard')}
         </Link>
       </div>
-      <JobResearch />
+      <Suspense
+        fallback={
+          <div className="hm-dash hm-dash--status" role="status">
+            <Loader2 className="h-8 w-8 animate-spin" aria-hidden="true" />
+            <p>{t('jobs.searching')}</p>
+          </div>
+        }
+      >
+        <JobResearch />
+      </Suspense>
     </AppShell>
   )
 }

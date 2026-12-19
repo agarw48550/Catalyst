@@ -1,8 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { useCallback, useEffect, useState } from 'react'
-import { useParams } from 'next/navigation'
+import { Suspense, useCallback, useEffect, useState } from 'react'
+import { useParams, useSearchParams } from 'next/navigation'
 import { ArrowLeft, Loader2 } from 'lucide-react'
 import { AppShell } from '@/components/app-shell'
 import { Button } from '@/components/ui/button'
@@ -25,18 +25,25 @@ interface JobApplication {
   source_url?: string | null
 }
 
-export default function ApplicationPage() {
+function ApplicationPageInner() {
   const params = useParams()
+  const searchParams = useSearchParams()
   const id = params.id as string
   const { t } = useLanguage()
   const [application, setApplication] = useState<JobApplication | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [savingLanguage, setSavingLanguage] = useState(false)
-  const [step, setStep] = useState<'resume' | 'interview'>('resume')
+  const [step, setStep] = useState<'resume' | 'interview'>(() =>
+    searchParams.get('step') === 'interview' ? 'interview' : 'resume'
+  )
   const handleResumeSaved = useCallback((resumeText: string) => {
     setApplication((current) => current ? { ...current, resume_text: resumeText } : current)
   }, [])
+
+  useEffect(() => {
+    if (searchParams.get('step') === 'interview') setStep('interview')
+  }, [searchParams])
 
   useEffect(() => {
     async function fetchApplication() {
@@ -196,5 +203,19 @@ export default function ApplicationPage() {
         </div>
       )}
     </AppShell>
+  )
+}
+
+export default function ApplicationPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="hm-dash hm-dash--status" role="status">
+          <Loader2 className="h-8 w-8 animate-spin" aria-hidden="true" />
+        </div>
+      }
+    >
+      <ApplicationPageInner />
+    </Suspense>
   )
 }

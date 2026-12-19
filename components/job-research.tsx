@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { useLanguage } from '@/lib/i18n/context'
 import { JobPollForm } from '@/components/job-poll'
 import { JobMatchCard } from '@/components/job-match-card'
@@ -9,6 +10,7 @@ import type { JobPoll } from '@/lib/jobs/poll'
 import type { JobMatchItem } from '@/lib/jobs/match-schema'
 import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { isApiErrorCode, type ApiErrorCode } from '@/lib/api/error-codes'
+import { pushRecentSearch } from '@/lib/dashboard/search-chips'
 
 const EMPTY_POLL: JobPoll = {
   kind: 'internship',
@@ -21,14 +23,36 @@ const EMPTY_POLL: JobPoll = {
   language: 'en',
 }
 
+function pollFromSearchParams(params: URLSearchParams, language: JobPoll['language']): JobPoll {
+  const field = (params.get('field') || '').trim().slice(0, 120)
+  const location = (params.get('location') || '').trim().slice(0, 80)
+  const kind = params.get('kind') === 'job' ? 'job' : 'internship'
+  const workplace =
+    /\bremote\b/i.test(location) || params.get('workplace') === 'remote' ? 'remote' : 'any'
+  return {
+    ...EMPTY_POLL,
+    kind,
+    field,
+    location,
+    workplace,
+    language,
+  }
+}
+
 export function JobResearch() {
   const { t, lang } = useLanguage()
-  const [poll, setPoll] = useState<JobPoll>({ ...EMPTY_POLL, language: lang })
+  const searchParams = useSearchParams()
+  const [poll, setPoll] = useState<JobPoll>(() => pollFromSearchParams(searchParams, lang))
   const [busy, setBusy] = useState(false)
   const [errorCode, setErrorCode] = useState<ApiErrorCode | null>(null)
   const [errorText, setErrorText] = useState<string | null>(null)
   const [matches, setMatches] = useState<JobMatchItem[] | null>(null)
   const [suggestions, setSuggestions] = useState<string[]>([])
+
+  useEffect(() => {
+    const next = pollFromSearchParams(searchParams, lang)
+    if (next.field) setPoll(next)
+  }, [searchParams, lang])
 
   async function runMatch(nextPoll: JobPoll) {
     const requestPoll = { ...nextPoll, language: lang }
@@ -37,6 +61,16 @@ export function JobResearch() {
     setErrorCode(null)
     setErrorText(null)
     setSuggestions([])
+    if (typeof window !== 'undefined' && requestPoll.field.trim().length >= 2) {
+      pushRecentSearch(
+        {
+          field: requestPoll.field,
+          location: requestPoll.location,
+          kind: requestPoll.kind,
+        },
+        window.localStorage
+      )
+    }
     try {
       const response = await fetch('/api/jobs/match', {
         method: 'POST',

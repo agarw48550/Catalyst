@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { Suspense } from 'react'
-import { ArrowLeft, Briefcase, Plus, Search } from 'lucide-react'
+import { ArrowLeft, Briefcase, FileText, Info, Mic2, Plus, Search } from 'lucide-react'
 import { AppShell } from '@/components/app-shell'
 import { JobApplicationForm } from '@/components/job-application-form'
 
@@ -79,7 +79,7 @@ function ShellViews() {
   return (
     <AppShell>
       <section className="hm-dash__hero">
-        <div>
+        <div className="hm-dash__hero-copy">
           <p className="hm-dash__kicker">Your jobs</p>
           <h1>Welcome, Ayaan</h1>
           <p className="hm-dash__lead">
@@ -99,19 +99,88 @@ function ShellViews() {
         </div>
       </section>
       <ol className="hm-dash__steps">
-        <li>Find or add a role</li>
-        <li>Draft a resume for that role</li>
-        <li>Practice the interview</li>
+        <li>
+          <Link href="/e2e/dashboard-shell?view=find" className="hm-dash__step">
+            <span className="hm-dash__step-title">Find or add a role</span>
+            <span className="hm-dash__step-desc">
+              Search listings or save a role you already have in mind.
+            </span>
+          </Link>
+        </li>
+        <li>
+          <Link href="/e2e/dashboard-shell?view=new" className="hm-dash__step">
+            <span className="hm-dash__step-title">Draft a resume for that role</span>
+            <span className="hm-dash__step-desc">
+              Open a saved job and draft a resume tailored to it.
+            </span>
+          </Link>
+        </li>
+        <li>
+          <Link href="/e2e/dashboard-shell?view=new" className="hm-dash__step">
+            <span className="hm-dash__step-title">Practice the interview</span>
+            <span className="hm-dash__step-desc">
+              Practice a live interview once your resume is ready.
+            </span>
+          </Link>
+        </li>
       </ol>
-      <section className="hm-dash__empty">
-        <Briefcase className="h-10 w-10" aria-hidden="true" />
-        <h2>No saved jobs yet</h2>
-        <p>Tap one option to continue.</p>
-      </section>
       <div className="hm-dash__notice" role="status">
-        Saved jobs are paused in this preview (cloud storage is not connected). You can still search
-        and try the other tools.
+        <Info className="hm-dash__notice-icon" aria-hidden="true" />
+        <p>
+          Saved jobs are paused in this preview (cloud storage is not connected). You can still
+          search and try the other tools.
+        </p>
       </div>
+      <section className="hm-dash__panel" aria-labelledby="dash-saved-heading">
+        <div className="hm-dash__panel-head">
+          <h2 id="dash-saved-heading">Saved jobs</h2>
+        </div>
+        <div className="hm-dash__empty">
+          <div className="hm-dash__empty-art" aria-hidden="true">
+            <Briefcase className="hm-dash__empty-icon" />
+            <FileText />
+            <Mic2 />
+          </div>
+          <h3>No saved jobs yet</h3>
+          <p>
+            Cloud storage is paused here, so saved jobs cannot load yet. You can still search and
+            try the tools.
+          </p>
+          <div className="hm-dash__actions">
+            <Link href="/e2e/dashboard-shell?view=find" className="hm-btn hm-btn--primary">
+              <Search className="h-5 w-5" aria-hidden="true" />
+              Find a job/internship
+            </Link>
+            <Link href="/e2e/dashboard-shell?view=new" className="hm-btn">
+              <Plus className="h-5 w-5" aria-hidden="true" />
+              Add a job/internship
+            </Link>
+          </div>
+        </div>
+      </section>
+      <section className="hm-dash__panel" aria-labelledby="dash-suggested-heading">
+        <div className="hm-dash__panel-head">
+          <h2 id="dash-suggested-heading">Suggested for you</h2>
+          <p>Start from a role that fits your profile or past searches.</p>
+        </div>
+        <ul className="hm-dash__chips">
+          <li>
+            <Link href="/e2e/dashboard-shell?view=find" className="hm-dash__chip hm-dash__chip--suggest">
+              Data analyst · Remote
+            </Link>
+          </li>
+          <li>
+            <Link href="/e2e/dashboard-shell?view=find" className="hm-dash__chip hm-dash__chip--suggest">
+              Software engineering · India
+            </Link>
+          </li>
+          <li>
+            <Link href="/e2e/dashboard-shell?view=find" className="hm-dash__chip hm-dash__chip--suggest">
+              Product design · Singapore
+            </Link>
+          </li>
+        </ul>
+      </section>
     </AppShell>
   )
 }

@@ -38,6 +38,7 @@ const mockUseUser = vi.mocked(useUser)
 describe('DashboardPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    window.localStorage.clear()
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ applications: [] }),
@@ -55,7 +56,7 @@ describe('DashboardPage', () => {
     expect(screen.queryByText(/add a job\/internship/i)).not.toBeInTheDocument()
   })
 
-  it('renders the saved jobs dashboard with empty state', async () => {
+  it('renders the saved jobs dashboard with empty state and suggested searches', async () => {
     mockUseUser.mockReturnValue({
       isLoaded: true,
       user: { firstName: 'Jane', primaryEmailAddress: { emailAddress: 'jane@example.com' } },
@@ -69,6 +70,39 @@ describe('DashboardPage', () => {
     const addLinks = screen.getAllByRole('link', { name: /add a job\/internship/i })
     expect(addLinks[0]).toHaveAttribute('href', '/dashboard/new')
     expect(screen.getAllByRole('link', { name: /find a job\/internship/i })[0]).toHaveAttribute('href', '/dashboard/find')
+    expect(screen.getByRole('heading', { level: 2, name: 'Saved jobs' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Suggested for you' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Data analyst · Remote' })).toHaveAttribute(
+      'href',
+      '/dashboard/find?field=Data+analyst&location=Remote&kind=internship'
+    )
+  })
+
+  it('makes the three step cards link to Find, resume, and interview flows', async () => {
+    mockUseUser.mockReturnValue({
+      isLoaded: true,
+      user: { firstName: 'Jane' },
+    } as any)
+
+    render(<DashboardPage />)
+
+    await waitFor(() => {
+      expect(screen.getByText(/no saved jobs yet/i)).toBeInTheDocument()
+    })
+
+    expect(screen.getByRole('link', { name: /find or add a role/i })).toHaveAttribute(
+      'href',
+      '/dashboard/find'
+    )
+    expect(screen.getByRole('link', { name: /draft a resume for that role/i })).toHaveAttribute(
+      'href',
+      '/dashboard/new'
+    )
+    expect(screen.getByRole('link', { name: /practice the interview/i })).toHaveAttribute(
+      'href',
+      '/dashboard/new'
+    )
+    expect(screen.getByText(/search listings or save a role/i)).toBeInTheDocument()
   })
 
   it('prefers full name or first and last over first name alone in the welcome', async () => {
@@ -89,7 +123,7 @@ describe('DashboardPage', () => {
     })
   })
 
-  it('lists applications when API returns data', async () => {
+  it('lists applications when API returns data and routes steps to them', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -116,9 +150,17 @@ describe('DashboardPage', () => {
       expect(screen.getByText('Software Engineer')).toBeInTheDocument()
       expect(screen.getByText('Razorpay')).toBeInTheDocument()
     })
+    expect(screen.getByRole('link', { name: /draft a resume for that role/i })).toHaveAttribute(
+      'href',
+      '/applications/abc'
+    )
+    expect(screen.getByRole('link', { name: /practice the interview/i })).toHaveAttribute(
+      'href',
+      '/applications/abc?step=interview'
+    )
   })
 
-  it('shows a friendly message when saved jobs are unavailable', async () => {
+  it('shows a friendly notice with an info icon when saved jobs are unavailable', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: false,
       json: async () => ({
@@ -140,5 +182,7 @@ describe('DashboardPage', () => {
       ).toBeInTheDocument()
       expect(screen.getByRole('status')).toHaveClass('hm-dash__notice')
     })
+    expect(screen.getByText(/cloud storage is paused here/i)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /suggested for you/i })).toBeInTheDocument()
   })
 })
