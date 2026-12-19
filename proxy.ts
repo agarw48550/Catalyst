@@ -14,7 +14,7 @@ const isProtectedRoute = createRouteMatcher([
   '/api/profile(.*)',
 ])
 
-const isSignedInRedirectRoute = createRouteMatcher(['/auth(.*)', '/interview', '/interview/(.*)'])
+const isSignedInRedirectRoute = createRouteMatcher(['/auth(.*)'])
 
 const bypassAuth = process.env.E2E_AUTH_BYPASS === '1'
 
@@ -27,7 +27,11 @@ export default bypassAuth
       if (session.userId && isSignedInRedirectRoute(req)) {
         return NextResponse.redirect(new URL('/dashboard', req.url))
       }
-      if (isProtectedRoute(req)) await auth.protect()
+      if (isProtectedRoute(req)) {
+        await auth.protect({
+          unauthenticatedUrl: new URL('/auth/login', req.url).toString(),
+        })
+      }
     })
 
 /**

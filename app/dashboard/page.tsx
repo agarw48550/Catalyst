@@ -12,11 +12,14 @@ import {
   Info,
   FileText,
   Mic2,
+  Trash2,
 } from 'lucide-react'
 import { AppShell } from '@/components/app-shell'
 import { CompanyLogo } from '@/components/company-logo'
 import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { isApiErrorCode, type ApiErrorCode } from '@/lib/api/error-codes'
+import { isUnknownCompany } from '@/lib/jobs/company-from-title'
+import { useToast } from '@/hooks/use-toast'
 import { LANG_LABELS, useLanguage } from '@/lib/i18n/context'
 import type { Language } from '@/lib/i18n/translations'
 import {
@@ -47,10 +50,12 @@ function isPausedNotice(errorCode: ApiErrorCode | null, message: string | null):
 export default function DashboardPage() {
   const { user, isLoaded } = useUser()
   const { t } = useLanguage()
+  const { toast } = useToast()
   const [applications, setApplications] = useState<ApplicationSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [errorCode, setErrorCode] = useState<ApiErrorCode | null>(null)
   const [errorText, setErrorText] = useState<string | null>(null)
+  const [removingId, setRemovingId] = useState<string | null>(null)
   const [recent, setRecent] = useState<DashboardSearchChip[]>([])
   const [preferredLocation, setPreferredLocation] = useState('')
 
@@ -117,6 +122,27 @@ export default function DashboardPage() {
   const interviewHref = interviewApp
     ? `/applications/${interviewApp.id}?step=interview`
     : '/dashboard/new'
+
+  async function removeApplication(id: string) {
+    setRemovingId(id)
+    try {
+      const res = await fetch(`/api/applications/${id}`, { method: 'DELETE' })
+      if (!res.ok) {
+        const payload = await res.json().catch(() => ({}))
+        throw new Error(resolveApiError(payload, t, 'apps.removeError'))
+      }
+      setApplications((current) => current.filter((app) => app.id !== id))
+      toast({ title: t('apps.removedToast') })
+    } catch (err: unknown) {
+      toast({
+        title: t('apps.removeError'),
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'destructive',
+      })
+    } finally {
+      setRemovingId(null)
+    }
+  }
 
   const suggested = useMemo(
     () =>
@@ -207,24 +233,40 @@ export default function DashboardPage() {
           <div className="hm-dash__list">
             {applications.map((app) => {
               const hasResume = Boolean(app.resume_text?.trim())
+              const companyLabel = isUnknownCompany(app.company)
+                ? t('jobs.employerUnknown')
+                : app.company
               return (
-                <Link key={app.id} href={`/applications/${app.id}`} className="hm-dash__card">
-                  <div className="hm-dash__card-main">
-                    <CompanyLogo company={app.company} url={app.source_url} />
-                    <div>
-                      <p className="hm-dash__kind">
-                        {app.listing_kind === 'job' ? t('jobs.poll.job') : t('jobs.poll.internship')}
-                      </p>
-                      <h3>{app.job_title}</h3>
-                      <p>{app.company}</p>
+                <div key={app.id} className="hm-dash__card-wrap">
+                  <Link href={`/applications/${app.id}`} className="hm-dash__card">
+                    <div className="hm-dash__card-main">
+                      <CompanyLogo company={companyLabel} url={app.source_url} />
+                      <div>
+                        <p className="hm-dash__kind">
+                          {app.listing_kind === 'job' ? t('jobs.poll.job') : t('jobs.poll.internship')}
+                        </p>
+                        <h3>{app.job_title}</h3>
+                        <p>{companyLabel}</p>
+                      </div>
                     </div>
+                    <div className="hm-dash__card-meta">
+                      <span>{LANG_LABELS[app.language as Language] || app.language}</span>
+                      <span>{hasResume ? t('dash.resumeReady') : t('dash.resumeNeeded')}</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </div>
+                  </Link>
+                  <div className="hm-dash__card-actions">
+                    <button
+                      type="button"
+                      className="hm-btn hm-btn--ghost"
+                      disabled={removingId === app.id}
+                      onClick={() => void removeApplication(app.id)}
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      {removingId === app.id ? t('apps.removing') : t('apps.removeJob')}
+                    </button>
                   </div>
-                  <div className="hm-dash__card-meta">
-                    <span>{LANG_LABELS[app.language as Language] || app.language}</span>
-                    <span>{hasResume ? t('dash.resumeReady') : t('dash.resumeNeeded')}</span>
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </div>
-                </Link>
+                </div>
               )
             })}
           </div>

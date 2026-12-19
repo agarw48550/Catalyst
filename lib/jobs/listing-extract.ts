@@ -37,7 +37,7 @@ const AGGREGATOR_HOST_EXTRA =
   /(?:^|\.)(?:jobfound|nodesk|internearn|weworkremotely|remoteok|remotive|workingnomads|flexjobs|remote\.co)\b/i
 
 const CLOSED_HINT =
-  /\b(?:no longer accepting applications|this position is already closed|position has been filled|job has been closed|no longer available|applications? (?:are|have been) closed)\b/i
+  /\b(?:no longer accepting applications|this position is already closed|position has been filled|job has been closed|no longer available|applications?\s+closed|applications? (?:are|have been) closed|listing has expired|this job has expired|job posting has expired|\bexpired\b|this vacancy has closed|posting is closed|role has been filled|no longer open)\b/i
 
 const AUTH_WALL_HINT =
   /\b(?:sign in|log in|login|join now|register|create (?:an )?account|are you a jobseeker or an employer|get jora app|be among the first \d+ applicants|sign in to access|user agreement|privacy policy)\b/i
@@ -294,7 +294,12 @@ export function parseJobPostingJsonLd(raw: string): ExtractedListing | null {
         : ''
       return {
         title: textField(posting.title) || undefined,
-        company: textField(asRecord(posting.hiringOrganization)?.name) || undefined,
+        company:
+          textField(asRecord(posting.hiringOrganization)?.name) ||
+          (typeof posting.hiringOrganization === 'string'
+            ? posting.hiringOrganization.trim()
+            : '') ||
+          undefined,
         location: trustedLocation || undefined,
         locationFromJsonLd: Boolean(trustedLocation),
         description,

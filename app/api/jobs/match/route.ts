@@ -19,9 +19,12 @@ import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabas
 import { config } from '@/config'
 import { dedupeMatchCards } from '@/lib/jobs/card-copy'
 import { validateListingUrls } from '@/lib/jobs/url-validate'
+import { resolveCompanyName } from '@/lib/jobs/company-from-title'
+
+export const maxDuration = 60
 
 const hits = new Map<string, { count: number; resetAt: number }>()
-const OPENROUTER_MATCH_TIMEOUT_MS = 20_000
+const OPENROUTER_MATCH_TIMEOUT_MS = 12_000
 
 function rateLimited(key: string) {
   const now = Date.now()
@@ -77,7 +80,9 @@ function sanitizeMatchItem(match: JobMatchItem, poll?: JobPoll): JobMatchItem {
   return {
     ...match,
     title: cleanListingText(match.title),
-    company: cleanListingText(match.company),
+    company: cleanListingText(
+      resolveCompanyName({ company: match.company, title: match.title }) || match.company
+    ),
     location,
     details,
     whySuggested,
@@ -243,7 +248,8 @@ export async function POST(request: Request) {
                 experience: poll.experience,
               })
           )
-        )
+        ),
+        { budgetMs: 4_500, minKeep: 5, timeoutMs: 2_000 }
       )
       if (matches.length > 0) {
         return NextResponse.json({ matches, candidates: candidates.length, model: ai.model })
@@ -251,7 +257,8 @@ export async function POST(request: Request) {
     }
 
     const matches = await validateListingUrls(
-      dedupeMatchCards(fallbackMatchesFromCandidates(candidates, poll, age))
+      dedupeMatchCards(fallbackMatchesFromCandidates(candidates, poll, age)),
+      { budgetMs: 4_500, minKeep: 5, timeoutMs: 2_000 }
     )
     if (matches.length === 0) {
       return NextResponse.json({

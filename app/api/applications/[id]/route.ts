@@ -88,7 +88,8 @@ export async function DELETE(_request: Request, { params }: RouteParams) {
     const { id } = await params
     const supabase = await createSupabaseServerClient()
 
-    const { error } = await supabase.from('job_applications').delete().eq('id', id)
+    const userId = await requireClerkUserId()
+    const { error } = await supabase.from('job_applications').delete().eq('id', id).eq('user_id', userId)
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 })

@@ -10,11 +10,13 @@ import {
 export function CompanyLogo({
   company,
   url,
+  companyDomain,
 }: {
   company: string
   url?: string | null
+  companyDomain?: string | null
 }) {
-  const src = companyLogoUrl({ company, url })
+  const src = companyLogoUrl({ company, url, companyDomain })
   const [failed, setFailed] = useState(!src)
   const initial = companyInitial(company)
   const color = companyBadgeColor(company || initial)

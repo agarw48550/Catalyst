@@ -4,7 +4,9 @@ import { searchLiveJobs } from './search'
 import { pollToSearchQuery, type JobPoll } from './poll'
 import { normalizeUrl } from './match-schema'
 import {
+  adzunaCountryFromLocation,
   cleanListingText,
+  jobSearchEnvFromProcess,
   looksLikeJobListing,
   shouldDropForYouthOrInternship,
   type ExperienceLevel,
@@ -23,7 +25,7 @@ import {
   type ExtractedListing,
 } from './listing-extract'
 import { enrichTopListings } from './page-enrich'
-import { seeListingLabel } from './match-copy'
+import { resolveCompanyName, isUnknownCompany } from './company-from-title'
 
 export interface JobCandidate {
   title: string
@@ -98,12 +100,17 @@ function buildCandidateFromExtract(
     locationFromJsonLd: extracted.locationFromJsonLd === true,
     pollWantsRemote: pollRemote,
   })
-  const company = cleanListingText(extracted.company || base.company)
-  const seeListing = seeListingLabel(poll.language)
+  const company = cleanListingText(
+    resolveCompanyName({
+      company: base.company,
+      title,
+      extracted: extracted.company,
+    })
+  )
 
   return {
     title,
-    company: company || seeListing,
+    company,
     location: resolved.location,
     description,
     url: base.url,
@@ -189,7 +196,10 @@ function applyEnrichment(candidate: JobCandidate, extracted: ExtractedListing, p
           : candidate.verifiedRemote && candidate.source === 'jobicy'
             ? true
             : extracted.remote,
-    company: extracted.company || (candidate.company !== seeListingLabel('en') ? candidate.company : undefined),
+    company:
+      extracted.company ||
+      (!isUnknownCompany(candidate.company) ? candidate.company : undefined) ||
+      resolveCompanyName({ title: extracted.title || candidate.title, company: candidate.company }),
     title: extracted.title || candidate.title,
   }
   return buildCandidateFromExtract(
@@ -375,6 +385,10 @@ async function boardCandidates(
           : poll.location
         : poll.location
 
+  const env = jobSearchEnvFromProcess()
+  const pollCountry = adzunaCountryFromLocation(poll.location)
+  if (pollCountry) env.adzunaCountry = pollCountry
+
   const board = await searchLiveJobs(
     {
       query: overrides.query ?? pollToSearchQuery(poll),
@@ -388,6 +402,7 @@ async function boardCandidates(
       page: 1,
     },
     {
+      env,
       unpaged: true,
       extraAdzunaPages: overrides.extraAdzunaPages ?? 0,
       limit: 50,
@@ -505,6 +520,7 @@ export async function gatherJobCandidates(
   if (collected.length < MATCH_CANDIDATE_FLOOR) {
     const widen = await Promise.all([
       boardCandidates(poll, age, { extraAdzunaPages: 1 }),
+      webCandidates(poll, age, `${poll.field} ${poll.location || ''} internship apply`.trim()),
       ...relatedSearchQueries(poll)
         .slice(0, 1)
         .map((relatedQuery) =>
@@ -523,12 +539,18 @@ export async function gatherJobCandidates(
   if (!options.skipEnrich && ranked.length > 0) {
     ranked = await enrichTopListings(ranked, {
       fetchImpl: options.fetchImpl,
-      timeoutMs: 2000,
-      topN: 4,
+      timeoutMs: 1800,
+      topN: Math.min(8, ranked.length),
       apply: (candidate, extracted) => applyEnrichment(candidate, extracted, poll),
     })
+    // Prefer keeping enriched rows; only drop clear closed/stale after enrich.
     ranked = filterCandidatesWithStats(ranked, poll, age, 'after-enrich').kept
-    ranked = applyRemoteHonesty(rankCandidates(ranked, poll), poll)
+    if (ranked.length === 0 && collected.length > 0) {
+      console.warn('[jobs.match] enrich filter emptied set; restoring pre-enrich ranked')
+      ranked = applyRemoteHonesty(rankCandidates(collected, poll), poll).slice(0, 10)
+    } else {
+      ranked = applyRemoteHonesty(rankCandidates(ranked, poll), poll)
+    }
   }
 
   console.info('[jobs.match] final', {

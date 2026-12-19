@@ -3,7 +3,8 @@
 import Link from 'next/link'
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'next/navigation'
-import { ArrowLeft, Loader2 } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { ArrowLeft, Loader2, Trash2 } from 'lucide-react'
 import { AppShell } from '@/components/app-shell'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -13,7 +14,9 @@ import { LANG_CYCLE, LANG_LABELS, useLanguage } from '@/lib/i18n/context'
 import type { Language } from '@/lib/i18n/translations'
 import type { JobApplicationLanguage } from '@/lib/validations'
 import { resolveApiError } from '@/lib/api/resolve-api-error'
+import { isUnknownCompany } from '@/lib/jobs/company-from-title'
 import { CompanyLogo } from '@/components/company-logo'
+import { useToast } from '@/hooks/use-toast'
 import '@/app/marketing.css'
 
 interface JobApplication {
@@ -29,12 +32,15 @@ interface JobApplication {
 function ApplicationPageInner() {
   const params = useParams()
   const searchParams = useSearchParams()
+  const router = useRouter()
   const id = params.id as string
   const { t } = useLanguage()
+  const { toast } = useToast()
   const [application, setApplication] = useState<JobApplication | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [savingLanguage, setSavingLanguage] = useState(false)
+  const [removing, setRemoving] = useState(false)
   const [step, setStep] = useState<'resume' | 'interview'>(() =>
     searchParams.get('step') === 'interview' ? 'interview' : 'resume'
   )
@@ -65,6 +71,23 @@ function ApplicationPageInner() {
 
     fetchApplication()
   }, [id, t])
+
+  async function handleRemove() {
+    if (!application) return
+    setRemoving(true)
+    try {
+      const res = await fetch(`/api/applications/${application.id}`, { method: 'DELETE' })
+      if (!res.ok) {
+        const payload = await res.json().catch(() => ({}))
+        throw new Error(resolveApiError(payload, t, 'apps.removeError'))
+      }
+      toast({ title: t('apps.removedToast') })
+      router.push('/dashboard')
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t('apps.removeError'))
+      setRemoving(false)
+    }
+  }
 
   async function handleLanguageChange(nextLanguage: JobApplicationLanguage) {
     if (!application || application.language === nextLanguage) return
@@ -112,22 +135,31 @@ function ApplicationPageInner() {
 
   const appLanguage = application.language as Language
   const hasResume = Boolean(application.resume_text?.trim())
+  const companyLabel = isUnknownCompany(application.company)
+    ? t('jobs.employerUnknown')
+    : application.company
 
   return (
     <AppShell>
-      <Link href="/dashboard" className="hm-btn hm-btn--ghost">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        {t('apps.backToDashboard')}
-      </Link>
+      <div className="hm-dash__actions" style={{ justifyContent: 'space-between' }}>
+        <Link href="/dashboard" className="hm-btn hm-btn--ghost">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          {t('apps.backToDashboard')}
+        </Link>
+        <button type="button" className="hm-btn hm-btn--ghost" disabled={removing} onClick={() => void handleRemove()}>
+          <Trash2 className="h-4 w-4" aria-hidden="true" />
+          {removing ? t('apps.removing') : t('apps.removeJob')}
+        </button>
+      </div>
 
       <section className="hm-dash__hero">
         <div>
           <p className="hm-dash__kicker">{LANG_LABELS[appLanguage] || application.language}</p>
           <div className="hm-jobs__identity">
-            <CompanyLogo company={application.company} url={application.source_url} />
+            <CompanyLogo company={companyLabel} url={application.source_url} />
             <div>
               <h1>{application.job_title}</h1>
-              <p className="hm-dash__lead">{application.company}</p>
+              <p className="hm-dash__lead">{companyLabel}</p>
             </div>
           </div>
           {application.source_url && (
@@ -203,7 +235,7 @@ function ApplicationPageInner() {
           <LiveInterviewPanel
             applicationId={application.id}
             jobTitle={application.job_title}
-            company={application.company}
+            company={companyLabel}
             defaultLanguage={application.language as JobApplicationLanguage}
           />
         </div>

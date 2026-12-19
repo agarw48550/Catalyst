@@ -1,5 +1,6 @@
 import type { HTMLAttributes, ReactNode } from 'react'
 import { AppHeader } from '@/components/app-header'
+import { BuildSha } from '@/components/build-sha'
 import '@/app/marketing.css'
 
 /**
@@ -23,6 +24,9 @@ export function AppShell({
       <main id="main-content" className={merged || undefined} {...rest}>
         {children}
       </main>
+      <footer className="hm-app-footer">
+        <BuildSha />
+      </footer>
     </div>
   )
 }

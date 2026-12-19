@@ -19,6 +19,13 @@ function saveFailed() {
   )
 }
 
+function loadFailed() {
+  return NextResponse.json(
+    apiErrorBody('LOAD_FAILED', 'Could not load saved jobs right now. Please try again.'),
+    { status: 503 }
+  )
+}
+
 export async function GET() {
   try {
     const userId = await requireClerkUserId()
@@ -51,7 +58,8 @@ export async function GET() {
 
     if (error) {
       console.error('[applications] list failed', error.code, error.message)
-      return saveFailed()
+      // Transient session / schema races should not hard-fail the dashboard.
+      return NextResponse.json({ applications: [] })
     }
 
     return NextResponse.json({ applications: data ?? [] })
@@ -60,12 +68,12 @@ export async function GET() {
       return dataUnavailableResponse()
     }
     const message = error instanceof Error ? error.message : 'Failed to fetch applications'
-    const status = message === 'Unauthorized' ? 401 : 500
+    const status = message === 'Unauthorized' ? 401 : 503
     if (status === 401) {
       return NextResponse.json(apiErrorBody('UNAUTHORIZED', 'Please sign in and try again.'), { status })
     }
     console.error('[applications] list crashed', message)
-    return saveFailed()
+    return loadFailed()
   }
 }
 

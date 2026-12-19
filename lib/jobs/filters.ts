@@ -68,6 +68,30 @@ export function countryCode(value: string | undefined): string {
   return /^[a-z]{2}$/.test(code) ? code : 'in'
 }
 
+/** Map a free-text poll location to an Adzuna country code when possible. */
+export function adzunaCountryFromLocation(location: string | undefined): string | null {
+  const value = (location || '').trim().toLowerCase()
+  if (!value || /\bremote\b/.test(value)) return null
+  if (/\bsingapore\b|\bsg\b/.test(value)) return 'sg'
+  if (
+    /\b(india|bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram|ahmedabad|jaipur|kochi|lucknow|indore|bhubaneswar|bhubaneshwar|cuttack)\b/.test(
+      value
+    )
+  ) {
+    return 'in'
+  }
+  if (/\b(uk|united kingdom|london|england|scotland|wales)\b/.test(value)) return 'gb'
+  if (/\b(usa|u\.s\.|united states|new york|san francisco|seattle|austin|chicago)\b/.test(value)) {
+    return 'us'
+  }
+  if (/\b(canada|toronto|vancouver)\b/.test(value)) return 'ca'
+  if (/\b(australia|sydney|melbourne)\b/.test(value)) return 'au'
+  if (/\b(germany|berlin)\b/.test(value)) return 'de'
+  if (/\b(france|paris)\b/.test(value)) return 'fr'
+  if (/\b(netherlands|amsterdam)\b/.test(value)) return 'nl'
+  return null
+}
+
 export function jobSearchEnvFromProcess(env: NodeJS.ProcessEnv = process.env): JobSearchEnv {
   return {
     adzunaAppId: env.ADZUNA_APP_ID?.trim() || '',
@@ -206,6 +230,7 @@ export function mapJobicyGeo(location: string): string | null {
   ) {
     return 'india'
   }
+  if (/\bsingapore\b|\bsg\b/.test(value)) return 'singapore'
   if (/\b(uk|united kingdom|london|england)\b/.test(value)) return 'uk'
   if (/\b(usa|u\.s\.|united states|new york|san francisco)\b/.test(value)) return 'usa'
   if (/\b(canada|toronto)\b/.test(value)) return 'canada'

@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { Show, UserButton } from '@clerk/nextjs'
 import { LanguageToggle, useLanguage } from '@/lib/i18n/context'
+import { BuildSha } from '@/components/build-sha'
 
 export function MarketingNav({ active }: { active?: 'home' | 'about' | 'features' | 'jobs' }) {
   const { t } = useLanguage()
@@ -93,6 +94,8 @@ export function MarketingFooter() {
         </div>
         <p className="hm-footer__meta">
           © {new Date().getFullYear()} {t('footer.copyright')}
+          {' · '}
+          <BuildSha />
         </p>
       </div>
     </footer>

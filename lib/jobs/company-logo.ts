@@ -1,27 +1,43 @@
 const AGGREGATOR_HOST =
-  /(?:^|\.)(?:adzuna|jobicy|indeed|glassdoor|linkedin|jooble|jora|iagora|prosple|jobfound|nodesk|internearn|weworkremotely|remoteok|remotive|workingnomads|flexjobs|remote\.co|google|bing|greenhouse|lever|myworkdayjobs|ashbyhq|workable|jobvite)\./i
+  /(?:^|\.)(?:adzuna|jobicy|indeed|glassdoor|linkedin|jooble|jora|iagora|prosple|jobfound|nodesk|internearn|weworkremotely|remoteok|remotive|workingnomads|flexjobs|remote\.co|google|bing|greenhouse|lever|myworkdayjobs|ashbyhq|workable|jobvite|targetjobs|thenewviews|mycareersfuture|brightnetwork|gradcracker|prospects\.ac|handshake|wellfound|angel\.co)\./i
 
-export function companyDomain(input: { url?: string | null; company?: string | null }): string | null {
+const LEGAL_SUFFIX =
+  /\b(?:pte\.?\s*ltd\.?|private\s+limited|ltd\.?|llc|inc\.?|corp\.?|co\.?|pvt\.?|gmbh|s\.?a\.?|plc)\b/gi
+
+export function companyDomain(input: {
+  url?: string | null
+  company?: string | null
+  companyDomain?: string | null
+}): string | null {
+  if (input.companyDomain?.trim()) {
+    return input.companyDomain.trim().replace(/^www\./i, '').toLowerCase()
+  }
+  const company = (input.company || '').trim()
+  if (company && !/^see listing$/i.test(company) && !/^company$/i.test(company)) {
+    const slug = company
+      .toLowerCase()
+      .replace(LEGAL_SUFFIX, ' ')
+      .replace(/&/g, 'and')
+      .replace(/[^a-z0-9]+/g, '')
+    if (slug.length >= 2) return `${slug}.com`
+  }
   const url = (input.url || '').trim()
   if (url) {
     try {
       const host = new URL(url).hostname.replace(/^www\./i, '').toLowerCase()
       if (host && !AGGREGATOR_HOST.test(host) && host.includes('.')) return host
     } catch {
-      // fall through to company name
+      // ignore
     }
   }
-  const company = (input.company || '').trim()
-  if (!company || /^see listing$/i.test(company)) return null
-  const slug = company
-    .toLowerCase()
-    .replace(/&/g, 'and')
-    .replace(/[^a-z0-9]+/g, '')
-  if (slug.length < 2) return null
-  return `${slug}.com`
+  return null
 }
 
-export function companyLogoUrl(input: { url?: string | null; company?: string | null }): string | null {
+export function companyLogoUrl(input: {
+  url?: string | null
+  company?: string | null
+  companyDomain?: string | null
+}): string | null {
   const domain = companyDomain(input)
   if (!domain) return null
   return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`

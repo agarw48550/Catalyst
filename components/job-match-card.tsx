@@ -6,9 +6,10 @@ import type { JobMatchItem } from '@/lib/jobs/match-schema'
 import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { useLanguage } from '@/lib/i18n/context'
 import type { TranslationKey } from '@/lib/i18n/translations'
-import { seeListingLabel } from '@/lib/jobs/match-copy'
 import { buildCardCopy, listingSourceLabel } from '@/lib/jobs/card-copy'
+import { isUnknownCompany, resolveCompanyName } from '@/lib/jobs/company-from-title'
 import { CompanyLogo } from '@/components/company-logo'
+import { useToast } from '@/hooks/use-toast'
 
 const JOB_TYPE_KEYS: Record<string, TranslationKey> = {
   full_time: 'jobs.type.full_time',
@@ -27,27 +28,31 @@ const SOURCE_KEYS: Record<string, TranslationKey> = {
   web: 'jobs.source.web',
 }
 
-function displayCompanyLocation(match: JobMatchItem, lang: string): string {
-  const seeListing = seeListingLabel(lang)
-  const company =
-    !match.company || /^see listing$/i.test(match.company.trim()) ? seeListing : match.company
-  const location =
-    !match.location || /^see listing$/i.test(match.location.trim()) ? '' : match.location
-  return location ? `${company} · ${location}` : company
+function displayCompany(match: JobMatchItem): string {
+  return resolveCompanyName({
+    company: match.company,
+    title: match.title,
+  })
 }
 
 export function JobMatchCard({ match }: { match: JobMatchItem }) {
   const { t, lang } = useLanguage()
   const router = useRouter()
+  const { toast } = useToast()
   const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [savedId, setSavedId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(false)
+  const company = displayCompany(match)
+  const location =
+    !match.location || /^see listing$/i.test(match.location.trim()) ? '' : match.location
   const typeKey = match.jobType ? JOB_TYPE_KEYS[match.jobType.toLowerCase()] : undefined
   const copy = useMemo(
     () => buildCardCopy({ title: match.title, details: match.details, location: match.location }),
     [match.title, match.details, match.location]
   )
-  const source = listingSourceLabel({ source: match.source, url: match.url, company: match.company })
+  const source = listingSourceLabel({ source: match.source, url: match.url, company })
   const sourceKey = SOURCE_KEYS[source.kind]
   const typeLabel = match.jobType
     ? typeKey
@@ -58,6 +63,10 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
       : t('jobs.poll.job')
 
   async function saveJob() {
+    if (saved && savedId) {
+      router.push(`/applications/${savedId}`)
+      return
+    }
     setSaving(true)
     setError(null)
     try {
@@ -70,21 +79,29 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           jobTitle: match.title,
-          company: match.company,
+          company: company || match.title,
           jobDescription: description || match.title,
           language: lang,
-          listingKind: match.jobType?.toLowerCase().includes('intern') || match.title.toLowerCase().includes('intern')
-            ? 'internship'
-            : 'job',
+          listingKind:
+            match.jobType?.toLowerCase().includes('intern') || match.title.toLowerCase().includes('intern')
+              ? 'internship'
+              : 'job',
           sourceUrl: match.url,
           resumeText: '',
         }),
       })
-      const payload = await response.json()
+      const payload = await response.json().catch(() => ({}))
       if (!response.ok) {
         throw new Error(resolveApiError(payload, t, 'apiError.SAVE_FAILED'))
       }
-      router.push(`/applications/${payload.application.id}`)
+      const id = payload.application?.id as string | undefined
+      setSaved(true)
+      setSavedId(id || null)
+      toast({
+        title: t('jobs.savedToast'),
+        description: company || match.title,
+      })
+      if (id) router.push(`/applications/${id}`)
     } catch (saveError: unknown) {
       setError(saveError instanceof Error ? saveError.message : t('apiError.SAVE_FAILED'))
       setSaving(false)
@@ -92,25 +109,35 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
   }
 
   return (
-    <article className="hm-jobs__card">
+    <article className={`hm-jobs__card${saved ? ' is-saved' : ''}`}>
       <div className="hm-jobs__identity">
-        <CompanyLogo company={match.company} url={match.url} />
+        <CompanyLogo
+          company={company || match.title}
+          url={match.url}
+          companyDomain={(match as JobMatchItem & { companyDomain?: string }).companyDomain}
+        />
         <div>
           <h3>{match.title}</h3>
-          <p>{displayCompanyLocation(match, lang)}</p>
+          <p>
+            {company || t('jobs.employerUnknown')}
+            {location ? ` · ${location}` : ''}
+          </p>
           <div className="hm-jobs__chips">
             <span>{typeLabel}</span>
             {sourceKey ? (
-              <span>
-                {source.host ? `${t('jobs.listedOn')} ${source.host}` : t(sourceKey)}
-              </span>
+              <span>{source.host ? `${t('jobs.listedOn')} ${source.host}` : t(sourceKey)}</span>
             ) : null}
             {match.linkUnverified ? <span>{t('jobs.linkUnverified')}</span> : null}
+            {saved ? <span>{t('jobs.savedState')}</span> : null}
           </div>
         </div>
       </div>
       <div className="hm-jobs__card-body">
-        {copy.summary ? <p className="hm-jobs__summary">{copy.summary}</p> : null}
+        {copy.summary && !isUnknownCompany(copy.summary) && copy.summary !== match.title ? (
+          <p className="hm-jobs__summary">{copy.summary}</p>
+        ) : copy.summary ? (
+          <p className="hm-jobs__summary">{copy.summary}</p>
+        ) : null}
         {(copy.facts.dates.length > 0 || copy.facts.requirements.length > 0 || copy.facts.location) && (
           <ul className="hm-jobs__facts">
             {copy.facts.location ? <li>{copy.facts.location}</li> : null}
@@ -155,7 +182,7 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
       </div>
       <div className="hm-jobs__row-actions">
         <button type="button" className="hm-btn hm-btn--primary" onClick={saveJob} disabled={saving}>
-          {saving ? t('apps.savingJob') : t('jobs.saveJob')}
+          {saving ? t('apps.savingJob') : saved ? t('jobs.openSaved') : t('jobs.saveJob')}
         </button>
         <a href={match.url} target="_blank" rel="noreferrer" className="hm-btn">
           {t('jobs.apply')}

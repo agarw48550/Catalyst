@@ -713,10 +713,11 @@ export function VoiceInterview({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ applicationId, difficulty, language, pace }),
+        signal: AbortSignal.timeout(15_000),
       })
       if (!res.ok) {
-        const err = await res.json()
-        throw new Error(resolveApiError(err, t, 'apiError.REPORT_FAILED'))
+        const err = await res.json().catch(() => ({}))
+        throw new Error(resolveApiError(err, t, 'interview.connectFailed'))
       }
       const data = await res.json()
       const {
@@ -739,16 +740,32 @@ export function VoiceInterview({
         setProgress((prev) => ({ ...prev, estimatedMinutesRemaining: data.durationMinutes.max }))
       }
 
-      if (!authToken || typeof authToken !== 'string') throw new Error(t('apiError.REPORT_FAILED'))
+      if (!authToken || typeof authToken !== 'string') throw new Error(t('interview.connectFailed'))
 
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-      })
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error(t('interview.noMic'))
+      }
+
+      let stream: MediaStream
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            channelCount: 1,
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        })
+      } catch (mediaError: unknown) {
+        const name = mediaError instanceof DOMException ? mediaError.name : ''
+        if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+          throw new Error(t('interview.micDenied'))
+        }
+        if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+          throw new Error(t('interview.noMic'))
+        }
+        throw new Error(t('interview.noMic'))
+      }
       mediaStreamRef.current = stream
 
       const audioContext = new AudioContext({ sampleRate: 16000 })
@@ -773,11 +790,20 @@ export function VoiceInterview({
     } catch (err: unknown) {
       intentionalCloseRef.current = true
       wsRef.current?.close()
-        setError(err instanceof Error ? err.message : t('apiError.REPORT_FAILED'))
+      const timedOut =
+        err instanceof Error &&
+        (/timed out|timeout|AbortError/i.test(err.name) || /timed out|timeout/i.test(err.message))
+      setError(
+        timedOut
+          ? t('interview.connectTimeout')
+          : err instanceof Error
+            ? err.message
+            : t('interview.connectFailed')
+      )
       setStatus('error')
       cleanup()
     }
-  }, [applicationId, clearAudioPlayback, connectWithModel, difficulty, language, pace])
+  }, [applicationId, clearAudioPlayback, connectWithModel, difficulty, language, pace, t])
 
   function endSession() {
     finishInterview()

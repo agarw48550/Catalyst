@@ -3,7 +3,8 @@ import { z } from 'zod'
 export const jobMatchItemSchema = z.object({
   url: z.string().url(),
   title: z.string().min(1),
-  company: z.string().min(1),
+  company: z.string().optional().default(''),
+  companyDomain: z.string().optional(),
   location: z.string().optional().default(''),
   jobType: z.string().optional().default(''),
   source: z.string().optional().default(''),

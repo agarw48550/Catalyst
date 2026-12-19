@@ -13,6 +13,7 @@ vi.mock('@clerk/nextjs', () => ({
   Show: ({ when, children }: { when: 'signed-in' | 'signed-out'; children: React.ReactNode }) =>
     when === 'signed-out' ? children : null,
   useAuth: () => ({ isLoaded: true, isSignedIn: false }),
+  useUser: () => ({ isLoaded: true, user: null }),
   ClerkLoaded: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   ClerkLoading: () => null,
   UserProfile: () => <div>Clerk account</div>,
