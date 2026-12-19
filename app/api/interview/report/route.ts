@@ -46,6 +46,33 @@ function cleanAIResponse(text: string): string {
   return cleaned
 }
 
+const REPORT_GENERATION_TIMEOUT_MS = 10_000
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label} timed out`)), ms)
+    promise.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (error) => {
+        clearTimeout(timer)
+        reject(error)
+      },
+    )
+  })
+}
+
+function logReportGenerationFailure(error: unknown) {
+  if (error instanceof SyntaxError) {
+    console.error('Interview report JSON parse failed')
+    return
+  }
+  const message = error instanceof Error ? error.message : 'Unknown error'
+  console.error('Interview report generation failed:', message)
+}
+
 function fallbackReport(transcriptLength: number): InterviewReport {
   return {
     summary: transcriptLength < 2
@@ -88,10 +115,14 @@ export async function POST(request: Request) {
 
     let report: InterviewReport
     try {
-      const result = await generateWithFallback({
-        prompt,
-        maxTokens: 4096,
-      })
+      const result = await withTimeout(
+        generateWithFallback({
+          prompt,
+          maxTokens: 4096,
+        }),
+        REPORT_GENERATION_TIMEOUT_MS,
+        'Interview report generation',
+      )
       report = JSON.parse(cleanAIResponse(result.text)) as InterviewReport
       if (!report.summary || !Array.isArray(report.strengths)) {
         throw new Error('Invalid report shape')
@@ -102,7 +133,7 @@ export async function POST(request: Request) {
       report.gaps = report.gaps || []
       report.improvements = report.improvements || []
     } catch (error) {
-      console.error('Interview report generation failed:', error)
+      logReportGenerationFailure(error)
       report = fallbackReport(transcript.length)
     }
 

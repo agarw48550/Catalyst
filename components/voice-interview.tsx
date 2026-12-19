@@ -16,6 +16,7 @@ import {
   type InterviewReport,
 } from '@/lib/interview/prompts'
 import { buildLiveSetup, type InterviewPace } from '@/lib/interview/live-config'
+import { sanitizeLiveTranscriptChunk } from '@/lib/interview/strip-live-transcript'
 
 interface VoiceInterviewProps {
   applicationId: string
@@ -96,7 +97,6 @@ export function VoiceInterview({
   const [isMuted, setIsMuted] = useState(false)
   const [audioLevel, setAudioLevel] = useState(0)
   const [sessionId, setSessionId] = useState<string | null>(null)
-  const [activeModel, setActiveModel] = useState<string | null>(null)
   const [questionCount, setQuestionCount] = useState(INTERVIEW_QUESTION_COUNT[difficulty])
   const [durationRange, setDurationRange] = useState(INTERVIEW_DURATION_MINUTES[difficulty])
   const [report, setReport] = useState<InterviewReport | null>(null)
@@ -448,7 +448,8 @@ export function VoiceInterview({
       }
 
       if (content.inputTranscription?.text) {
-        setTranscript((prev) => appendTranscript(prev, 'user', content.inputTranscription.text))
+        const chunk = sanitizeLiveTranscriptChunk(content.inputTranscription.text, language)
+        setTranscript((prev) => appendTranscript(prev, 'user', chunk))
       }
       if (content.inputTranscription?.finished) {
         setStatus('thinking')
@@ -458,14 +459,16 @@ export function VoiceInterview({
       // when both are present (that doubles transcript lines).
       const hasOutputTranscription = Boolean(content.outputTranscription?.text)
       if (hasOutputTranscription) {
-        setTranscript((prev) => appendTranscript(prev, 'model', content.outputTranscription.text))
+        const chunk = sanitizeLiveTranscriptChunk(content.outputTranscription.text, language)
+        setTranscript((prev) => appendTranscript(prev, 'model', chunk))
       }
 
       const parts = content.modelTurn?.parts || []
       let receivedAudio = false
       for (const part of parts) {
         if (part.text && !hasOutputTranscription) {
-          setTranscript((prev) => appendTranscript(prev, 'model', part.text))
+          const chunk = sanitizeLiveTranscriptChunk(part.text, language)
+          setTranscript((prev) => appendTranscript(prev, 'model', chunk))
         }
         if (part.functionCall) {
           handleToolCalls(ws, [part.functionCall])
@@ -495,7 +498,7 @@ export function VoiceInterview({
         }
       }
     }
-  }, [clearAudioPlayback, handleToolCalls, playAudioQueue, releaseMicIfIdle, startAudioCapture])
+  }, [clearAudioPlayback, handleToolCalls, language, playAudioQueue, releaseMicIfIdle, startAudioCapture])
 
   const connectWithModel = useCallback(async (args: LiveConnectionArgs) => {
     const {
@@ -512,7 +515,6 @@ export function VoiceInterview({
       reconnectAttempt = 0,
     } = args
     intentionalCloseRef.current = false
-    setActiveModel(model)
 
     await new Promise<void>((resolve, reject) => {
       // Ephemeral Live tokens use access_token on the Constrained endpoint — never GEMINI_API_KEY.
@@ -837,8 +839,7 @@ export function VoiceInterview({
             </span>
           </CardTitle>
           <CardDescription className="text-sm sm:text-base">
-            {jobRole} · {difficulty} {t('interview.mode')}
-            {activeModel ? ` · ${activeModel}` : ''} — {t('interview.coachingHint')}
+            {jobRole} · {difficulty} {t('interview.mode')} — {t('interview.coachingHint')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
