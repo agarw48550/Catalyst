@@ -21,7 +21,18 @@ vi.mock('@/lib/i18n/context', () => ({
         'interview.textTimeout': 'Text practice took too long to start. Check your connection, then retry.',
         'interview.textFailed': 'Text practice could not continue. Please try again.',
         'interview.retry': 'Retry',
+        'interview.endAndFeedback': 'End & get feedback',
+        'interview.endOffer': 'You have answered several questions. End now to get coaching feedback.',
+        'interview.reportTitle': 'Interview report',
+        'interview.generatingReport': 'Generating your coaching report from the transcript...',
+        'interview.reportFallback': 'This is a generic starter report because a personal coaching report could not be generated. Retry for a fuller review.',
+        'interview.reportTimeout': 'The coaching report took too long. Retry to generate it again.',
+        'interview.topics': 'What you talked about',
+        'interview.strengths': 'What went well',
+        'interview.gaps': 'Gaps / holes',
+        'interview.improvements': 'How to improve',
         'apiError.TEXT_INTERVIEW_FAILED': 'Text practice could not continue. Please try again.',
+        'apiError.REPORT_FAILED': 'Failed to generate interview report.',
       })[key] || key,
     lang: 'en',
   }),
@@ -115,5 +126,51 @@ describe('TextInterview', () => {
     await screen.findByText(/tell me about a project/i)
     expect(fetch).toHaveBeenCalled()
     expect(String(vi.mocked(fetch).mock.calls[0][0])).toContain('/api/interview/text-turn')
+  })
+
+  it('ends practice and shows a coaching report', async () => {
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.includes('/api/interview/report')) {
+        return new Response(
+          JSON.stringify({
+            fallback: false,
+            report: {
+              summary: 'You explained a classroom project clearly.',
+              topicsDiscussed: ['Project work'],
+              strengths: ['Clear example'],
+              gaps: ['Add numbers'],
+              improvements: ['Use a STAR story'],
+              overallScore: 72,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      }
+      return new Response(JSON.stringify({ reply: 'Hello — tell me about a project you led.' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    })
+
+    render(
+      <TextInterview
+        applicationId="app-1"
+        jobRole="Design Intern"
+        company="Acme"
+        language="en"
+        onExit={() => undefined}
+        autoStart
+      />
+    )
+    await screen.findByText(/tell me about a project/i)
+    fireEvent.change(screen.getByLabelText(/your answer/i), {
+      target: { value: 'I led a poster redesign for a school club.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /send answer/i }))
+    await screen.findByRole('button', { name: /end & get feedback/i })
+    fireEvent.click(screen.getByRole('button', { name: /end & get feedback/i }))
+    expect(await screen.findByText(/explained a classroom project/i)).toBeTruthy()
+    expect(screen.getByText('72/100')).toBeTruthy()
   })
 })

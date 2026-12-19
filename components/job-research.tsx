@@ -17,9 +17,7 @@ const EMPTY_POLL: JobPoll = {
   field: '',
   location: '',
   workplace: 'any',
-  experience: 'entry',
   skills: '',
-  startTiming: 'flexible',
   language: 'en',
 }
 
@@ -80,9 +78,50 @@ export function JobResearch() {
     try {
       const response = await fetch('/api/jobs/match', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/x-ndjson',
+        },
         body: JSON.stringify(requestPoll),
       })
+      const contentType = response.headers.get('content-type') || ''
+      if (contentType.includes('ndjson') && response.body) {
+        const reader = response.body.getReader()
+        const decoder = new TextDecoder()
+        let buffer = ''
+        let donePayload: { matches?: JobMatchItem[]; suggestions?: unknown; error?: string } | null = null
+        while (true) {
+          const { value, done } = await reader.read()
+          if (done) break
+          buffer += decoder.decode(value, { stream: true })
+          const lines = buffer.split('\n')
+          buffer = lines.pop() || ''
+          for (const line of lines) {
+            if (!line.trim()) continue
+            const event = JSON.parse(line) as {
+              type?: string
+              matches?: JobMatchItem[]
+              suggestions?: unknown
+              error?: string
+            }
+            if (event.type === 'partial' && Array.isArray(event.matches)) {
+              setMatches(event.matches)
+            }
+            if (event.type === 'done') donePayload = event
+            if (event.type === 'error') {
+              throw new Error(event.error || t('jobs.notice.error'))
+            }
+          }
+        }
+        if (!response.ok && !donePayload) {
+          setErrorText(t('apiError.JOB_MATCH_FAILED'))
+          setMatches(null)
+          return
+        }
+        setMatches(donePayload?.matches || [])
+        setSuggestions(Array.isArray(donePayload?.suggestions) ? donePayload.suggestions.map(String) : [])
+        return
+      }
       const payload = await response.json()
       if (!response.ok) {
         if (isApiErrorCode(payload?.errorCode)) {
@@ -171,7 +210,7 @@ export function JobResearch() {
             )}
           </div>
         )}
-        {matches && matches.length > 0 && !busy && (
+        {matches && matches.length > 0 && (
           <>
             <h2>{t('jobs.results')}</h2>
             <div className="hm-jobs__list">

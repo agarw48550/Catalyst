@@ -647,5 +647,9 @@
   "interview.retry": "Réessayer",
   "jobs.searchStage.sources": "Recherche des sources d’offres…",
   "jobs.searchStage.refine": "Vérification des postes ouverts…",
-  "jobs.searchStage.rank": "Classement des correspondances…"
+  "jobs.searchStage.rank": "Classement des correspondances…",
+  "interview.endAndFeedback": "Terminer et obtenir un retour",
+  "interview.endOffer": "Vous avez répondu à plusieurs questions. Terminez maintenant pour obtenir un retour de coaching.",
+  "interview.reportFallback": "Le rapport de coaching personnalisé n’a pas pu être généré ; voici donc un rapport de départ générique. Réessayez pour une analyse plus complète.",
+  "interview.reportTimeout": "Le rapport de coaching a pris trop de temps. Réessayez pour le générer à nouveau."
 }

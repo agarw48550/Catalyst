@@ -23,7 +23,21 @@ export function decodeHtmlEntities(value: string): string {
   return text.replace(/&amp;/gi, '&')
 }
 
-/** Prefer https and turn Greenhouse embed links into job-boards.greenhouse.io/<co>/jobs/<id>. */
+/** Greenhouse boards that 302 to a company careers list instead of a job page. */
+const GREENHOUSE_EMBED_COMPANIES = new Set(['squarepointcapital'])
+
+function greenhouseEmbedUrl(company: string, token: string): string {
+  return `https://job-boards.greenhouse.io/embed/job_app?for=${encodeURIComponent(company)}&token=${token}`
+}
+
+function greenhouseJobUrl(company: string, token: string): string {
+  if (GREENHOUSE_EMBED_COMPANIES.has(company.toLowerCase())) {
+    return greenhouseEmbedUrl(company, token)
+  }
+  return `https://job-boards.greenhouse.io/${encodeURIComponent(company)}/jobs/${token}`
+}
+
+/** Prefer https and turn Greenhouse embed links into a dedicated job page. */
 export function canonicalizeListingUrl(raw: string): string {
   const decoded = decodeHtmlEntities(String(raw || '').trim())
   if (!decoded) return ''
@@ -34,22 +48,39 @@ export function canonicalizeListingUrl(raw: string): string {
     url.hash = ''
     const host = url.hostname.replace(/^www\./i, '').toLowerCase()
 
+    if (host === 'squarepoint-capital.com' && /\/open-opportunities\/?$/i.test(url.pathname)) {
+      const token = url.searchParams.get('id') || url.searchParams.get('gh_jid')
+      if (token && /^\d+$/.test(token)) {
+        return greenhouseEmbedUrl('squarepointcapital', token)
+      }
+    }
+
     if (host === 'job-boards.greenhouse.io' || host === 'boards.greenhouse.io') {
       const embed = /\/embed\/job_app\/?/i.test(url.pathname)
       const company = url.searchParams.get('for')
       const token = url.searchParams.get('token')
       if (embed && company && token && /^\d+$/.test(token)) {
-        return `https://job-boards.greenhouse.io/${encodeURIComponent(company)}/jobs/${token}`
+        return greenhouseJobUrl(company, token)
       }
       const path = url.pathname.match(/^\/([^/]+)\/jobs\/(\d+)/i)
       if (path) {
-        return `https://job-boards.greenhouse.io/${path[1]}/jobs/${path[2]}`
+        return greenhouseJobUrl(path[1], path[2])
       }
     }
 
     return url.toString().replace(/\/$/, '')
   } catch {
     return decoded
+  }
+}
+
+export function isGenericCareersListUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url)
+    if (/\/open-opportunities\/?$/i.test(parsed.pathname)) return true
+    return false
+  } catch {
+    return false
   }
 }
 
@@ -61,8 +92,12 @@ export function listingIdentityKey(url: string): string {
     const host = parsed.hostname.replace(/^www\./i, '').toLowerCase()
     let path = parsed.pathname.replace(/\/+$/, '') || '/'
     path = path.replace(/^\/(?:en|it|fr|de|es|zh|ja|ko)(?=\/)/i, '')
-    const greenhouse = path.match(/\/jobs\/(\d+)$/i)
-    if (greenhouse) return `${host}|gh:${greenhouse[1]}`
+    const greenhousePath = path.match(/\/jobs\/(\d+)$/i)
+    if (greenhousePath) return `${host}|gh:${greenhousePath[1]}`
+    const embedToken = parsed.searchParams.get('token')
+    if (/greenhouse\.io$/i.test(host) && embedToken && /^\d+$/.test(embedToken)) {
+      return `${host}|gh:${embedToken}`
+    }
     const jobId = `${path} ${parsed.search}`.match(/\b([A-Z]{2,}\d{4,}|\d{5,})\b/i)
     if (jobId) return `${host}|id:${jobId[1].toLowerCase()}`
     return `${host}${path}`.toLowerCase()

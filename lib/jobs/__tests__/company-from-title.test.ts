@@ -17,4 +17,23 @@ describe('company from title', () => {
     ).toBe('Acme Labs')
     expect(resolveCompanyName({ company: 'See listing', title: 'Design Intern at Acme' })).toBe('Acme')
   })
+
+  it('uses the hiring organisation, never a team name or job board', () => {
+    expect(
+      companyFromTitle('Centre for Strategic Infocomm Technologies (IT Applications)')
+    ).toBe('Centre for Strategic Infocomm Technologies')
+    expect(
+      resolveCompanyName({
+        company: 'IT Applications',
+        title: 'Centre for Strategic Infocomm Technologies (IT Applications)',
+      })
+    ).toBe('Centre for Strategic Infocomm Technologies')
+    expect(
+      resolveCompanyName({
+        company: 'Linked In Jobs',
+        title: 'Marketing Intern at NCS | LinkedIn',
+      })
+    ).toBe('NCS')
+    expect(resolveCompanyName({ company: 'Glassdoor', title: 'NCS Marketing Intern | Glassdoor' })).toBe('')
+  })
 })

@@ -647,5 +647,9 @@
   "interview.retry": "Jaribu tena",
   "jobs.searchStage.sources": "Inatafuta vyanzo vya kazi…",
   "jobs.searchStage.refine": "Inakagua nafasi zilizo wazi…",
-  "jobs.searchStage.rank": "Inapanga mechi…"
+  "jobs.searchStage.rank": "Inapanga mechi…",
+  "interview.endAndFeedback": "Maliza na upate maoni",
+  "interview.endOffer": "Umejibu maswali kadhaa. Maliza sasa ili upate maoni ya mafunzo.",
+  "interview.reportFallback": "Ripoti ya kibinafsi ya mafunzo haikuweza kutengenezwa, kwa hivyo hii ni ripoti ya kuanzia ya jumla. Jaribu tena kwa ukaguzi kamili.",
+  "interview.reportTimeout": "Ripoti ya mafunzo ilichukua muda mrefu. Jaribu tena."
 }

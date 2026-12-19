@@ -68,6 +68,38 @@ function repairJoinedHeading(text: string): string {
   return text.replace(/([a-z])([A-Z])/g, '$1 $2')
 }
 
+function stripRelatedJobsDump(text: string): string {
+  return text
+    .replace(
+      /\b(?:similar jobs|related jobs|jobs you may (?:like|be interested in)|people also viewed|more jobs (?:from|like this)|recommended jobs)\b[\s\S]*$/i,
+      ' '
+    )
+    .replace(
+      /\b(?:[A-Z][\w&.+/-]*\s+){0,6}[A-Z][\w&.+/-]*\s+(?:Singapore|India|Remote)\s+\$\d+(?:\.\d+)?\s*[kK](?:\s*\(Employer provided\))?/g,
+      ' '
+    )
+    .replace(/\$\d+(?:\.\d+)?\s*[kK]\s*\(Employer provided\)/gi, ' ')
+    .replace(/\(Employer provided\)/gi, ' ')
+}
+
+function dropRepeatedHeadings(text: string): string {
+  const seen = new Set<string>()
+  const lines = text.split(/\n+/)
+  const kept: string[] = []
+  for (const line of lines) {
+    const key = line.replace(/\s+/g, ' ').trim().toLowerCase()
+    if (key.length >= 12 && seen.has(key)) continue
+    if (key) seen.add(key)
+    kept.push(line)
+  }
+  return kept
+    .join('\n')
+    .replace(
+      /\b((?:[A-Za-z][A-Za-z'’-]*)(?:\s+[A-Za-z][A-Za-z'’-]*){3,10})\b(?:[\s.:,-]*\1\b)+/gi,
+      '$1'
+    )
+}
+
 function dropRepeatedFragments(text: string): string {
   const sentences = text
     .split(/(?<=[.!?])\s+/)
@@ -105,7 +137,8 @@ export function buildCardCopy(input: {
 }): CardCopy {
   const raw = repairJoinedHeading(stripHtml(input.details || '', { preserveBreaks: true }))
   const withoutNav = dropRepeatedTitle(raw.replace(NAV_BOILER, ' '), input.title || '')
-  const focused = dropRepeatedFragments(dropForeignListingsDump(withoutNav, input.title))
+  const cleanedDump = dropRepeatedHeadings(stripRelatedJobsDump(withoutNav))
+  const focused = dropRepeatedFragments(dropForeignListingsDump(cleanedDump, input.title))
   const extracted =
     extractListingContent(focused, { snippet: focused, title: input.title }).description ||
     scoreAndKeepSentences(cleanListingText(focused), 3) ||
@@ -115,7 +148,7 @@ export function buildCardCopy(input: {
   if (title && summary.replace(/\s+/g, ' ').toLowerCase() === title.toLowerCase()) {
     summary = ''
   }
-  const full = cleanListingText(focused).slice(0, 2_000)
+  const full = dropRepeatedHeadings(cleanListingText(focused)).slice(0, 2_000)
   return {
     summary: summary.trim(),
     facts: extractFacts(focused, input.location),

@@ -150,6 +150,24 @@ function joinFacts(facts: string[]): string {
   return `${facts.slice(0, -1).join(', ')}, and ${facts[facts.length - 1]}`
 }
 
+/** Short role label for Why copy — never the raw page title. */
+function shortRoleLabel(title: string | null | undefined, field: string): string {
+  let role = (title || '').replace(/\s+/g, ' ').trim()
+  role = role
+    .replace(
+      /\s*[|\-–—·]\s*(?:Linked\s*In(?:\s+Jobs?)?|Glassdoor|Indeed|InternSG|JobStreet|MyCareersFuture).*$/i,
+      ''
+    )
+    .replace(/\s*[|–—].*$/, '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/\s+at\s+.+$/i, '')
+    .trim()
+  if (!role || role.length > 48 || /centre for|job listing|careers page|open opportunities/i.test(role)) {
+    return field
+  }
+  return role
+}
+
 export function fallbackWhySuggested(
   poll: JobPoll,
   options: WhySuggestedOptions = {}
@@ -170,33 +188,29 @@ export function fallbackWhySuggested(
         : ''
 
   const facts: string[] = []
-  if (options.age != null && options.age < 18 && poll.kind === 'internship') {
-    facts.push('it looks like a youth-friendly internship')
-  }
   if (options.verifiedRemote && wantsRemote) facts.push('remote work is verified on the listing')
   if (options.matchedSkill) facts.push(`it mentions ${options.matchedSkill}`)
   if (options.salary) facts.push(`pay is listed around ${options.salary}`)
   if (options.duration) facts.push(`the role runs about ${options.duration}`)
-  if (options.interests && !options.matchedSkill) {
-    facts.push(`it matches your interest in ${options.interests}`)
+  if (
+    facts.length === 0 &&
+    options.age != null &&
+    options.age < 18 &&
+    poll.kind === 'internship'
+  ) {
+    facts.push('it is open to students')
   }
   const factClause = joinFacts(facts)
+  const profile = (options.interests || field).trim() || field
 
-  // English gets the concrete fact clause; other languages keep the short location form.
+  // One short sentence: role + this student's search. Never prefix the raw page title.
   if (langOf(poll) === 'en') {
-    const role = (options.title || field).trim()
-    const employer = (options.company || '').trim()
-    const who = employer ? `${role} at ${employer}` : role
-    if (factClause && location) {
-      return `${who} in ${location} — ${factClause}.`
-    }
+    const role = shortRoleLabel(options.title, field)
+    const place = location ? ` in ${location}` : ''
     if (factClause) {
-      return `${who} — ${factClause}.`
+      return `This ${role} listing${place} matches your ${profile} search because ${factClause}.`
     }
-    if (location) {
-      return `${who} is listed in ${location} for your ${field} search.`
-    }
-    return `${who} matched your ${field} search.`
+    return `This ${role} listing${place} matches your ${profile} search.`
   }
 
   switch (langOf(poll)) {

@@ -8,7 +8,13 @@ describe('listing URL canonicalize', () => {
       canonicalizeListingUrl(
         'http://job-boards.greenhouse.io/embed/job_app?for=squarepointcapital&amp;token=6201998'
       )
-    ).toBe(        'https://job-boards.greenhouse.io/squarepointcapital/jobs/6201998')
+    ).toBe('https://job-boards.greenhouse.io/embed/job_app?for=squarepointcapital&token=6201998')
+  })
+
+  it('maps a Squarepoint careers-list URL with a job id to the job page', () => {
+    expect(
+      canonicalizeListingUrl('https://www.squarepoint-capital.com/open-opportunities?id=6201998&gh_jid=6201998')
+    ).toBe('https://job-boards.greenhouse.io/embed/job_app?for=squarepointcapital&token=6201998')
   })
 
   it('treats LVMH locale URLs with the same job id as one listing', () => {

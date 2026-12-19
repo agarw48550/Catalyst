@@ -10,6 +10,8 @@ describe('job poll', () => {
     })
     expect(pollToSearchQuery(parsed)).toMatch(/product design/)
     expect(pollToSearchQuery(parsed)).toMatch(/internship/)
+    expect(parsed.experience).toBeUndefined()
+    expect(parsed.startTiming).toBeUndefined()
   })
 
   it('rejects a short field', () => {

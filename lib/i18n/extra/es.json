@@ -647,5 +647,9 @@
   "interview.retry": "Reintentar",
   "jobs.searchStage.sources": "Buscando fuentes de empleo…",
   "jobs.searchStage.refine": "Comprobando puestos abiertos…",
-  "jobs.searchStage.rank": "Ordenando coincidencias…"
+  "jobs.searchStage.rank": "Ordenando coincidencias…",
+  "interview.endAndFeedback": "Terminar y ver comentarios",
+  "interview.endOffer": "Has respondido varias preguntas. Termina ahora para recibir comentarios de coaching.",
+  "interview.reportFallback": "No se pudo generar un informe de coaching personal, así que este es un informe inicial genérico. Reintenta para una revisión más completa.",
+  "interview.reportTimeout": "El informe de coaching tardó demasiado. Reintenta para generarlo de nuevo."
 }

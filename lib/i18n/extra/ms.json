@@ -647,5 +647,9 @@
   "interview.retry": "Cuba lagi",
   "jobs.searchStage.sources": "Mencari sumber kerja…",
   "jobs.searchStage.refine": "Menyemak jawatan terbuka…",
-  "jobs.searchStage.rank": "Menyusun padanan…"
+  "jobs.searchStage.rank": "Menyusun padanan…",
+  "interview.endAndFeedback": "Tamat & dapatkan maklum balas",
+  "interview.endOffer": "Anda telah menjawab beberapa soalan. Tamat sekarang untuk mendapat maklum balas bimbingan.",
+  "interview.reportFallback": "Laporan bimbingan peribadi tidak dapat dijana, jadi ini laporan permulaan umum. Cuba lagi untuk semakan yang lebih lengkap.",
+  "interview.reportTimeout": "Laporan bimbingan mengambil masa terlalu lama. Cuba lagi."
 }

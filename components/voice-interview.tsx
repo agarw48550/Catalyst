@@ -102,6 +102,7 @@ export function VoiceInterview({
   const [questionCount, setQuestionCount] = useState(INTERVIEW_QUESTION_COUNT[difficulty])
   const [durationRange, setDurationRange] = useState(INTERVIEW_DURATION_MINUTES[difficulty])
   const [report, setReport] = useState<InterviewReport | null>(null)
+  const [reportFallback, setReportFallback] = useState(false)
   const [reportLoading, setReportLoading] = useState(false)
   const [reportError, setReportError] = useState<string | null>(null)
   const [progress, setProgress] = useState<InterviewProgressState>({
@@ -313,6 +314,7 @@ export function VoiceInterview({
       }
       const data = await res.json()
       setReport(data.report as InterviewReport)
+      setReportFallback(Boolean(data.fallback))
     } catch (err: unknown) {
       setReportError(err instanceof Error ? err.message : t('apiError.REPORT_FAILED'))
     } finally {
@@ -1035,7 +1037,20 @@ export function VoiceInterview({
                 <LoadingBar active estimatedTime={12} label={t('interview.generatingReport')} />
               )}
               {reportError && (
-                <div className="rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive" role="alert">{t('interview.error')}: {reportError}</div>
+                <div className="space-y-3 rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive" role="alert">
+                  <p>{t('interview.error')}: {reportError}</p>
+                  <button type="button" className="hm-btn" onClick={() => void generateReport(transcriptRef.current)}>
+                    {t('interview.retry')}
+                  </button>
+                </div>
+              )}
+              {report && reportFallback && (
+                <div className="space-y-3 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-sm" role="status">
+                  <p>{t('interview.reportFallback')}</p>
+                  <button type="button" className="hm-btn" onClick={() => void generateReport(transcriptRef.current)} disabled={reportLoading}>
+                    {t('interview.retry')}
+                  </button>
+                </div>
               )}
               {report && (
                 <div className="space-y-4 text-sm">

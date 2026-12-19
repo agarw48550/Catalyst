@@ -1,5 +1,5 @@
 import { parseJobPostingJsonLd } from './listing-extract'
-import { isUnknownCompany } from './company-from-title'
+import { isJobBoardName, isTeamOrDepartmentName, isUnknownCompany } from './company-from-title'
 
 const ROLE_WORDS =
   /\b(?:intern(?:ship)?|graduate|software|engineering|engineer|analyst|developer|designer|manager|assistant|associate|remote|full[\s-]?time|part[\s-]?time)\b/i
@@ -11,6 +11,7 @@ export function extractOgSiteName(html: string): string | null {
   const value = match?.trim()
   if (
     !value ||
+    isJobBoardName(value) ||
     /^(?:targetjobs|indeed|linkedin|glassdoor|techgig|prosple|jora|internsg|mycareersfuture)$/i.test(value) ||
     /targetjobs|indeed|linkedin|glassdoor|techgig|prosple|jora|internsg/i.test(value)
   ) {
@@ -65,7 +66,12 @@ export function extractEmployerFromHtml(
   options: { title?: string; fallbackCompany?: string; url?: string } = {}
 ): { company: string; companyDomain?: string } {
   const json = parseJobPostingJsonLd(html)
-  if (json?.company && !isUnknownCompany(json.company) && !/^(?:glassdoor|indeed|linkedin)$/i.test(json.company)) {
+  if (
+    json?.company &&
+    !isUnknownCompany(json.company) &&
+    !isJobBoardName(json.company) &&
+    !isTeamOrDepartmentName(json.company, options.title)
+  ) {
     let companyDomain: string | undefined
     const orgUrl =
       html.match(/"hiringOrganization"\s*:\s*\{[^}]*?"url"\s*:\s*"([^"]+)"/i)?.[1] ||
@@ -84,14 +90,20 @@ export function extractEmployerFromHtml(
   if (og) return { company: og }
 
   const fromText = extractEmployerFromText(html.replace(/<[^>]+>/g, ' '), options.title)
-  if (fromText) return { company: fromText }
+  if (fromText && !isJobBoardName(fromText) && !isTeamOrDepartmentName(fromText, options.title)) {
+    return { company: fromText }
+  }
 
   if (options.url) {
     const fromIntern = employerFromInternSgUrl(options.url)
     if (fromIntern) return { company: fromIntern }
   }
 
-  if (!isUnknownCompany(options.fallbackCompany) && !/^(?:glassdoor|indeed|linkedin)$/i.test(String(options.fallbackCompany))) {
+  if (
+    !isUnknownCompany(options.fallbackCompany) &&
+    !isJobBoardName(options.fallbackCompany) &&
+    !isTeamOrDepartmentName(options.fallbackCompany, options.title)
+  ) {
     return { company: String(options.fallbackCompany).trim() }
   }
   return { company: '' }

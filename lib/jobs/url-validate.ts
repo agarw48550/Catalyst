@@ -3,10 +3,11 @@
 import { isSearchIndexUrl } from './listing-text'
 import { isClosedOrStaleListing, parseJobPostingJsonLd } from './listing-extract'
 import { extractEmployerFromHtml } from './employer-extract'
+import { isGenericCareersListUrl } from './listing-url'
 
-export const URL_VALIDATE_TIMEOUT_MS = 6_000
+export const URL_VALIDATE_TIMEOUT_MS = 2_800
 export const URL_VALIDATE_TTL_MS = 3 * 60 * 60 * 1000
-export const URL_VALIDATE_BUDGET_MS = 12_000
+export const URL_VALIDATE_BUDGET_MS = 4_000
 /** InternSG closed badges sit ~145KB into ~196KB pages, after CSS-heavy heads. */
 export const URL_VALIDATE_HTML_LIMIT = 220_000
 
@@ -64,6 +65,7 @@ function looksGenericLanding(url: string): boolean {
     const parsed = new URL(url)
     if (isSearchIndexUrl(url)) return true
     if (GENERIC_CAREERS_PATH.test(parsed.pathname) && !parsed.search) return true
+    if (/\/open-opportunities\/?$/i.test(parsed.pathname)) return true
     if (/\/search\/?$/i.test(parsed.pathname)) return true
     return false
   } catch {
@@ -208,7 +210,9 @@ export async function validateListingUrl(
   }
 
   const fetchImpl = options.fetchImpl ?? fetch
-  const timeoutMs = options.timeoutMs ?? URL_VALIDATE_TIMEOUT_MS
+  const timeoutMs =
+    options.timeoutMs ??
+    (/internsg\.com/i.test(trimmed) ? 5_000 : URL_VALIDATE_TIMEOUT_MS)
 
   try {
     let response: Response | null = null
@@ -276,8 +280,11 @@ export async function validateListingUrl(
       }
       const employer = employerFromHtml(html, undefined, getFinal)
       const canonical = extractCanonicalUrl(html, getFinal)
+      const resolved = canonical || getFinal
+      // Keep a dedicated job page when the board canonical is only a careers list.
+      const jobUrl = isGenericCareersListUrl(resolved) ? trimmed : resolved
       return remember(trimmed, {
-        url: canonical || getFinal,
+        url: jobUrl,
         status: 'ok',
         company: employer.company,
         companyDomain: employer.companyDomain,

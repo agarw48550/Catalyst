@@ -25,9 +25,7 @@ const EMPTY: JobPoll = {
   field: '',
   location: '',
   workplace: 'any',
-  experience: 'entry',
   skills: '',
-  startTiming: 'flexible',
   language: 'en',
 }
 
@@ -54,6 +52,8 @@ describe('JobPollForm', () => {
     expect(screen.getByRole('button', { name: /remote/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /entry/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /find matches/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^entry$/i })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: /i am flexible/i })).toHaveAttribute('aria-pressed', 'false')
   })
 
   it.each([12, 13, 17, 18])('lets age %i choose a job or an internship', (age) => {

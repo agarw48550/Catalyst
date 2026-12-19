@@ -23,10 +23,10 @@ import { resolveCompanyName } from '@/lib/jobs/company-from-title'
 import { canonicalizeListingUrl } from '@/lib/jobs/listing-url'
 import { capGlassdoorCandidates } from '@/lib/jobs/aggregate'
 
-export const maxDuration = 60
+export const maxDuration = 30
 
 const hits = new Map<string, { count: number; resetAt: number }>()
-const OPENROUTER_MATCH_TIMEOUT_MS = 5_000
+const OPENROUTER_MATCH_TIMEOUT_MS = 2_500
 
 function rateLimited(key: string) {
   const now = Date.now()
@@ -37,6 +37,10 @@ function rateLimited(key: string) {
   }
   current.count += 1
   return current.count > 8
+}
+
+function wantsNdjson(request: Request): boolean {
+  return (request.headers.get('accept') || '').includes('application/x-ndjson')
 }
 
 async function callOpenRouterWithTimeout(
@@ -61,17 +65,22 @@ async function finalizeMatches(matches: JobMatchItem[]): Promise<JobMatchItem[]>
     }))
   )
   const validated = await validateListingUrls(normalized, {
-    budgetMs: 12_000,
+    budgetMs: 4_000,
     minKeep: 5,
-    timeoutMs: 6_000,
+    timeoutMs: 2_800,
   })
-  const open = validated.filter(
-    (match) =>
-      !isClosedOrStaleListing({
-        title: match.title,
-        description: `${match.details || ''} ${match.whySuggested || ''}`,
-      })
-  )
+  const open = validated
+    .map((match) => ({
+      ...match,
+      url: canonicalizeListingUrl(match.url) || match.url,
+    }))
+    .filter(
+      (match) =>
+        !isClosedOrStaleListing({
+          title: match.title,
+          description: `${match.details || ''} ${match.whySuggested || ''}`,
+        })
+    )
   console.info('[jobs.match] finalize', {
     input: matches.length,
     afterValidate: validated.length,
@@ -93,6 +102,9 @@ function sanitizeMatchItem(
       title: match.title,
     }).description || cleanListingText(match.details || '')
   const location = cleanListingText(match.location || '')
+  const company = cleanListingText(
+    resolveCompanyName({ company: match.company, title: match.title }) || ''
+  )
   let whySuggested = cleanListingText(match.whySuggested || '')
   if (poll) {
     const facts = extractWhyFacts(
@@ -107,34 +119,14 @@ function sanitizeMatchItem(
       },
       { age: profile.age ?? null, interests: poll.field }
     )
-    facts.company = match.company || null
+    facts.company = company || null
     facts.title = match.title || facts.title
-    const whyHay = whySuggested.toLowerCase()
-    const titleBit = (match.title || '').trim().toLowerCase().slice(0, 18)
-    const companyBit = (match.company || '').trim().toLowerCase()
-    const mentionsListing =
-      (titleBit.length >= 6 && whyHay.includes(titleBit)) ||
-      (companyBit.length >= 3 && whyHay.includes(companyBit))
-    const generic =
-      !whySuggested ||
-      /^this listing fits your search for /i.test(whySuggested) ||
-      /^open .+ (?:role|listing)(?: that matched your search filters)?\.?$/i.test(whySuggested) ||
-      /matched your search filters/i.test(whySuggested) ||
-      /matches your .+ interest/i.test(whySuggested) ||
-      !mentionsListing ||
-      (facts.verifiedLocation &&
-        !whyHay.includes(String(facts.verifiedLocation).split(',')[0].toLowerCase()))
-    if (generic) {
-      whySuggested = fallbackWhySuggested(poll, facts)
-    }
+    whySuggested = fallbackWhySuggested(poll, facts)
   }
-  const company = cleanListingText(
-    resolveCompanyName({ company: match.company, title: match.title }) || match.company
-  )
   return {
     ...match,
     title: cleanListingText(match.title),
-    company: /^(?:glassdoor|indeed|linkedin)$/i.test(company) ? '' : company,
+    company,
     companyDomain: match.companyDomain,
     location,
     details,
@@ -207,15 +199,14 @@ Give numbered steps to apply.
 Prefer employer/ATS URLs (Greenhouse, Lever, Workday, MyCareersFuture) over aggregator spam.
 If the poll asks for Remote, prefer candidates with verifiedRemote true. Never claim a listing is in Remote unless verifiedRemote is true or the listing location is clearly remote.
 Keep location as the listing's real location (or its "Not remote: …" label). Do not copy the poll location onto the listing.
-Keep details to 2–3 clean sentences about the role — no nav, login, FAQ, or course upsell text.
-When the listing location is verified (for example Singapore), mention that place in whySuggested.
-In whySuggested, name concrete matched facts from the listing: verified remote, a skill or tool, pay, or duration — not only a generic “fits your search” line.
+Keep details to 2–3 clean sentences about the role — no nav, login, FAQ, course upsell, or related-jobs dumps.
+whySuggested must be one short sentence about this role and the student's search. Do not copy the raw page title.
 
 POLL:
 ${JSON.stringify(poll)}
 
 CANDIDATES:
-${JSON.stringify(candidates.slice(0, 20))}
+${JSON.stringify(candidates.slice(0, 12))}
 
 Write whySuggested, details, and steps in ${languageName}.
 Return ONLY JSON:
@@ -225,7 +216,7 @@ Return ONLY JSON:
     const result = await callOpenRouterWithTimeout({
       prompt,
       model: JOBS_LIGHTNING_MODEL,
-      maxTokens: 4096,
+      maxTokens: 2048,
     })
 
     let json: unknown
@@ -259,6 +250,85 @@ Return ONLY JSON:
   }
 }
 
+type MatchPayload = {
+  matches: JobMatchItem[]
+  candidates: number
+  model?: string
+  suggestions?: string[]
+}
+
+async function runMatch(poll: JobPoll, age: number | null, onPartial?: (matches: JobMatchItem[]) => void): Promise<MatchPayload> {
+  let candidates = await gatherJobCandidates(poll, { age })
+  if (candidates.length === 0) {
+    candidates = await gatherJobCandidates(poll, { age })
+  }
+  if (candidates.length === 0) {
+    return {
+      matches: [],
+      candidates: 0,
+      suggestions: emptyMatchSuggestions(poll),
+    }
+  }
+
+  const heuristic = fallbackMatchesFromCandidates(candidates, poll, age)
+  if (heuristic.length > 0) onPartial?.(heuristic)
+
+  const [ai, validatedHeuristic] = await Promise.all([
+    matchWithAi(candidates, poll, age),
+    finalizeMatches(heuristic),
+  ])
+
+  if (ai) {
+    const matches = await finalizeMatches(
+      ai.matches.filter(
+        (match) =>
+          !shouldDropForYouthOrInternship(match, {
+            age,
+            kind: poll.kind,
+            experience: poll.experience,
+          })
+      )
+    )
+    if (matches.length > 0) {
+      return { matches, candidates: candidates.length, model: ai.model }
+    }
+  }
+
+  if (validatedHeuristic.length === 0) {
+    return {
+      matches: [],
+      candidates: candidates.length,
+      suggestions: emptyMatchSuggestions(poll),
+    }
+  }
+  return { matches: validatedHeuristic, candidates: candidates.length }
+}
+
+function ndjsonStream(run: (emit: (event: Record<string, unknown>) => void) => Promise<void>): Response {
+  const encoder = new TextEncoder()
+  const stream = new ReadableStream({
+    async start(controller) {
+      const emit = (event: Record<string, unknown>) => {
+        controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`))
+      }
+      try {
+        await run(emit)
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : 'Job match failed'
+        emit({ type: 'error', error: message })
+      } finally {
+        controller.close()
+      }
+    },
+  })
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'application/x-ndjson; charset=utf-8',
+      'Cache-Control': 'no-store',
+    },
+  })
+}
+
 export async function POST(request: Request) {
   try {
     await requireClerkUserId()
@@ -288,44 +358,18 @@ export async function POST(request: Request) {
       return NextResponse.json(apiErrorBody('INVALID_INPUT', 'You need to be at least 12 to look for jobs or internships.'), { status: 403 })
     }
 
-    let candidates = await gatherJobCandidates(poll, { age })
-    if (candidates.length === 0) {
-      candidates = await gatherJobCandidates(poll, { age })
-    }
-    if (candidates.length === 0) {
-      return NextResponse.json({
-        matches: [],
-        candidates: 0,
-        suggestions: emptyMatchSuggestions(poll),
+    if (wantsNdjson(request)) {
+      return ndjsonStream(async (emit) => {
+        emit({ type: 'progress', stage: 'sources' })
+        const payload = await runMatch(poll, age, (matches) => {
+          emit({ type: 'partial', matches, candidates: matches.length })
+        })
+        emit({ type: 'done', ...payload })
       })
     }
 
-    const ai = await matchWithAi(candidates, poll, age)
-    if (ai) {
-      const matches = await finalizeMatches(
-        ai.matches.filter(
-          (match) =>
-            !shouldDropForYouthOrInternship(match, {
-              age,
-              kind: poll.kind,
-              experience: poll.experience,
-            })
-        )
-      )
-      if (matches.length > 0) {
-        return NextResponse.json({ matches, candidates: candidates.length, model: ai.model })
-      }
-    }
-
-    const matches = await finalizeMatches(fallbackMatchesFromCandidates(candidates, poll, age))
-    if (matches.length === 0) {
-      return NextResponse.json({
-        matches: [],
-        candidates: candidates.length,
-        suggestions: emptyMatchSuggestions(poll),
-      })
-    }
-    return NextResponse.json({ matches, candidates: candidates.length })
+    const payload = await runMatch(poll, age)
+    return NextResponse.json(payload)
   } catch (error: unknown) {
     if (isMissingSupabaseEnv(error)) {
       return dataUnavailableResponse()

@@ -647,5 +647,9 @@
   "interview.retry": "重试",
   "jobs.searchStage.sources": "正在搜索职位来源…",
   "jobs.searchStage.refine": "正在核对有效职位…",
-  "jobs.searchStage.rank": "正在整理匹配结果…"
+  "jobs.searchStage.rank": "正在整理匹配结果…",
+  "interview.endAndFeedback": "结束并获取反馈",
+  "interview.endOffer": "你已经回答了几道题。现在结束即可获得辅导反馈。",
+  "interview.reportFallback": "未能生成个人辅导报告，因此这是一份通用入门报告。请重试以获得更完整的点评。",
+  "interview.reportTimeout": "辅导报告生成时间过长。请重试。"
 }

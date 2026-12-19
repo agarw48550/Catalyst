@@ -67,4 +67,21 @@ describe('job card copy', () => {
     expect(copy.summary).toMatch(/About Us Innovate/)
     expect(copy.summary.match(/Support the development team/gi)?.length || 0).toBeLessThan(2)
   })
+
+  it('dedupes repeated qualification headings and strips related-job pay dumps', () => {
+    const infineon = buildCardCopy({
+      title: 'Software Intern',
+      details:
+        'Qualifications And Skills To Help You Succeed. Build test software for automotive chips. Qualifications And Skills To Help You Succeed. You will write Python tests.',
+    })
+    expect(infineon.full.match(/Qualifications And Skills To Help You Succeed/gi)?.length || 0).toBe(1)
+
+    const ncs = buildCardCopy({
+      title: 'Marketing Intern',
+      details:
+        'Support campaign reporting for the NCS marketing team. Related jobs Marketing Specialist Singapore $5K (Employer provided) Sales Executive Singapore $4K (Employer provided)',
+    })
+    expect(ncs.full).toMatch(/campaign reporting/i)
+    expect(ncs.full).not.toMatch(/Employer provided|Marketing Specialist Singapore \$5K/i)
+  })
 })

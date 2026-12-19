@@ -647,5 +647,9 @@
   "interview.retry": "إعادة المحاولة",
   "jobs.searchStage.sources": "جارٍ البحث في مصادر الوظائف…",
   "jobs.searchStage.refine": "جارٍ التحقق من الوظائف المفتوحة…",
-  "jobs.searchStage.rank": "جارٍ ترتيب النتائج…"
+  "jobs.searchStage.rank": "جارٍ ترتيب النتائج…",
+  "interview.endAndFeedback": "إنهاء والحصول على الملاحظات",
+  "interview.endOffer": "لقد أجبت عن عدة أسئلة. أنهِ الآن للحصول على ملاحظات التدريب.",
+  "interview.reportFallback": "تعذّر إنشاء تقرير تدريب شخصي، لذا هذا تقرير تمهيدي عام. أعد المحاولة للحصول على مراجعة أكمل.",
+  "interview.reportTimeout": "استغرق تقرير التدريب وقتًا طويلاً. أعد المحاولة."
 }

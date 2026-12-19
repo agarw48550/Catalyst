@@ -25,7 +25,7 @@ import {
   type ExtractedListing,
 } from './listing-extract'
 import { enrichTopListings } from './page-enrich'
-import { resolveCompanyName, isUnknownCompany } from './company-from-title'
+import { resolveCompanyName } from './company-from-title'
 import { canonicalizeListingUrl, listingIdentityKey } from './listing-url'
 import { employerFromInternSgUrl } from './employer-extract'
 
@@ -215,9 +215,11 @@ function webToCandidate(
     title: item.title,
   })
   const company =
-    (!isUnknownCompany(extracted.company) && !/^(?:glassdoor|indeed|linkedin)$/i.test(extracted.company || '')
-      ? extracted.company
-      : '') ||
+    resolveCompanyName({
+      extracted: extracted.company,
+      title: item.title,
+      company: employerFromInternSgUrl(url),
+    }) ||
     employerFromInternSgUrl(url) ||
     ''
   return buildCandidateFromExtract(
@@ -254,10 +256,11 @@ function applyEnrichment(candidate: JobCandidate, extracted: ExtractedListing, p
   const priorLocation = candidate.location.startsWith('Not remote:')
     ? candidate.location.replace(/^Not remote:\s*/i, '')
     : candidate.location
-  const company =
-    extracted.company ||
-    (!isUnknownCompany(candidate.company) ? candidate.company : undefined) ||
-    resolveCompanyName({ title: extracted.title || candidate.title, company: candidate.company })
+  const company = resolveCompanyName({
+    extracted: extracted.company,
+    company: candidate.company,
+    title: extracted.title || candidate.title,
+  })
   const merged: ExtractedListing = {
     ...extracted,
     location: extracted.location || priorLocation || undefined,
@@ -363,7 +366,7 @@ export function filterCandidatesWithStats(
 
 function preferredExperience(poll: JobPoll, age: number | null | undefined): ExperienceLevel {
   if (poll.kind === 'internship' || (age != null && age < 18)) return 'entry'
-  return poll.experience
+  return poll.experience || 'any'
 }
 
 function dedupeCandidates(candidates: JobCandidate[]): JobCandidate[] {
@@ -594,7 +597,7 @@ export function applySuggestionToPoll(poll: JobPoll, suggestion: string): JobPol
     ...poll,
     field: field || poll.field,
     kind: wantsIntern ? 'internship' : poll.kind,
-    experience: /junior|entry|intern/i.test(label) ? 'entry' : poll.experience,
+    experience: /junior|entry|intern/i.test(label) ? 'entry' : poll.experience || 'any',
   }
 }
 
@@ -668,12 +671,19 @@ export async function gatherJobCandidates(
   let ranked = applyRemoteHonesty(rankCandidates(collected, poll), poll)
 
   if (!options.skipEnrich && ranked.length > 0) {
-    ranked = await enrichTopListings(ranked, {
-      fetchImpl: options.fetchImpl,
-      timeoutMs: 1800,
-      topN: Math.min(8, ranked.length),
-      apply: (candidate, extracted) => applyEnrichment(candidate, extracted, poll),
-    })
+    const enrichBudgetMs = 1_500
+    const unenriched = ranked
+    ranked = await Promise.race([
+      enrichTopListings(ranked, {
+        fetchImpl: options.fetchImpl,
+        timeoutMs: 1_200,
+        topN: Math.min(4, ranked.length),
+        apply: (candidate, extracted) => applyEnrichment(candidate, extracted, poll),
+      }),
+      new Promise<typeof ranked>((resolve) => {
+        setTimeout(() => resolve(unenriched), enrichBudgetMs)
+      }),
+    ])
     // Prefer keeping enriched rows; only drop clear closed/stale after enrich.
     ranked = filterCandidatesWithStats(ranked, poll, age, 'after-enrich').kept
     if (ranked.length === 0 && collected.length > 0) {

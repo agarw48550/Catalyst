@@ -134,8 +134,8 @@ export function JobPollForm({
             <button
               key={level}
               type="button"
-              className={`hm-chip${poll.experience === level ? ' is-selected' : ''}`}
-              aria-pressed={poll.experience === level}
+              className={`hm-chip${poll.experience && poll.experience === level ? ' is-selected' : ''}`}
+              aria-pressed={Boolean(poll.experience && poll.experience === level)}
               onClick={() => update('experience', level)}
             >
               {t(`jobs.experience.${level}` as TranslationKey)}
@@ -151,8 +151,8 @@ export function JobPollForm({
             <button
               key={timing}
               type="button"
-              className={`hm-chip${poll.startTiming === timing ? ' is-selected' : ''}`}
-              aria-pressed={poll.startTiming === timing}
+              className={`hm-chip${poll.startTiming && poll.startTiming === timing ? ' is-selected' : ''}`}
+              aria-pressed={Boolean(poll.startTiming && poll.startTiming === timing)}
               onClick={() => update('startTiming', timing)}
             >
               {t(`jobs.poll.${timing}` as TranslationKey)}

@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { apiErrorBody } from '@/lib/api/error-codes'
-import { generateWithFallback } from '@/lib/ai/gemini'
+import { generateGeminiOnly } from '@/lib/ai/gemini'
+import { callOpenRouter, OPENROUTER_CHAT_MODELS } from '@/lib/ai/openrouter'
 import { createSupabaseServerClient, requireClerkUserId } from '@/lib/supabase-clerk'
 import { buildInterviewReportPrompt, type InterviewReport } from '@/lib/interview/prompts'
 import { resumeOutputLanguageSchema } from '@/lib/validations'
@@ -21,14 +22,17 @@ const LANGUAGE_NAMES = {
   sw: 'Swahili',
 } as const
 
+const GEMINI_REPORT_TIMEOUT_MS = 12_000
+const OPENROUTER_REPORT_TIMEOUT_MS = 8_000
+
 const reportRequestSchema = z.object({
-  sessionId: z.string().uuid(),
+  sessionId: z.string().uuid().optional(),
   jobTitle: z.string().max(200).optional().default(''),
   company: z.string().max(200).optional().default(''),
   difficulty: z.string().max(20).optional().default('normal'),
   language: resumeOutputLanguageSchema.optional().default('en'),
   transcript: z.array(z.object({
-    role: z.enum(['user', 'model']),
+    role: z.enum(['user', 'model', 'interviewer', 'candidate']),
     text: z.string(),
   })).min(1),
 })
@@ -46,8 +50,6 @@ function cleanAIResponse(text: string): string {
   return cleaned
 }
 
-const REPORT_GENERATION_TIMEOUT_MS = 10_000
-
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`${label} timed out`)), ms)
@@ -64,13 +66,22 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
   })
 }
 
-function logReportGenerationFailure(error: unknown) {
-  if (error instanceof SyntaxError) {
-    console.error('Interview report JSON parse failed')
-    return
-  }
+function logReportGenerationFailure(provider: string, error: unknown) {
   const message = error instanceof Error ? error.message : 'Unknown error'
-  console.error('Interview report generation failed:', message)
+  console.error(`Interview report ${provider} failed:`, message)
+}
+
+function parseReport(text: string): InterviewReport {
+  const report = JSON.parse(cleanAIResponse(text)) as InterviewReport
+  if (!report.summary || !Array.isArray(report.strengths)) {
+    throw new Error('Invalid report shape')
+  }
+  if (typeof report.overallScore !== 'number') report.overallScore = 65
+  report.overallScore = Math.max(0, Math.min(100, Math.round(report.overallScore)))
+  report.topicsDiscussed = report.topicsDiscussed || []
+  report.gaps = report.gaps || []
+  report.improvements = report.improvements || []
+  return report
 }
 
 function fallbackReport(transcriptLength: number): InterviewReport {
@@ -90,6 +101,58 @@ function fallbackReport(transcriptLength: number): InterviewReport {
   }
 }
 
+function normalizeTranscript(
+  transcript: Array<{ role: 'user' | 'model' | 'interviewer' | 'candidate'; text: string }>
+): Array<{ role: 'user' | 'model'; text: string }> {
+  return transcript.map((entry) => ({
+    role: entry.role === 'model' || entry.role === 'interviewer' ? 'model' : 'user',
+    text: entry.text,
+  }))
+}
+
+async function generateCoachingReport(prompt: string): Promise<{ report: InterviewReport; model: string } | null> {
+  try {
+    const gemini = await withTimeout(
+      generateGeminiOnly({
+        prompt,
+        maxTokens: 2048,
+        temperature: 0.4,
+        modelCandidates: ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemma-4-31b-it'],
+      }),
+      GEMINI_REPORT_TIMEOUT_MS,
+      'Gemini report',
+    )
+    const report = parseReport(gemini.text)
+    return { report, model: gemini.model }
+  } catch (error) {
+    logReportGenerationFailure('Gemini', error)
+  }
+
+  if (process.env.OPENROUTER_API_KEY) {
+    for (const model of OPENROUTER_CHAT_MODELS) {
+      try {
+        const result = await withTimeout(
+          callOpenRouter({
+            prompt,
+            model,
+            maxTokens: 2048,
+            temperature: 0.4,
+            excludeReasoning: true,
+          }),
+          OPENROUTER_REPORT_TIMEOUT_MS,
+          `OpenRouter ${model}`,
+        )
+        const report = parseReport(result.text)
+        return { report, model: result.model }
+      } catch (error) {
+        logReportGenerationFailure(`OpenRouter ${model}`, error)
+      }
+    }
+  }
+
+  return null
+}
+
 export async function POST(request: Request) {
   try {
     await requireClerkUserId()
@@ -102,8 +165,8 @@ export async function POST(request: Request) {
       )
     }
 
-    const { sessionId, jobTitle, company, difficulty, language, transcript } = parsed.data
-    const supabase = await createSupabaseServerClient()
+    const { sessionId, jobTitle, company, difficulty, language } = parsed.data
+    const transcript = normalizeTranscript(parsed.data.transcript)
 
     const prompt = buildInterviewReportPrompt({
       jobTitle: jobTitle || 'Candidate',
@@ -113,41 +176,36 @@ export async function POST(request: Request) {
       transcript,
     })
 
-    let report: InterviewReport
-    try {
-      const result = await withTimeout(
-        generateWithFallback({
-          prompt,
-          maxTokens: 4096,
-        }),
-        REPORT_GENERATION_TIMEOUT_MS,
-        'Interview report generation',
-      )
-      report = JSON.parse(cleanAIResponse(result.text)) as InterviewReport
-      if (!report.summary || !Array.isArray(report.strengths)) {
-        throw new Error('Invalid report shape')
+    const generated = await generateCoachingReport(prompt)
+    const fallback = !generated
+    const report = generated?.report || fallbackReport(transcript.length)
+
+    if (sessionId) {
+      try {
+        const supabase = await createSupabaseServerClient()
+        await supabase
+          .from('interview_sessions')
+          .update({
+            transcript,
+            feedback: report,
+            status: 'completed',
+            completed_at: new Date().toISOString(),
+          })
+          .eq('id', sessionId)
+      } catch (error) {
+        if (isMissingSupabaseEnv(error)) {
+          // Text practice can still return a report when voice session storage is offline.
+        } else {
+          console.error('Interview report session save failed')
+        }
       }
-      if (typeof report.overallScore !== 'number') report.overallScore = 65
-      report.overallScore = Math.max(0, Math.min(100, Math.round(report.overallScore)))
-      report.topicsDiscussed = report.topicsDiscussed || []
-      report.gaps = report.gaps || []
-      report.improvements = report.improvements || []
-    } catch (error) {
-      logReportGenerationFailure(error)
-      report = fallbackReport(transcript.length)
     }
 
-    await supabase
-      .from('interview_sessions')
-      .update({
-        transcript,
-        feedback: report,
-        status: 'completed',
-        completed_at: new Date().toISOString(),
-      })
-      .eq('id', sessionId)
-
-    return NextResponse.json({ report })
+    return NextResponse.json({
+      report,
+      fallback,
+      model: generated?.model,
+    })
   } catch (error: unknown) {
     if (isMissingSupabaseEnv(error)) {
       return dataUnavailableResponse()

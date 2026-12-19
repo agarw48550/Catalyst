@@ -46,6 +46,8 @@ describe('fallbackWhySuggested', () => {
     expect(why).toMatch(/data analyst/i)
     expect(why).toMatch(/remote work is verified/i)
     expect(why).toMatch(/about 3 months/i)
+    expect(why).not.toMatch(/youth-friendly/i)
+    expect(why.split(/[.!?]/).filter(Boolean)).toHaveLength(1)
     expect(why).not.toBe('This listing fits your search for data analyst in Remote.')
 
     expect(
@@ -76,6 +78,25 @@ describe('fallbackWhySuggested', () => {
     expect(why).toMatch(/in Singapore/i)
     expect(why).not.toMatch(/in Remote/i)
     expect(why).not.toMatch(/remote work is verified/i)
+    expect(why).not.toMatch(/Centre for/i)
+    expect(why).not.toMatch(/IT Applications/)
+  })
+
+  it('does not prefix the raw page title or reuse the same youth line', () => {
+    const why = fallbackWhySuggested(
+      { ...singaporePoll, field: 'software engineering', kind: 'internship' },
+      {
+        title: 'Centre for Strategic Infocomm Technologies (IT Applications) at IT Applications',
+        company: 'IT Applications',
+        interests: 'software engineering',
+        age: 16,
+        verifiedLocation: 'Singapore',
+      }
+    )
+    expect(why).toMatch(/software engineering/i)
+    expect(why).not.toMatch(/Centre for Strategic Infocomm Technologies/)
+    expect(why).not.toMatch(/IT Applications/)
+    expect(why).not.toMatch(/youth-friendly internship/)
   })
 })
 
