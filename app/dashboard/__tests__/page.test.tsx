@@ -9,8 +9,13 @@ vi.mock('@/components/app-header', () => ({
   AppHeader: () => <div>Header</div>,
 }))
 
-vi.mock('@/components/blueprint-stage', () => ({
-  BlueprintStage: () => <div>Blueprint</div>,
+vi.mock('@/components/app-shell', () => ({
+  AppShell: ({ children }: { children: React.ReactNode }) => (
+    <div>
+      <div>Header</div>
+      <main id="main-content">{children}</main>
+    </div>
+  ),
 }))
 
 vi.mock('@clerk/nextjs', () => ({

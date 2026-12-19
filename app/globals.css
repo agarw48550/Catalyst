@@ -41,24 +41,25 @@
   }
 
   .dark {
-    --background: 240 10% 12%;
-    --foreground: 45 30% 96%;
-    --card: 240 10% 15%;
-    --card-foreground: 45 30% 96%;
-    --popover: 240 10% 15%;
-    --popover-foreground: 45 30% 96%;
+    /* Keep shadcn HSL bridge aligned with Hum dark tokens (AA body ≥4.5:1) */
+    --background: 240 12% 12%;
+    --foreground: 45 25% 96%;
+    --card: 240 10% 16%;
+    --card-foreground: 45 25% 96%;
+    --popover: 240 10% 16%;
+    --popover-foreground: 45 25% 96%;
     --primary: 84 78% 56%;
     --primary-foreground: 240 12% 12%;
-    --secondary: 152 35% 40%;
-    --secondary-foreground: 45 30% 96%;
+    --secondary: 152 30% 42%;
+    --secondary-foreground: 45 25% 96%;
     --muted: 240 8% 20%;
-    --muted-foreground: 45 12% 72%;
-    --accent: 152 35% 40%;
-    --accent-foreground: 45 30% 96%;
-    --destructive: 22 75% 48%;
-    --destructive-foreground: 45 30% 96%;
-    --border: 240 8% 24%;
-    --input: 240 10% 15%;
+    --muted-foreground: 45 10% 78%;
+    --accent: 152 30% 42%;
+    --accent-foreground: 45 25% 96%;
+    --destructive: 22 70% 55%;
+    --destructive-foreground: 45 25% 96%;
+    --border: 240 8% 28%;
+    --input: 240 10% 16%;
     --ring: 250 65% 62%;
     --chart-1: 84 78% 56%;
     --chart-2: 152 35% 40%;
@@ -140,8 +141,13 @@
       sans-serif;
   }
 
+  /* Solid accent ink — not a low-contrast gradient over busy backgrounds */
   .gradient-text {
     color: var(--color-mint-deep);
+  }
+
+  .hm-app-shell .gradient-text {
+    color: var(--color-ink);
   }
 
   .page-transition {

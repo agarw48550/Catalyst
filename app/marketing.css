@@ -1112,15 +1112,18 @@
 .hm-jobs .hm-page-hero h1,
 .hm-jobs__header h1 {
   margin: 0;
-  font-size: clamp(2.35rem, 3.5vw + 1rem, 3.5rem);
+  max-width: none;
+  color: var(--color-ink);
+  font-size: clamp(1.85rem, 3vw + 1rem, 2.75rem);
   letter-spacing: var(--tracking-display);
-  line-height: 1.05;
+  line-height: 1.1;
 }
 
 .hm-jobs .hm-page-hero .lead,
 .hm-jobs__header .lead {
   margin-top: var(--space-xs);
   max-width: 42rem;
+  color: var(--color-ink-2);
 }
 
 .hm-jobs__panel,
@@ -1129,9 +1132,11 @@
   gap: var(--space-sm);
   margin-top: var(--space-sm);
   padding: var(--space-md);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-card);
   background: var(--color-card);
   box-shadow: var(--shadow-card);
+  color: var(--color-ink);
 }
 
 @media (min-width: 48rem) {
@@ -1158,6 +1163,7 @@
   gap: var(--space-2xs);
   margin-top: var(--space-sm);
   padding: var(--space-2xs);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-stock);
   background: var(--color-card);
   box-shadow: var(--shadow-card);
@@ -1272,9 +1278,11 @@
   display: grid;
   gap: var(--space-xs);
   padding: var(--space-md);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-stock);
   background: var(--color-card);
-  box-shadow: inset 0 0 0 1px var(--color-rule);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-card);
 }
 
 .hm-jobs__error {
@@ -1984,19 +1992,51 @@
   outline-offset: 2px;
 }
 
+/* Signed-in app shell: calm solid surface, no busy blueprint behind text */
+.hm-app-shell {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+.hm-app-shell .hm-nav {
+  background: var(--color-paper);
+}
+
+.hm-app-shell .hm-nav__pill {
+  border: 1px solid var(--color-edge);
+  background: var(--color-card);
+}
+
+.hm-app-shell .hm-nav__links a,
+.hm-app-shell .hm-nav__mobile a {
+  color: var(--color-ink-2) !important;
+}
+
+.hm-app-shell .hm-nav__links a:hover,
+.hm-app-shell .hm-nav__mobile a:hover {
+  color: var(--color-ink) !important;
+}
+
 .hm-dash {
   display: grid;
   gap: var(--space-lg);
   padding-block: var(--space-lg) var(--space-3xl);
+  color: var(--color-ink);
 }
 
 .hm-dash--status {
   min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
   place-content: center;
   justify-items: center;
   gap: var(--space-sm);
   background: var(--color-paper);
+  color: var(--color-ink);
 }
 
 .hm-dash__hero {
@@ -2015,24 +2055,34 @@
   margin: 0;
   color: var(--color-mint-deep);
   font-weight: 600;
+  font-size: var(--text-sm);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
 }
 
 .hm-dash h1 {
   margin: 0.4rem 0 0;
-  font-size: clamp(2rem, 3vw + 1rem, 3rem);
+  max-width: none;
+  color: var(--color-ink);
+  font-size: clamp(1.75rem, 2.5vw + 1rem, 2.75rem);
   letter-spacing: var(--tracking-display);
-  line-height: 1.05;
+  line-height: 1.1;
 }
 
-.hm-dash__lead,
-.hm-dash__note {
+.hm-dash__lead {
   margin: 0.6rem 0 0;
   max-width: 40rem;
-  color: var(--color-muted);
+  color: var(--color-ink-2);
+  font-size: var(--text-lead);
+  line-height: 1.45;
 }
 
 .hm-dash__note {
+  margin: 0.45rem 0 0;
+  max-width: 40rem;
+  color: var(--color-muted);
   font-size: var(--text-sm);
+  line-height: 1.5;
 }
 
 .hm-dash__actions {
@@ -2066,9 +2116,11 @@
   display: grid;
   gap: 0.35rem;
   padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-stock);
   background: var(--color-card);
   box-shadow: var(--shadow-card);
+  color: var(--color-ink);
   font-weight: 600;
 }
 
@@ -2086,6 +2138,7 @@
 
 .hm-dash__alert {
   padding: var(--space-sm) var(--space-md);
+  border: 1px solid color-mix(in oklab, var(--color-error) 35%, var(--color-edge));
   border-radius: var(--radius-stock);
   background: color-mix(in oklab, var(--color-error) 12%, var(--color-card));
   color: var(--color-error);
@@ -2095,12 +2148,18 @@
 .hm-dash__form-card {
   display: grid;
   justify-items: center;
-  gap: var(--space-xs);
+  gap: var(--space-sm);
   padding: var(--space-xl) var(--space-md);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-card);
   background: var(--color-card);
   box-shadow: var(--shadow-card);
   text-align: center;
+  color: var(--color-ink);
+}
+
+.hm-dash__empty svg {
+  color: var(--color-ink-2);
 }
 
 .hm-dash__form-card {
@@ -2112,7 +2171,10 @@
 .hm-dash__empty h2,
 .hm-dash__card h2 {
   margin: 0;
+  max-width: none;
+  color: var(--color-ink);
   font-size: var(--text-xl);
+  line-height: 1.2;
 }
 
 .hm-dash__empty p,
@@ -2130,11 +2192,23 @@
   display: grid;
   gap: var(--space-sm);
   padding: var(--space-md);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-card);
   background: var(--color-card);
   box-shadow: var(--shadow-card);
-  text-decoration: none;
-  color: inherit;
+  text-decoration: none !important;
+  color: var(--color-ink);
+  transition: border-color var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
+}
+
+.hm-dash__card:hover {
+  border-color: color-mix(in oklab, var(--color-mint-deep) 45%, var(--color-edge));
+  box-shadow: var(--shadow-card);
+}
+
+.hm-dash__card:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 
 @media (min-width: 48rem) {
@@ -2158,6 +2232,21 @@
   color: var(--color-ink-2);
   font-size: var(--text-sm);
   font-weight: 600;
+}
+
+@media (max-width: 24.375rem) {
+  .hm-app-shell .hm-wrap,
+  .hm-dash {
+    padding-inline: max(12px, var(--gutter));
+  }
+
+  .hm-dash__actions {
+    grid-auto-flow: row;
+  }
+
+  .hm-dash__card {
+    padding: var(--space-sm) var(--space-md);
+  }
 }
 
 .hm-age-gate {

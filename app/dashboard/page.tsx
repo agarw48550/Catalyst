@@ -4,13 +4,11 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { useUser } from '@clerk/nextjs'
 import { Briefcase, Loader2, ArrowRight, Plus, Search } from 'lucide-react'
-import { AppHeader } from '@/components/app-header'
-import { BlueprintStage } from '@/components/blueprint-stage'
+import { AppShell } from '@/components/app-shell'
 import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { isApiErrorCode, type ApiErrorCode } from '@/lib/api/error-codes'
 import { LANG_LABELS, useLanguage } from '@/lib/i18n/context'
 import type { Language } from '@/lib/i18n/translations'
-import '@/app/marketing.css'
 
 interface ApplicationSummary {
   id: string
@@ -87,79 +85,74 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="relative min-h-screen bg-background">
-      <BlueprintStage quiet />
-      <AppHeader />
+    <AppShell>
+      <section className="hm-dash__hero">
+        <div>
+          <p className="hm-dash__kicker">{t('apps.badge')}</p>
+          <h1>
+            {t('dash.welcome')}, <span className="gradient-text">{displayName}</span>
+          </h1>
+          <p className="hm-dash__lead">{t('apps.dashboardDesc')}</p>
+          <p className="hm-dash__note">{t('dash.savedNote')}</p>
+        </div>
+        <div className="hm-dash__actions">
+          <Link href="/dashboard/find" className="hm-btn hm-btn--primary">
+            <Search className="h-5 w-5" aria-hidden="true" />
+            {t('dash.findJob')}
+          </Link>
+          <Link href="/dashboard/new" className="hm-btn">
+            <Plus className="h-5 w-5" aria-hidden="true" />
+            {t('dash.addJob')}
+          </Link>
+        </div>
+      </section>
 
-      <main id="main-content" className="hm-wrap hm-dash">
-        <section className="hm-dash__hero">
-          <div>
-            <p className="hm-dash__kicker">{t('apps.badge')}</p>
-            <h1>
-              {t('dash.welcome')}, <span className="gradient-text">{displayName}</span>
-            </h1>
-            <p className="hm-dash__lead">{t('apps.dashboardDesc')}</p>
-            <p className="hm-dash__note">{t('dash.savedNote')}</p>
-          </div>
-          <div className="hm-dash__actions">
-            <Link href="/dashboard/find" className="hm-btn hm-btn--primary">
-              <Search className="h-5 w-5" aria-hidden="true" />
-              {t('dash.findJob')}
-            </Link>
-            <Link href="/dashboard/new" className="hm-btn">
-              <Plus className="h-5 w-5" aria-hidden="true" />
-              {t('dash.addJob')}
-            </Link>
-          </div>
+      <ol className="hm-dash__steps">
+        <li>{t('dash.stepFind')}</li>
+        <li>{t('dash.stepResume')}</li>
+        <li>{t('dash.stepInterview')}</li>
+      </ol>
+
+      {errorMessage && (
+        <div className="hm-dash__alert" role="alert">
+          {errorMessage}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="hm-dash__empty" role="status">
+          <Loader2 className="h-8 w-8 animate-spin" aria-hidden="true" />
+          <p>{t('dash.loading')}</p>
+        </div>
+      ) : applications.length === 0 && !errorMessage ? (
+        <section className="hm-dash__empty">
+          <Briefcase className="h-10 w-10" aria-hidden="true" />
+          <h2>{t('apps.emptyTitle')}</h2>
+          <p>{t('apps.emptyDesc')}</p>
         </section>
-
-        <ol className="hm-dash__steps">
-          <li>{t('dash.stepFind')}</li>
-          <li>{t('dash.stepResume')}</li>
-          <li>{t('dash.stepInterview')}</li>
-        </ol>
-
-        {errorMessage && (
-          <div className="hm-dash__alert" role="alert">
-            {errorMessage}
-          </div>
-        )}
-
-        {loading ? (
-          <div className="hm-dash__empty" role="status">
-            <Loader2 className="h-8 w-8 animate-spin" aria-hidden="true" />
-            <p>{t('dash.loading')}</p>
-          </div>
-        ) : applications.length === 0 && !errorMessage ? (
-          <section className="hm-dash__empty">
-            <Briefcase className="h-10 w-10" aria-hidden="true" />
-            <h2>{t('apps.emptyTitle')}</h2>
-            <p>{t('apps.emptyDesc')}</p>
-          </section>
-        ) : applications.length > 0 ? (
-          <section className="hm-dash__list" aria-label={t('apps.badge')}>
-            {applications.map((app) => {
-              const hasResume = Boolean(app.resume_text?.trim())
-              return (
-                <Link key={app.id} href={`/applications/${app.id}`} className="hm-dash__card">
-                  <div>
-                    <p className="hm-dash__kind">
-                      {app.listing_kind === 'job' ? t('jobs.poll.job') : t('jobs.poll.internship')}
-                    </p>
-                    <h2>{app.job_title}</h2>
-                    <p>{app.company}</p>
-                  </div>
-                  <div className="hm-dash__card-meta">
-                    <span>{LANG_LABELS[app.language as Language] || app.language}</span>
-                    <span>{hasResume ? t('dash.resumeReady') : t('dash.resumeNeeded')}</span>
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </div>
-                </Link>
-              )
-            })}
-          </section>
-        ) : null}
-      </main>
-    </div>
+      ) : applications.length > 0 ? (
+        <section className="hm-dash__list" aria-label={t('apps.badge')}>
+          {applications.map((app) => {
+            const hasResume = Boolean(app.resume_text?.trim())
+            return (
+              <Link key={app.id} href={`/applications/${app.id}`} className="hm-dash__card">
+                <div>
+                  <p className="hm-dash__kind">
+                    {app.listing_kind === 'job' ? t('jobs.poll.job') : t('jobs.poll.internship')}
+                  </p>
+                  <h2>{app.job_title}</h2>
+                  <p>{app.company}</p>
+                </div>
+                <div className="hm-dash__card-meta">
+                  <span>{LANG_LABELS[app.language as Language] || app.language}</span>
+                  <span>{hasResume ? t('dash.resumeReady') : t('dash.resumeNeeded')}</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </div>
+              </Link>
+            )
+          })}
+        </section>
+      ) : null}
+    </AppShell>
   )
 }
