@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { Show, UserButton } from '@clerk/nextjs'
 import { LanguageToggle, useLanguage } from '@/lib/i18n/context'
 
 export function MarketingNav({ active }: { active?: 'home' | 'about' | 'features' | 'jobs' }) {
@@ -29,12 +30,17 @@ export function MarketingNav({ active }: { active?: 'home' | 'about' | 'features
 
           <div className="hm-nav__actions">
             <LanguageToggle />
-            <Link href="/auth/login" prefetch={false} className="hm-btn hm-btn--ghost hm-nav__login">
-              {t('nav.login')}
-            </Link>
-            <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary hm-nav__cta hm-nav__cta--desktop">
-              {t('nav.getStarted')}
-            </Link>
+            <Show when="signed-out">
+              <Link href="/auth/login" prefetch={false} className="hm-btn hm-btn--ghost hm-nav__login">
+                {t('nav.login')}
+              </Link>
+              <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary hm-nav__cta hm-nav__cta--desktop">
+                {t('nav.getStarted')}
+              </Link>
+            </Show>
+            <Show when="signed-in">
+              <UserButton userProfileMode="navigation" />
+            </Show>
           </div>
         </div>
 
@@ -49,13 +55,17 @@ export function MarketingNav({ active }: { active?: 'home' | 'about' | 'features
             <Link href="/jobs" aria-current={active === 'jobs' ? 'page' : undefined}>
               {t('nav.jobs')}
             </Link>
-            <Link href="/auth/login" prefetch={false} className="hm-nav__mobile-login">
-              {t('nav.login')}
-            </Link>
+            <Show when="signed-out">
+              <Link href="/auth/login" prefetch={false} className="hm-nav__mobile-login">
+                {t('nav.login')}
+              </Link>
+            </Show>
           </nav>
-          <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary hm-nav__cta hm-nav__cta--phone">
-            {t('nav.getStarted')}
-          </Link>
+          <Show when="signed-out">
+            <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary hm-nav__cta hm-nav__cta--phone">
+              {t('nav.getStarted')}
+            </Link>
+          </Show>
         </div>
       </div>
     </header>
@@ -73,8 +83,13 @@ export function MarketingFooter() {
           <Link href="/features">{t('nav.features')}</Link>
           <Link href="/about">{t('nav.about')}</Link>
           <Link href="/jobs">{t('nav.jobs')}</Link>
-          <Link href="/auth/login" prefetch={false}>{t('nav.login')}</Link>
-          <Link href="/auth/signup" prefetch={false}>{t('nav.getStarted')}</Link>
+          <Show when="signed-out">
+            <Link href="/auth/login" prefetch={false}>{t('nav.login')}</Link>
+            <Link href="/auth/signup" prefetch={false}>{t('nav.getStarted')}</Link>
+          </Show>
+          <Show when="signed-in">
+            <Link href="/dashboard">{t('nav.dashboard')}</Link>
+          </Show>
         </div>
         <p className="hm-footer__meta">
           © {new Date().getFullYear()} {t('footer.copyright')}

@@ -5,6 +5,11 @@ vi.mock('next/link', () => ({
   default: ({ href, children, ...props }: any) => <a href={href} {...props}>{children}</a>,
 }))
 
+vi.mock('@clerk/nextjs', () => ({
+  Show: ({ when, children }: { when: 'signed-in' | 'signed-out'; children: React.ReactNode }) =>
+    when === 'signed-out' ? children : null,
+}))
+
 vi.mock('@/components/marketing-chrome', () => ({
   MarketingNav: () => <div>Nav</div>,
   MarketingFooter: () => <div>Footer</div>,

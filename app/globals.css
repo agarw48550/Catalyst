@@ -78,7 +78,16 @@
   }
   body {
     @apply bg-background text-foreground;
-    font-family: var(--font-body), var(--font-sans), ui-rounded, sans-serif;
+    font-family:
+      var(--font-body),
+      var(--font-sans),
+      var(--font-devanagari),
+      var(--font-oriya),
+      var(--font-tamil),
+      var(--font-sc),
+      var(--font-arabic),
+      ui-rounded,
+      sans-serif;
   }
   html:lang(hi) body,
   html:lang(mr) body {
@@ -117,6 +126,20 @@
 }
 
 @layer utilities {
+  .hm-lang-menu__item,
+  .hm-transcript {
+    font-family:
+      var(--font-devanagari),
+      var(--font-oriya),
+      var(--font-tamil),
+      var(--font-sc),
+      var(--font-arabic),
+      var(--font-body),
+      var(--font-sans),
+      ui-rounded,
+      sans-serif;
+  }
+
   .gradient-text {
     color: var(--color-mint-deep);
   }

@@ -13,6 +13,7 @@ import { Toaster } from '@/components/ui/toaster'
 import { LanguageProvider } from '@/lib/i18n/context'
 import { ThemeProvider } from '@/components/theme-provider'
 import { SkipLink } from '@/components/skip-link'
+import { AppClerkProvider } from '@/components/clerk-provider'
 
 const geistMono = Geist_Mono({
   subsets: ['latin'],
@@ -115,10 +116,12 @@ export default function RootLayout({
         }}
       >
         <ThemeProvider>
-          <LanguageProvider>
-            <SkipLink />
-            {children}
-          </LanguageProvider>
+          <AppClerkProvider>
+            <LanguageProvider>
+              <SkipLink />
+              {children}
+            </LanguageProvider>
+          </AppClerkProvider>
         </ThemeProvider>
         <Toaster />
       </body>

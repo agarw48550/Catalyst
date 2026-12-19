@@ -323,7 +323,13 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
         return
       }
       if (signIn.status === 'needs_second_factor' || signIn.status === 'needs_client_trust') {
-        setError(t('auth.needsMoreSteps'))
+        const { error: codeError } = await signIn.emailCode.sendCode({ emailAddress: email })
+        if (codeError) {
+          setError(clerkErrorMessage(codeError, t('auth.needsMoreSteps')))
+          return
+        }
+        setPendingCode(true)
+        setResendIn(RESEND_COOLDOWN_S)
         return
       }
       if (!(await finishIfComplete())) {

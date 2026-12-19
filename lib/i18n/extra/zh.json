@@ -529,7 +529,7 @@
   "layout.skip": "跳到内容",
   "dash.findJob": "找工作/实习",
   "dash.addJob": "添加工作/实习",
-  "dash.savedNote": "已保存的作业会一直保留，直到 2 个月未使用为止。打开它或保存简历会保留它。",
+  "dash.savedNote": "已保存的职位会一直保留，直到连续 2 个月未使用。打开或保存简历可保留它。",
   "dash.loading": "加载您保存的职位",
   "dash.loadError": "无法加载您保存的职位",
   "dash.resumeReady": "简历已保存",

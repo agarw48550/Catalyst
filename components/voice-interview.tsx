@@ -1016,7 +1016,7 @@ export function VoiceInterview({
           {transcript.length > 0 && (
             <div className="mt-2">
               <h4 className="mb-3 text-sm font-bold uppercase tracking-wider text-muted-foreground">{t('interview.transcript')}</h4>
-              <div className="max-h-72 space-y-2.5 overflow-y-auto rounded-xl border border-border/80 bg-muted/40 p-3.5">
+              <div className="hm-transcript max-h-72 space-y-2.5 overflow-y-auto rounded-xl border border-border/80 bg-muted/40 p-3.5">
                 {transcript.map((entry, i) => (
                   <div
                     key={i}

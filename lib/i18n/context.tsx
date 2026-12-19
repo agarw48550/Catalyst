@@ -99,10 +99,15 @@ export function LanguageToggle() {
                     <span>{LANG_SHORT[lang]}</span>
                 </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="max-h-80 overflow-y-auto">
+            <DropdownMenuContent align="end" className="max-h-80 overflow-y-auto hm-lang-menu">
                 {LANG_CYCLE.map((code) => (
-                    <DropdownMenuItem key={code} active={code === lang} onSelect={() => setLang(code)}>
-                        {LANG_LABELS[code]}
+                    <DropdownMenuItem
+                        key={code}
+                        active={code === lang}
+                        className="hm-lang-menu__item"
+                        onSelect={() => setLang(code)}
+                    >
+                        {LANGUAGE_LABELS[code]}
                     </DropdownMenuItem>
                 ))}
             </DropdownMenuContent>

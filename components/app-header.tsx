@@ -45,7 +45,7 @@ export function AppHeader() {
               </Link>
             </Show>
             <Show when="signed-in">
-              <UserButton />
+              <UserButton userProfileMode="navigation" />
             </Show>
           </div>
         </div>

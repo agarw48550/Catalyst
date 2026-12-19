@@ -65,6 +65,24 @@ describe('DashboardPage', () => {
     expect(screen.getAllByRole('link', { name: /find a job\/internship/i })[0]).toHaveAttribute('href', '/dashboard/find')
   })
 
+  it('prefers full name or first and last over first name alone in the welcome', async () => {
+    mockUseUser.mockReturnValue({
+      isLoaded: true,
+      user: {
+        firstName: 'Aanya',
+        lastName: 'Mehta',
+        fullName: 'Aanya Mehta',
+        primaryEmailAddress: { emailAddress: 'aanya@example.com' },
+      },
+    } as any)
+
+    render(<DashboardPage />)
+
+    await waitFor(() => {
+      expect(screen.getByText(/Aanya Mehta/)).toBeInTheDocument()
+    })
+  })
+
   it('lists applications when API returns data', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,

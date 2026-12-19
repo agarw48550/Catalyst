@@ -9,6 +9,17 @@ const finalize = vi.fn()
 const update = vi.fn()
 const setActive = vi.fn()
 
+const signInState = {
+  status: null as string | null,
+  password: vi.fn(),
+  emailCode: {
+    sendCode: vi.fn().mockResolvedValue({ error: null }),
+    verifyCode: vi.fn().mockResolvedValue({ error: null }),
+  },
+  finalize: vi.fn(),
+  sso,
+}
+
 const signUpState = {
   id: 'su_1',
   status: null as string | null,
@@ -36,7 +47,7 @@ vi.mock('@clerk/nextjs', () => ({
     },
   }),
   useSignIn: () => ({
-    signIn: { sso, password: vi.fn(), emailCode: { sendCode: vi.fn(), verifyCode: vi.fn() }, finalize: vi.fn(), status: null },
+    signIn: signInState,
     fetchStatus: 'idle',
   }),
   useSignUp: () => ({
@@ -79,6 +90,10 @@ import { ClerkAuthStage } from '../auth/clerk-auth-stage'
 describe('ClerkAuthStage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    signInState.status = null
+    signInState.password.mockResolvedValue({ error: null })
+    signInState.emailCode.sendCode.mockResolvedValue({ error: null })
+    signInState.emailCode.verifyCode.mockResolvedValue({ error: null })
     signUpState.status = null
     signUpState.unverifiedFields = []
     signUpState.missingFields = []
@@ -98,6 +113,24 @@ describe('ClerkAuthStage', () => {
     })
     verifyEmailCode.mockResolvedValue({ error: null })
     finalize.mockResolvedValue({ error: null })
+  })
+
+  it('shows the email code step when password sign-in needs a second factor', async () => {
+    signInState.password.mockImplementation(async () => {
+      signInState.status = 'needs_second_factor'
+      return { error: null }
+    })
+
+    render(<ClerkAuthStage mode="sign-in" />)
+    fireEvent.change(screen.getByLabelText(/^email$/i), { target: { value: 'aanya@example.com' } })
+    fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: 'password1' } })
+    fireEvent.click(screen.getByRole('button', { name: /sign in/i }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /check your email/i })).toBeInTheDocument()
+    })
+    expect(signInState.emailCode.sendCode).toHaveBeenCalledWith({ emailAddress: 'aanya@example.com' })
+    expect(screen.queryByText(/needs another verification step/i)).not.toBeInTheDocument()
   })
 
   it('offers Google and Apple on the custom sign-in stage', () => {

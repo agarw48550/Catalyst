@@ -51,7 +51,15 @@ export default function DashboardPage() {
     }
   }, [isLoaded, user, t])
 
-  const displayName = user?.firstName || user?.fullName || user?.primaryEmailAddress?.emailAddress?.split('@')[0] || 'there'
+  const first = user?.firstName?.trim()
+  const last = user?.lastName?.trim()
+  const composedName = [first, last].filter(Boolean).join(' ')
+  const displayName =
+    user?.fullName?.trim()
+    || composedName
+    || first
+    || user?.primaryEmailAddress?.emailAddress?.split('@')[0]
+    || 'there'
 
   if (!isLoaded || loading) {
     return (
