@@ -6,6 +6,8 @@ import { jobMatchResultSchema, keepKnownMatches, normalizeUrl } from '@/lib/jobs
 import { jobPollSchema } from '@/lib/jobs/poll'
 import { LANGUAGE_NAMES } from '@/lib/i18n/languages'
 import { requireClerkUserId } from '@/lib/supabase-clerk'
+import { clerkClient } from '@clerk/nextjs/server'
+import { ageFromMetadata, canUseListingKind, eligibilityForAge } from '@/lib/jobs/eligibility'
 
 const hits = new Map<string, { count: number; resetAt: number }>()
 
@@ -34,6 +36,21 @@ export async function POST(request: Request) {
     }
 
     const poll = parsed.data
+    const userId = await requireClerkUserId()
+    const client = await clerkClient()
+    const user = await client.users.getUser(userId)
+    const age = ageFromMetadata(user.publicMetadata)
+    const eligibility = eligibilityForAge(age)
+    if (!eligibility.ok) {
+      return NextResponse.json(
+        apiErrorBody('INVALID_INPUT', eligibility.reason === 'too_young' ? 'You need to be at least 14 to look for jobs or internships.' : 'Add your age before searching for jobs or internships.'),
+        { status: 403 }
+      )
+    }
+    if (!canUseListingKind(age, poll.kind)) {
+      return NextResponse.json(apiErrorBody('INVALID_INPUT', 'Jobs open at age 18. You can still look for internships.'), { status: 403 })
+    }
+
     const candidates = await gatherJobCandidates(poll)
     if (candidates.length === 0) {
       return NextResponse.json({ matches: [], candidates: 0 })

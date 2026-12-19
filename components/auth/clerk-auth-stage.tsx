@@ -7,6 +7,9 @@ import { useSignIn, useSignUp } from '@clerk/nextjs'
 import { ArrowLeft } from 'lucide-react'
 import { useLanguage } from '@/lib/i18n/context'
 import { BlueprintStage } from '@/components/blueprint-stage'
+import { rememberPendingAge } from '@/components/age-gate'
+import { AppleMark, GoogleMark } from '@/components/auth/provider-marks'
+import { parseAge } from '@/lib/jobs/eligibility'
 
 type AuthMode = 'sign-in' | 'sign-up'
 type OAuthStrategy = 'oauth_google' | 'oauth_apple'
@@ -26,6 +29,7 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [fullName, setFullName] = useState('')
+  const [age, setAge] = useState('')
   const [code, setCode] = useState('')
   const [pendingCode, setPendingCode] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -36,6 +40,8 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
 
   async function finishIfComplete() {
     if (isSignUp && signUp?.status === 'complete') {
+      const parsedAge = parseAge(age)
+      if (parsedAge != null) rememberPendingAge(parsedAge)
       await signUp.finalize({
         navigate: ({ decorateUrl }) => {
           const url = decorateUrl('/dashboard')
@@ -62,6 +68,14 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
     try {
       const target = isSignUp ? signUp : signIn
       if (!target) throw new Error(t('auth.clerkUnavailable'))
+      if (isSignUp) {
+        const parsedAge = parseAge(age)
+        if (parsedAge == null) {
+          setError(t('auth.ageInvalid'))
+          return
+        }
+        rememberPendingAge(parsedAge)
+      }
       const { error: ssoError } = await target.sso({
         strategy,
         redirectCallbackUrl: '/auth/sso-callback',
@@ -84,6 +98,12 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
     try {
       if (isSignUp) {
         if (!signUp) throw new Error(t('auth.clerkUnavailable'))
+        const parsedAge = parseAge(age)
+        if (parsedAge == null) {
+          setError(t('auth.ageInvalid'))
+          return
+        }
+        rememberPendingAge(parsedAge)
         const [firstName, ...rest] = fullName.trim().split(/\s+/)
         const { error: signUpError } = await signUp.password({
           emailAddress: email,
@@ -184,10 +204,11 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
           <div className="hm-auth__oauth">
             <button
               type="button"
-              className="hm-btn hm-btn--primary hm-auth__oauth-btn"
+              className="hm-btn hm-auth__oauth-btn"
               onClick={() => startOAuth('oauth_google')}
               disabled={!ready || busy}
             >
+              <GoogleMark />
               {busy ? t('auth.login.loading') : t('auth.continueGoogle')}
             </button>
             <button
@@ -196,6 +217,7 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
               onClick={() => startOAuth('oauth_apple')}
               disabled={!ready || busy}
             >
+              <AppleMark />
               {t('auth.continueApple')}
             </button>
           </div>
@@ -235,17 +257,34 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
           ) : (
             <form onSubmit={handleEmail} className="hm-auth__form">
               {isSignUp && (
-                <label htmlFor="auth-name">
-                  {t('auth.fullName')}
-                  <input
-                    id="auth-name"
-                    autoComplete="name"
-                    value={fullName}
-                    onChange={(event) => setFullName(event.target.value)}
-                    required
-                    aria-invalid={Boolean(error)}
-                  />
-                </label>
+                <>
+                  <label htmlFor="auth-name">
+                    {t('auth.fullName')}
+                    <input
+                      id="auth-name"
+                      autoComplete="name"
+                      value={fullName}
+                      onChange={(event) => setFullName(event.target.value)}
+                      required
+                      aria-invalid={Boolean(error)}
+                    />
+                  </label>
+                  <label htmlFor="auth-age">
+                    {t('auth.ageLabel')}
+                    <input
+                      id="auth-age"
+                      type="number"
+                      inputMode="numeric"
+                      min={10}
+                      max={100}
+                      value={age}
+                      onChange={(event) => setAge(event.target.value)}
+                      required
+                      aria-invalid={Boolean(error)}
+                    />
+                  </label>
+                  <p className="hm-auth__lead">{t('auth.ageHint')}</p>
+                </>
               )}
               <label htmlFor="auth-email">
                 {t('auth.email')}

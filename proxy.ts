@@ -10,6 +10,7 @@ const isProtectedRoute = createRouteMatcher([
   '/api/interview(.*)',
   '/api/jobs/match(.*)',
   '/api/jobs/resume(.*)',
+  '/api/profile(.*)',
 ])
 
 const bypassAuth = process.env.E2E_AUTH_BYPASS === '1'

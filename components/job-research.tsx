@@ -42,7 +42,7 @@ export function JobResearch() {
       <section className="hm-wrap">
         <div className="hm-page-hero hm-reveal">
           <h1>{t('jobs.title')}</h1>
-          <p className="lead">{t('jobs.subtitle')}</p>
+          <p className="lead">{t('jobs.chooseFilters')}</p>
         </div>
         <JobPollForm onSubmit={runMatch} busy={busy} />
         {error && (

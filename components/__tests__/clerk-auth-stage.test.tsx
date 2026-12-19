@@ -31,9 +31,17 @@ import { ClerkAuthStage } from '../auth/clerk-auth-stage'
 describe('ClerkAuthStage', () => {
   it('offers Google and Apple on the custom sign-in stage', () => {
     render(<ClerkAuthStage mode="sign-in" />)
-    expect(screen.getByRole('button', { name: /continue with google/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /continue with apple/i })).toBeInTheDocument()
+    const google = screen.getByRole('button', { name: /continue with google/i })
+    const apple = screen.getByRole('button', { name: /continue with apple/i })
+    expect(google.querySelector('svg')).toBeTruthy()
+    expect(apple.querySelector('svg')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /continue with google/i }))
     expect(sso).toHaveBeenCalled()
+  })
+
+  it('asks for age when creating an account', () => {
+    render(<ClerkAuthStage mode="sign-up" />)
+    expect(screen.getByLabelText(/^age$/i)).toBeInTheDocument()
+    expect(screen.getByText(/which jobs and internships you can apply for/i)).toBeInTheDocument()
   })
 })

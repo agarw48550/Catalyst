@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import { createSupabaseServerClient, requireClerkUserId } from '@/lib/supabase-clerk'
 import { jobApplicationCreateSchema } from '@/lib/validations'
 import { savedJobCutoff } from '@/lib/jobs/saved-jobs'
+import { clerkClient } from '@clerk/nextjs/server'
+import { ageFromMetadata, canUseListingKind, eligibilityForAge } from '@/lib/jobs/eligibility'
 
 export async function GET() {
   try {
@@ -42,6 +44,21 @@ export async function POST(request: Request) {
     }
 
     const { jobTitle, company, jobDescription, resumeText, language, sourceUrl, listingKind } = parsed.data
+    const kind = listingKind || 'internship'
+    const client = await clerkClient()
+    const user = await client.users.getUser(userId)
+    const age = ageFromMetadata(user.publicMetadata)
+    const eligibility = eligibilityForAge(age)
+    if (!eligibility.ok || !canUseListingKind(age, kind)) {
+      return NextResponse.json(
+        { error: !eligibility.ok && eligibility.reason === 'too_young'
+          ? 'You need to be at least 14 to save a job or internship.'
+          : !eligibility.ok
+            ? 'Add your age before saving a job or internship.'
+            : 'Jobs open at age 18. You can still save internships.' },
+        { status: 403 }
+      )
+    }
     const supabase = await createSupabaseServerClient()
 
     const { data, error } = await supabase

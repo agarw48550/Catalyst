@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RESUME_INPUT_MAX_CHARS, type JobApplicationLanguage } from '@/lib/validations'
 import { LANG_CYCLE, LANG_LABELS, useLanguage } from '@/lib/i18n/context'
+import '@/app/marketing.css'
 
 interface JobApplicationFormProps {
   onSuccess?: (applicationId: string) => void
@@ -69,26 +70,30 @@ export function JobApplicationForm({ onSuccess }: JobApplicationFormProps) {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-5">
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">{t('apps.kindLabel')}</legend>
-            <label className="flex min-h-11 items-center gap-2">
-              <input
-                type="radio"
-                name="listingKind"
-                checked={listingKind === 'internship'}
-                onChange={() => setListingKind('internship')}
-              />
-              {t('jobs.poll.internship')}
-            </label>
-            <label className="flex min-h-11 items-center gap-2">
-              <input
-                type="radio"
-                name="listingKind"
-                checked={listingKind === 'job'}
-                onChange={() => setListingKind('job')}
-              />
-              {t('jobs.poll.job')}
-            </label>
+          <fieldset className="hm-choice">
+            <legend>{t('apps.kindLabel')}</legend>
+            <div className="hm-choice__grid">
+              <label className={`hm-choice__card${listingKind === 'internship' ? ' is-selected' : ''}`}>
+                <input
+                  type="radio"
+                  name="listingKind"
+                  checked={listingKind === 'internship'}
+                  onChange={() => setListingKind('internship')}
+                />
+                <span className="hm-choice__title">{t('jobs.poll.internship')}</span>
+                <span className="hm-choice__copy">{t('jobs.poll.internshipHint')}</span>
+              </label>
+              <label className={`hm-choice__card${listingKind === 'job' ? ' is-selected' : ''}`}>
+                <input
+                  type="radio"
+                  name="listingKind"
+                  checked={listingKind === 'job'}
+                  onChange={() => setListingKind('job')}
+                />
+                <span className="hm-choice__title">{t('jobs.poll.job')}</span>
+                <span className="hm-choice__copy">{t('jobs.poll.jobHint')}</span>
+              </label>
+            </div>
           </fieldset>
 
           <div className="grid gap-4 sm:grid-cols-2">

@@ -3,26 +3,27 @@
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { AppHeader } from '@/components/app-header'
-import { Button } from '@/components/ui/button'
+import { BlueprintStage } from '@/components/blueprint-stage'
 import { JobApplicationForm } from '@/components/job-application-form'
 import { useLanguage } from '@/lib/i18n/context'
+import '@/app/marketing.css'
 
 export default function NewApplicationPage() {
   const { t } = useLanguage()
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="relative min-h-screen bg-background">
+      <BlueprintStage quiet />
       <AppHeader />
 
-      <main id="main-content" className="container mx-auto max-w-2xl px-4 py-12">
-        <Button asChild variant="ghost" className="mb-6 gap-2">
-          <Link href="/dashboard">
-            <ArrowLeft className="h-4 w-4" />
-            {t('apps.backToDashboard')}
-          </Link>
-        </Button>
-
-        <JobApplicationForm />
+      <main id="main-content" className="hm-wrap hm-dash">
+        <Link href="/dashboard" className="hm-btn hm-btn--ghost">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          {t('apps.backToDashboard')}
+        </Link>
+        <div className="hm-dash__form-card">
+          <JobApplicationForm />
+        </div>
       </main>
     </div>
   )
