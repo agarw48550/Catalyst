@@ -1,11 +1,14 @@
 import {
   adzunaConfigured,
+  applyListingFilters,
   assembleJobPage,
   buildAdzunaUrl,
   buildJobicyUrl,
+  dedupeListings,
   inferWorkplace,
   jobSearchEnvFromProcess,
   parseSalaryAmount,
+  sortListings,
   stripHtml,
   type JobListing,
   type JobSearchEnv,
@@ -27,6 +30,12 @@ interface SearchOptions {
   fetchImpl?: typeof fetch
   env?: JobSearchEnv
   now?: number
+  /** Return filtered jobs without the public board page slice (for AI match). */
+  unpaged?: boolean
+  /** Extra Adzuna result pages to fetch when unpaged (page 1 is always included). */
+  extraAdzunaPages?: number
+  /** Cap for unpaged results. */
+  limit?: number
 }
 
 function salaryLabel(min?: number | null, max?: number | null, currency?: string | null): string | null {
@@ -162,20 +171,28 @@ export async function searchLiveJobs(
   }
 
   const tasks: Promise<void>[] = []
+  let adzunaSucceeded = false
+
+  const adzunaPages = options.unpaged
+    ? Math.max(1, 1 + Math.max(0, options.extraAdzunaPages ?? 0))
+    : 1
 
   if (configured) {
     attempted += 1
     sources.push('adzuna')
-    tasks.push(
-      searchAdzuna({ ...filters, page: 1 }, env, fetchImpl)
-        .then((result) => {
-          adzunaPageFull = result.pageFull
-          collected.push(...result.jobs)
-        })
-        .catch(() => {
-          failed += 1
-        })
-    )
+    for (let pageNum = 1; pageNum <= adzunaPages; pageNum += 1) {
+      tasks.push(
+        searchAdzuna({ ...filters, page: pageNum }, env, fetchImpl)
+          .then((result) => {
+            adzunaSucceeded = true
+            if (pageNum === 1) adzunaPageFull = result.pageFull
+            collected.push(...result.jobs)
+          })
+          .catch(() => {
+            // Extra pages are best-effort; only fail Adzuna if every page errors.
+          })
+      )
+    }
   }
 
   if (remoteAllowed) {
@@ -194,6 +211,8 @@ export async function searchLiveJobs(
 
   await Promise.all(tasks)
 
+  if (configured && !adzunaSucceeded) failed += 1
+
   if (attempted > 0 && failed === attempted) {
     return {
       ok: false,
@@ -206,15 +225,32 @@ export async function searchLiveJobs(
     }
   }
 
+  let notice: JobSearchNotice = null
+  if (configured && remoteAllowed) notice = 'mixed'
+  else if (!configured && remoteAllowed) notice = 'remote_only'
+
+  if (options.unpaged) {
+    const filtered = sortListings(
+      applyListingFilters(dedupeListings(collected), filters, options.now),
+      filters
+    )
+    const limit = options.limit ?? 50
+    return {
+      ok: true,
+      jobs: filtered.slice(0, limit),
+      page: filters.page,
+      hasMore: filtered.length > limit || adzunaPageFull,
+      sources,
+      adzunaConfigured: configured,
+      notice,
+    }
+  }
+
   const page = assembleJobPage(collected, filters, {
     adzunaPaged: configured,
     adzunaPageFull,
     now: options.now,
   })
-
-  let notice: JobSearchNotice = null
-  if (configured && remoteAllowed) notice = 'mixed'
-  else if (!configured && remoteAllowed) notice = 'remote_only'
 
   return {
     ok: true,

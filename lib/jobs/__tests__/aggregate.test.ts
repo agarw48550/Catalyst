@@ -17,7 +17,7 @@ vi.mock('../search', () => ({
   searchLiveJobs: mockSearchLiveJobs,
 }))
 
-import { gatherJobCandidates } from '../aggregate'
+import { emptyMatchSuggestions, gatherJobCandidates } from '../aggregate'
 
 describe('gatherJobCandidates', () => {
   it('dedupes listings by URL across boards and web search', async () => {
@@ -128,5 +128,60 @@ describe('gatherJobCandidates', () => {
 
     expect(candidates).toHaveLength(1)
     expect(candidates[0].url).toContain('jobs.example.com')
+  })
+
+  it('widens to related titles and remote when the first pass is empty', async () => {
+    mockSearchLiveJobs.mockImplementation(async (filters: { query: string; workplace: string }) => {
+      if (/junior data analyst|data analyst intern|entry level data analyst/i.test(filters.query)) {
+        return {
+          jobs: [
+            {
+              title: 'Junior Data Analyst',
+              company: 'Insight Co',
+              location: 'Remote',
+              description: 'Entry analytics role',
+              url: 'https://jobs.example.com/junior-data-analyst',
+              jobType: 'full_time',
+              source: 'jobicy',
+            },
+          ],
+        }
+      }
+      return { jobs: [] }
+    })
+    mockSearchTavily.mockResolvedValue([])
+
+    const candidates = await gatherJobCandidates({
+      kind: 'job',
+      field: 'data analyst',
+      location: 'Remote',
+      workplace: 'remote',
+      experience: 'entry',
+      skills: '',
+      startTiming: 'flexible',
+      language: 'en',
+    })
+
+    expect(candidates.some((candidate) => /junior data analyst/i.test(candidate.title))).toBe(true)
+    expect(mockSearchLiveJobs.mock.calls.length).toBeGreaterThan(1)
+  })
+
+  it('suggests broader searches when match results are empty', () => {
+    expect(emptyMatchSuggestions({
+      kind: 'job',
+      field: 'data analyst',
+      location: 'Remote',
+      workplace: 'remote',
+      experience: 'entry',
+      skills: '',
+      startTiming: 'flexible',
+      language: 'en',
+    })).toEqual(
+      expect.arrayContaining([
+        'Broaden the location, or try Remote',
+        'junior data analyst',
+        'data analyst intern',
+      ])
+    )
   })
 })

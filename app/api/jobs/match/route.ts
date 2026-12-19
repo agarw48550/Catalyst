@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { apiErrorBody } from '@/lib/api/error-codes'
 import { callOpenRouter, cleanAIResponse, JOBS_LIGHTNING_MODEL } from '@/lib/ai/openrouter'
-import { gatherJobCandidates, type JobCandidate } from '@/lib/jobs/aggregate'
+import { emptyMatchSuggestions, gatherJobCandidates, type JobCandidate } from '@/lib/jobs/aggregate'
 import { cleanListingText, shouldDropForYouthOrInternship } from '@/lib/jobs/filters'
 import { fallbackApplySteps, fallbackWhySuggested } from '@/lib/jobs/match-copy'
 import { jobMatchResultSchema, keepKnownMatches, normalizeUrl, type JobMatchItem } from '@/lib/jobs/match-schema'
@@ -173,7 +173,11 @@ export async function POST(request: Request) {
 
     const candidates = await gatherJobCandidates(poll, { age })
     if (candidates.length === 0) {
-      return NextResponse.json({ matches: [], candidates: 0 })
+      return NextResponse.json({
+        matches: [],
+        candidates: 0,
+        suggestions: emptyMatchSuggestions(poll),
+      })
     }
 
     const ai = await matchWithAi(candidates, poll)
@@ -192,6 +196,13 @@ export async function POST(request: Request) {
     }
 
     const matches = fallbackMatchesFromCandidates(candidates, poll, age)
+    if (matches.length === 0) {
+      return NextResponse.json({
+        matches: [],
+        candidates: candidates.length,
+        suggestions: emptyMatchSuggestions(poll),
+      })
+    }
     return NextResponse.json({ matches, candidates: candidates.length })
   } catch (error: unknown) {
     if (isMissingSupabaseEnv(error)) {

@@ -15,11 +15,13 @@ export function JobResearch() {
   const [errorCode, setErrorCode] = useState<ApiErrorCode | null>(null)
   const [errorText, setErrorText] = useState<string | null>(null)
   const [matches, setMatches] = useState<JobMatchItem[] | null>(null)
+  const [suggestions, setSuggestions] = useState<string[]>([])
 
   async function runMatch(poll: JobPoll) {
     setBusy(true)
     setErrorCode(null)
     setErrorText(null)
+    setSuggestions([])
     try {
       const response = await fetch('/api/jobs/match', {
         method: 'POST',
@@ -37,8 +39,10 @@ export function JobResearch() {
         return
       }
       setMatches(payload.matches || [])
+      setSuggestions(Array.isArray(payload.suggestions) ? payload.suggestions.map(String) : [])
     } catch (matchError: unknown) {
       setMatches(null)
+      setSuggestions([])
       setErrorText(matchError instanceof Error ? matchError.message : t('jobs.notice.error'))
     } finally {
       setBusy(false)
@@ -75,6 +79,16 @@ export function JobResearch() {
           <div className="hm-jobs__empty">
             <h2>{t('jobs.emptyTitle')}</h2>
             <p>{t('jobs.empty')}</p>
+            {suggestions.length > 0 && (
+              <>
+                <p>{t('jobs.emptySuggestions')}</p>
+                <ul className="hm-jobs__suggestions">
+                  {suggestions.map((suggestion) => (
+                    <li key={suggestion}>{suggestion}</li>
+                  ))}
+                </ul>
+              </>
+            )}
           </div>
         )}
         {matches && matches.length > 0 && !busy && (

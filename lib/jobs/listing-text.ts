@@ -29,7 +29,13 @@ const PHONE = /\+?\d[\d\s().-]{6,}\d/g
 
 const BOILERPLATE_PATTERNS: RegExp[] = [
   /\bLoading[….]*\s*/gi,
+  // Orphan confirmation left after "Loading…" / skeleton strip
+  /\bYes\.\s+/gi,
   /\b(?:Upskill|Recommended courses?|Build the skills for this role)\b[\s\S]*?(?:Enrol|Enroll)\s*(?:→|->)?/gi,
+  // Course cards often omit the Coursera label: "…Certificate· Enrol Duke … Beginner· Enrol"
+  /\b(?:[A-Z][A-Za-z0-9&+]+\s+){0,8}(?:Full[\s-]?Stack\s+)?[A-Za-z0-9&+\s/-]{0,80}?(?:Professional\s+)?Certificate(?:\s+Professional\s+Certificate)?/gi,
+  /[^.!?\n]*(?:Enrol|Enroll)\b[^.!?\n]*[.!?]?/gi,
+  /\b(?:Beginner|Intermediate|Advanced)\s*[·•|]?\s*/gi,
   /\bCoursera\b[^\n]*/gi,
   /\bUdemy\b[^\n]*/gi,
   /\bLinkedIn Learning\b[^\n]*/gi,

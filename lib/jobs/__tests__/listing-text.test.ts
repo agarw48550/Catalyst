@@ -13,12 +13,23 @@ describe('cleanListingText', () => {
     expect(
       cleanListingText('\\ Squarepoint Capital # Intern Software Developer - Singapore - 2027')
     ).toBe('Squarepoint Capital Intern Software Developer - Singapore - 2027')
-    expect(cleanListingText('Loading… Yes. This intern')).toBe('Yes. This intern')
+    expect(cleanListingText('Loading… Yes. This intern')).toBe('This intern')
     expect(
       cleanListingText(
         'Role summary. Upskill Build the skills for this role Recommended courses … Coursera Enrol →'
       )
     ).toBe('Role summary.')
+  })
+
+  it('strips Coursera-less course upsell blocks and orphan Yes. tokens', () => {
+    expect(
+      cleanListingText(
+        'IBM IBM Full Stack Software Developer Certificate Professional Certificate· Enrol Duke University … Beginner· Enrol'
+      )
+    ).toBe('')
+    expect(
+      cleanListingText('object-oriented programming. Yes. This internship offer')
+    ).toBe('object-oriented programming. This internship offer')
   })
 
   it('redacts emails and phone numbers', () => {
