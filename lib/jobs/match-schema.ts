@@ -10,6 +10,7 @@ export const jobMatchItemSchema = z.object({
   details: z.string().optional().default(''),
   whySuggested: z.string().min(1),
   steps: z.array(z.string().min(1)).min(1).max(6),
+  linkUnverified: z.boolean().optional(),
 })
 
 export const jobMatchResultSchema = z.object({

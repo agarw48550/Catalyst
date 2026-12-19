@@ -20,6 +20,7 @@ import { useLanguage } from '@/lib/i18n/context'
 import type { TranslationKey } from '@/lib/i18n/translations'
 import { JobAdviceBlocks } from '@/components/job-advice-blocks'
 import { ScrollReveal } from '@/components/scroll-reveal'
+import { CompanyLogo } from '@/components/company-logo'
 
 const PREFS_KEY = 'catalyst-job-preferences'
 const SEARCH_TIMEOUT_MS = 15_000
@@ -432,14 +433,18 @@ export function PublicJobBoard() {
                 <li key={job.id} className="hm-jobs__result">
                   <article className={`hm-jobs__card${selectedId === job.id ? ' is-selected' : ''}`}>
                     <div className="hm-jobs__card-top">
-                      <div>
-                        <h3>{job.title}</h3>
-                        <p className="hm-jobs__company">{job.company}</p>
-                        <div className="hm-jobs__chips">
-                          <span className="hm-jobs__chip hm-jobs__chip--mint">{job.location}</span>
-                          <span className="hm-jobs__chip">{workplaceLabel(job, t)}</span>
-                          {job.salary ? <span className="hm-jobs__chip hm-jobs__chip--pear">{job.salary}</span> : null}
-                          {job.jobType ? <span className="hm-jobs__chip">{job.jobType}</span> : null}
+                      <div className="hm-jobs__identity">
+                        <CompanyLogo company={job.company} url={job.url} />
+                        <div>
+                          <h3>{job.title}</h3>
+                          <p className="hm-jobs__company">{job.company}</p>
+                          {job.linkUnverified ? <p className="hm-jobs__hint">{t('jobs.linkUnverified')}</p> : null}
+                          <div className="hm-jobs__chips">
+                            <span className="hm-jobs__chip hm-jobs__chip--mint">{job.location}</span>
+                            <span className="hm-jobs__chip">{workplaceLabel(job, t)}</span>
+                            {job.salary ? <span className="hm-jobs__chip hm-jobs__chip--pear">{job.salary}</span> : null}
+                            {job.jobType ? <span className="hm-jobs__chip">{job.jobType}</span> : null}
+                          </div>
                         </div>
                       </div>
                       <div className={`hm-jobs__fit hm-jobs__fit--${band}`} title={t('jobs.fitHint')}>

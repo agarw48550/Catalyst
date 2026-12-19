@@ -5,6 +5,19 @@ import { savedJobCutoff } from '@/lib/jobs/saved-jobs'
 import { clerkClient } from '@clerk/nextjs/server'
 import { ageFromMetadata, canUseListingKind, eligibilityForAge } from '@/lib/jobs/eligibility'
 import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
+import { apiErrorBody } from '@/lib/api/error-codes'
+import { isMissingColumnError, missingColumnName } from '@/lib/jobs/missing-column'
+
+const FULL_SELECT =
+  'id, job_title, company, language, research_status, created_at, updated_at, resume_text, listing_kind, source_url'
+const BASE_SELECT = 'id, job_title, company, language, research_status, created_at, updated_at, resume_text'
+
+function saveFailed() {
+  return NextResponse.json(
+    apiErrorBody('SAVE_FAILED', 'Could not save this job right now. Please try again.'),
+    { status: 500 }
+  )
+}
 
 export async function GET() {
   try {
@@ -12,15 +25,33 @@ export async function GET() {
     const supabase = await createSupabaseServerClient()
     const cutoff = savedJobCutoff().toISOString()
 
-    const { data, error } = await supabase
+    let query = supabase
       .from('job_applications')
-      .select('id, job_title, company, language, research_status, created_at, updated_at, resume_text, listing_kind, source_url')
+      .select(FULL_SELECT)
       .eq('user_id', userId)
       .gte('updated_at', cutoff)
       .order('updated_at', { ascending: false })
 
+    let { data, error } = await query
+
+    if (error && isMissingColumnError(error)) {
+      console.warn('[applications] missing column on list; retrying without optional fields', {
+        column: missingColumnName(error),
+        code: error.code,
+      })
+      const retry = await supabase
+        .from('job_applications')
+        .select(BASE_SELECT)
+        .eq('user_id', userId)
+        .gte('updated_at', cutoff)
+        .order('updated_at', { ascending: false })
+      data = (retry.data ?? []).map((row) => ({ ...row, listing_kind: null, source_url: null }))
+      error = retry.error
+    }
+
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      console.error('[applications] list failed', error.code, error.message)
+      return saveFailed()
     }
 
     return NextResponse.json({ applications: data ?? [] })
@@ -30,7 +61,11 @@ export async function GET() {
     }
     const message = error instanceof Error ? error.message : 'Failed to fetch applications'
     const status = message === 'Unauthorized' ? 401 : 500
-    return NextResponse.json({ error: message }, { status })
+    if (status === 401) {
+      return NextResponse.json(apiErrorBody('UNAUTHORIZED', 'Please sign in and try again.'), { status })
+    }
+    console.error('[applications] list crashed', message)
+    return saveFailed()
   }
 }
 
@@ -42,7 +77,7 @@ export async function POST(request: Request) {
 
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || 'Invalid input' },
+        apiErrorBody('INVALID_INPUT', parsed.error.issues[0]?.message || 'Invalid input'),
         { status: 400 }
       )
     }
@@ -55,34 +90,55 @@ export async function POST(request: Request) {
     const eligibility = eligibilityForAge(age)
     if (!eligibility.ok || !canUseListingKind(age, kind)) {
       return NextResponse.json(
-        { error: !eligibility.ok && eligibility.reason === 'too_young'
-          ? 'You need to be at least 12 to save a job or internship.'
-          : !eligibility.ok
-            ? 'Add your age before saving a job or internship.'
-            : 'You need to be at least 12 to save a job or internship.' },
+        apiErrorBody(
+          'INVALID_INPUT',
+          !eligibility.ok && eligibility.reason === 'too_young'
+            ? 'You need to be at least 12 to save a job or internship.'
+            : !eligibility.ok
+              ? 'Add your age before saving a job or internship.'
+              : 'You need to be at least 12 to save a job or internship.'
+        ),
         { status: 403 }
       )
     }
     const supabase = await createSupabaseServerClient()
 
-    const { data, error } = await supabase
+    const payload = {
+      user_id: userId,
+      job_title: jobTitle,
+      company,
+      job_description: jobDescription,
+      resume_text: resumeText || '',
+      language,
+      research_status: 'pending' as const,
+      source_url: sourceUrl || null,
+      listing_kind: listingKind || null,
+    }
+
+    let { data, error } = await supabase
       .from('job_applications')
-      .insert({
-        user_id: userId,
-        job_title: jobTitle,
-        company,
-        job_description: jobDescription,
-        resume_text: resumeText || '',
-        language,
-        research_status: 'pending',
-        source_url: sourceUrl || null,
-        listing_kind: listingKind || null,
-      })
-      .select('id, job_title, company, language, research_status, created_at, updated_at, resume_text, listing_kind, source_url')
+      .insert(payload)
+      .select(FULL_SELECT)
       .single()
 
+    if (error && isMissingColumnError(error)) {
+      console.warn('[applications] missing column on save; retrying without optional fields', {
+        column: missingColumnName(error),
+        code: error.code,
+      })
+      const { source_url: _source, listing_kind: _kind, ...basePayload } = payload
+      const retry = await supabase
+        .from('job_applications')
+        .insert(basePayload)
+        .select(BASE_SELECT)
+        .single()
+      data = retry.data ? { ...retry.data, listing_kind: null, source_url: null } : null
+      error = retry.error
+    }
+
     if (error || !data) {
-      return NextResponse.json({ error: error?.message || 'Failed to create application' }, { status: 500 })
+      console.error('[applications] save failed', error?.code, error?.message)
+      return saveFailed()
     }
 
     return NextResponse.json({ application: data }, { status: 201 })
@@ -92,6 +148,10 @@ export async function POST(request: Request) {
     }
     const message = error instanceof Error ? error.message : 'Failed to create application'
     const status = message === 'Unauthorized' ? 401 : 500
-    return NextResponse.json({ error: message }, { status })
+    if (status === 401) {
+      return NextResponse.json(apiErrorBody('UNAUTHORIZED', 'Please sign in and try again.'), { status })
+    }
+    console.error('[applications] save crashed', message)
+    return saveFailed()
   }
 }

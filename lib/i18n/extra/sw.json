@@ -487,12 +487,12 @@
   "jobs.poll.flexible": "Ninabadilika",
   "jobs.moreFilters": "Vichungi zaidi",
   "jobs.findMatches": "Tafuta zinazolingana",
-  "jobs.whySuggested": "Kwa nini hii ilipendekezwa",
+  "jobs.whySuggested": "Kwa nini nafasi hii inafaa",
   "jobs.stepsTitle": "Hatua za kupata jukumu hili",
   "jobs.location": "Mahali",
   "jobs.workplace": "Mahali pa kazi",
   "jobs.experience": "Uzoefu",
-  "jobs.source.web": "Imepatikana kwenye wavuti",
+  "jobs.source.web": "Orodha ya wavuti",
   "interview.ready": "Tayari kuanza",
   "interview.connecting": "Inaunganisha...",
   "interview.reconnecting": "Inaunganisha upya...",
@@ -607,5 +607,11 @@
   "auth.phoneLabel": "Nambari ya simu",
   "auth.legalConsent": "Nakubali Masharti na Sera ya Faragha.",
   "auth.signupNeedLegal": "Kubali masharti ili kumaliza kufungua akaunti.",
-  "auth.signupNeedPhone": "Weka nambari ya simu ili kumaliza kufungua akaunti."
+  "auth.signupNeedPhone": "Weka nambari ya simu ili kumaliza kufungua akaunti.",
+  "jobs.linkUnverified": "Kiungo hakijathibitishwa",
+  "jobs.showMore": "Onyesha zaidi",
+  "jobs.showLess": "Onyesha kidogo",
+  "jobs.retrySave": "Jaribu kuhifadhi tena",
+  "jobs.listedOn": "Imeorodheshwa kwenye",
+  "apiError.SAVE_FAILED": "Kazi hii haikuweza kuhifadhiwa sasa. Jaribu tena."
 }

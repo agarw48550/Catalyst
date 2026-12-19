@@ -2440,12 +2440,77 @@
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
   }
+
+  .hm-dash__card-main {
+    align-items: center;
+  }
 }
 
 .hm-dash__kind {
   color: hsl(var(--kicker)) !important;
   font-size: var(--text-sm);
   font-weight: 600;
+}
+
+.hm-jobs__logo {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 10px;
+  border: 1px solid hsl(var(--border, 0 0% 80%));
+  background: hsl(var(--card, 0 0% 100%));
+  object-fit: contain;
+}
+
+.hm-jobs__logo--fallback {
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.hm-jobs__identity {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.hm-jobs__summary {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.hm-jobs__facts {
+  margin: 0.4rem 0 0;
+  padding-inline-start: 1.1rem;
+  color: hsl(var(--muted-foreground, 0 0% 40%));
+  font-size: var(--text-sm, 0.9rem);
+}
+
+.hm-jobs__more {
+  justify-self: start;
+  margin-top: 0.35rem;
+}
+
+.hm-jobs__save-error {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.hm-dash__card-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.dark .hm-jobs__logo,
+html.dark .hm-jobs__logo {
+  background: hsl(var(--muted, 0 0% 16%));
+  border-color: hsl(var(--border, 0 0% 28%));
 }
 
 .hm-dash__card-meta {

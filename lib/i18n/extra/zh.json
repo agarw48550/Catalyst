@@ -487,12 +487,12 @@
   "jobs.poll.flexible": "我可以灵活安排",
   "jobs.moreFilters": "更多筛选",
   "jobs.findMatches": "查找匹配",
-  "jobs.whySuggested": "为什么推荐这项",
+  "jobs.whySuggested": "为何适合这个职位",
   "jobs.stepsTitle": "获得这个岗位的步骤",
   "jobs.location": "地点",
   "jobs.workplace": "工作方式",
   "jobs.experience": "经验",
-  "jobs.source.web": "来自网络搜索",
+  "jobs.source.web": "网络职位",
   "interview.ready": "准备开始",
   "interview.connecting": "正在连接...",
   "interview.reconnecting": "正在重新连接...",
@@ -607,5 +607,11 @@
   "auth.phoneLabel": "电话号码",
   "auth.legalConsent": "我同意条款和隐私政策。",
   "auth.signupNeedLegal": "请同意条款以完成账户创建。",
-  "auth.signupNeedPhone": "请输入电话号码以完成账户创建。"
+  "auth.signupNeedPhone": "请输入电话号码以完成账户创建。",
+  "jobs.linkUnverified": "链接未核实",
+  "jobs.showMore": "展开更多",
+  "jobs.showLess": "收起",
+  "jobs.retrySave": "再试一次保存",
+  "jobs.listedOn": "发布于",
+  "apiError.SAVE_FAILED": "现在无法保存这份工作。请再试一次。"
 }

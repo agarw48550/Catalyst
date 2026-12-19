@@ -47,6 +47,7 @@ export interface JobListing {
   jobType: string | null
   level: string | null
   source: JobSource
+  linkUnverified?: boolean
 }
 
 export interface JobSearchEnv {

@@ -487,12 +487,12 @@
   "jobs.poll.flexible": "நான் நெகிழ்வானவன்",
   "jobs.moreFilters": "மேலும் வடிப்பான்கள்",
   "jobs.findMatches": "பொருத்தங்களைக் கண்டறியவும்",
-  "jobs.whySuggested": "இது ஏன் பரிந்துரைக்கப்பட்டது",
+  "jobs.whySuggested": "இந்தப் பணி ஏன் பொருந்துகிறது",
   "jobs.stepsTitle": "இந்தப் பாத்திரத்தைப் பெறுவதற்கான படிகள்",
   "jobs.location": "இடம்",
   "jobs.workplace": "பணியிடம்",
   "jobs.experience": "அனுபவம்",
-  "jobs.source.web": "இணையத்தில் கிடைத்தது",
+  "jobs.source.web": "இணையப் பட்டியல்",
   "interview.ready": "தொடங்கத் தயார்",
   "interview.connecting": "இணைக்கிறது...",
   "interview.reconnecting": "மீண்டும் இணைக்கிறது...",
@@ -607,5 +607,11 @@
   "auth.phoneLabel": "தொலைபேசி எண்",
   "auth.legalConsent": "விதிமுறைகள் மற்றும் தனியுரிமைக் கொள்கையை ஏற்கிறேன்.",
   "auth.signupNeedLegal": "கணக்கை முடிக்க விதிமுறைகளை ஏற்கவும்.",
-  "auth.signupNeedPhone": "கணக்கை முடிக்க தொலைபேசி எண்ணை உள்ளிடவும்."
+  "auth.signupNeedPhone": "கணக்கை முடிக்க தொலைபேசி எண்ணை உள்ளிடவும்.",
+  "jobs.linkUnverified": "இணைப்பு உறுதிப்படுத்தப்படவில்லை",
+  "jobs.showMore": "மேலும் காட்டு",
+  "jobs.showLess": "குறைவாகக் காட்டு",
+  "jobs.retrySave": "மீண்டும் சேமிக்க முயலவும்",
+  "jobs.listedOn": "பட்டியலிடப்பட்ட இடம்",
+  "apiError.SAVE_FAILED": "இந்த வேலையை இப்போது சேமிக்க முடியவில்லை. மீண்டும் முயலவும்."
 }

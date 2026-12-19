@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { parseJobSearchFilters } from '@/lib/jobs/filters'
 import { searchLiveJobs } from '@/lib/jobs/search'
+import { validateListingUrls } from '@/lib/jobs/url-validate'
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
@@ -21,6 +22,9 @@ export async function GET(request: Request) {
   }
 
   const result = await searchLiveJobs(parsed.filters)
+  if (result.ok && result.jobs.length > 0) {
+    result.jobs = await validateListingUrls(result.jobs)
+  }
   return NextResponse.json(result, {
     status: result.ok ? 200 : 502,
     headers: {

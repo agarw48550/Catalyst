@@ -487,12 +487,12 @@
   "jobs.poll.flexible": "أنا مرن",
   "jobs.moreFilters": "المزيد من المرشحات",
   "jobs.findMatches": "البحث عن التطابقات",
-  "jobs.whySuggested": "لماذا تم اقتراح هذا",
+  "jobs.whySuggested": "لماذا يناسب هذا الدور",
   "jobs.stepsTitle": "خطوات الحصول على هذا الدور",
   "jobs.location": "موقع",
   "jobs.workplace": "مكان العمل",
   "jobs.experience": "خبرة",
-  "jobs.source.web": "وجدت على شبكة الإنترنت",
+  "jobs.source.web": "إعلان ويب",
   "interview.ready": "جاهز للبدء",
   "interview.connecting": "جارٍ الاتصال...",
   "interview.reconnecting": "جارٍ إعادة الاتصال...",
@@ -607,5 +607,11 @@
   "auth.phoneLabel": "رقم الهاتف",
   "auth.legalConsent": "أوافق على الشروط وسياسة الخصوصية.",
   "auth.signupNeedLegal": "وافق على الشروط لإكمال إنشاء الحساب.",
-  "auth.signupNeedPhone": "أدخل رقم هاتف لإكمال إنشاء الحساب."
+  "auth.signupNeedPhone": "أدخل رقم هاتف لإكمال إنشاء الحساب.",
+  "jobs.linkUnverified": "الرابط غير مؤكد",
+  "jobs.showMore": "عرض المزيد",
+  "jobs.showLess": "عرض أقل",
+  "jobs.retrySave": "حاول الحفظ مرة أخرى",
+  "jobs.listedOn": "مدرج على",
+  "apiError.SAVE_FAILED": "تعذر حفظ هذه الوظيفة الآن. حاول مرة أخرى."
 }

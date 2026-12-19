@@ -30,6 +30,11 @@ vi.mock('@/lib/jobs/aggregate', () => ({
   gatherJobCandidates: mockGatherJobCandidates,
 }))
 
+vi.mock('@/lib/jobs/url-validate', () => ({
+  validateListingUrls: async <T extends { url: string }>(items: T[]) =>
+    items.map((item) => ({ ...item, linkUnverified: false })),
+}))
+
 vi.mock('@/lib/supabase-clerk', () => ({
   requireClerkUserId: mockRequireClerkUserId,
 }))

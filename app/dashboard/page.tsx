@@ -14,6 +14,7 @@ import {
   Mic2,
 } from 'lucide-react'
 import { AppShell } from '@/components/app-shell'
+import { CompanyLogo } from '@/components/company-logo'
 import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { isApiErrorCode, type ApiErrorCode } from '@/lib/api/error-codes'
 import { LANG_LABELS, useLanguage } from '@/lib/i18n/context'
@@ -34,6 +35,7 @@ interface ApplicationSummary {
   language: string
   resume_text?: string | null
   listing_kind?: string | null
+  source_url?: string | null
   updated_at?: string
 }
 
@@ -207,12 +209,15 @@ export default function DashboardPage() {
               const hasResume = Boolean(app.resume_text?.trim())
               return (
                 <Link key={app.id} href={`/applications/${app.id}`} className="hm-dash__card">
-                  <div>
-                    <p className="hm-dash__kind">
-                      {app.listing_kind === 'job' ? t('jobs.poll.job') : t('jobs.poll.internship')}
-                    </p>
-                    <h3>{app.job_title}</h3>
-                    <p>{app.company}</p>
+                  <div className="hm-dash__card-main">
+                    <CompanyLogo company={app.company} url={app.source_url} />
+                    <div>
+                      <p className="hm-dash__kind">
+                        {app.listing_kind === 'job' ? t('jobs.poll.job') : t('jobs.poll.internship')}
+                      </p>
+                      <h3>{app.job_title}</h3>
+                      <p>{app.company}</p>
+                    </div>
                   </div>
                   <div className="hm-dash__card-meta">
                     <span>{LANG_LABELS[app.language as Language] || app.language}</span>

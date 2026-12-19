@@ -487,12 +487,12 @@
   "jobs.poll.flexible": "Je suis flexible",
   "jobs.moreFilters": "Plus de filtres",
   "jobs.findMatches": "Trouver des correspondances",
-  "jobs.whySuggested": "Pourquoi ceci a été suggéré",
+  "jobs.whySuggested": "Pourquoi ce poste convient",
   "jobs.stepsTitle": "Étapes pour obtenir ce poste",
   "jobs.location": "Lieu",
   "jobs.workplace": "Lieu de travail",
   "jobs.experience": "Expérience",
-  "jobs.source.web": "Trouvé sur le web",
+  "jobs.source.web": "Offre web",
   "interview.ready": "Prêt à commencer",
   "interview.connecting": "Connexion...",
   "interview.reconnecting": "Reconnexion...",
@@ -607,5 +607,11 @@
   "auth.phoneLabel": "Numéro de téléphone",
   "auth.legalConsent": "J’accepte les conditions et la politique de confidentialité.",
   "auth.signupNeedLegal": "Acceptez les conditions pour terminer la création du compte.",
-  "auth.signupNeedPhone": "Saisissez un numéro de téléphone pour terminer la création du compte."
+  "auth.signupNeedPhone": "Saisissez un numéro de téléphone pour terminer la création du compte.",
+  "jobs.linkUnverified": "Lien non vérifié",
+  "jobs.showMore": "Afficher plus",
+  "jobs.showLess": "Afficher moins",
+  "jobs.retrySave": "Réessayer d’enregistrer",
+  "jobs.listedOn": "Publié sur",
+  "apiError.SAVE_FAILED": "Impossible d’enregistrer ce poste pour le moment. Réessayez."
 }

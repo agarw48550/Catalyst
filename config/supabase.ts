@@ -145,6 +145,8 @@ export type Database = {
           research_status: string
           created_at: string
           updated_at: string
+          source_url?: string | null
+          listing_kind?: string | null
         }
         Insert: {
           id?: string
@@ -158,6 +160,8 @@ export type Database = {
           research_status?: string
           created_at?: string
           updated_at?: string
+          source_url?: string | null
+          listing_kind?: string | null
         }
         Update: {
           id?: string
@@ -171,6 +175,8 @@ export type Database = {
           research_status?: string
           created_at?: string
           updated_at?: string
+          source_url?: string | null
+          listing_kind?: string | null
         }
         Relationships: []
       }

@@ -17,6 +17,8 @@ import { clerkClient } from '@clerk/nextjs/server'
 import { ageFromMetadata, canUseListingKind, eligibilityForAge } from '@/lib/jobs/eligibility'
 import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 import { config } from '@/config'
+import { dedupeMatchCards } from '@/lib/jobs/card-copy'
+import { validateListingUrls } from '@/lib/jobs/url-validate'
 
 const hits = new Map<string, { count: number; resetAt: number }>()
 const OPENROUTER_MATCH_TIMEOUT_MS = 20_000
@@ -231,20 +233,26 @@ export async function POST(request: Request) {
 
     const ai = await matchWithAi(candidates, poll)
     if (ai) {
-      const matches = ai.matches.filter(
-        (match) =>
-          !shouldDropForYouthOrInternship(match, {
-            age,
-            kind: poll.kind,
-            experience: poll.experience,
-          })
+      const matches = await validateListingUrls(
+        dedupeMatchCards(
+          ai.matches.filter(
+            (match) =>
+              !shouldDropForYouthOrInternship(match, {
+                age,
+                kind: poll.kind,
+                experience: poll.experience,
+              })
+          )
+        )
       )
       if (matches.length > 0) {
         return NextResponse.json({ matches, candidates: candidates.length, model: ai.model })
       }
     }
 
-    const matches = fallbackMatchesFromCandidates(candidates, poll, age)
+    const matches = await validateListingUrls(
+      dedupeMatchCards(fallbackMatchesFromCandidates(candidates, poll, age))
+    )
     if (matches.length === 0) {
       return NextResponse.json({
         matches: [],

@@ -53,7 +53,7 @@ export function JobApplicationForm({ onSuccess }: JobApplicationFormProps) {
         if (isApiErrorCode(payload?.errorCode)) {
           setErrorCode(payload.errorCode)
         } else {
-          setErrorText(resolveApiError(payload, t, 'apps.createError'))
+          setErrorText(resolveApiError(payload, t, 'apiError.SAVE_FAILED'))
         }
         setSubmitting(false)
         return
@@ -65,8 +65,8 @@ export function JobApplicationForm({ onSuccess }: JobApplicationFormProps) {
       } else {
         router.push(`/applications/${application.id}`)
       }
-    } catch (submitError: unknown) {
-      setErrorText(submitError instanceof Error ? submitError.message : t('apps.createError'))
+    } catch {
+      setErrorText(t('apiError.SAVE_FAILED'))
       setSubmitting(false)
     }
   }
@@ -157,7 +157,12 @@ export function JobApplicationForm({ onSuccess }: JobApplicationFormProps) {
               }
               role={errorCode === 'DATA_UNAVAILABLE' ? 'status' : 'alert'}
             >
-              {error}
+              <p className="m-0">{error}</p>
+              {errorCode !== 'DATA_UNAVAILABLE' ? (
+                <button type="submit" className="hm-btn mt-2" disabled={submitting}>
+                  {t('jobs.retrySave')}
+                </button>
+              ) : null}
             </div>
           )}
 

@@ -487,12 +487,12 @@
   "jobs.poll.flexible": "Soy flexible",
   "jobs.moreFilters": "Más filtros",
   "jobs.findMatches": "Buscar coincidencias",
-  "jobs.whySuggested": "Por qué se sugirió esto",
+  "jobs.whySuggested": "Por qué encaja este puesto",
   "jobs.stepsTitle": "Pasos para conseguir este puesto",
   "jobs.location": "Ubicación",
   "jobs.workplace": "Lugar de trabajo",
   "jobs.experience": "Experiencia",
-  "jobs.source.web": "Encontrado en la web",
+  "jobs.source.web": "Oferta web",
   "interview.ready": "Listo para empezar",
   "interview.connecting": "Conectando...",
   "interview.reconnecting": "Reconectando...",
@@ -607,5 +607,11 @@
   "auth.phoneLabel": "Número de teléfono",
   "auth.legalConsent": "Acepto los términos y la política de privacidad.",
   "auth.signupNeedLegal": "Acepta los términos para terminar de crear la cuenta.",
-  "auth.signupNeedPhone": "Escribe un número de teléfono para terminar de crear la cuenta."
+  "auth.signupNeedPhone": "Escribe un número de teléfono para terminar de crear la cuenta.",
+  "jobs.linkUnverified": "Enlace no verificado",
+  "jobs.showMore": "Mostrar más",
+  "jobs.showLess": "Mostrar menos",
+  "jobs.retrySave": "Intentar guardar de nuevo",
+  "jobs.listedOn": "Publicado en",
+  "apiError.SAVE_FAILED": "No se pudo guardar este empleo ahora. Inténtalo de nuevo."
 }
