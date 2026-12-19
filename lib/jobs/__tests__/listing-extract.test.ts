@@ -3,12 +3,16 @@ import {
   extractListingContent,
   extractMainListingText,
   formatNotRemoteLabel,
+  inferLocationFromText,
   isAggregatorLanding,
   isClosedOrStaleListing,
+  isOlderThanSixMonths,
+  isPlausibleLocation,
   isPreferredAtsHost,
   listingSourceScore,
   looksLikeAuthWall,
   parseJobPostingJsonLd,
+  parseRelativeAgeMs,
   resolveCandidateLocation,
   scoreAndKeepSentences,
   wantsRemoteSearch,
@@ -173,6 +177,96 @@ describe('remote honesty helpers', () => {
       isRemote: false,
       verifiedRemote: false,
     })
+  })
+
+  it('accepts TELECOMMUTE and Remote in the title as verified remote', () => {
+    expect(
+      resolveCandidateLocation({
+        location: '',
+        title: 'Remote Data Analyst — NTT DATA',
+        description: 'Analyze datasets for enterprise clients.',
+        jsonLdRemote: false,
+        pollWantsRemote: true,
+      })
+    ).toMatchObject({ isRemote: true, verifiedRemote: true, location: 'Remote' })
+
+    expect(
+      resolveCandidateLocation({
+        location: '',
+        title: 'Data Analyst',
+        description: 'Support reporting for a distributed team.',
+        jsonLdRemote: true,
+        pollWantsRemote: true,
+      })
+    ).toMatchObject({ isRemote: true, verifiedRemote: true })
+  })
+})
+
+describe('location plausibility', () => {
+  it('rejects job categories like Graphic Design as locations', () => {
+    expect(isPlausibleLocation('Graphic Design')).toBe(false)
+    expect(inferLocationFromText('Join our graphic design team in Graphic Design.')).toBe('')
+    expect(
+      resolveCandidateLocation({
+        location: 'Graphic Design',
+        description: 'A graphic design internship supporting brand campaigns.',
+        pollWantsRemote: false,
+      }).location
+    ).toBe('')
+    expect(isPlausibleLocation('Singapore')).toBe(true)
+    expect(isPlausibleLocation('Chicago, IL')).toBe(true)
+    expect(
+      resolveCandidateLocation({
+        location: 'Singapore',
+        description: 'Design intern in Singapore',
+        locationFromJsonLd: true,
+        pollWantsRemote: false,
+      }).location
+    ).toBe('Singapore')
+  })
+})
+
+describe('leftover FAQ / LinkedIn cleanup', () => {
+  it('strips orphaned FAQ colon fragments and LinkedIn criteria leftovers', () => {
+    const stripeFaq =
+      ': This is approximately a 3-month internship. : The role is paid and based in Singapore. You will support product design work.'
+    const cleaned = scoreAndKeepSentences(stripeFaq)
+    expect(cleaned).toMatch(/support product design|3-month internship|based in Singapore/i)
+    expect(cleaned).not.toMatch(/^:\s/)
+    expect(cleaned).not.toMatch(/\s:\s+The role/)
+
+    const linkedIn =
+      'email us at Email Subject: Intern inquiry. Seniority level Internship Employment type Internship. You will design campaign assets for the brand team.'
+    const linkedInClean = scoreAndKeepSentences(linkedIn)
+    expect(linkedInClean).toMatch(/design campaign assets/i)
+    expect(linkedInClean).not.toMatch(/Seniority level|Employment type|Email Subject/i)
+  })
+})
+
+describe('relative age down-rank', () => {
+  it('parses LinkedIn 1 year ago and marks listings older than ~6 months', () => {
+    expect(parseRelativeAgeMs('Posted 1 year ago on LinkedIn')).toBeGreaterThan(1000 * 60 * 60 * 24 * 180)
+    expect(
+      isOlderThanSixMonths({
+        description: 'Posted 1 year ago. Join our team.',
+        now: Date.parse('2026-12-19'),
+      })
+    ).toBe(true)
+    expect(
+      listingSourceScore({
+        url: 'https://www.linkedin.com/jobs/view/1',
+        title: 'Design Intern',
+        description: '1 year ago',
+        source: 'web',
+      })
+    ).toBeLessThan(
+      listingSourceScore({
+        url: 'https://www.linkedin.com/jobs/view/2',
+        title: 'Design Intern',
+        description: 'Posted 2 weeks ago',
+        source: 'web',
+      })
+    )
   })
 })
 

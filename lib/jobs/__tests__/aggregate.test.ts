@@ -18,7 +18,12 @@ vi.mock('../search', () => ({
   searchLiveJobs: mockSearchLiveJobs,
 }))
 
-import { emptyMatchSuggestions, gatherJobCandidates } from '../aggregate'
+import {
+  applySuggestionToPoll,
+  emptyMatchSuggestions,
+  filterCandidatesWithStats,
+  gatherJobCandidates,
+} from '../aggregate'
 
 describe('gatherJobCandidates', () => {
   beforeEach(() => {
@@ -178,23 +183,83 @@ describe('gatherJobCandidates', () => {
     expect(mockSearchLiveJobs.mock.calls.length).toBeGreaterThan(1)
   })
 
-  it('suggests broader searches when match results are empty', () => {
-    expect(emptyMatchSuggestions({
-      kind: 'job',
+  it('suggests broader searches when match results are empty without repeating Remote', () => {
+    const remotePoll = {
+      kind: 'job' as const,
       field: 'data analyst',
       location: 'Remote',
-      workplace: 'remote',
-      experience: 'entry',
+      workplace: 'remote' as const,
+      experience: 'entry' as const,
       skills: '',
-      startTiming: 'flexible',
-      language: 'en',
-    })).toEqual(
-      expect.arrayContaining([
-        'Broaden the location, or try Remote',
-        'junior data analyst',
-        'data analyst intern',
-      ])
+      startTiming: 'flexible' as const,
+      language: 'en' as const,
+    }
+    expect(emptyMatchSuggestions(remotePoll)).toEqual(
+      expect.arrayContaining(['Broaden the location', 'junior data analyst', 'data analyst intern'])
     )
+    expect(emptyMatchSuggestions(remotePoll)).not.toEqual(expect.arrayContaining(['Try Remote']))
+    expect(
+      emptyMatchSuggestions({ ...remotePoll, location: 'Singapore', workplace: 'any' })
+    ).toEqual(expect.arrayContaining(['Try Remote']))
+    expect(applySuggestionToPoll(remotePoll, 'Try Remote')).toMatchObject({
+      workplace: 'remote',
+      location: 'Remote',
+    })
+  })
+
+  it('keeps a single TELECOMMUTE / Remote-titled listing for Remote searches', async () => {
+    mockSearchLiveJobs.mockResolvedValue({
+      jobs: [
+        {
+          title: 'Remote Data Analyst',
+          company: 'NTT DATA',
+          location: 'Remote',
+          description: 'Fully remote data analyst supporting enterprise clients.',
+          url: 'https://jobs.lever.co/nttdata/1',
+          jobType: 'full_time',
+          source: 'jobicy',
+          workplace: 'remote',
+          postedDate: '2026-11-01',
+        },
+      ],
+    })
+    mockSearchTavily.mockResolvedValue([])
+
+    const candidates = await gatherJobCandidates(
+      {
+        kind: 'job',
+        field: 'data analyst',
+        location: 'Remote',
+        workplace: 'remote',
+        experience: 'entry',
+        skills: '',
+        startTiming: 'flexible',
+        language: 'en',
+      },
+      { skipEnrich: true }
+    )
+
+    expect(candidates.length).toBeGreaterThanOrEqual(1)
+    expect(candidates.some((candidate) => candidate.verifiedRemote)).toBe(true)
+    expect(candidates[0]?.company).toMatch(/NTT DATA/i)
+
+    const { stats } = filterCandidatesWithStats(
+      candidates,
+      {
+        kind: 'job',
+        field: 'data analyst',
+        location: 'Remote',
+        workplace: 'remote',
+        experience: 'entry',
+        skills: '',
+        startTiming: 'flexible',
+        language: 'en',
+      },
+      null,
+      'test-stages'
+    )
+    expect(stats.kept).toBeGreaterThanOrEqual(1)
+    expect(stats.verifiedRemote).toBeGreaterThanOrEqual(1)
   })
 
   it('does not stamp poll Remote onto non-remote listings and prefers ATS URLs', async () => {

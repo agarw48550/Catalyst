@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { JobPoll } from '@/lib/jobs/poll'
 
 const clerkState = { age: 20 as number | null }
 
@@ -19,13 +20,35 @@ vi.mock('@/lib/i18n/context', async () => {
 
 import { JobPollForm } from '../job-poll'
 
+const EMPTY: JobPoll = {
+  kind: 'internship',
+  field: '',
+  location: '',
+  workplace: 'any',
+  experience: 'entry',
+  skills: '',
+  startTiming: 'flexible',
+  language: 'en',
+}
+
+function renderPoll(overrides: Partial<JobPoll> = {}) {
+  return render(
+    <JobPollForm
+      value={{ ...EMPTY, ...overrides }}
+      onChange={() => undefined}
+      onSubmit={() => undefined}
+      busy={false}
+    />
+  )
+}
+
 describe('JobPollForm', () => {
   beforeEach(() => {
     clerkState.age = 20
   })
 
   it('offers clickable job and internship choices plus filter chips', () => {
-    render(<JobPollForm onSubmit={() => undefined} busy={false} />)
+    renderPoll()
     expect(screen.getByRole('radio', { name: /internship/i })).toBeEnabled()
     expect(screen.getByRole('radio', { name: /^job/i })).toBeEnabled()
     expect(screen.getByRole('button', { name: /remote/i })).toBeInTheDocument()
@@ -35,14 +58,14 @@ describe('JobPollForm', () => {
 
   it.each([12, 13, 17, 18])('lets age %i choose a job or an internship', (age) => {
     clerkState.age = age
-    render(<JobPollForm onSubmit={() => undefined} busy={false} />)
+    renderPoll()
     expect(screen.getByRole('radio', { name: /^job/i })).toBeEnabled()
     expect(screen.getByRole('radio', { name: /internship/i })).toBeEnabled()
   })
 
   it('closes job search at age 11', () => {
     clerkState.age = 11
-    render(<JobPollForm onSubmit={() => undefined} busy={false} />)
+    renderPoll()
     expect(screen.getByText(/at least 12/i)).toBeInTheDocument()
     expect(screen.queryByRole('radio', { name: /^job/i })).not.toBeInTheDocument()
   })

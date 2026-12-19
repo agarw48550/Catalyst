@@ -43,13 +43,17 @@ const BOILERPLATE_PATTERNS: RegExp[] = [
   /\bSign in to tailor your resume\b/gi,
   /\b\d+\s+Visits\s*\|\s*\d+\s+Applicants\b/gi,
   /\bRegister or Login to apply\b/gi,
-  /\b\d+[dhwm]\s+ago(?:,?\s*from\s+[A-Za-z0-9]+)?/gi,
+  /\b\d+[dhwmy]\s+ago(?:,?\s*from\s+[A-Za-z0-9]+)?/gi,
+  /\b\d+\s+(?:year|yr|month|mo|week|wk|day)s?\s+ago\b/gi,
   /\bView or apply(?: for(?: this)? job)?\b/gi,
   /\bfrom Prosple\b/gi,
   /\bHome\s+(?:Internship|Apprenticeship|Graduate(?:\s+job)?|Companies|Jobs|Work)\b(?:\s+(?:Internship|Apprenticeship|Graduate(?:\s+job)?|Companies|Jobs|Work|…|\.\.\.))*/gi,
   /\bWork\s*>\s*Internships?\s*>\s*/gi,
   /\bFrequently asked questions\b/gi,
   /\bJava Programming and Software Engineering Fundamentals\b/gi,
+  /\b(?:Seniority level|Employment type|Job function|Industries)\b[^.]*(?:[.!]|$)/gi,
+  // Orphaned FAQ answer fragments left after the question was stripped
+  /(?:^|[.!?]\s*):+\s+/g,
 ]
 
 /** Social networks and teen-unsafe personal-post hosts (jobs paths on LinkedIn stay allowed). */

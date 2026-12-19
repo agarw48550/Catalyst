@@ -4,20 +4,35 @@ import { useState } from 'react'
 import { useLanguage } from '@/lib/i18n/context'
 import { JobPollForm } from '@/components/job-poll'
 import { JobMatchCard } from '@/components/job-match-card'
+import { applySuggestionToPoll } from '@/lib/jobs/aggregate'
 import type { JobPoll } from '@/lib/jobs/poll'
 import type { JobMatchItem } from '@/lib/jobs/match-schema'
 import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { isApiErrorCode, type ApiErrorCode } from '@/lib/api/error-codes'
 
+const EMPTY_POLL: JobPoll = {
+  kind: 'internship',
+  field: '',
+  location: '',
+  workplace: 'any',
+  experience: 'entry',
+  skills: '',
+  startTiming: 'flexible',
+  language: 'en',
+}
+
 export function JobResearch() {
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
+  const [poll, setPoll] = useState<JobPoll>({ ...EMPTY_POLL, language: lang })
   const [busy, setBusy] = useState(false)
   const [errorCode, setErrorCode] = useState<ApiErrorCode | null>(null)
   const [errorText, setErrorText] = useState<string | null>(null)
   const [matches, setMatches] = useState<JobMatchItem[] | null>(null)
   const [suggestions, setSuggestions] = useState<string[]>([])
 
-  async function runMatch(poll: JobPoll) {
+  async function runMatch(nextPoll: JobPoll) {
+    const requestPoll = { ...nextPoll, language: lang }
+    setPoll(requestPoll)
     setBusy(true)
     setErrorCode(null)
     setErrorText(null)
@@ -26,7 +41,7 @@ export function JobResearch() {
       const response = await fetch('/api/jobs/match', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(poll),
+        body: JSON.stringify(requestPoll),
       })
       const payload = await response.json()
       if (!response.ok) {
@@ -49,6 +64,11 @@ export function JobResearch() {
     }
   }
 
+  function runSuggestion(suggestion: string) {
+    const next = applySuggestionToPoll({ ...poll, language: lang }, suggestion)
+    void runMatch(next)
+  }
+
   const error = errorCode
     ? t(`apiError.${errorCode}` as 'apiError.JOB_MATCH_FAILED')
     : errorText
@@ -60,7 +80,7 @@ export function JobResearch() {
           <h1>{t('jobs.title')}</h1>
           <p className="lead">{t('jobs.chooseFilters')}</p>
         </div>
-        <JobPollForm onSubmit={runMatch} busy={busy} />
+        <JobPollForm value={poll} onChange={setPoll} onSubmit={runMatch} busy={busy} />
         {error && (
           <p className="hm-jobs__error" role="alert">
             {error}
@@ -82,11 +102,19 @@ export function JobResearch() {
             {suggestions.length > 0 && (
               <>
                 <p>{t('jobs.emptySuggestions')}</p>
-                <ul className="hm-jobs__suggestions">
+                <div className="hm-chip-row hm-jobs__suggestions" role="group" aria-label={t('jobs.emptySuggestions')}>
                   {suggestions.map((suggestion) => (
-                    <li key={suggestion}>{suggestion}</li>
+                    <button
+                      key={suggestion}
+                      type="button"
+                      className="hm-chip"
+                      disabled={busy}
+                      onClick={() => runSuggestion(suggestion)}
+                    >
+                      {suggestion}
+                    </button>
                   ))}
-                </ul>
+                </div>
               </>
             )}
           </div>

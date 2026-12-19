@@ -36,6 +36,8 @@ interface SearchOptions {
   extraAdzunaPages?: number
   /** Cap for unpaged results. */
   limit?: number
+  /** Per-request timeout for Adzuna/Jobicy fetches (match path uses a short budget). */
+  timeoutMs?: number
 }
 
 function salaryLabel(min?: number | null, max?: number | null, currency?: string | null): string | null {
@@ -100,11 +102,12 @@ function mapJobicy(job: Record<string, unknown>): JobListing | null {
 async function fetchJson(
   fetchImpl: typeof fetch,
   url: string,
-  init?: RequestInit
+  init?: RequestInit,
+  timeoutMs = 12_000
 ): Promise<unknown> {
   const response = await fetchImpl(url, {
     ...init,
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(timeoutMs),
     headers: {
       Accept: 'application/json',
       'User-Agent': 'CatalystJobResearch/1.0',
@@ -120,9 +123,10 @@ async function fetchJson(
 async function searchAdzuna(
   filters: JobSearchFilters,
   env: JobSearchEnv,
-  fetchImpl: typeof fetch
+  fetchImpl: typeof fetch,
+  timeoutMs?: number
 ): Promise<{ jobs: JobListing[]; pageFull: boolean }> {
-  const payload = (await fetchJson(fetchImpl, buildAdzunaUrl(filters, env))) as {
+  const payload = (await fetchJson(fetchImpl, buildAdzunaUrl(filters, env), undefined, timeoutMs)) as {
     results?: Record<string, unknown>[]
   }
   const results = Array.isArray(payload.results) ? payload.results : []
@@ -135,9 +139,15 @@ async function searchAdzuna(
 async function searchJobicy(
   filters: JobSearchFilters,
   env: JobSearchEnv,
-  fetchImpl: typeof fetch
+  fetchImpl: typeof fetch,
+  timeoutMs?: number
 ): Promise<JobListing[]> {
-  const payload = (await fetchJson(fetchImpl, buildJobicyUrl(filters, env))) as {
+  const payload = (await fetchJson(
+    fetchImpl,
+    buildJobicyUrl(filters, env),
+    undefined,
+    timeoutMs
+  )) as {
     jobs?: Record<string, unknown>[]
   }
   const results = Array.isArray(payload.jobs) ? payload.jobs : []
@@ -177,12 +187,14 @@ export async function searchLiveJobs(
     ? Math.max(1, 1 + Math.max(0, options.extraAdzunaPages ?? 0))
     : 1
 
+  const timeoutMs = options.timeoutMs
+
   if (configured) {
     attempted += 1
     sources.push('adzuna')
     for (let pageNum = 1; pageNum <= adzunaPages; pageNum += 1) {
       tasks.push(
-        searchAdzuna({ ...filters, page: pageNum }, env, fetchImpl)
+        searchAdzuna({ ...filters, page: pageNum }, env, fetchImpl, timeoutMs)
           .then((result) => {
             adzunaSucceeded = true
             if (pageNum === 1) adzunaPageFull = result.pageFull
@@ -199,7 +211,7 @@ export async function searchLiveJobs(
     attempted += 1
     sources.push('jobicy')
     tasks.push(
-      searchJobicy(filters, env, fetchImpl)
+      searchJobicy(filters, env, fetchImpl, timeoutMs)
         .then((jobs) => {
           collected.push(...jobs)
         })

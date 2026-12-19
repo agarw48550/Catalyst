@@ -67,13 +67,19 @@ export async function enrichTopListings<T extends { url: string; title?: string;
   const head = items.slice(0, topN)
   const tail = items.slice(topN)
 
+  // Hard per-page timeout + parallel cap: never let one slow host block the match path.
+  const timeoutMs = options.timeoutMs ?? PAGE_ENRICH_TIMEOUT_MS
   const enrichedHead = await Promise.all(
     head.map(async (item) => {
-      const extracted = await enrichListingFromUrl(
-        { url: item.url, title: item.title, snippet: item.description },
-        { fetchImpl: options.fetchImpl, timeoutMs: options.timeoutMs }
-      )
-      return options.apply(item, extracted)
+      try {
+        const extracted = await enrichListingFromUrl(
+          { url: item.url, title: item.title, snippet: item.description },
+          { fetchImpl: options.fetchImpl, timeoutMs }
+        )
+        return options.apply(item, extracted)
+      } catch {
+        return item
+      }
     })
   )
 

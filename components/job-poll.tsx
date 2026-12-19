@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useUser } from '@clerk/nextjs'
 import { EXPERIENCE_LEVELS, WORKPLACES } from '@/lib/jobs/filters'
 import type { JobPoll } from '@/lib/jobs/poll'
@@ -8,38 +8,31 @@ import { ageFromMetadata, eligibilityForAge } from '@/lib/jobs/eligibility'
 import { useLanguage } from '@/lib/i18n/context'
 import type { TranslationKey } from '@/lib/i18n/translations'
 
-const EMPTY: JobPoll = {
-  kind: 'internship',
-  field: '',
-  location: '',
-  workplace: 'any',
-  experience: 'entry',
-  skills: '',
-  startTiming: 'flexible',
-  language: 'en',
-}
-
 const TIMING = ['asap', 'month', 'flexible'] as const
 
 export function JobPollForm({
+  value,
+  onChange,
   onSubmit,
   busy,
 }: {
+  value: JobPoll
+  onChange: (poll: JobPoll) => void
   onSubmit: (poll: JobPoll) => void
   busy: boolean
 }) {
   const { t, lang } = useLanguage()
   const { user } = useUser()
   const eligibility = eligibilityForAge(ageFromMetadata(user?.publicMetadata))
-  const [poll, setPoll] = useState<JobPoll>({ ...EMPTY, language: lang })
+  const poll = value
 
   const kindBlocked = useMemo(() => {
     if (!eligibility.ok) return true
     return poll.kind === 'job' ? !eligibility.canJob : !eligibility.canInternship
   }, [eligibility, poll.kind])
 
-  function update<K extends keyof JobPoll>(key: K, value: JobPoll[K]) {
-    setPoll((current) => ({ ...current, [key]: value }))
+  function update<K extends keyof JobPoll>(key: K, next: JobPoll[K]) {
+    onChange({ ...poll, [key]: next, language: lang })
   }
 
   if (!eligibility.ok) {
@@ -120,15 +113,15 @@ export function JobPollForm({
       <fieldset className="hm-choice">
         <legend>{t('jobs.workplace')}</legend>
         <div className="hm-chip-row" role="radiogroup" aria-label={t('jobs.workplace')}>
-          {WORKPLACES.map((value) => (
+          {WORKPLACES.map((workplace) => (
             <button
-              key={value}
+              key={workplace}
               type="button"
-              className={`hm-chip${poll.workplace === value ? ' is-selected' : ''}`}
-              aria-pressed={poll.workplace === value}
-              onClick={() => update('workplace', value)}
+              className={`hm-chip${poll.workplace === workplace ? ' is-selected' : ''}`}
+              aria-pressed={poll.workplace === workplace}
+              onClick={() => update('workplace', workplace)}
             >
-              {t(`jobs.workplace.${value}` as TranslationKey)}
+              {t(`jobs.workplace.${workplace}` as TranslationKey)}
             </button>
           ))}
         </div>
@@ -137,15 +130,15 @@ export function JobPollForm({
       <fieldset className="hm-choice">
         <legend>{t('jobs.experience')}</legend>
         <div className="hm-chip-row" role="radiogroup" aria-label={t('jobs.experience')}>
-          {EXPERIENCE_LEVELS.map((value) => (
+          {EXPERIENCE_LEVELS.map((level) => (
             <button
-              key={value}
+              key={level}
               type="button"
-              className={`hm-chip${poll.experience === value ? ' is-selected' : ''}`}
-              aria-pressed={poll.experience === value}
-              onClick={() => update('experience', value)}
+              className={`hm-chip${poll.experience === level ? ' is-selected' : ''}`}
+              aria-pressed={poll.experience === level}
+              onClick={() => update('experience', level)}
             >
-              {t(`jobs.experience.${value}` as TranslationKey)}
+              {t(`jobs.experience.${level}` as TranslationKey)}
             </button>
           ))}
         </div>
@@ -154,15 +147,15 @@ export function JobPollForm({
       <fieldset className="hm-choice">
         <legend>{t('jobs.poll.timing')}</legend>
         <div className="hm-chip-row" role="radiogroup" aria-label={t('jobs.poll.timing')}>
-          {TIMING.map((value) => (
+          {TIMING.map((timing) => (
             <button
-              key={value}
+              key={timing}
               type="button"
-              className={`hm-chip${poll.startTiming === value ? ' is-selected' : ''}`}
-              aria-pressed={poll.startTiming === value}
-              onClick={() => update('startTiming', value)}
+              className={`hm-chip${poll.startTiming === timing ? ' is-selected' : ''}`}
+              aria-pressed={poll.startTiming === timing}
+              onClick={() => update('startTiming', timing)}
             >
-              {t(`jobs.poll.${value}` as TranslationKey)}
+              {t(`jobs.poll.${timing}` as TranslationKey)}
             </button>
           ))}
         </div>

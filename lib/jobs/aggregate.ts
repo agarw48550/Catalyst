@@ -48,6 +48,21 @@ export interface GatherJobCandidatesOptions {
 /** Soft floor: widen sources when filtering leaves fewer than this. */
 export const MATCH_CANDIDATE_FLOOR = 4
 
+export interface FilterStageStats {
+  input: number
+  notListing: number
+  aggregator: number
+  authWall: number
+  closedStale: number
+  youthSenior: number
+  kept: number
+  verifiedRemote: number
+}
+
+function logFilterStages(label: string, stats: FilterStageStats): void {
+  console.info(`[jobs.match] ${label}`, stats)
+}
+
 function buildCandidateFromExtract(
   base: {
     title: string
@@ -72,16 +87,20 @@ function buildCandidateFromExtract(
   }
 
   const pollRemote = wantsRemoteSearch(poll)
+  const title = cleanListingText(extracted.title || base.title)
   const resolved = resolveCandidateLocation({
     location: extracted.location || base.location || '',
     description,
+    title,
+    jsonLdRemote: extracted.remote === true,
+    locationFromJsonLd: extracted.locationFromJsonLd === true,
     pollWantsRemote: pollRemote,
   })
   const company = cleanListingText(extracted.company || base.company)
   const seeListing = seeListingLabel(poll.language)
 
   return {
-    title: cleanListingText(extracted.title || base.title),
+    title,
     company: company || seeListing,
     location: resolved.location,
     description,
@@ -99,6 +118,10 @@ function listingToCandidate(job: JobListing, poll: JobPoll): JobCandidate {
     snippet: job.description || '',
     title: job.title,
   })
+  // Board sources already carry workplace/location; keep remote signal from Jobicy/Adzuna.
+  if (job.workplace === 'remote' && extracted.remote == null) {
+    extracted.remote = true
+  }
   return buildCandidateFromExtract(
     {
       title: job.title,
@@ -146,6 +169,9 @@ function applyEnrichment(candidate: JobCandidate, extracted: ExtractedListing, p
   const merged: ExtractedListing = {
     ...extracted,
     location: extracted.location || priorLocation || undefined,
+    locationFromJsonLd: extracted.locationFromJsonLd,
+    // Keep verified remote when the live page omits TELECOMMUTE but the board said remote.
+    remote: extracted.remote === true ? true : candidate.verifiedRemote ? true : extracted.remote,
     company: extracted.company || (candidate.company !== seeListingLabel('en') ? candidate.company : undefined),
     title: extracted.title || candidate.title,
   }
@@ -166,30 +192,63 @@ function applyEnrichment(candidate: JobCandidate, extracted: ExtractedListing, p
   )
 }
 
-function keepCandidate(candidate: JobCandidate, poll: JobPoll, age: number | null | undefined): boolean {
-  if (!looksLikeJobListing(candidate)) return false
-  if (isAggregatorLanding(candidate.url, candidate.title)) return false
-  if (looksLikeAuthWall(candidate.description)) return false
-  if (
-    isClosedOrStaleListing({
-      title: candidate.title,
-      description: candidate.description,
-      datePosted: candidate.datePosted,
-      validThrough: candidate.validThrough,
-    })
-  ) {
-    return false
+export function filterCandidatesWithStats(
+  candidates: JobCandidate[],
+  poll: JobPoll,
+  age: number | null | undefined,
+  label = 'filter'
+): { kept: JobCandidate[]; stats: FilterStageStats } {
+  const stats: FilterStageStats = {
+    input: candidates.length,
+    notListing: 0,
+    aggregator: 0,
+    authWall: 0,
+    closedStale: 0,
+    youthSenior: 0,
+    kept: 0,
+    verifiedRemote: 0,
   }
-  if (
-    shouldDropForYouthOrInternship(candidate, {
-      age,
-      kind: poll.kind,
-      experience: poll.experience,
-    })
-  ) {
-    return false
+  const kept: JobCandidate[] = []
+  for (const candidate of candidates) {
+    if (!looksLikeJobListing(candidate)) {
+      stats.notListing += 1
+      continue
+    }
+    if (isAggregatorLanding(candidate.url, candidate.title)) {
+      stats.aggregator += 1
+      continue
+    }
+    if (looksLikeAuthWall(candidate.description)) {
+      stats.authWall += 1
+      continue
+    }
+    if (
+      isClosedOrStaleListing({
+        title: candidate.title,
+        description: candidate.description,
+        datePosted: candidate.datePosted,
+        validThrough: candidate.validThrough,
+      })
+    ) {
+      stats.closedStale += 1
+      continue
+    }
+    if (
+      shouldDropForYouthOrInternship(candidate, {
+        age,
+        kind: poll.kind,
+        experience: poll.experience,
+      })
+    ) {
+      stats.youthSenior += 1
+      continue
+    }
+    kept.push(candidate)
+    if (candidate.verifiedRemote) stats.verifiedRemote += 1
   }
-  return true
+  stats.kept = kept.length
+  logFilterStages(label, stats)
+  return { kept, stats }
 }
 
 function preferredExperience(poll: JobPoll, age: number | null | undefined): ExperienceLevel {
@@ -215,8 +274,20 @@ function rankCandidates(candidates: JobCandidate[], poll: JobPoll): JobCandidate
       if (remoteDelta !== 0) return remoteDelta
     }
     return (
-      listingSourceScore({ url: b.url, title: b.title, source: b.source }) -
-      listingSourceScore({ url: a.url, title: a.title, source: a.source })
+      listingSourceScore({
+        url: b.url,
+        title: b.title,
+        source: b.source,
+        description: b.description,
+        datePosted: b.datePosted,
+      }) -
+      listingSourceScore({
+        url: a.url,
+        title: a.title,
+        source: a.source,
+        description: a.description,
+        datePosted: a.datePosted,
+      })
     )
   })
 }
@@ -224,6 +295,11 @@ function rankCandidates(candidates: JobCandidate[], poll: JobPoll): JobCandidate
 function applyRemoteHonesty(candidates: JobCandidate[], poll: JobPoll): JobCandidate[] {
   if (!wantsRemoteSearch(poll)) return candidates
   const remote = candidates.filter((candidate) => candidate.verifiedRemote)
+  console.info('[jobs.match] remote honesty', {
+    input: candidates.length,
+    verifiedRemote: remote.length,
+  })
+  // Keep every verified remote result, even a single one (e.g. NTT DATA).
   if (remote.length >= Math.min(3, MATCH_CANDIDATE_FLOOR)) return remote
   if (remote.length > 0) {
     const labeled = candidates.filter((candidate) => !candidate.verifiedRemote)
@@ -244,6 +320,17 @@ function relatedSearchQueries(poll: JobPoll): string[] {
   return related.filter((query) => query.toLowerCase() !== primary)
 }
 
+function remoteSearchQueries(poll: JobPoll): string[] {
+  const field = poll.field.trim()
+  if (!field) return []
+  const kind = poll.kind === 'internship' ? 'internship' : ''
+  return [
+    `${field} remote ${kind}`.trim(),
+    `${field} work from home ${kind}`.trim(),
+    `remote ${field} ${kind}`.trim(),
+  ].filter(Boolean)
+}
+
 async function boardCandidates(
   poll: JobPoll,
   age: number | null | undefined,
@@ -255,11 +342,22 @@ async function boardCandidates(
   } = {}
 ): Promise<JobCandidate[]> {
   const experience = preferredExperience(poll, age)
+  const workplace = overrides.workplace ?? poll.workplace
+  const location =
+    overrides.location !== undefined
+      ? overrides.location
+      : wantsRemoteSearch(poll)
+        ? // Adzuna "where=Remote" is noisy; prefer keyword remote + empty where.
+          workplace === 'remote' || /\bremote\b/i.test(poll.location)
+          ? ''
+          : poll.location
+        : poll.location
+
   const board = await searchLiveJobs(
     {
       query: overrides.query ?? pollToSearchQuery(poll),
-      location: overrides.location ?? poll.location,
-      workplace: overrides.workplace ?? poll.workplace,
+      location,
+      workplace,
       jobType: poll.kind === 'internship' ? 'internship' : 'any',
       experience,
       salaryMin: null,
@@ -271,28 +369,31 @@ async function boardCandidates(
       unpaged: true,
       extraAdzunaPages: overrides.extraAdzunaPages ?? 0,
       limit: 50,
+      timeoutMs: 4000,
     }
   ).catch(() => null)
 
   if (!board?.jobs) return []
-  return board.jobs.map((job) => listingToCandidate(job, poll)).filter((candidate) => keepCandidate(candidate, poll, age))
+  const mapped = board.jobs.map((job) => listingToCandidate(job, poll))
+  return filterCandidatesWithStats(mapped, poll, age, 'board').kept
 }
 
-async function webCandidates(poll: JobPoll, age: number | null | undefined, query: string): Promise<JobCandidate[]> {
-  const webQuery = `${query} ${poll.location || ''} ${poll.kind} apply`.trim()
+async function webCandidates(
+  poll: JobPoll,
+  age: number | null | undefined,
+  query: string
+): Promise<JobCandidate[]> {
+  const remoteBits = wantsRemoteSearch(poll) ? 'remote OR "work from home"' : ''
+  const webQuery = `${query} ${remoteBits} ${poll.location || ''} ${poll.kind} apply`.replace(/\s+/g, ' ').trim()
   try {
     const web = await searchTavily(webQuery, 8)
-    return web
-      .filter((item) => item.url)
-      .map((item) => webToCandidate(item, poll))
-      .filter((candidate) => keepCandidate(candidate, poll, age))
+    const mapped = web.filter((item) => item.url).map((item) => webToCandidate(item, poll))
+    return filterCandidatesWithStats(mapped, poll, age, 'web-tavily').kept
   } catch {
     try {
       const web = await searchDuckDuckGo(webQuery, 8)
-      return web
-        .filter((item) => item.url)
-        .map((item) => webToCandidate(item, poll))
-        .filter((candidate) => keepCandidate(candidate, poll, age))
+      const mapped = web.filter((item) => item.url).map((item) => webToCandidate(item, poll))
+      return filterCandidatesWithStats(mapped, poll, age, 'web-ddg').kept
     } catch {
       return []
     }
@@ -302,7 +403,12 @@ async function webCandidates(poll: JobPoll, age: number | null | undefined, quer
 /** Helpful next searches when match still returns nothing. */
 export function emptyMatchSuggestions(poll: JobPoll): string[] {
   const field = poll.field.trim() || 'data analyst'
-  const suggestions = ['Broaden the location, or try Remote']
+  const suggestions: string[] = []
+  if (!wantsRemoteSearch(poll)) {
+    suggestions.push('Try Remote')
+  } else {
+    suggestions.push('Broaden the location')
+  }
   if (poll.kind === 'internship') {
     suggestions.push(`junior ${field}`, `${field} intern`)
   } else {
@@ -311,57 +417,93 @@ export function emptyMatchSuggestions(poll: JobPoll): string[] {
   return suggestions
 }
 
+/** Map an empty-state chip label back onto the poll for a re-run. */
+export function applySuggestionToPoll(poll: JobPoll, suggestion: string): JobPoll {
+  const label = suggestion.trim()
+  if (/^try remote$/i.test(label)) {
+    return { ...poll, workplace: 'remote', location: 'Remote' }
+  }
+  if (/broaden the location/i.test(label)) {
+    return { ...poll, location: '', workplace: 'any' }
+  }
+  const wantsIntern = /\bintern(?:ship)?\b/i.test(label)
+  const field = label
+    .replace(/^(?:junior|entry level)\s+/i, '')
+    .replace(/\s+intern(?:ship)?$/i, '')
+    .trim()
+  return {
+    ...poll,
+    field: field || poll.field,
+    kind: wantsIntern ? 'internship' : poll.kind,
+    experience: /junior|entry|intern/i.test(label) ? 'entry' : poll.experience,
+  }
+}
+
 export async function gatherJobCandidates(
   poll: JobPoll,
   options: GatherJobCandidatesOptions = {}
 ): Promise<JobCandidate[]> {
   const age = options.age ?? null
   const query = pollToSearchQuery(poll)
-  let collected = dedupeCandidates([
-    ...(await boardCandidates(poll, age)),
-    ...(await webCandidates(poll, age, query)),
+  const pollRemote = wantsRemoteSearch(poll)
+
+  // First pass: boards + web in parallel (keeps graphic-design searches near the 4s target).
+  const [board, web] = await Promise.all([
+    boardCandidates(poll, age, {
+      workplace: pollRemote ? 'remote' : poll.workplace,
+      location: pollRemote ? '' : poll.location,
+    }),
+    webCandidates(poll, age, query),
   ])
+  let collected = dedupeCandidates([...board, ...web])
+  let verifiedRemoteCount = collected.filter((candidate) => candidate.verifiedRemote).length
+  console.info('[jobs.match] after first pass', { count: collected.length, verifiedRemote: verifiedRemoteCount })
 
-  if (collected.length < MATCH_CANDIDATE_FLOOR) {
-    collected = dedupeCandidates([
-      ...collected,
-      ...(await boardCandidates(poll, age, { extraAdzunaPages: 1 })),
-    ])
-  }
-
-  const locationTrimmed = poll.location.trim()
-  const needsRemoteWiden =
-    collected.length < MATCH_CANDIDATE_FLOOR &&
-    (Boolean(locationTrimmed) || poll.workplace === 'onsite' || poll.workplace === 'hybrid')
-
-  if (needsRemoteWiden) {
-    collected = dedupeCandidates([
-      ...collected,
-      ...(await boardCandidates(poll, age, {
+  // When a Remote search found zero verified remotes, hit remote-specific board/web terms once.
+  if (pollRemote && verifiedRemoteCount === 0) {
+    const remoteQueries = remoteSearchQueries(poll).slice(0, 2)
+    const remoteBatches = await Promise.all([
+      boardCandidates(poll, age, {
+        query: `${poll.field} remote`,
         location: '',
         workplace: 'remote',
         extraAdzunaPages: 1,
-      })),
-      ...(await webCandidates(
-        { ...poll, location: '', workplace: 'remote' },
-        age,
-        query
-      )),
+      }),
+      ...remoteQueries.map((remoteQuery) => webCandidates(poll, age, remoteQuery)),
     ])
+    collected = dedupeCandidates([...collected, ...remoteBatches.flat()])
+    verifiedRemoteCount = collected.filter((candidate) => candidate.verifiedRemote).length
+    console.info('[jobs.match] after remote sources', {
+      count: collected.length,
+      verifiedRemote: verifiedRemoteCount,
+    })
   }
 
+  // Sparse widen only when still below the floor (keeps graphic-design searches near 4s).
   if (collected.length < MATCH_CANDIDATE_FLOOR) {
-    for (const related of relatedSearchQueries(poll)) {
-      collected = dedupeCandidates([
-        ...collected,
-        ...(await boardCandidates(poll, age, {
-          query: related,
-          location: needsRemoteWiden || !locationTrimmed ? '' : poll.location,
-          workplace: needsRemoteWiden ? 'remote' : poll.workplace,
-        })),
-      ])
-      if (collected.length >= MATCH_CANDIDATE_FLOOR) break
-    }
+    const widen = await Promise.all([
+      boardCandidates(poll, age, { extraAdzunaPages: 1 }),
+      ...(!pollRemote
+        ? [
+            boardCandidates(poll, age, {
+              location: '',
+              workplace: 'remote' as Workplace,
+              extraAdzunaPages: 1,
+            }),
+            webCandidates({ ...poll, location: '', workplace: 'remote' }, age, query),
+          ]
+        : []),
+      ...relatedSearchQueries(poll)
+        .slice(0, 2)
+        .map((relatedQuery) =>
+          boardCandidates(poll, age, {
+            query: relatedQuery,
+            location: pollRemote || !poll.location.trim() ? '' : poll.location,
+            workplace: pollRemote ? 'remote' : poll.workplace,
+          })
+        ),
+    ])
+    collected = dedupeCandidates([...collected, ...widen.flat()])
   }
 
   let ranked = applyRemoteHonesty(rankCandidates(collected, poll), poll)
@@ -369,11 +511,17 @@ export async function gatherJobCandidates(
   if (!options.skipEnrich && ranked.length > 0) {
     ranked = await enrichTopListings(ranked, {
       fetchImpl: options.fetchImpl,
+      timeoutMs: 2500,
+      topN: 6,
       apply: (candidate, extracted) => applyEnrichment(candidate, extracted, poll),
     })
-    ranked = ranked.filter((candidate) => keepCandidate(candidate, poll, age))
+    ranked = filterCandidatesWithStats(ranked, poll, age, 'after-enrich').kept
     ranked = applyRemoteHonesty(rankCandidates(ranked, poll), poll)
   }
 
+  console.info('[jobs.match] final', {
+    count: ranked.length,
+    verifiedRemote: ranked.filter((c) => c.verifiedRemote).length,
+  })
   return ranked
 }

@@ -6,6 +6,8 @@ export interface ExtractedListing {
   title?: string
   company?: string
   location?: string
+  /** Location came from schema.org jobLocation (trusted). */
+  locationFromJsonLd?: boolean
   description: string
   remote: boolean | null
   datePosted?: string
@@ -36,7 +38,8 @@ const PAGE_CHROME_PATTERNS: RegExp[] = [
   /\bSign in to tailor your resume\b/gi,
   /\b\d+\s+Visits\s*\|\s*\d+\s+Applicants\b/gi,
   /\bRegister or Login to apply\b/gi,
-  /\b\d+[dhwm]\s+ago(?:,?\s*from\s+[A-Za-z0-9]+)?/gi,
+  /\b\d+[dhwmy]\s+ago(?:,?\s*from\s+[A-Za-z0-9]+)?/gi,
+  /\b\d+\s+(?:year|yr|month|mo|week|wk|day)s?\s+ago\b/gi,
   /\bView or apply(?: for(?: this)? job)?\b/gi,
   /\bfrom Prosple\b/gi,
   /\bHome\s+(?:Internship|Apprenticeship|Graduate(?:\s+job)?|Companies|Jobs|Work)\b(?:\s+(?:Internship|Apprenticeship|Graduate(?:\s+job)?|Companies|Jobs|Work|…|\.\.\.))*/gi,
@@ -62,6 +65,26 @@ const AGGREGATOR_HOST =
   /(?:^|\.)(?:jobnewspost|jobs2careers|jobisjob|careerjet|jooble|neuvoo|adzuna|indeed|glassdoor|ziprecruiter|jora|iagora|prosple|talent\.com|simplyhired)\.(?:com|com\.au|sg|in)\b/i
 
 const STALE_MS = 1000 * 60 * 60 * 24 * 183 // ~6 months
+
+/** Places we trust without JSON-LD (cities, countries, regions). */
+const KNOWN_PLACE =
+  /\b(?:singapore|india|bengaluru|bangalore|mumbai|delhi|new delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram|ahmedabad|jaipur|kochi|lucknow|indore|bhubaneswar|bhubaneshwar|cuttack|remote|worldwide|global|anywhere|united states|usa|u\.s\.a?|united kingdom|uk|london|new york|san francisco|chicago|seattle|austin|toronto|vancouver|canada|australia|sydney|melbourne|berlin|germany|ireland|dublin|netherlands|amsterdam|france|paris|spain|madrid|uae|dubai|hong kong|tokyo|japan|seoul|korea|malaysia|kuala lumpur|indonesia|jakarta|philippines|manila|thailand|bangkok|vietnam|ho chi minh|taiwan|taipei)\b/i
+
+/** Job categories / industries that must not be treated as locations. */
+const LOCATION_CATEGORY =
+  /^(?:graphic design|product design|ux design|ui design|software(?:\s+engineering)?|data(?:\s+science|\s+analytics)?|marketing|finance|sales|operations|human resources|hr|engineering|consulting|business(?:\s+development)?|customer success|information technology|it|computer science)$/i
+
+const DUTY_HINT =
+  /\b(?:responsib|duties|require|requirement|you will|you'll|you will be|must have|should have|qualifications?|experience with|looking for|support(?:ing)?|analy[sz]|design(?:ing)?|build(?:ing)?|develop(?:ing)?|manage|help(?:ing)?|work(?:ing)? (?:with|on|across)|internship (?:offer|role|program))\b/i
+
+const MARKETING_HINT =
+  /\b(?:build creative skills|employers actually pay|unlock your|transform your career|level up your|click here|subscribe now|learn more today|skills employers)\b/i
+
+const LINKEDIN_CRITERIA =
+  /\b(?:Seniority level|Employment type|Job function|Industries)\b\s*[^.]*(?:[.!]|$)/gi
+
+const BROKEN_REDACTION =
+  /\b(?:email us at\b.*(?:\[email hidden\]|email subject:)|\[email hidden\]|email subject:)/i
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -203,10 +226,14 @@ export function parseJobPostingJsonLd(raw: string): ExtractedListing | null {
       if (!description && !textField(posting.title)) continue
       const datePosted = textField(posting.datePosted) || undefined
       const validThrough = textField(posting.validThrough) || undefined
+      const trustedLocation = location
+        ? sanitizeLocationValue(location, { fromJsonLd: true })
+        : ''
       return {
         title: textField(posting.title) || undefined,
         company: textField(asRecord(posting.hiringOrganization)?.name) || undefined,
-        location: location || undefined,
+        location: trustedLocation || undefined,
+        locationFromJsonLd: Boolean(trustedLocation),
         description,
         remote: remote ?? (REMOTE_HINT.test(`${location} ${description}`) ? true : null),
         datePosted,
@@ -231,7 +258,8 @@ function isChromeSentence(sentence: string): boolean {
     /\bjava programming and software engineering fundamentals\b/i.test(sentence) ||
     /\bhome\s+(?:internship|apprenticeship|graduate)\b/i.test(sentence) ||
     /\bwork\s*>\s*internships?\b/i.test(sentence) ||
-    /\b\d+[dhwm]\s+ago\b/i.test(sentence) ||
+    /\b\d+[dhwmy]\s+ago\b/i.test(sentence) ||
+    /\b\d+\s+(?:year|yr|month|mo|week|wk|day)s?\s+ago\b/i.test(sentence) ||
     /\bfrom prosple\b/i.test(sentence) ||
     /\bview or apply(?: for(?: this)? job)?\b/i.test(sentence) ||
     /\bindependent directory\b/i.test(sentence) ||
@@ -239,6 +267,8 @@ function isChromeSentence(sentence: string): boolean {
     /\bsponsor us\b/i.test(sentence) ||
     /\bdashboard\s*practice/i.test(sentence) ||
     /\blog\s*in\s*sign\s*up\b/i.test(sentence) ||
+    /\b(?:seniority level|employment type|job function|industries)\b/i.test(sentence) ||
+    BROKEN_REDACTION.test(sentence) ||
     /^(?:apply on stripe\.?)$/i.test(sentence.trim()) ||
     AUTH_WALL_HINT.test(sentence)
   )
@@ -261,9 +291,19 @@ export function scoreSentence(sentence: string): number {
   if (sentence.length >= 80) score += 1
   if (hasVerb(sentence)) score += 3
   else score -= 4
+  if (DUTY_HINT.test(sentence)) score += 4
+  if (MARKETING_HINT.test(sentence)) score -= 6
+  // Company-only blurbs without role duties
+  if (
+    !DUTY_HINT.test(sentence) &&
+    /\b(?:we are|we're|our (?:company|team|mission|studio)|founded|headquartered)\b/i.test(sentence)
+  ) {
+    score -= 3
+  }
   score -= camelCaseRunOnScore(sentence) * 3
   if (isChromeSentence(sentence)) score -= 10
   if (AUTH_WALL_HINT.test(sentence)) score -= 8
+  if (BROKEN_REDACTION.test(sentence)) score -= 10
   if (/[/[]/.test(sentence) && /images?\//i.test(sentence)) score -= 5
   return score
 }
@@ -271,10 +311,14 @@ export function scoreSentence(sentence: string): number {
 function stripPageChrome(text: string): string {
   let out = stripMarkdownMedia(text)
     .replace(/…+/g, '. ')
+    .replace(LINKEDIN_CRITERIA, ' ')
     .replace(
       /\s*[·•|]\s*[^.!?\n]*(?:Fundamentals|Frequently asked questions|Certificate|from Prosple|View or apply|Sponsor Us|Refreshed hourly)[^.!?\n]*/gi,
       '. '
     )
+    // Orphaned FAQ answers left after the question label was stripped: ": This is …"
+    .replace(/(?:^|[.!?]\s*):+\s+/g, '. ')
+    .replace(/^\s*:+\s*/g, '')
   for (const pattern of PAGE_CHROME_PATTERNS) {
     out = out.replace(pattern, ' ')
   }
@@ -286,8 +330,10 @@ export function scoreAndKeepSentences(text: string, maxSentences = 3): string {
   if (!cleaned) return ''
   const parts = cleaned.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [cleaned]
   return parts
-    .map((part) => part.trim())
+    .map((part) => part.replace(/^:+\s*/, '').trim())
     .filter((part) => part.length > 12)
+    .filter((part) => !BROKEN_REDACTION.test(part))
+    .filter((part) => !/^(?:seniority level|employment type)\b/i.test(part))
     .map((part) => ({ part, score: scoreSentence(part) }))
     .filter((row) => row.score > 0)
     .sort((a, b) => b.score - a.score)
@@ -322,6 +368,54 @@ export function looksRemote(text: string): boolean {
   return REMOTE_HINT.test(text)
 }
 
+/** Parse "1 year ago" / "8 months ago" / "3w ago" into age in ms, or null. */
+export function parseRelativeAgeMs(text: string): number | null {
+  if (!text) return null
+  const long = text.match(/\b(\d+)\s*(year|yr|month|mo|week|wk|day)s?\s+ago\b/i)
+  if (long) {
+    const n = Number(long[1])
+    const unit = long[2].toLowerCase()
+    if (unit.startsWith('year') || unit === 'yr') return n * 365.25 * 24 * 60 * 60 * 1000
+    if (unit.startsWith('month') || unit === 'mo') return n * 30.5 * 24 * 60 * 60 * 1000
+    if (unit.startsWith('week') || unit === 'wk') return n * 7 * 24 * 60 * 60 * 1000
+    return n * 24 * 60 * 60 * 1000
+  }
+  const short = text.match(/\b(\d+)\s*([dhwmy])\s+ago\b/i)
+  if (!short) return null
+  const n = Number(short[1])
+  const unit = short[2].toLowerCase()
+  if (unit === 'y') return n * 365.25 * 24 * 60 * 60 * 1000
+  if (unit === 'm') return n * 30.5 * 24 * 60 * 60 * 1000
+  if (unit === 'w') return n * 7 * 24 * 60 * 60 * 1000
+  if (unit === 'h') return n * 60 * 60 * 1000
+  return n * 24 * 60 * 60 * 1000
+}
+
+export function listingAgeMs(input: {
+  description?: string
+  title?: string
+  datePosted?: string
+  now?: number
+}): number | null {
+  const now = input.now ?? Date.now()
+  if (input.datePosted) {
+    const parsed = Date.parse(input.datePosted)
+    if (!Number.isNaN(parsed)) return Math.max(0, now - parsed)
+  }
+  return parseRelativeAgeMs(`${input.title || ''} ${input.description || ''}`)
+}
+
+/** True when listing is older than ~6 months (for down-ranking). */
+export function isOlderThanSixMonths(input: {
+  description?: string
+  title?: string
+  datePosted?: string
+  now?: number
+}): boolean {
+  const age = listingAgeMs(input)
+  return age != null && age > STALE_MS
+}
+
 export function isClosedOrStaleListing(input: {
   description?: string
   title?: string
@@ -340,6 +434,39 @@ export function isClosedOrStaleListing(input: {
     if (input.datePosted && raw === input.datePosted && now - parsed > STALE_MS) return true
   }
   return false
+}
+
+/** Accept only geocodable / known places or JSON-LD jobLocation values. */
+export function isPlausibleLocation(value: string, options: { fromJsonLd?: boolean } = {}): boolean {
+  const raw = value.trim()
+  if (!raw) return false
+  if (/^remote$/i.test(raw) || /\b(?:worldwide|global|anywhere)\b/i.test(raw)) return true
+  if (options.fromJsonLd) {
+    // Trust structured addresses; still reject pure category names.
+    if (LOCATION_CATEGORY.test(raw)) return false
+    return true
+  }
+  if (LOCATION_CATEGORY.test(raw)) return false
+  if (KNOWN_PLACE.test(raw)) return true
+  // City, ST / City, Country
+  if (/^[A-Z][A-Za-z.'-]+(?:\s+[A-Z][A-Za-z.'-]+){0,3},\s*[A-Z]{2,}(?:\s+[A-Za-z]+)?$/.test(raw)) {
+    return true
+  }
+  return false
+}
+
+export function sanitizeLocationValue(
+  value: string,
+  options: { fromJsonLd?: boolean } = {}
+): string {
+  const raw = value.trim()
+  if (!raw) return ''
+  if (/^not remote:/i.test(raw)) {
+    const inner = raw.replace(/^not remote:\s*/i, '').trim()
+    if (!isPlausibleLocation(inner, options)) return ''
+    return formatNotRemoteLabel(inner)
+  }
+  return isPlausibleLocation(raw, options) ? raw : ''
 }
 
 function fromPlainDescription(
@@ -450,7 +577,14 @@ export function isAggregatorLanding(url: string, title = ''): boolean {
 }
 
 /** Higher is better. Prefer employer/ATS pages over aggregator spam. */
-export function listingSourceScore(input: { url: string; title: string; source?: string }): number {
+export function listingSourceScore(input: {
+  url: string
+  title: string
+  source?: string
+  description?: string
+  datePosted?: string
+  now?: number
+}): number {
   let score = 0
   if (isPreferredAtsHost(input.url)) score += 40
   if (input.source === 'adzuna' || input.source === 'jobicy') score += 15
@@ -458,6 +592,17 @@ export function listingSourceScore(input: { url: string; title: string; source?:
   if (/hiring\s+alert/i.test(input.title)) score -= 30
   if (/apply\s+(today|now)/i.test(input.title)) score -= 20
   if (/iagora|jora\.|prosple|jobnewspost/i.test(input.url)) score -= 25
+  // Down-rank listings older than ~6 months (e.g. LinkedIn "1 year ago")
+  if (
+    isOlderThanSixMonths({
+      title: input.title,
+      description: input.description,
+      datePosted: input.datePosted,
+      now: input.now,
+    })
+  ) {
+    score -= 35
+  }
   return score
 }
 
@@ -475,25 +620,42 @@ export function wantsRemoteSearch(poll: { location?: string; workplace?: string 
 /** Pull a place name from prose when structured location is missing. */
 export function inferLocationFromText(text: string): string {
   if (!text) return ''
-  if (looksRemote(text) && !/\bin\s+[A-Z]/.test(text)) return 'Remote'
+  if (looksRemote(text) && !/\bin\s+[A-Z][a-z]+/.test(text)) return 'Remote'
   const match = text.match(
     /\bin\s+([A-Z][A-Za-z.]+(?:\s+[A-Z][A-Za-z.]+){0,2}(?:,\s*[A-Z]{2})?)\b/
   )
-  return match?.[1]?.trim() || ''
+  const candidate = match?.[1]?.trim() || ''
+  return sanitizeLocationValue(candidate)
 }
 
 export function resolveCandidateLocation(input: {
   location: string
   description?: string
+  title?: string
+  /** True when schema.org jobLocationType is TELECOMMUTE. */
+  jsonLdRemote?: boolean
+  /** True when location came from JSON-LD jobLocation. */
+  locationFromJsonLd?: boolean
   pollWantsRemote: boolean
 }): { location: string; isRemote: boolean; verifiedRemote: boolean } {
-  const inferred = !input.location.trim() ? inferLocationFromText(input.description || '') : ''
-  const raw = (input.location.trim() || inferred).trim()
-  const haystack = `${raw} ${input.description || ''}`
-  const isRemote = looksRemote(haystack) || /^remote$/i.test(raw)
+  const structured = sanitizeLocationValue(input.location.trim(), {
+    fromJsonLd: input.locationFromJsonLd,
+  })
+  const inferred = !structured ? inferLocationFromText(input.description || '') : ''
+  const raw = (structured || inferred).trim()
+  const haystack = `${raw} ${input.title || ''} ${input.description || ''}`
+  const isRemote =
+    input.jsonLdRemote === true ||
+    looksRemote(haystack) ||
+    /\bremote\b/i.test(input.title || '') ||
+    /^remote$/i.test(raw)
   if (input.pollWantsRemote) {
     if (isRemote) {
-      return { location: raw && !/^remote$/i.test(raw) ? raw : 'Remote', isRemote: true, verifiedRemote: true }
+      const place =
+        raw && !/^remote$/i.test(raw) && isPlausibleLocation(raw, { fromJsonLd: input.locationFromJsonLd })
+          ? raw
+          : 'Remote'
+      return { location: place, isRemote: true, verifiedRemote: true }
     }
     if (raw && !/^see listing$/i.test(raw)) {
       return { location: formatNotRemoteLabel(raw), isRemote: false, verifiedRemote: false }
