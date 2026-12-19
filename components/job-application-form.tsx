@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RESUME_INPUT_MAX_CHARS, type JobApplicationLanguage } from '@/lib/validations'
+import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { LANG_CYCLE, LANG_LABELS, useLanguage } from '@/lib/i18n/context'
 import '@/app/marketing.css'
 
@@ -47,7 +48,7 @@ export function JobApplicationForm({ onSuccess }: JobApplicationFormProps) {
 
       if (!createRes.ok) {
         const payload = await createRes.json()
-        throw new Error(payload.error || t('apps.createError'))
+        throw new Error(resolveApiError(payload, t, 'apps.createError'))
       }
 
       const { application } = await createRes.json()

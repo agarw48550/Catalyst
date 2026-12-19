@@ -68,7 +68,7 @@ export function JobResumeStep({
       })
       if (!response.ok) {
         const payload = await response.json()
-        throw new Error(payload.error || t('apps.createError'))
+        throw new Error(resolveApiError(payload, t, 'apps.createError'))
       }
       setResumeText(trimmed)
       setMode('ready')

@@ -47,7 +47,7 @@ export function JobResearch() {
         <JobPollForm onSubmit={runMatch} busy={busy} />
         {error && (
           <p className="hm-jobs__error" role="alert">
-            {t('interview.error')}: {error}
+            {error}
           </p>
         )}
       </section>

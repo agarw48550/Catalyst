@@ -4,6 +4,7 @@ import { jobApplicationCreateSchema } from '@/lib/validations'
 import { savedJobCutoff } from '@/lib/jobs/saved-jobs'
 import { clerkClient } from '@clerk/nextjs/server'
 import { ageFromMetadata, canUseListingKind, eligibilityForAge } from '@/lib/jobs/eligibility'
+import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 
 export async function GET() {
   try {
@@ -24,6 +25,9 @@ export async function GET() {
 
     return NextResponse.json({ applications: data ?? [] })
   } catch (error: unknown) {
+    if (isMissingSupabaseEnv(error)) {
+      return dataUnavailableResponse()
+    }
     const message = error instanceof Error ? error.message : 'Failed to fetch applications'
     const status = message === 'Unauthorized' ? 401 : 500
     return NextResponse.json({ error: message }, { status })
@@ -83,6 +87,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ application: data }, { status: 201 })
   } catch (error: unknown) {
+    if (isMissingSupabaseEnv(error)) {
+      return dataUnavailableResponse()
+    }
     const message = error instanceof Error ? error.message : 'Failed to create application'
     const status = message === 'Unauthorized' ? 401 : 500
     return NextResponse.json({ error: message }, { status })

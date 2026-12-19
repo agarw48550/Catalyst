@@ -1,11 +1,55 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const sso = vi.fn().mockResolvedValue({ error: null })
+const password = vi.fn()
+const sendEmailCode = vi.fn()
+const verifyEmailCode = vi.fn()
+const finalize = vi.fn()
+const update = vi.fn()
+
+const signUpState = {
+  id: 'su_1',
+  status: null as string | null,
+  unverifiedFields: [] as string[],
+  missingFields: [] as string[],
+  update,
+  verifications: {
+    emailAddress: { status: null as string | null, strategy: null as string | null },
+  },
+  sso,
+  password,
+  verificationsApi: undefined as unknown,
+  finalize,
+}
 
 vi.mock('@clerk/nextjs', () => ({
-  useSignIn: () => ({ signIn: { sso, password: vi.fn(), emailCode: { sendCode: vi.fn(), verifyCode: vi.fn() }, finalize: vi.fn(), status: null }, fetchStatus: 'idle' }),
-  useSignUp: () => ({ signUp: { sso, password: vi.fn(), verifications: { sendEmailCode: vi.fn(), verifyEmailCode: vi.fn() }, finalize: vi.fn(), status: null }, fetchStatus: 'idle' }),
+  useClerk: () => ({
+    loaded: true,
+    client: {
+      signUp: {
+        __internal_future: signUpState,
+      },
+    },
+  }),
+  useSignIn: () => ({
+    signIn: { sso, password: vi.fn(), emailCode: { sendCode: vi.fn(), verifyCode: vi.fn() }, finalize: vi.fn(), status: null },
+    fetchStatus: 'idle',
+  }),
+  useSignUp: () => ({
+    signUp: {
+      id: signUpState.id,
+      status: signUpState.status,
+      unverifiedFields: signUpState.unverifiedFields,
+      missingFields: signUpState.missingFields,
+      sso,
+      password,
+      update,
+      verifications: { sendEmailCode, verifyEmailCode },
+      finalize,
+    },
+    fetchStatus: 'idle',
+  }),
 }))
 
 vi.mock('next/navigation', () => ({
@@ -29,6 +73,27 @@ vi.mock('@/components/blueprint-stage', () => ({
 import { ClerkAuthStage } from '../auth/clerk-auth-stage'
 
 describe('ClerkAuthStage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    signUpState.status = null
+    signUpState.unverifiedFields = []
+    signUpState.missingFields = []
+    signUpState.verifications.emailAddress = { status: null, strategy: null }
+    password.mockImplementation(async () => {
+      signUpState.status = 'missing_requirements'
+      signUpState.unverifiedFields = ['email_address']
+      signUpState.missingFields = []
+      return { error: null }
+    })
+    update.mockResolvedValue({ error: null })
+    sendEmailCode.mockImplementation(async () => {
+      signUpState.verifications.emailAddress = { status: 'unverified', strategy: 'email_code' }
+      return { error: null }
+    })
+    verifyEmailCode.mockResolvedValue({ error: null })
+    finalize.mockResolvedValue({ error: null })
+  })
+
   it('offers Google and Apple on the custom sign-in stage', () => {
     render(<ClerkAuthStage mode="sign-in" />)
     const google = screen.getByRole('button', { name: /continue with google/i })
@@ -43,5 +108,74 @@ describe('ClerkAuthStage', () => {
     render(<ClerkAuthStage mode="sign-up" />)
     expect(screen.getByLabelText(/^age$/i)).toBeInTheDocument()
     expect(screen.getByText(/jobs and internships open at age 12/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^age$/i)).toHaveAttribute('aria-describedby', 'auth-age-hint')
+  })
+
+  it('sends the email code once and then verifies that same code', async () => {
+    render(<ClerkAuthStage mode="sign-up" />)
+    fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'Aanya Mehta' } })
+    fireEvent.change(screen.getByLabelText(/^age$/i), { target: { value: '16' } })
+    fireEvent.change(screen.getByLabelText(/^email$/i), { target: { value: 'aanya@example.com' } })
+    fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: 'password1' } })
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /check your email/i })).toBeInTheDocument()
+    })
+    expect(sendEmailCode).toHaveBeenCalledTimes(1)
+    expect(screen.getByText(/we sent a 6-digit code to aanya@example.com/i)).toBeInTheDocument()
+
+    signUpState.status = 'complete'
+    signUpState.unverifiedFields = []
+    fireEvent.change(screen.getByLabelText(/email code/i), { target: { value: '712664' } })
+    fireEvent.click(screen.getByRole('button', { name: /verify code/i }))
+
+    await waitFor(() => {
+      expect(verifyEmailCode).toHaveBeenCalledWith({ code: '712664' })
+    })
+    expect(sendEmailCode).toHaveBeenCalledTimes(1)
+    expect(finalize).toHaveBeenCalled()
+  })
+
+  it('finishes sign-up after a correct code even when Clerk still required a username', async () => {
+    password.mockImplementation(async () => {
+      signUpState.status = 'missing_requirements'
+      signUpState.unverifiedFields = ['email_address']
+      signUpState.missingFields = ['username']
+      return { error: null }
+    })
+    verifyEmailCode.mockImplementation(async () => {
+      signUpState.unverifiedFields = []
+      signUpState.status = 'missing_requirements'
+      signUpState.missingFields = ['username']
+      return { error: null }
+    })
+    update.mockImplementation(async () => {
+      signUpState.missingFields = []
+      signUpState.status = 'complete'
+      return { error: null }
+    })
+
+    render(<ClerkAuthStage mode="sign-up" />)
+    fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'Aanya Mehta' } })
+    fireEvent.change(screen.getByLabelText(/^age$/i), { target: { value: '16' } })
+    fireEvent.change(screen.getByLabelText(/^email$/i), { target: { value: 'aanya@example.com' } })
+    fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: 'password1' } })
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /check your email/i })).toBeInTheDocument()
+    })
+    expect(password).toHaveBeenCalledWith(expect.objectContaining({ username: 'aanya' }))
+    expect(sendEmailCode).toHaveBeenCalledTimes(1)
+
+    fireEvent.change(screen.getByLabelText(/email code/i), { target: { value: '712664' } })
+    fireEvent.click(screen.getByRole('button', { name: /verify code/i }))
+
+    await waitFor(() => {
+      expect(update).toHaveBeenCalledWith({ username: 'aanya' })
+    })
+    expect(finalize).toHaveBeenCalled()
+    expect(screen.queryByText(/that code did not work/i)).not.toBeInTheDocument()
   })
 })

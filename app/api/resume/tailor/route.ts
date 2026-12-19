@@ -4,6 +4,7 @@ import { callOpenRouter, cleanAIResponse, RESUME_VL_MODEL } from '@/lib/ai/openr
 import { resumeCheckerResultSchema } from '@/lib/resume/checker-schema'
 import { resumeTailorSchema, type ResumeOutputLanguage } from '@/lib/validations'
 import { LANGUAGE_NAMES } from '@/lib/i18n/languages'
+import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 
 export async function POST(request: Request) {
   try {
@@ -114,6 +115,9 @@ Return ONLY this JSON object:
       },
     })
   } catch (error: unknown) {
+    if (isMissingSupabaseEnv(error)) {
+      return dataUnavailableResponse()
+    }
     const message = error instanceof Error ? error.message : 'Failed to tailor resume'
     return NextResponse.json(apiErrorBody('TAILOR_FAILED', message), { status: 500 })
   }

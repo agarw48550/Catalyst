@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseServerClient, requireClerkUserId } from '@/lib/supabase-clerk'
 import { interviewSessionUpdateSchema } from '@/lib/validations'
+import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 
 export async function PATCH(request: Request) {
   try {
@@ -36,6 +37,9 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json({ success: true })
   } catch (error: unknown) {
+    if (isMissingSupabaseEnv(error)) {
+      return dataUnavailableResponse()
+    }
     const message = error instanceof Error ? error.message : 'Failed to update session'
     const status = message === 'Unauthorized' ? 401 : 500
     return NextResponse.json({ error: message }, { status })

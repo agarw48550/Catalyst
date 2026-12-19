@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseServerClient, requireClerkUserId } from '@/lib/supabase-clerk'
 import { researchCompany } from '@/lib/research/company-research'
+import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 
 interface RouteParams {
   params: Promise<{ id: string }>
@@ -53,6 +54,9 @@ export async function POST(_request: Request, { params }: RouteParams) {
       throw researchError
     }
   } catch (error: unknown) {
+    if (isMissingSupabaseEnv(error)) {
+      return dataUnavailableResponse()
+    }
     const message = error instanceof Error ? error.message : 'Research failed'
     const status = message === 'Unauthorized' ? 401 : 500
     return NextResponse.json({ error: message }, { status })

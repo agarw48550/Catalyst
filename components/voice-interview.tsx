@@ -711,7 +711,7 @@ export function VoiceInterview({
       })
       if (!res.ok) {
         const err = await res.json()
-        throw new Error(err.error || t('apiError.REPORT_FAILED'))
+        throw new Error(resolveApiError(err, t, 'apiError.REPORT_FAILED'))
       }
       const data = await res.json()
       const {

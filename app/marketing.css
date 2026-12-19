@@ -1709,6 +1709,73 @@
   color: var(--color-error);
 }
 
+.hm-auth__alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  margin-top: var(--space-sm);
+  padding: var(--space-sm);
+  border: 1px solid var(--color-error);
+  border-radius: var(--radius-input);
+  color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 8%, var(--color-card));
+}
+
+.hm-auth__alert p {
+  margin: 0;
+}
+
+.hm-auth__status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-top: var(--space-sm);
+  color: var(--color-muted);
+}
+
+.hm-auth__field {
+  display: grid;
+  gap: var(--space-2xs);
+}
+
+.hm-auth__hint {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.hm-auth__captcha {
+  min-height: 0;
+}
+
+.hm-auth__captcha:not(:empty) {
+  min-height: 4.5rem;
+}
+
+.hm-auth__password {
+  position: relative;
+}
+
+.hm-auth__password input {
+  padding-right: 3rem;
+}
+
+.hm-auth__toggle {
+  position: absolute;
+  top: 50%;
+  right: 0.4rem;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .hm-blueprint__grid {
     animation: hm-grid-drift 18s linear infinite;

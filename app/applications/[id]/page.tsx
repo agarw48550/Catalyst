@@ -12,6 +12,7 @@ import { LiveInterviewPanel } from '@/components/live-interview-panel'
 import { LANG_CYCLE, LANG_LABELS, useLanguage } from '@/lib/i18n/context'
 import type { Language } from '@/lib/i18n/translations'
 import type { JobApplicationLanguage } from '@/lib/validations'
+import { resolveApiError } from '@/lib/api/resolve-api-error'
 
 interface JobApplication {
   id: string
@@ -42,7 +43,7 @@ export default function ApplicationPage() {
         const res = await fetch(`/api/applications/${id}`)
         if (!res.ok) {
           const payload = await res.json()
-          throw new Error(payload.error || t('apps.notFound'))
+          throw new Error(resolveApiError(payload, t, 'apps.notFound'))
         }
         const data = await res.json()
         setApplication(data.application)

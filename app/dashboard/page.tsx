@@ -6,6 +6,7 @@ import { useUser } from '@clerk/nextjs'
 import { Briefcase, Loader2, ArrowRight, Plus, Search } from 'lucide-react'
 import { AppHeader } from '@/components/app-header'
 import { BlueprintStage } from '@/components/blueprint-stage'
+import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { LANG_LABELS, useLanguage } from '@/lib/i18n/context'
 import type { Language } from '@/lib/i18n/translations'
 import '@/app/marketing.css'
@@ -31,13 +32,13 @@ export default function DashboardPage() {
     async function fetchApplications() {
       try {
         const res = await fetch('/api/applications')
+        const data = await res.json().catch(() => ({}))
         if (!res.ok) {
-          throw new Error(t('dash.loadError'))
+          throw new Error(resolveApiError(data, t, 'dash.loadError'))
         }
-        const data = await res.json()
         setApplications(data.applications ?? [])
-      } catch {
-        setError(t('dash.dataUnavailable'))
+      } catch (loadError: unknown) {
+        setError(loadError instanceof Error ? loadError.message : t('dash.dataUnavailable'))
       } finally {
         setLoading(false)
       }

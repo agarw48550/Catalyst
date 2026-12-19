@@ -1,7 +1,6 @@
 'use client'
 
 import Link from 'next/link'
-import { useAuth } from '@clerk/nextjs'
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
@@ -88,7 +87,6 @@ function jobPostedTime(job: JobListing): number {
 
 export function PublicJobBoard() {
   const { t, lang } = useLanguage()
-  const { isSignedIn } = useAuth()
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const [ready, setReady] = useState(false)
   const [page, setPage] = useState(1)
@@ -106,8 +104,6 @@ export function PublicJobBoard() {
   const [advice, setAdvice] = useState<string | null>(null)
   const [adviceError, setAdviceError] = useState<string | null>(null)
   const [advising, setAdvising] = useState(false)
-  const [savingJobId, setSavingJobId] = useState<string | null>(null)
-  const [saveError, setSaveError] = useState<string | null>(null)
 
   useEffect(() => {
     setFilters(readPrefs())
@@ -173,7 +169,7 @@ export function PublicJobBoard() {
       setJobs([])
       setHasMore(false)
       setNotice('error')
-      if (error instanceof Error && error.name === 'TimeoutError') {
+      if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
         setSearchError(t('jobs.searchTimeout'))
       } else {
         setSearchError(error instanceof Error ? error.message : t('jobs.notice.error'))
@@ -237,42 +233,13 @@ export function PublicJobBoard() {
       }
       setAdvice(payload.advice ?? null)
     } catch (error: unknown) {
-      if (error instanceof Error && error.name === 'TimeoutError') {
+      if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
         setAdviceError(t('jobs.adviceTimeout'))
       } else {
         setAdviceError(error instanceof Error ? error.message : t('jobs.notice.advice_failed'))
       }
     } finally {
       setAdvising(false)
-    }
-  }
-
-  async function saveJob(job: JobListing) {
-    if (!isSignedIn) return
-    setSavingJobId(job.id)
-    setSaveError(null)
-    try {
-      const response = await fetch('/api/applications', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          jobTitle: job.title,
-          company: job.company,
-          jobDescription: job.description.slice(0, 20_000) || job.title,
-          language: lang,
-          listingKind: job.jobType?.toLowerCase().includes('intern') ? 'internship' : 'job',
-          sourceUrl: job.url,
-          resumeText: '',
-        }),
-      })
-      const payload = await response.json()
-      if (!response.ok) {
-        throw new Error(payload.error || t('apps.createError'))
-      }
-      window.location.href = `/applications/${payload.application.id}`
-    } catch (error: unknown) {
-      setSaveError(error instanceof Error ? error.message : t('apps.createError'))
-      setSavingJobId(null)
     }
   }
 
@@ -510,24 +477,11 @@ export function PublicJobBoard() {
                       >
                         {advising && selectedId === job.id ? t('jobs.adviceLoading') : t('jobs.advice')}
                       </button>
-                      {isSignedIn ? (
-                        <button
-                          type="button"
-                          className="hm-btn"
-                          onClick={() => saveJob(job)}
-                          disabled={savingJobId === job.id}
-                        >
-                          {savingJobId === job.id ? t('apps.savingJob') : t('jobs.saveJob')}
-                        </button>
-                      ) : (
-                        <Link href="/auth/signup" prefetch={false} className="hm-btn">
-                          {t('jobs.saveJob')}
-                        </Link>
-                      )}
+                      <Link href="/auth/signup" prefetch={false} className="hm-btn">
+                        {t('jobs.saveJob')}
+                      </Link>
                       <p className="hm-jobs__source">
-                        {!isSignedIn ? (
-                          <span className="hm-jobs__hint">{t('jobs.saveSignIn')}</span>
-                        ) : null}
+                        <span className="hm-jobs__hint">{t('jobs.saveSignIn')}</span>
                         <a href={job.source === 'jobicy' ? 'https://jobicy.com' : job.url} target="_blank" rel="noreferrer">
                           {t(`jobs.source.${job.source}` as TranslationKey)}
                         </a>
@@ -538,8 +492,6 @@ export function PublicJobBoard() {
               ))}
             </ol>
           ) : null}
-
-          {saveError ? <p className="hm-jobs__notice hm-jobs__notice--error" role="alert">{saveError}</p> : null}
 
           {!searching && jobs.length > 0 ? (
             <div className="hm-jobs__pager">

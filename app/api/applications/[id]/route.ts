@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createSupabaseServerClient, requireClerkUserId } from '@/lib/supabase-clerk'
 import { isSavedJobActive } from '@/lib/jobs/saved-jobs'
 import { jobApplicationUpdateSchema } from '@/lib/validations'
+import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 
 interface RouteParams {
   params: Promise<{ id: string }>
@@ -32,6 +33,9 @@ export async function GET(_request: Request, { params }: RouteParams) {
 
     return NextResponse.json({ application: data })
   } catch (error: unknown) {
+    if (isMissingSupabaseEnv(error)) {
+      return dataUnavailableResponse()
+    }
     const message = error instanceof Error ? error.message : 'Failed to fetch application'
     const status = message === 'Unauthorized' ? 401 : 500
     return NextResponse.json({ error: message }, { status })
@@ -69,6 +73,9 @@ export async function PATCH(request: Request, { params }: RouteParams) {
 
     return NextResponse.json({ application: data })
   } catch (error: unknown) {
+    if (isMissingSupabaseEnv(error)) {
+      return dataUnavailableResponse()
+    }
     const message = error instanceof Error ? error.message : 'Failed to update application'
     const status = message === 'Unauthorized' ? 401 : 500
     return NextResponse.json({ error: message }, { status })
@@ -89,6 +96,9 @@ export async function DELETE(_request: Request, { params }: RouteParams) {
 
     return NextResponse.json({ success: true })
   } catch (error: unknown) {
+    if (isMissingSupabaseEnv(error)) {
+      return dataUnavailableResponse()
+    }
     const message = error instanceof Error ? error.message : 'Failed to delete application'
     const status = message === 'Unauthorized' ? 401 : 500
     return NextResponse.json({ error: message }, { status })

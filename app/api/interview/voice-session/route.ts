@@ -6,6 +6,7 @@ import { buildInterviewSystemInstruction, GEMINI_LIVE_WEBSOCKET_URL, INTERVIEW_D
 import { buildCustomVocabulary, extractSkillKeywords } from '@/lib/interview/live-config'
 import type { CompanyResearch } from '@/lib/research/company-research'
 import type { ResumeOutputLanguage } from '@/lib/validations'
+import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 
 export async function POST(request: Request) {
   try {
@@ -94,6 +95,9 @@ export async function POST(request: Request) {
       customVocabulary,
     })
   } catch (error: unknown) {
+    if (isMissingSupabaseEnv(error)) {
+      return dataUnavailableResponse()
+    }
     const message = error instanceof Error ? error.message : 'Failed to create voice session'
     const status = message === 'Unauthorized' ? 401 : 500
     return NextResponse.json({ error: message }, { status })

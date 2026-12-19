@@ -119,7 +119,7 @@ async function searchAdzuna(
   const results = Array.isArray(payload.results) ? payload.results : []
   return {
     jobs: results.map(mapAdzuna).filter((job): job is JobListing => Boolean(job)),
-    pageFull: results.length >= 20,
+    pageFull: results.length >= 50,
   }
 }
 

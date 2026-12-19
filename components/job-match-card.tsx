@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { JobMatchItem } from '@/lib/jobs/match-schema'
+import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { useLanguage } from '@/lib/i18n/context'
 import type { TranslationKey } from '@/lib/i18n/translations'
 
@@ -51,7 +52,7 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
       })
       const payload = await response.json()
       if (!response.ok) {
-        throw new Error(payload.error || t('apps.createError'))
+        throw new Error(resolveApiError(payload, t, 'apps.createError'))
       }
       router.push(`/applications/${payload.application.id}`)
     } catch (saveError: unknown) {

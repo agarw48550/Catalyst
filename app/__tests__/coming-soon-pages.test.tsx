@@ -21,10 +21,6 @@ vi.mock('@/lib/i18n/context', async () => {
   }
 })
 
-vi.mock('@clerk/nextjs', () => ({
-  useAuth: () => ({ isSignedIn: false }),
-}))
-
 vi.mock('@/components/scroll-reveal', () => ({
   ScrollReveal: ({ children, ...props }: any) => <div {...props}>{children}</div>,
 }))

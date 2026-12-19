@@ -8,6 +8,7 @@ import { LANGUAGE_NAMES } from '@/lib/i18n/languages'
 import { requireClerkUserId } from '@/lib/supabase-clerk'
 import { clerkClient } from '@clerk/nextjs/server'
 import { ageFromMetadata, canUseListingKind, eligibilityForAge } from '@/lib/jobs/eligibility'
+import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 
 const hits = new Map<string, { count: number; resetAt: number }>()
 
@@ -87,6 +88,9 @@ Return ONLY JSON:
     const matches = keepKnownMatches(validation.data.matches, allowed)
     return NextResponse.json({ matches, candidates: candidates.length, model: result.model })
   } catch (error: unknown) {
+    if (isMissingSupabaseEnv(error)) {
+      return dataUnavailableResponse()
+    }
     const message = error instanceof Error ? error.message : 'Job match failed'
     const status = message === 'Unauthorized' ? 401 : 500
     return NextResponse.json(apiErrorBody(status === 401 ? 'UNAUTHORIZED' : 'JOB_MATCH_FAILED', message), { status })

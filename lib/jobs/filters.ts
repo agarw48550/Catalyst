@@ -178,7 +178,11 @@ export function mapJobicyGeo(location: string): string | null {
   const value = location.trim().toLowerCase()
   if (!value) return null
   if (/\b(anywhere|worldwide|global|remote)\b/.test(value)) return 'anywhere'
-  if (/\b(india|bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram)\b/.test(value)) {
+  if (
+    /\b(india|bhubaneswar|bhubaneshwar|cuttack|bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram|ahmedabad|jaipur|kochi|lucknow|indore)\b/.test(
+      value
+    )
+  ) {
     return 'india'
   }
   if (/\b(uk|united kingdom|london|england)\b/.test(value)) return 'uk'
@@ -194,7 +198,7 @@ export function buildAdzunaUrl(filters: JobSearchFilters, env: JobSearchEnv): st
   const url = new URL(`${root}/jobs/${countryCode(env.adzunaCountry)}/search/${filters.page}`)
   url.searchParams.set('app_id', env.adzunaAppId)
   url.searchParams.set('app_key', env.adzunaApiKey)
-  url.searchParams.set('results_per_page', '20')
+  url.searchParams.set('results_per_page', '50')
   url.searchParams.set('what', buildKeywordQuery(filters))
   url.searchParams.set('content-type', 'application/json')
   if (filters.location) url.searchParams.set('where', filters.location)
@@ -218,11 +222,22 @@ export function buildJobicyUrl(filters: JobSearchFilters, env: JobSearchEnv): st
   return url.toString()
 }
 
+const INDIAN_PLACE =
+  /\b(india|bhubaneswar|bhubaneshwar|cuttack|bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram|ahmedabad|jaipur|kochi|lucknow|indore)\b/i
+
+function isIndiaQuery(location: string): boolean {
+  const query = location.trim().toLowerCase()
+  return !query || INDIAN_PLACE.test(query)
+}
+
 function locationMatches(job: JobListing, filters: JobSearchFilters): boolean {
   const query = filters.location.trim().toLowerCase()
   if (!query) return true
   const loc = job.location.toLowerCase()
   if (loc.includes(query) || query.includes(loc)) return true
+  if (isIndiaQuery(query) && INDIAN_PLACE.test(loc)) return true
+  // Jobicy's India geo returns APAC listings, not only the word "India".
+  if (isIndiaQuery(query) && /\b(apac|asia|asia pacific)\b/.test(loc)) return true
   const broad = /\b(anywhere|worldwide|global|remote)\b/.test(loc)
   return broad && (filters.workplace === 'remote' || filters.workplace === 'any')
 }
@@ -293,6 +308,7 @@ export function applyListingFilters(
       workplaceMatches(job, filters.workplace) &&
       jobTypeMatches(job, filters.jobType) &&
       experienceDecision(job, filters.experience) === 'keep' &&
+      !distantSeniorListing(job, filters) &&
       withinPostedWindow(job, filters, now) &&
       withinSalary(job, filters)
   )
@@ -311,28 +327,22 @@ export function dedupeListings(jobs: JobListing[]): JobListing[] {
 }
 
 function prefersIndiaListings(filters: JobSearchFilters): boolean {
-  const location = filters.location.trim().toLowerCase()
-  return !location || /\bindia\b/.test(location)
+  return isIndiaQuery(filters.location)
 }
 
 function indiaListingBoost(job: JobListing): number {
-  return /\b(india|bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram)\b/i.test(
-    job.location
-  )
-    ? 1
-    : 0
+  return INDIAN_PLACE.test(job.location) ? 1 : 0
 }
 
-function softenDistantSeniorRemote(job: JobListing, filters: JobSearchFilters): number {
-  if (!prefersIndiaListings(filters)) return 0
-  if (filters.experience !== 'any' && filters.experience !== 'entry') return 0
+function distantSeniorListing(job: JobListing, filters: JobSearchFilters): boolean {
+  if (!prefersIndiaListings(filters)) return false
+  if (filters.experience === 'senior' || filters.experience === 'mid') return false
   const distant =
     /\b(usa|u\.s\.|united states|uk|united kingdom|europe|eu|germany|canada|ireland|netherlands|france|spain|australia)\b/i.test(
       job.location
     ) || /\b(us|eu|emea)\b/i.test(job.location)
-  const senior = SENIOR.test(job.title) || /\b(vp|vice president)\b/i.test(job.title)
-  if (distant && senior && job.workplace === 'remote') return -1
-  return 0
+  const senior = SENIOR.test(job.title) || /\b(vp|vice president|director|head of)\b/i.test(job.title)
+  return distant && senior
 }
 
 export function sortListings(jobs: JobListing[], filters?: JobSearchFilters): JobListing[] {
@@ -343,8 +353,12 @@ export function sortListings(jobs: JobListing[], filters?: JobSearchFilters): Jo
       if (indiaDelta !== 0) return indiaDelta
     }
     if (filters) {
-      const softenDelta = softenDistantSeniorRemote(b, filters) - softenDistantSeniorRemote(a, filters)
-      if (softenDelta !== 0) return softenDelta
+      const distantDelta = Number(distantSeniorListing(a, filters)) - Number(distantSeniorListing(b, filters))
+      if (distantDelta !== 0) return distantDelta
+      if (indiaPreferred && filters.experience !== 'senior' && filters.experience !== 'mid') {
+        const seniorDelta = Number(SENIOR.test(a.title)) - Number(SENIOR.test(b.title))
+        if (seniorDelta !== 0) return seniorDelta
+      }
     }
     const aTime = a.postedDate ? Date.parse(a.postedDate) : 0
     const bTime = b.postedDate ? Date.parse(b.postedDate) : 0

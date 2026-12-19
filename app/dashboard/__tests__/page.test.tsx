@@ -93,4 +93,27 @@ describe('DashboardPage', () => {
       expect(screen.getByText('Razorpay')).toBeInTheDocument()
     })
   })
+
+  it('shows a friendly message when saved jobs are unavailable', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({
+        errorCode: 'DATA_UNAVAILABLE',
+        error: 'Saved jobs, resumes, and interviews are temporarily unavailable. Please try again later.',
+      }),
+    }) as typeof fetch
+
+    mockUseUser.mockReturnValue({
+      isLoaded: true,
+      user: { firstName: 'Jane' },
+    } as any)
+
+    render(<DashboardPage />)
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/saved jobs, resumes, and interviews are temporarily unavailable/i)
+      ).toBeInTheDocument()
+    })
+  })
 })

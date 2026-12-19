@@ -22,6 +22,7 @@ const FALLBACK_KEY: Record<ApiErrorCode, TranslationKey> = {
   UNAUTHORIZED: 'apiError.UNAUTHORIZED',
   JOB_MATCH_FAILED: 'apiError.JOB_MATCH_FAILED',
   JOB_ADVICE_FAILED: 'apiError.JOB_ADVICE_FAILED',
+  DATA_UNAVAILABLE: 'apiError.DATA_UNAVAILABLE',
 }
 
 export function resolveApiError(

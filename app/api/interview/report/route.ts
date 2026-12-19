@@ -5,6 +5,7 @@ import { generateWithFallback } from '@/lib/ai/gemini'
 import { createSupabaseServerClient, requireClerkUserId } from '@/lib/supabase-clerk'
 import { buildInterviewReportPrompt, type InterviewReport } from '@/lib/interview/prompts'
 import { resumeOutputLanguageSchema } from '@/lib/validations'
+import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 
 const LANGUAGE_NAMES = {
   en: 'English',
@@ -117,6 +118,9 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ report })
   } catch (error: unknown) {
+    if (isMissingSupabaseEnv(error)) {
+      return dataUnavailableResponse()
+    }
     const message = error instanceof Error ? error.message : 'Failed to generate report'
     const status = message === 'Unauthorized' ? 401 : 500
     return NextResponse.json(

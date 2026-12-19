@@ -7,6 +7,7 @@ import {
   buildKeywordQuery,
   parseJobSearchFilters,
   parseSalaryAmount,
+  sortListings,
   stripHtml,
   type JobListing,
   type JobSearchEnv,
@@ -244,6 +245,88 @@ describe('applyListingFilters', () => {
       now
     )
     expect(matched).toHaveLength(0)
+  })
+
+  it('keeps Jobicy APAC roles when the search is in India', () => {
+    const matched = applyListingFilters(
+      [
+        listing({
+          id: 'apac',
+          title: 'Customer support associate',
+          location: 'APAC',
+          workplace: 'remote',
+        }),
+        listing({
+          id: 'usa',
+          title: 'Customer support associate',
+          location: 'USA',
+          workplace: 'remote',
+        }),
+      ],
+      filters({ query: 'customer support', location: 'India' }),
+      now
+    )
+    expect(matched.map((job) => job.id)).toEqual(['apac'])
+  })
+
+  it('keeps India-wide roles when the search city is in India', () => {
+    const matched = applyListingFilters(
+      [
+        listing({ id: 'india', title: 'Data entry executive', location: 'India', workplace: 'onsite' }),
+        listing({ id: 'us', title: 'Data entry executive', location: 'New York', workplace: 'onsite' }),
+      ],
+      filters({ query: 'data entry', location: 'Bhubaneswar' }),
+      now
+    )
+    expect(matched.map((job) => job.id)).toEqual(['india'])
+  })
+
+  it('lists non-senior India-relevant roles before senior titles', () => {
+    const matched = applyListingFilters(
+      [
+        listing({
+          id: 'senior',
+          title: 'Senior Cloud Engineer',
+          location: 'APAC',
+          postedDate: '2026-12-03T00:00:00.000Z',
+        }),
+        listing({
+          id: 'intern',
+          title: 'Cloud Engineer Intern',
+          location: 'APAC',
+          postedDate: '2026-12-01T00:00:00.000Z',
+          url: 'https://jobs.example/intern',
+        }),
+      ],
+      filters({ query: 'cloud engineer', location: 'India' }),
+      now
+    )
+    expect(sortListings(matched, filters({ query: 'cloud engineer', location: 'India' })).map((job) => job.id)).toEqual([
+      'intern',
+      'senior',
+    ])
+  })
+
+  it('drops distant senior remote roles for India entry searches', () => {
+    const matched = applyListingFilters(
+      [
+        listing({
+          id: 'vp',
+          title: 'Vice President of Commercialization',
+          location: 'United States',
+          workplace: 'remote',
+        }),
+        listing({
+          id: 'support',
+          title: 'Customer support associate',
+          location: 'India',
+          workplace: 'remote',
+        }),
+      ],
+      filters({ query: 'customer support', location: 'India', experience: 'any' }),
+      now
+    )
+    expect(matched.map((job) => job.id)).toEqual(['support'])
   })
 })
 

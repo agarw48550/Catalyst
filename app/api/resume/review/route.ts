@@ -5,6 +5,7 @@ import { resumeReviewResultSchema } from '@/lib/resume/review-schema'
 import { buildResumeVisualMetrics } from '@/lib/resume/visual-metrics'
 import { resumeReviewSchema, type ResumeOutputLanguage } from '@/lib/validations'
 import { LANGUAGE_NAMES } from '@/lib/i18n/languages'
+import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 
 type JobContext =
   | { error: 'APPLICATION_NOT_FOUND' | 'JOB_DESCRIPTION_REQUIRED' }
@@ -127,6 +128,9 @@ Return ONLY JSON:
       { headers: { 'X-AI-Model': result.model } },
     )
   } catch (error: unknown) {
+    if (isMissingSupabaseEnv(error)) {
+      return dataUnavailableResponse()
+    }
     const message = error instanceof Error ? error.message : 'Failed to review resume'
     return NextResponse.json(apiErrorBody('REVIEW_FAILED', message), { status: 500 })
   }
