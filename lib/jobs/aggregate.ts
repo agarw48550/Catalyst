@@ -14,10 +14,14 @@ import {
 import {
   extractListingContent,
   isAggregatorLanding,
+  isClosedOrStaleListing,
   listingSourceScore,
+  looksLikeAuthWall,
   resolveCandidateLocation,
   wantsRemoteSearch,
+  type ExtractedListing,
 } from './listing-extract'
+import { enrichTopListings } from './page-enrich'
 import { seeListingLabel } from './match-copy'
 
 export interface JobCandidate {
@@ -30,67 +34,152 @@ export interface JobCandidate {
   source: string
   /** True when listing is verified remote (JSON-LD TELECOMMUTE or remote wording). */
   verifiedRemote?: boolean
+  datePosted?: string
+  validThrough?: string
 }
 
 export interface GatherJobCandidatesOptions {
   age?: number | null
+  /** Skip live page enrichment (tests). */
+  skipEnrich?: boolean
+  fetchImpl?: typeof fetch
 }
 
 /** Soft floor: widen sources when filtering leaves fewer than this. */
 export const MATCH_CANDIDATE_FLOOR = 4
 
-function listingToCandidate(job: JobListing, poll: JobPoll): JobCandidate {
-  const extracted = extractListingContent(job.description || '')
-  const description = extracted.description || cleanListingText(job.description).slice(0, 500)
-  const pollRemote = wantsRemoteSearch(poll)
-  const resolved = resolveCandidateLocation({
-    location: extracted.location || job.location || '',
-    description: `${description} ${job.workplace || ''}`,
-    pollWantsRemote: pollRemote,
-  })
-  return {
-    title: cleanListingText(extracted.title || job.title),
-    company: cleanListingText(extracted.company || job.company),
-    location: resolved.location,
-    description,
-    url: job.url,
-    jobType: job.jobType,
-    source: job.source,
-    verifiedRemote: resolved.verifiedRemote,
-  }
-}
-
-function webToCandidate(
-  item: { title: string; url: string; content: string; rawContent?: string },
-  poll: JobPoll
+function buildCandidateFromExtract(
+  base: {
+    title: string
+    company: string
+    location: string
+    url: string
+    jobType: string | null
+    source: string
+    datePosted?: string
+    validThrough?: string
+  },
+  extracted: ExtractedListing,
+  poll: JobPoll,
+  snippetFallback = ''
 ): JobCandidate {
-  const raw = item.rawContent || item.content || ''
-  const extracted = extractListingContent(raw)
-  const description =
-    extracted.description || extractListingContent(item.content).description || cleanListingText(item.content).slice(0, 500)
-  const seeListing = seeListingLabel(poll.language)
+  let description = extracted.description
+  if (!description || looksLikeAuthWall(description)) {
+    description = cleanListingText(snippetFallback).slice(0, 500)
+  }
+  if (!description || looksLikeAuthWall(description)) {
+    description = cleanListingText(extracted.title || base.title)
+  }
+
   const pollRemote = wantsRemoteSearch(poll)
   const resolved = resolveCandidateLocation({
-    location: extracted.location || '',
+    location: extracted.location || base.location || '',
     description,
     pollWantsRemote: pollRemote,
   })
-  const company = cleanListingText(extracted.company || '')
+  const company = cleanListingText(extracted.company || base.company)
+  const seeListing = seeListingLabel(poll.language)
+
   return {
-    title: cleanListingText(extracted.title || item.title),
+    title: cleanListingText(extracted.title || base.title),
     company: company || seeListing,
     location: resolved.location,
     description,
-    url: item.url,
-    jobType: poll.kind,
-    source: 'web',
+    url: base.url,
+    jobType: base.jobType,
+    source: base.source,
     verifiedRemote: resolved.verifiedRemote,
+    datePosted: extracted.datePosted || base.datePosted,
+    validThrough: extracted.validThrough || base.validThrough,
   }
+}
+
+function listingToCandidate(job: JobListing, poll: JobPoll): JobCandidate {
+  const extracted = extractListingContent(job.description || '', {
+    snippet: job.description || '',
+    title: job.title,
+  })
+  return buildCandidateFromExtract(
+    {
+      title: job.title,
+      company: job.company,
+      location: job.location || '',
+      url: job.url,
+      jobType: job.jobType,
+      source: job.source,
+      datePosted: job.postedDate || undefined,
+    },
+    extracted,
+    poll,
+    job.description || ''
+  )
+}
+
+function webToCandidate(
+  item: { title: string; url: string; content: string },
+  poll: JobPoll
+): JobCandidate {
+  const extracted = extractListingContent('', {
+    snippet: item.content || '',
+    title: item.title,
+  })
+  return buildCandidateFromExtract(
+    {
+      title: item.title,
+      company: '',
+      location: '',
+      url: item.url,
+      jobType: poll.kind,
+      source: 'web',
+    },
+    extracted,
+    poll,
+    item.content || ''
+  )
+}
+
+function applyEnrichment(candidate: JobCandidate, extracted: ExtractedListing, poll: JobPoll): JobCandidate {
+  // Prefer structured location from the page; keep prior known place when enrich finds none.
+  const priorLocation = candidate.location.startsWith('Not remote:')
+    ? candidate.location.replace(/^Not remote:\s*/i, '')
+    : candidate.location
+  const merged: ExtractedListing = {
+    ...extracted,
+    location: extracted.location || priorLocation || undefined,
+    company: extracted.company || (candidate.company !== seeListingLabel('en') ? candidate.company : undefined),
+    title: extracted.title || candidate.title,
+  }
+  return buildCandidateFromExtract(
+    {
+      title: candidate.title,
+      company: candidate.company,
+      location: priorLocation,
+      url: candidate.url,
+      jobType: candidate.jobType,
+      source: candidate.source,
+      datePosted: candidate.datePosted,
+      validThrough: candidate.validThrough,
+    },
+    merged,
+    poll,
+    candidate.description
+  )
 }
 
 function keepCandidate(candidate: JobCandidate, poll: JobPoll, age: number | null | undefined): boolean {
   if (!looksLikeJobListing(candidate)) return false
   if (isAggregatorLanding(candidate.url, candidate.title)) return false
+  if (looksLikeAuthWall(candidate.description)) return false
+  if (
+    isClosedOrStaleListing({
+      title: candidate.title,
+      description: candidate.description,
+      datePosted: candidate.datePosted,
+      validThrough: candidate.validThrough,
+    })
+  ) {
+    return false
+  }
   if (
     shouldDropForYouthOrInternship(candidate, {
       age,
@@ -135,7 +224,6 @@ function rankCandidates(candidates: JobCandidate[], poll: JobPoll): JobCandidate
 function applyRemoteHonesty(candidates: JobCandidate[], poll: JobPoll): JobCandidate[] {
   if (!wantsRemoteSearch(poll)) return candidates
   const remote = candidates.filter((candidate) => candidate.verifiedRemote)
-  // Prefer verified remote only when we have enough; otherwise keep labeled non-remote.
   if (remote.length >= Math.min(3, MATCH_CANDIDATE_FLOOR)) return remote
   if (remote.length > 0) {
     const labeled = candidates.filter((candidate) => !candidate.verifiedRemote)
@@ -276,5 +364,16 @@ export async function gatherJobCandidates(
     }
   }
 
-  return applyRemoteHonesty(rankCandidates(collected, poll), poll)
+  let ranked = applyRemoteHonesty(rankCandidates(collected, poll), poll)
+
+  if (!options.skipEnrich && ranked.length > 0) {
+    ranked = await enrichTopListings(ranked, {
+      fetchImpl: options.fetchImpl,
+      apply: (candidate, extracted) => applyEnrichment(candidate, extracted, poll),
+    })
+    ranked = ranked.filter((candidate) => keepCandidate(candidate, poll, age))
+    ranked = applyRemoteHonesty(rankCandidates(ranked, poll), poll)
+  }
+
+  return ranked
 }

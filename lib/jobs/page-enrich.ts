@@ -1,0 +1,81 @@
+import { extractListingContent, type ExtractedListing } from './listing-extract'
+
+export const PAGE_ENRICH_TIMEOUT_MS = 2500
+export const PAGE_ENRICH_TOP_N = 6
+
+const pageCache = new Map<string, string>()
+
+export function clearPageEnrichCache(): void {
+  pageCache.clear()
+}
+
+async function fetchPageHtml(
+  url: string,
+  options: { fetchImpl?: typeof fetch; timeoutMs?: number } = {}
+): Promise<string> {
+  const cached = pageCache.get(url)
+  if (cached != null) return cached
+
+  const fetchImpl = options.fetchImpl ?? fetch
+  const timeoutMs = options.timeoutMs ?? PAGE_ENRICH_TIMEOUT_MS
+  try {
+    const response = await fetchImpl(url, {
+      redirect: 'follow',
+      headers: {
+        Accept: 'text/html,application/xhtml+xml',
+        'User-Agent': 'CatalystJobResearch/1.0',
+      },
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+    if (!response.ok) {
+      pageCache.set(url, '')
+      return ''
+    }
+    const html = await response.text()
+    // Cap cache payload — we only need head/JSON-LD/og + a bit of body
+    const clipped = html.slice(0, 180_000)
+    pageCache.set(url, clipped)
+    return clipped
+  } catch {
+    pageCache.set(url, '')
+    return ''
+  }
+}
+
+export async function enrichListingFromUrl(
+  input: { url: string; title?: string; snippet?: string },
+  options: { fetchImpl?: typeof fetch; timeoutMs?: number } = {}
+): Promise<ExtractedListing> {
+  const html = await fetchPageHtml(input.url, options)
+  return extractListingContent(html, {
+    snippet: input.snippet,
+    title: input.title,
+  })
+}
+
+/** Fetch top N pages in parallel with a short per-page timeout; cache by URL. */
+export async function enrichTopListings<T extends { url: string; title?: string; description?: string }>(
+  items: T[],
+  options: {
+    topN?: number
+    fetchImpl?: typeof fetch
+    timeoutMs?: number
+    apply: (item: T, extracted: ExtractedListing) => T
+  }
+): Promise<T[]> {
+  const topN = options.topN ?? PAGE_ENRICH_TOP_N
+  const head = items.slice(0, topN)
+  const tail = items.slice(topN)
+
+  const enrichedHead = await Promise.all(
+    head.map(async (item) => {
+      const extracted = await enrichListingFromUrl(
+        { url: item.url, title: item.title, snippet: item.description },
+        { fetchImpl: options.fetchImpl, timeoutMs: options.timeoutMs }
+      )
+      return options.apply(item, extracted)
+    })
+  )
+
+  return [...enrichedHead, ...tail]
+}

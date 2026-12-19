@@ -3,7 +3,11 @@ import { apiErrorBody } from '@/lib/api/error-codes'
 import { callOpenRouter, cleanAIResponse, JOBS_LIGHTNING_MODEL } from '@/lib/ai/openrouter'
 import { emptyMatchSuggestions, gatherJobCandidates, type JobCandidate } from '@/lib/jobs/aggregate'
 import { cleanListingText, shouldDropForYouthOrInternship } from '@/lib/jobs/filters'
-import { extractListingContent } from '@/lib/jobs/listing-extract'
+import {
+  extractListingContent,
+  isClosedOrStaleListing,
+  looksLikeAuthWall,
+} from '@/lib/jobs/listing-extract'
 import { fallbackApplySteps, fallbackWhySuggested } from '@/lib/jobs/match-copy'
 import { jobMatchResultSchema, keepKnownMatches, normalizeUrl, type JobMatchItem } from '@/lib/jobs/match-schema'
 import { jobPollSchema, type JobPoll } from '@/lib/jobs/poll'
@@ -42,15 +46,30 @@ async function callOpenRouterWithTimeout(
   }
 }
 
-function sanitizeMatchItem(match: JobMatchItem): JobMatchItem {
-  const details = extractListingContent(match.details || '').description || cleanListingText(match.details || '')
+function sanitizeMatchItem(match: JobMatchItem, poll?: JobPoll): JobMatchItem {
+  const details =
+    extractListingContent(match.details || '', {
+      snippet: match.details || '',
+      title: match.title,
+    }).description || cleanListingText(match.details || '')
+  const location = cleanListingText(match.location || '')
+  let whySuggested = cleanListingText(match.whySuggested || '')
+  if (poll && location && !/^not remote:/i.test(location) && !/^see listing$/i.test(location)) {
+    const locationToken = location.split(',')[0]?.trim() || location
+    if (locationToken && !whySuggested.toLowerCase().includes(locationToken.toLowerCase())) {
+      whySuggested = fallbackWhySuggested(poll, {
+        verifiedLocation: location,
+        verifiedRemote: /\bremote\b/i.test(location),
+      })
+    }
+  }
   return {
     ...match,
     title: cleanListingText(match.title),
     company: cleanListingText(match.company),
-    location: cleanListingText(match.location || ''),
+    location,
     details,
-    whySuggested: cleanListingText(match.whySuggested || ''),
+    whySuggested,
     steps: (match.steps || []).map((step) => cleanListingText(step)).filter(Boolean),
   }
 }
@@ -71,24 +90,27 @@ function fallbackMatchesFromCandidates(
     )
     .slice(0, 8)
     .map((candidate) =>
-      sanitizeMatchItem({
-        url: candidate.url,
-        title: candidate.title,
-        company: candidate.company,
-        location: candidate.location || '',
-        jobType: candidate.jobType || poll.kind,
-        source: candidate.source,
-        details: candidate.description,
-        whySuggested: fallbackWhySuggested(poll, {
-          verifiedRemote: Boolean(candidate.verifiedRemote),
-          verifiedLocation: candidate.verifiedRemote
-            ? 'Remote'
-            : candidate.location && !/^not remote:/i.test(candidate.location)
-              ? candidate.location
-              : null,
-        }),
-        steps: fallbackApplySteps(poll),
-      })
+      sanitizeMatchItem(
+        {
+          url: candidate.url,
+          title: candidate.title,
+          company: candidate.company,
+          location: candidate.location || '',
+          jobType: candidate.jobType || poll.kind,
+          source: candidate.source,
+          details: candidate.description,
+          whySuggested: fallbackWhySuggested(poll, {
+            verifiedRemote: Boolean(candidate.verifiedRemote),
+            verifiedLocation: candidate.verifiedRemote
+              ? 'Remote'
+              : candidate.location && !/^not remote:/i.test(candidate.location)
+                ? candidate.location
+                : null,
+          }),
+          steps: fallbackApplySteps(poll),
+        },
+        poll
+      )
     )
 }
 
@@ -108,6 +130,7 @@ Prefer employer/ATS URLs (Greenhouse, Lever, Workday, MyCareersFuture) over aggr
 If the poll asks for Remote, prefer candidates with verifiedRemote true. Never claim a listing is in Remote unless verifiedRemote is true or the listing location is clearly remote.
 Keep location as the listing's real location (or its "Not remote: …" label). Do not copy the poll location onto the listing.
 Keep details to 2–3 clean sentences about the role — no nav, login, FAQ, or course upsell text.
+When the listing location is verified (for example Singapore), mention that place in whySuggested.
 
 POLL:
 ${JSON.stringify(poll)}
@@ -138,9 +161,11 @@ Return ONLY JSON:
 
     const allowed = new Set(candidates.map((candidate) => normalizeUrl(candidate.url)))
     const matches = keepKnownMatches(validation.data.matches, allowed)
-      .map(sanitizeMatchItem)
+      .map((match) => sanitizeMatchItem(match, poll))
       .filter(
         (match) =>
+          !looksLikeAuthWall(match.details || '') &&
+          !isClosedOrStaleListing({ title: match.title, description: match.details }) &&
           !shouldDropForYouthOrInternship(match, {
             age: null,
             kind: poll.kind,

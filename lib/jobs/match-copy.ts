@@ -40,14 +40,15 @@ export function fallbackWhySuggested(
   const field = poll.field.trim() || 'this role'
   const wantsRemote =
     poll.workplace === 'remote' || /\bremote\b/i.test(poll.location.trim())
-  // Only name a place when we verified it on the listing (not the poll stamp).
+  const rawLocation = (options.verifiedLocation || '').trim()
+  // Only name a place when we verified it on the listing (not a bare poll stamp).
   const location =
     options.verifiedRemote && wantsRemote
       ? 'Remote'
-      : options.verifiedLocation &&
-          !/^see listing$/i.test(options.verifiedLocation) &&
-          !/^not remote:/i.test(options.verifiedLocation)
-        ? options.verifiedLocation
+      : rawLocation &&
+          !/^see listing$/i.test(rawLocation) &&
+          !/^not remote:/i.test(rawLocation)
+        ? rawLocation
         : ''
   switch (langOf(poll)) {
     case 'hi':

@@ -23,7 +23,7 @@ export async function searchTavily(query: string, maxResults = 5): Promise<Searc
       search_depth: 'basic',
       max_results: maxResults,
       include_answer: false,
-      include_raw_content: true,
+      // Snippets only — full-page raw_content was slow and often returned auth walls.
     }),
   })
 
@@ -35,12 +35,9 @@ export async function searchTavily(query: string, maxResults = 5): Promise<Searc
   const data = await response.json()
   const results = Array.isArray(data.results) ? data.results : []
 
-  return results.map(
-    (item: { title?: string; url?: string; content?: string; raw_content?: string }) => ({
-      title: item.title || 'Untitled',
-      url: item.url || '',
-      content: item.content || '',
-      rawContent: typeof item.raw_content === 'string' ? item.raw_content : undefined,
-    })
-  )
+  return results.map((item: { title?: string; url?: string; content?: string }) => ({
+    title: item.title || 'Untitled',
+    url: item.url || '',
+    content: item.content || '',
+  }))
 }

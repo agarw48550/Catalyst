@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { clearPageEnrichCache } from '../page-enrich'
 
 const { mockSearchTavily, mockSearchLiveJobs } = vi.hoisted(() => ({
   mockSearchTavily: vi.fn(),
@@ -20,6 +21,11 @@ vi.mock('../search', () => ({
 import { emptyMatchSuggestions, gatherJobCandidates } from '../aggregate'
 
 describe('gatherJobCandidates', () => {
+  beforeEach(() => {
+    clearPageEnrichCache()
+    vi.clearAllMocks()
+  })
+
   it('dedupes listings by URL across boards and web search', async () => {
     mockSearchLiveJobs.mockResolvedValue({
       jobs: [
@@ -39,16 +45,19 @@ describe('gatherJobCandidates', () => {
       { title: 'Intern copy', url: 'https://example.com/jobs/1/', content: 'Duplicate' },
     ])
 
-    const candidates = await gatherJobCandidates({
-      kind: 'internship',
-      field: 'product design',
-      location: 'Remote',
-      workplace: 'any',
-      experience: 'entry',
-      skills: '',
-      startTiming: 'flexible',
-      language: 'en',
-    })
+    const candidates = await gatherJobCandidates(
+      {
+        kind: 'internship',
+        field: 'product design',
+        location: 'Remote',
+        workplace: 'any',
+        experience: 'entry',
+        skills: '',
+        startTiming: 'flexible',
+        language: 'en',
+      },
+      { skipEnrich: true }
+    )
     expect(candidates).toHaveLength(1)
     expect(candidates[0].url).toContain('example.com/jobs/1')
   })
@@ -84,7 +93,7 @@ describe('gatherJobCandidates', () => {
         startTiming: 'flexible',
         language: 'en',
       },
-      { age: 16 }
+      { age: 16, skipEnrich: true }
     )
 
     expect(candidates).toHaveLength(1)
@@ -123,7 +132,7 @@ describe('gatherJobCandidates', () => {
         startTiming: 'flexible',
         language: 'en',
       },
-      { age: 16 }
+      { age: 16, skipEnrich: true }
     )
 
     expect(candidates).toHaveLength(1)
@@ -151,16 +160,19 @@ describe('gatherJobCandidates', () => {
     })
     mockSearchTavily.mockResolvedValue([])
 
-    const candidates = await gatherJobCandidates({
-      kind: 'job',
-      field: 'data analyst',
-      location: 'Remote',
-      workplace: 'remote',
-      experience: 'entry',
-      skills: '',
-      startTiming: 'flexible',
-      language: 'en',
-    })
+    const candidates = await gatherJobCandidates(
+      {
+        kind: 'job',
+        field: 'data analyst',
+        location: 'Remote',
+        workplace: 'remote',
+        experience: 'entry',
+        skills: '',
+        startTiming: 'flexible',
+        language: 'en',
+      },
+      { skipEnrich: true }
+    )
 
     expect(candidates.some((candidate) => /junior data analyst/i.test(candidate.title))).toBe(true)
     expect(mockSearchLiveJobs.mock.calls.length).toBeGreaterThan(1)
@@ -197,34 +209,59 @@ describe('gatherJobCandidates', () => {
         title: 'Data Analyst',
         url: 'https://boards.greenhouse.io/acme/jobs/99',
         content: 'Office-based analyst role in Chicago, IL supporting finance.',
-        rawContent: `
-          <script type="application/ld+json">
-          {"@type":"JobPosting","title":"Data Analyst","description":"Office-based analyst role in Chicago supporting finance.","hiringOrganization":{"name":"Acme"},"jobLocation":{"address":{"addressLocality":"Chicago","addressRegion":"IL"}}}
-          </script>
-        `,
       },
       {
         title: 'Remote Data Analyst',
         url: 'https://jobs.lever.co/paper/1',
-        content: 'Fully remote data analyst role.',
-        rawContent: `
-          <script type="application/ld+json">
-          {"@type":"JobPosting","title":"Remote Data Analyst","description":"Fully remote data analyst role.","hiringOrganization":{"name":"Paper"},"jobLocationType":"TELECOMMUTE"}
-          </script>
-        `,
+        content: 'Fully remote data analyst role for a distributed team.',
       },
     ])
 
-    const candidates = await gatherJobCandidates({
-      kind: 'job',
-      field: 'data analyst',
-      location: 'Remote',
-      workplace: 'remote',
-      experience: 'entry',
-      skills: '',
-      startTiming: 'flexible',
-      language: 'en',
-    })
+    const candidates = await gatherJobCandidates(
+      {
+        kind: 'job',
+        field: 'data analyst',
+        location: 'Remote',
+        workplace: 'remote',
+        experience: 'entry',
+        skills: '',
+        startTiming: 'flexible',
+        language: 'en',
+      },
+      {
+        skipEnrich: false,
+        fetchImpl: (async (url: string | URL | Request) => {
+          const href = String(url)
+          if (/greenhouse/i.test(href)) {
+            return new Response(
+              `<script type="application/ld+json">${JSON.stringify({
+                '@type': 'JobPosting',
+                title: 'Data Analyst',
+                description: 'Office-based analyst role in Chicago supporting finance.',
+                hiringOrganization: { name: 'Acme' },
+                jobLocation: {
+                  address: { addressLocality: 'Chicago', addressRegion: 'IL' },
+                },
+              })}</script>`,
+              { status: 200 }
+            )
+          }
+          if (/lever/i.test(href)) {
+            return new Response(
+              `<script type="application/ld+json">${JSON.stringify({
+                '@type': 'JobPosting',
+                title: 'Remote Data Analyst',
+                description: 'Fully remote data analyst role for a distributed team.',
+                hiringOrganization: { name: 'Paper' },
+                jobLocationType: 'TELECOMMUTE',
+              })}</script>`,
+              { status: 200 }
+            )
+          }
+          return new Response('Sign in to continue', { status: 200 })
+        }) as typeof fetch,
+      }
+    )
 
     expect(candidates.every((candidate) => !/jobnewspost/i.test(candidate.url))).toBe(true)
     const remote = candidates.find((candidate) => /lever\.co/i.test(candidate.url))
