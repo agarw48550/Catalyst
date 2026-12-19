@@ -67,6 +67,11 @@ const notoSansArabic = Noto_Sans_Arabic({
   adjustFontFallback: true,
 })
 
+export const viewport = {
+  width: 'device-width',
+  initialScale: 1,
+}
+
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://catalyst.example'),
   title: {

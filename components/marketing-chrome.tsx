@@ -76,7 +76,9 @@ export function MarketingFooter() {
           <Link href="/auth/login" prefetch={false}>{t('nav.login')}</Link>
           <Link href="/auth/signup" prefetch={false}>{t('nav.getStarted')}</Link>
         </div>
-        <p className="hm-footer__meta">{t('footer.copyright')}</p>
+        <p className="hm-footer__meta">
+          © {new Date().getFullYear()} {t('footer.copyright')}
+        </p>
       </div>
     </footer>
   )

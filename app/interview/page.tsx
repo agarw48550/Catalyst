@@ -1,19 +1,39 @@
 'use client'
 
-import { FeatureComingSoon } from '@/components/feature-coming-soon'
+import Link from 'next/link'
+import { MarketingFooter, MarketingNav } from '@/components/marketing-chrome'
+import { BlueprintStage } from '@/components/blueprint-stage'
 import { useLanguage } from '@/lib/i18n/context'
+import '@/app/marketing.css'
 
 export default function InterviewPage() {
   const { t } = useLanguage()
+
   return (
-    <FeatureComingSoon
-      featureName={t('home.roadmap.interview')}
-      summary={t('comingSoon.interview.summary')}
-      details={[
-        t('comingSoon.interview.detail1'),
-        t('comingSoon.interview.detail2'),
-        t('comingSoon.detail.resumeLive'),
-      ]}
-    />
+    <div className="hm-site">
+      <BlueprintStage />
+      <MarketingNav />
+      <main id="main-content">
+        <section className="hm-wrap">
+          <div className="hm-page-hero hm-reveal">
+            <h1>{t('interview.title')}</h1>
+            <p className="lead">{t('interview.publicLead')}</p>
+          </div>
+          <div className="hm-jobs__empty">
+            <h2>{t('interview.signInToPractice')}</h2>
+            <p>{t('home.value3.desc')}</p>
+            <div className="hm-jobs__row-actions" style={{ marginTop: '1rem' }}>
+              <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary">
+                {t('nav.getStarted')}
+              </Link>
+              <Link href="/auth/login" prefetch={false} className="hm-btn">
+                {t('nav.login')}
+              </Link>
+            </div>
+          </div>
+        </section>
+      </main>
+      <MarketingFooter />
+    </div>
   )
 }

@@ -56,7 +56,7 @@ export default function HomePage() {
                 </p>
                 <div className="hm-hero__actions" style={{ ['--i' as string]: 2 }}>
                   <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary">
-                    {t('home.ctaPrimary')}
+                    {t('nav.getStarted')}
                   </Link>
                   <Link href="/jobs" className="hm-btn">
                     {t('jobs.search')}
@@ -74,16 +74,11 @@ export default function HomePage() {
               <li className="hm-path__join hm-path__join--line" aria-hidden="true" />
               <li className="hm-tile hm-tile--mint">
                 <span>02</span>
-                {t('home.path.build')}
+                {t('home.path.tailor')}
               </li>
               <li className="hm-path__join hm-path__join--line" aria-hidden="true" />
               <li className="hm-tile hm-tile--blue">
                 <span>03</span>
-                {t('home.path.tailor')}
-              </li>
-              <li className="hm-path__join hm-path__join--line" aria-hidden="true" />
-              <li className="hm-tile">
-                <span>04</span>
                 {t('home.path.interview')}
               </li>
             </ol>
@@ -110,7 +105,7 @@ export default function HomePage() {
                 </ul>
                 <div style={{ marginTop: 'var(--space-lg)' }}>
                   <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary">
-                    {t('home.live.cta')}
+                    {t('nav.getStarted')}
                   </Link>
                 </div>
               </ScrollReveal>

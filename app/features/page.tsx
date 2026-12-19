@@ -49,7 +49,7 @@ export default function FeaturesPage() {
                 </div>
                 <div style={{ marginTop: 'var(--space-lg)' }}>
                   <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary">
-                    {t('home.live.cta')}
+                    {t('nav.getStarted')}
                   </Link>
                 </div>
               </ScrollReveal>

@@ -27,11 +27,13 @@ import ResearchPage from '../research/page'
 import SettingsPage from '../settings/page'
 
 describe('coming soon product pages', () => {
-  it('renders the interview practice roadmap page', () => {
+  it('asks visitors to sign in before practicing an interview', () => {
     render(<InterviewPage />)
 
-    expect(screen.getByText(/interview practice is on the roadmap/i)).toBeInTheDocument()
-    expect(screen.getByText(/coming soon/i)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /ai interview coach/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /sign in to practice the interview/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /get started/i })).toHaveAttribute('href', '/auth/signup')
+    expect(screen.queryByText(/coming soon/i)).not.toBeInTheDocument()
   })
 
   it('asks visitors to sign in before finding a job', () => {
