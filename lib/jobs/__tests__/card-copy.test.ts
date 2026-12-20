@@ -110,6 +110,18 @@ describe('job card copy', () => {
     expect(copy.full).not.toMatch(/Similar jobs|People also viewed/i)
   })
 
+  it('trims HCLTech similar-job rails after the role summary', () => {
+    const copy = buildCardCopy({
+      title: 'Data Scientist',
+      details:
+        'Build forecasting models for retail clients at HCLTech in Singapore. Other similar jobs Data Analyst - Acme - Singapore Backend Engineer - Contoso - Singapore ML Engineer - Fabrikam - Singapore',
+      location: 'Singapore',
+    })
+    expect(copy.summary).toMatch(/forecasting models|HCLTech/i)
+    expect(copy.summary).not.toMatch(/Other similar jobs|Contoso|Fabrikam/i)
+    expect(copy.full).not.toMatch(/Other similar jobs|Contoso|Fabrikam/i)
+  })
+
   it('keeps distinct Software Engineer cards when the employer is unknown', () => {
     const kept = dedupeMatchCards([
       {

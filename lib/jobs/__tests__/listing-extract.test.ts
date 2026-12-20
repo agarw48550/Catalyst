@@ -3,6 +3,7 @@ import {
   extractListingContent,
   extractMainListingText,
   formatNotRemoteLabel,
+  formatPostedAgo,
   inferLocationFromText,
   isAggregatorLanding,
   isAggregatorListingTitle,
@@ -19,6 +20,7 @@ import {
   parseJobPostingJsonLd,
   parseRelativeAgeMs,
   resolveCandidateLocation,
+  sanitizeLocationValue,
   scoreAndKeepSentences,
   titleMatchesPollField,
   wantsRemoteSearch,
@@ -259,6 +261,13 @@ describe('remote honesty helpers', () => {
 })
 
 describe('location plausibility', () => {
+  it('rejects description prose and office crumbs as locations', () => {
+    expect(
+      isPlausibleLocation('Grab One North Singapore office. The Crit')
+    ).toBe(false)
+    expect(sanitizeLocationValue('Grab One North Singapore office. The Crit')).toBe('Singapore')
+  })
+
   it('rejects job categories like Graphic Design as locations', () => {
     expect(isPlausibleLocation('Graphic Design')).toBe(false)
     expect(inferLocationFromText('Join our graphic design team in Graphic Design.')).toBe('')
@@ -322,6 +331,21 @@ describe('relative age down-rank', () => {
         now: Date.parse('2026-12-19'),
       })
     ).toBe(false)
+    // Undated ATS: cohort/start mentions must NOT invent a posted date.
+    expect(
+      isClosedOrStaleListing({
+        title: 'Software Engineer Intern (IT Applications)',
+        description:
+          'Join CSIT. Mentorship from May 2024 cohort alumni. Flexible start date in Singapore.',
+        now: Date.parse('2026-12-19'),
+      })
+    ).toBe(false)
+    expect(
+      formatPostedAgo({
+        datePosted: '2026-12-01',
+        now: Date.parse('2026-12-19'),
+      })
+    ).toMatch(/Posted .* ago/)
     expect(
       listingSourceScore({
         url: 'https://www.linkedin.com/jobs/view/1',

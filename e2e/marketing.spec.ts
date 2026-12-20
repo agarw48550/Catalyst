@@ -25,13 +25,23 @@ const SCRIPT_FONT_HINT: Partial<Record<(typeof LANGUAGES)[number], RegExp>> = {
   ar: /arabic|noto/i,
 }
 
+const SCRIPT_FACE_HINT: Partial<Record<(typeof LANGUAGES)[number], RegExp>> = {
+  hi: /devanagari|noto/i,
+  mr: /devanagari|noto/i,
+  or: /oriya|odia|noto/i,
+  ta: /tamil|noto/i,
+  zh: /sc|noto|chinese|cjk/i,
+  ar: /arabic|noto/i,
+}
+
 async function assertGlyphsRender(page: import('@playwright/test').Page, lang: (typeof LANGUAGES)[number]) {
   const heading = page.getByRole('heading', { level: 1 }).first()
   await expect(heading).toBeVisible()
 
-  const metrics = await heading.evaluate((node) => {
+  const metrics = await heading.evaluate(async (node) => {
     const el = node as HTMLElement
     const text = (el.textContent || '').trim()
+    await document.fonts.ready
     const style = getComputedStyle(el)
     const rect = el.getBoundingClientRect()
     const canvas = document.createElement('canvas')
@@ -41,6 +51,10 @@ async function assertGlyphsRender(page: import('@playwright/test').Page, lang: (
       ctx.font = style.font
       inkWidth = ctx.measureText(text).width
     }
+    const faces = Array.from(document.fonts).map((face) => ({
+      family: face.family,
+      status: face.status,
+    }))
     return {
       text,
       fontFamily: style.fontFamily,
@@ -49,6 +63,11 @@ async function assertGlyphsRender(page: import('@playwright/test').Page, lang: (
       inkWidth,
       hasTofu: /[\uFFFD□⬚]/.test(text),
       overflowX: el.scrollWidth > el.clientWidth + 1,
+      faces,
+      htmlHasFontVar:
+        getComputedStyle(document.documentElement).getPropertyValue('--font-tamil').trim().length > 0 ||
+        getComputedStyle(document.documentElement).getPropertyValue('--font-oriya').trim().length > 0 ||
+        getComputedStyle(document.documentElement).getPropertyValue('--font-devanagari').trim().length > 0,
     }
   })
 
@@ -57,10 +76,20 @@ async function assertGlyphsRender(page: import('@playwright/test').Page, lang: (
   expect(metrics.height).toBeGreaterThan(12)
   expect(metrics.inkWidth).toBeGreaterThan(8)
   expect(metrics.overflowX, `${lang} heading overflows its box`).toBe(false)
+  expect(metrics.htmlHasFontVar, `${lang}: next/font CSS vars missing on <html>`).toBe(true)
 
   const hint = SCRIPT_FONT_HINT[lang]
   if (hint) {
     expect(metrics.fontFamily, `${lang} font-family=${metrics.fontFamily}`).toMatch(hint)
+  }
+
+  const faceHint = SCRIPT_FACE_HINT[lang]
+  if (faceHint) {
+    const loaded = metrics.faces.filter((face) => face.status === 'loaded' && faceHint.test(face.family))
+    expect(
+      loaded.length,
+      `${lang}: expected Noto face loaded; faces=${JSON.stringify(metrics.faces.slice(0, 12))}`
+    ).toBeGreaterThan(0)
   }
 }
 
@@ -167,6 +196,56 @@ test.describe('marketing surfaces', () => {
 
     await expect(page.locator('.hm-nav__menu-btn')).toBeVisible()
     await expect(page.locator('.hm-nav__sheet[data-open="true"]')).toHaveCount(0)
+  })
+
+  test('hamburger sheet traps focus, restores menu button on Esc, closes outside', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/')
+    const menuBtn = page.locator('.hm-nav__menu-btn')
+    await menuBtn.click()
+    const sheet = page.locator('.hm-nav__sheet[data-open="true"]')
+    await expect(sheet).toBeVisible()
+    await expect(page.locator('#main-content')).toHaveAttribute('inert', '')
+
+    const firstLink = sheet.locator('a[href]').first()
+    await expect(firstLink).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.hm-nav__sheet[data-open="true"]')).toHaveCount(0)
+    await expect(menuBtn).toBeFocused()
+
+    await menuBtn.click()
+    await expect(sheet).toBeVisible()
+    await page.locator('#main-content').click({ position: { x: 20, y: 40 }, force: true })
+    await expect(page.locator('.hm-nav__sheet[data-open="true"]')).toHaveCount(0)
+  })
+
+  test('brand, footer, and auth switch links meet 44px tap targets', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/')
+    const brand = page.locator('.hm-nav__brand').first()
+    const brandBox = await brand.boundingBox()
+    expect(brandBox).not.toBeNull()
+    expect(brandBox!.height).toBeGreaterThanOrEqual(44)
+
+    const footerJobs = page.locator('.hm-footer__links a[href="/jobs"]').first()
+    await footerJobs.scrollIntoViewIfNeeded()
+    const jobsBox = await footerJobs.boundingBox()
+    expect(jobsBox).not.toBeNull()
+    expect(jobsBox!.height).toBeGreaterThanOrEqual(44)
+    expect(jobsBox!.width).toBeGreaterThanOrEqual(44)
+
+    const footerLogin = page.locator('.hm-footer__links a[href="/auth/login"]').first()
+    const loginBox = await footerLogin.boundingBox()
+    expect(loginBox).not.toBeNull()
+    expect(loginBox!.height).toBeGreaterThanOrEqual(44)
+    expect(loginBox!.width).toBeGreaterThanOrEqual(44)
+
+    await page.goto('/auth/login')
+    const switchLink = page.locator('.hm-auth__switch a').first()
+    await expect(switchLink).toBeVisible()
+    const switchBox = await switchLink.boundingBox()
+    expect(switchBox).not.toBeNull()
+    expect(switchBox!.height).toBeGreaterThanOrEqual(44)
   })
 
   test('features page lists live product surface', async ({ page }) => {

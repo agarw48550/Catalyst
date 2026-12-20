@@ -102,14 +102,14 @@ export default function RootLayout({
 }: {
   children: React.ReactNode
 }) {
+  const fontVariables = `${chillax.variable} ${geistMono.variable} ${notoSansDevanagari.variable} ${notoSansOriya.variable} ${notoSansTamil.variable} ${notoSansSC.variable} ${notoSansArabic.variable}`
+
   return (
-    <html lang="en" dir="ltr" suppressHydrationWarning>
+    <html lang="en" dir="ltr" suppressHydrationWarning className={fontVariables}>
       <head>
         <link rel="icon" href="/favicon.ico" sizes="any" />
       </head>
-      <body
-        className={`${chillax.variable} ${geistMono.variable} ${notoSansDevanagari.variable} ${notoSansOriya.variable} ${notoSansTamil.variable} ${notoSansSC.variable} ${notoSansArabic.variable} antialiased`}
-      >
+      <body className="antialiased">
         <ThemeProvider>
           <AppClerkProvider>
             <LanguageProvider>

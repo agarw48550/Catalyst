@@ -678,8 +678,10 @@ describe('gatherJobCandidates', () => {
       'sg-swe-interns'
     )
     expect(interns.length).toBeGreaterThanOrEqual(6)
-    expect(interns.length).toBeLessThanOrEqual(12)
+    expect(interns.length).toBeLessThanOrEqual(16)
+    expect(interns.filter((item) => /csit/i.test(item.company)).length).toBeGreaterThanOrEqual(3)
     expect(interns.some((item) => /lazada|ninja van/i.test(item.company))).toBe(true)
+    expect(internStats.closedStale).toBe(0)
     expect(internStats.kindMismatch).toBe(0)
   })
 

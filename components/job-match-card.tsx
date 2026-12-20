@@ -7,6 +7,7 @@ import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { useLanguage } from '@/lib/i18n/context'
 import type { TranslationKey } from '@/lib/i18n/translations'
 import { buildCardCopy, listingSourceLabel } from '@/lib/jobs/card-copy'
+import { formatPostedAgo } from '@/lib/jobs/listing-extract'
 import { canonicalizeListingUrl } from '@/lib/jobs/listing-url'
 import {
   isJobBoardName,
@@ -84,6 +85,15 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
     () => buildCardCopy({ title: displayTitle, details: match.details, location: match.location }),
     [displayTitle, match.details, match.location]
   )
+  const postedAgo = useMemo(
+    () =>
+      formatPostedAgo({
+        datePosted: match.datePosted,
+        title: displayTitle,
+        description: match.details,
+      }),
+    [match.datePosted, displayTitle, match.details]
+  )
   const source = listingSourceLabel({ source: match.source, url: listingUrl, company })
   const sourceKey = SOURCE_KEYS[source.kind]
   const typeLabel = resolvedType
@@ -156,6 +166,7 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
           </p>
           <div className="hm-jobs__chips">
             <span>{typeLabel}</span>
+            {postedAgo ? <span>{postedAgo}</span> : null}
             {sourceKey ? (
               <span>{source.host ? `${t('jobs.listedOn')} ${source.host}` : t(sourceKey)}</span>
             ) : null}

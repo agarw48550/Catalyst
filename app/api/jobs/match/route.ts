@@ -5,8 +5,10 @@ import { emptyMatchSuggestions, gatherJobCandidates, type JobCandidate } from '@
 import { listingDisplayTitle } from '@/lib/jobs/company-from-title'
 import { cleanListingText, shouldDropForYouthOrInternship } from '@/lib/jobs/filters'
 import {
+  extractKnownPlace,
   extractListingContent,
   isClosedOrStaleListing,
+  isPlausibleLocation,
   looksLikeAuthWall,
 } from '@/lib/jobs/listing-extract'
 import { extractWhyFacts, fallbackApplySteps, fallbackWhySuggested } from '@/lib/jobs/match-copy'
@@ -148,10 +150,13 @@ function sanitizeMatchItem(
       title: match.title,
     }).description || cleanListingText(match.details || '')
   let location = cleanListingText(match.location || '')
+  if (location && !isPlausibleLocation(location)) {
+    location = extractKnownPlace(location) || ''
+  }
   if (
     poll &&
     /\bsingapore\b|\bsg\b/i.test(poll.location || '') &&
-    (!location || /^see listing$/i.test(location))
+    (!location || /^see listing$/i.test(location) || !isPlausibleLocation(location))
   ) {
     location = 'Singapore'
   }
@@ -182,6 +187,7 @@ function sanitizeMatchItem(
     location,
     details,
     whySuggested,
+    datePosted: match.datePosted,
     steps: (match.steps || []).map((step) => cleanListingText(step)).filter(Boolean),
   }
 }
@@ -212,6 +218,7 @@ function fallbackMatchesFromCandidates(
           jobType: candidate.jobType || poll.kind,
           source: candidate.source,
           details: candidate.description,
+          datePosted: candidate.datePosted,
           whySuggested: fallbackWhySuggested(
             poll,
             extractWhyFacts(

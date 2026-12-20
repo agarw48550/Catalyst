@@ -41,9 +41,6 @@ const AGGREGATOR_HOST_EXTRA =
 const CLOSED_HINT =
   /\b(?:no longer accepting(?:\s+applications)?|this position is already closed|position has been filled|job has been closed|no longer available|applications?\s+closed|applications? (?:are|have been) closed|listing has expired|this job has expired|job posting has expired|\bexpired\b|this vacancy has closed|posting is closed|role has been filled|no longer open)\b/i
 
-const START_DATE_HINT =
-  /\b(?:start(?:s|ing)?(?:\s+date)?|commence(?:s|ment)?|begin(?:s|ning)?)\b[:\s]+([A-Za-z0-9 ,./-]{6,40})/i
-
 const AUTH_WALL_HINT =
   /\b(?:sign in|log in|login|join now|register|create (?:an )?account|are you a jobseeker or an employer|get jora app|be among the first \d+ applicants|sign in to access|user agreement|privacy policy)\b/i
 
@@ -548,7 +545,7 @@ export function parseRelativeAgeMs(text: string): number | null {
   return n * 24 * 60 * 60 * 1000
 }
 
-/** Absolute posted dates from InternSG / board copy, e.g. "Posted: 10 June 2025" or "June 2025". */
+/** Absolute posted dates from InternSG / board copy, e.g. "Posted: 10 June 2025". */
 export function extractPostedMs(text: string): number | null {
   if (!text) return null
   const patterns = [
@@ -561,14 +558,15 @@ export function extractPostedMs(text: string): number | null {
     const parsed = parseFlexibleDate(match[1].trim())
     if (parsed != null) return parsed
   }
-  // InternSG / board meta: "June 2025 · Singapore" (with or without a title prefix).
-  const monthYear = text.match(
-    /\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\.?\s+(\d{4})\b/i
+  // InternSG / board meta: "June 2025 · Company · Singapore" at the start of a line.
+  // Do not match bare cohort dates mid-sentence ("from May 2024 cohort").
+  const metaMonthYear = text.match(
+    /(?:^|\n)\s*(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\.?\s+(\d{4})\s*[·|]/i
   )
-  if (monthYear) {
-    const month = MONTH_INDEX[monthYear[1].toLowerCase()]
+  if (metaMonthYear) {
+    const month = MONTH_INDEX[metaMonthYear[1].toLowerCase()]
     if (month != null) {
-      return Date.UTC(Number(monthYear[2]), month + 1, 0, 23, 59, 59)
+      return Date.UTC(Number(metaMonthYear[2]), month + 1, 0, 23, 59, 59)
     }
   }
   return null
@@ -585,9 +583,14 @@ export function listingAgeMs(input: {
     const parsed = parseFlexibleDate(input.datePosted) ?? Date.parse(input.datePosted)
     if (!Number.isNaN(parsed)) return Math.max(0, now - parsed)
   }
-  const hay = `${input.title || ''} ${input.description || ''}`
-  const absolute = extractPostedMs(hay)
+  // Prefer description alone so InternSG "June 2025 · …" meta still matches at ^
+  // when a title is prepended for other posted/relative patterns.
+  const absolute =
+    extractPostedMs(input.description || '') ??
+    extractPostedMs(input.title || '') ??
+    extractPostedMs(`${input.title || ''} ${input.description || ''}`)
   if (absolute != null) return Math.max(0, now - absolute)
+  const hay = `${input.title || ''} ${input.description || ''}`
   return parseRelativeAgeMs(hay)
 }
 
@@ -600,6 +603,44 @@ export function isOlderThanSixMonths(input: {
 }): boolean {
   const age = listingAgeMs(input)
   return age != null && age > STALE_MS
+}
+
+/** Human "Posted X ago" label when a real posted date/age is known. */
+export function formatPostedAgo(input: {
+  description?: string
+  title?: string
+  datePosted?: string
+  now?: number
+}): string | null {
+  const age = listingAgeMs(input)
+  if (age == null) return null
+  const minute = 60 * 1000
+  const hour = 60 * minute
+  const day = 24 * hour
+  const week = 7 * day
+  const month = 30.5 * day
+  const year = 365.25 * day
+  let label: string
+  if (age < hour) {
+    const n = Math.max(1, Math.round(age / minute))
+    label = n === 1 ? '1 minute' : `${n} minutes`
+  } else if (age < day) {
+    const n = Math.max(1, Math.round(age / hour))
+    label = n === 1 ? '1 hour' : `${n} hours`
+  } else if (age < week) {
+    const n = Math.max(1, Math.round(age / day))
+    label = n === 1 ? '1 day' : `${n} days`
+  } else if (age < month) {
+    const n = Math.max(1, Math.round(age / week))
+    label = n === 1 ? '1 week' : `${n} weeks`
+  } else if (age < year) {
+    const n = Math.max(1, Math.round(age / month))
+    label = n === 1 ? '1 month' : `${n} months`
+  } else {
+    const n = Math.max(1, Math.round(age / year))
+    label = n === 1 ? '1 year' : `${n} years`
+  }
+  return `Posted ${label} ago`
 }
 
 /** Parse dates like "10th September 2025", "2025-09-10", or "Sep 10, 2025". */
@@ -672,11 +713,8 @@ export function isClosedOrStaleListing(input: {
   const deadline = extractDeadlineMs(haystack)
   if (deadline != null && deadline < now) return true
 
-  const startMatch = haystack.match(START_DATE_HINT)
-  if (startMatch?.[1]) {
-    const startMs = parseFlexibleDate(startMatch[1]) ?? Date.parse(startMatch[1])
-    if (!Number.isNaN(startMs) && now - startMs > STALE_MS) return true
-  }
+  // Do not treat internship start dates in undated ATS copy as "posted" age.
+  // Only real posted dates / relative "X ago" / validThrough close a listing.
 
   for (const raw of [input.validThrough, input.datePosted]) {
     if (!raw) continue
@@ -728,37 +766,57 @@ export function titleMatchesPollField(title: string, field: string): boolean {
   return false
 }
 
-/** Accept only geocodable / known places or JSON-LD jobLocation values. */
+/** Accept only short geocodable / known places — never description prose. */
 export function isPlausibleLocation(value: string, options: { fromJsonLd?: boolean } = {}): boolean {
-  const raw = value.trim()
+  const raw = value.replace(/\s+/g, ' ').trim()
   if (!raw) return false
   if (/^remote$/i.test(raw) || /\b(?:worldwide|global|anywhere)\b/i.test(raw)) return true
-  if (options.fromJsonLd) {
-    // Trust structured addresses; still reject pure category names.
-    if (LOCATION_CATEGORY.test(raw)) return false
-    return true
-  }
   if (LOCATION_CATEGORY.test(raw)) return false
+  // Description blobs: sentences, office marketing, truncated crumbs.
+  if (raw.length > 56) return false
+  if (/[.!?]/.test(raw) && !/\b(?:st|mt|ft)\./i.test(raw)) return false
+  if (/\b(?:office|campus|hq|headquarters|the crit|criteria|responsib|requirement|you will)\b/i.test(raw)) {
+    return false
+  }
+  const words = raw.split(/\s+/).filter(Boolean)
+  if (words.length > 6) return false
   if (KNOWN_PLACE.test(raw)) return true
   // City, ST / City, Country
   if (/^[A-Z][A-Za-z.'-]+(?:\s+[A-Z][A-Za-z.'-]+){0,3},\s*[A-Z]{2,}(?:\s+[A-Za-z]+)?$/.test(raw)) {
     return true
   }
+  // Short structured addresses from JSON-LD (e.g. "One-North, Singapore").
+  if (options.fromJsonLd && words.length <= 5 && /^[\w .,'()-]+$/u.test(raw)) {
+    return true
+  }
   return false
+}
+
+/** Prefer a known city/country token when a longer string leaked in. */
+export function extractKnownPlace(value: string): string {
+  const raw = value.replace(/\s+/g, ' ').trim()
+  if (!raw) return ''
+  if (isPlausibleLocation(raw)) return raw
+  const city = raw.match(
+    /\b(Taguig|Manila|Singapore|Jakarta|Kuala Lumpur|Bangkok|Mumbai|Bengaluru|Bangalore|Delhi|Hyderabad|Chennai|Pune|Hong Kong|London|Remote)\b/i
+  )
+  return city?.[1] ? sanitizeLocationValue(city[1]) : ''
 }
 
 export function sanitizeLocationValue(
   value: string,
   options: { fromJsonLd?: boolean } = {}
 ): string {
-  const raw = value.trim()
+  const raw = value.replace(/\s+/g, ' ').trim()
   if (!raw) return ''
   if (/^not remote:/i.test(raw)) {
     const inner = raw.replace(/^not remote:\s*/i, '').trim()
-    if (!isPlausibleLocation(inner, options)) return ''
-    return formatNotRemoteLabel(inner)
+    const cleaned = isPlausibleLocation(inner, options) ? inner : extractKnownPlace(inner)
+    if (!cleaned) return ''
+    return formatNotRemoteLabel(cleaned)
   }
-  return isPlausibleLocation(raw, options) ? raw : ''
+  if (isPlausibleLocation(raw, options)) return raw
+  return extractKnownPlace(raw)
 }
 
 function deadlineIsoFromText(...chunks: string[]): string | undefined {

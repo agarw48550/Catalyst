@@ -134,6 +134,35 @@ export const SG_SWE_JOB_FIXTURES: JobCandidate[] = [
 ]
 
 export const SG_SWE_INTERNSHIP_FIXTURES: JobCandidate[] = [
+  // Undated CSIT Lever ATS cards — must stay (no invented stale date from body copy).
+  {
+    title: 'Centre for Strategic Infocomm Technologies - Software Engineer Intern (IT Applications)',
+    company: 'CSIT',
+    location: '',
+    description:
+      'Join CSIT as a Software Engineer Intern. Mentorship from May 2024 cohort alumni. Apply via Lever.',
+    url: 'https://jobs.lever.co/csit/swe-intern-it',
+    jobType: 'internship',
+    source: 'web',
+  },
+  {
+    title: 'Software Engineer Intern (Cyber Systems)',
+    company: 'CSIT',
+    location: 'Singapore',
+    description: 'Build secure systems with CSIT engineering mentors in Singapore.',
+    url: 'https://jobs.lever.co/csit/swe-intern-cyber',
+    jobType: 'internship',
+    source: 'web',
+  },
+  {
+    title: 'Software Engineer Intern (Data Engineering)',
+    company: 'CSIT',
+    location: '',
+    description: 'Data engineering internship at CSIT. Flexible start date.',
+    url: 'https://jobs.lever.co/csit/swe-intern-data',
+    jobType: null,
+    source: 'web',
+  },
   {
     title: 'Software Engineer Intern',
     company: 'Grab',

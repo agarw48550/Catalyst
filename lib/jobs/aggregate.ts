@@ -15,9 +15,11 @@ import {
   type Workplace,
 } from './filters'
 import {
+  extractKnownPlace,
   extractListingContent,
   isAggregatorLanding,
   isClosedOrStaleListing,
+  isPlausibleLocation,
   isPreferredAtsHost,
   listingSourceScore,
   looksLikeAuthWall,
@@ -204,7 +206,11 @@ export function locationHintFromText(title: string, description = ''): string {
   for (const pattern of patterns) {
     const match = hay.match(pattern)
     const place = match?.[1]?.replace(/\s+/g, ' ').trim()
-    if (place && place.length >= 2 && place.length <= 48) return place
+    if (!place || place.length < 2 || place.length > 48) continue
+    // Reject description crumbs that leaked after "Location:".
+    if (/\b(?:office|campus|the crit|criteria|responsib)\b/i.test(place)) continue
+    if (!/^[A-Za-z .,'()-]+$/.test(place)) continue
+    return place
   }
   return ''
 }
@@ -401,10 +407,17 @@ function buildCandidateFromExtract(
   )
 
   let location = resolved.location || inferredPlace || ''
+  // Re-validate: never keep description prose as a place label.
+  if (location && !isPlausibleLocation(location, { fromJsonLd: extracted.locationFromJsonLd === true })) {
+    location = extractKnownPlace(location) || ''
+  }
   const sgWanted = /\bsingapore\b|\bsg\b/i.test(poll.location || '')
   if (
     sgWanted &&
-    (!location || /^see listing$/i.test(location) || /^remote$/i.test(location))
+    (!location ||
+      /^see listing$/i.test(location) ||
+      /^remote$/i.test(location) ||
+      !isPlausibleLocation(location))
   ) {
     const provisional: JobCandidate = {
       title,

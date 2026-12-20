@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import Link from 'next/link'
 import { Briefcase, LayoutDashboard, Menu, X } from 'lucide-react'
 import { Show, UserButton } from '@clerk/nextjs'
 import { useLanguage, LanguageToggle } from '@/lib/i18n/context'
 import { ThemeToggle } from '@/components/theme-toggle'
+import { useNavSheet } from '@/hooks/use-nav-sheet'
 import '@/app/marketing.css'
 
 const navItems = [
@@ -25,27 +26,9 @@ function PrefetchClerkProfile() {
 
 export function AppHeader() {
   const { t } = useLanguage()
-  const [menuOpen, setMenuOpen] = useState(false)
-  const menuId = 'hm-app-nav-sheet'
-
-  useEffect(() => {
-    const close = () => setMenuOpen(false)
-    window.addEventListener('resize', close)
-    window.addEventListener('orientationchange', close)
-    return () => {
-      window.removeEventListener('resize', close)
-      window.removeEventListener('orientationchange', close)
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!menuOpen) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenuOpen(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [menuOpen])
+  const { menuOpen, setMenuOpen, toggleMenu, menuBtnRef, sheetRef, menuId } = useNavSheet({
+    menuId: 'hm-app-nav-sheet',
+  })
 
   return (
     <header className="hm-nav app-chrome-nav">
@@ -81,12 +64,13 @@ export function AppHeader() {
               <UserButton userProfileMode="navigation" userProfileUrl="/settings" />
             </Show>
             <button
+              ref={menuBtnRef}
               type="button"
               className="hm-nav__menu-btn"
               aria-expanded={menuOpen}
               aria-controls={menuId}
               aria-label={menuOpen ? t('nav.closeMenu') : t('nav.openMenu')}
-              onClick={() => setMenuOpen((open) => !open)}
+              onClick={toggleMenu}
             >
               {menuOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Menu className="h-5 w-5" aria-hidden="true" />}
             </button>
@@ -94,6 +78,7 @@ export function AppHeader() {
         </div>
 
         <div
+          ref={sheetRef}
           id={menuId}
           className="hm-nav__sheet"
           hidden={!menuOpen}

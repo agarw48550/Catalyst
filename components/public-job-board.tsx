@@ -16,6 +16,7 @@ import {
   type Workplace,
 } from '@/lib/jobs/filters'
 import { computeKeywordFit, fitBand } from '@/lib/jobs/fit'
+import { formatPostedAgo } from '@/lib/jobs/listing-extract'
 import { useLanguage } from '@/lib/i18n/context'
 import type { TranslationKey } from '@/lib/i18n/translations'
 import { JobAdviceBlocks } from '@/components/job-advice-blocks'
@@ -429,7 +430,13 @@ export function PublicJobBoard() {
 
           {!searching && scoredJobs.length > 0 ? (
             <ol>
-              {scoredJobs.map(({ job, fit, band }) => (
+              {scoredJobs.map(({ job, fit, band }) => {
+                const postedAgo = formatPostedAgo({
+                  datePosted: job.postedDate || undefined,
+                  description: job.description,
+                  title: job.title,
+                })
+                return (
                 <li key={job.id} className="hm-jobs__result">
                   <article className={`hm-jobs__card${selectedId === job.id ? ' is-selected' : ''}`}>
                     <div className="hm-jobs__card-top">
@@ -444,6 +451,7 @@ export function PublicJobBoard() {
                           <div className="hm-jobs__chips">
                             <span className="hm-jobs__chip hm-jobs__chip--mint">{job.location}</span>
                             <span className="hm-jobs__chip">{workplaceLabel(job, t)}</span>
+                            {postedAgo ? <span className="hm-jobs__chip">{postedAgo}</span> : null}
                             {job.salary ? <span className="hm-jobs__chip hm-jobs__chip--pear">{job.salary}</span> : null}
                             {job.jobType ? <span className="hm-jobs__chip">{job.jobType}</span> : null}
                           </div>
@@ -496,7 +504,7 @@ export function PublicJobBoard() {
                     </div>
                   </article>
                 </li>
-              ))}
+              )})}
             </ol>
           ) : null}
 

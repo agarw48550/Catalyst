@@ -72,8 +72,13 @@ function repairJoinedHeading(text: string): string {
 function stripRelatedJobsDump(text: string): string {
   return text
     .replace(
-      /\b(?:similar jobs|related jobs|jobs you may (?:like|be interested in)|people also viewed|more jobs (?:from|like this)|recommended jobs|see also|other openings|jobs at .+ you might like|explore similar|other jobs at)\b[\s\S]*$/i,
+      /\b(?:similar jobs|related jobs|jobs you may (?:like|be interested in)|people also viewed|more jobs (?:from|like this)|recommended jobs|see also|other openings|jobs at .+ you might like|explore similar|other jobs at|other similar jobs|jobs that may interest you|you may also (?:like|be interested in)|explore more jobs|more openings like this)\b[\s\S]*$/i,
       ' '
+    )
+    // HCLTech / board rails that list many "Role - Company - Location" rows after the JD.
+    .replace(
+      /(?:\n|\.\s+)(?:[A-Z][^\n.]{8,80}\s[-–—]\s[A-Z][^\n.]{2,40}\s[-–—]\s[A-Z][^\n.]{2,40}\s*){2,}[\s\S]*$/u,
+      '. '
     )
     // Glassdoor / SEEK related-ad dumps: "SEEK & 30d+ EAGLESVIEW MARKETING GROUP PTE."
     .replace(/\bSEEK\b[\s&]*\d*\s*d\+?[^\n.]{0,140}/gi, ' ')

@@ -177,51 +177,78 @@ const KNOWN_EMPLOYER_FIXES: Array<[RegExp, string]> = [
   [/^squarepoint(?:\s+capital)?$/i, 'Squarepoint Capital'],
   [/^garena$/i, 'Garena'],
   [/^ez[\s-]?link(?:\s+pte\.?\s*ltd\.?)?$/i, 'EZ-Link'],
+  [/^hcl\s*tech(?:nolog(?:y|ies))?$/i, 'HCLTech'],
+  [/^dbs(?:\s+bank)?$/i, 'DBS Bank'],
   [/^csit$/i, 'CSIT'],
   [/^ncs$/i, 'NCS'],
   [/^grab$/i, 'Grab'],
   [/^visa$/i, 'Visa'],
 ]
 
+/** Token → display form for known acronyms (never title-cased). */
+const EMPLOYER_TOKEN_ACRONYMS: Record<string, string> = {
+  dso: 'DSO',
+  csit: 'CSIT',
+  ncs: 'NCS',
+  ibm: 'IBM',
+  aws: 'AWS',
+  dbs: 'DBS',
+  uob: 'UOB',
+  ocbc: 'OCBC',
+  sit: 'SIT',
+  ntu: 'NTU',
+  nus: 'NUS',
+  smu: 'SMU',
+  sutd: 'SUTD',
+  imda: 'IMDA',
+  mas: 'MAS',
+  moe: 'MOE',
+  hdb: 'HDB',
+  lta: 'LTA',
+  pub: 'PUB',
+  sap: 'SAP',
+  ey: 'EY',
+  kpmg: 'KPMG',
+  pwc: 'PwC',
+  ai: 'AI',
+  ml: 'ML',
+  six: 'SIX',
+  hcl: 'HCL',
+  hcltech: 'HCLTech',
+  ntt: 'NTT',
+}
+
 /** Short all-caps brands that should stay uppercase. */
-const EMPLOYER_ACRONYMS = new Set([
-  'DSO',
-  'CSIT',
-  'NCS',
-  'IBM',
-  'AWS',
-  'A*STAR',
-  'DBS',
-  'UOB',
-  'OCBC',
-  'SIT',
-  'NTU',
-  'NUS',
-  'SMU',
-  'SUTD',
-  'IMDA',
-  'MAS',
-  'MOE',
-  'HDB',
-  'LTA',
-  'PUB',
-  'SP',
-  'HP',
-  'SAP',
-  'EY',
-  'KPMG',
-  'PwC',
-])
+const EMPLOYER_ACRONYMS = new Set(Object.values(EMPLOYER_TOKEN_ACRONYMS).map((v) => v.toUpperCase()))
 
 function titleCaseWord(word: string): string {
   if (!word) return word
   if (/^(?:pte|ltd|llc|inc|co)\.?$/i.test(word)) {
     return word.replace(/\./g, '').replace(/^[a-z]/i, (c) => c.toUpperCase())
   }
+  const key = word.replace(/[^A-Za-z0-9*]/g, '').toLowerCase()
+  if (EMPLOYER_TOKEN_ACRONYMS[key]) return EMPLOYER_TOKEN_ACRONYMS[key]
   if (EMPLOYER_ACRONYMS.has(word.toUpperCase())) return word.toUpperCase()
   // Keep short all-caps tokens (NTT, IBM) — brand remaps like GRAB/VISA run earlier.
   if (/^[A-Z]{2,4}$/.test(word)) return word
   return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+}
+
+function rewriteEmployerTokens(value: string, forceTitleCase: boolean): string {
+  return value
+    .split(/(\s+)/)
+    .map((part) => {
+      if (/^\s+$/.test(part)) return part
+      const key = part.replace(/[^A-Za-z0-9*]/g, '').toLowerCase()
+      if (EMPLOYER_TOKEN_ACRONYMS[key]) return EMPLOYER_TOKEN_ACRONYMS[key]
+      if (forceTitleCase) return titleCaseWord(part)
+      // Mixed/title input: still rewrite acronym tokens like Ai → AI, Dbs → DBS.
+      if (/^[A-Za-z][a-z]*$/i.test(part) && EMPLOYER_TOKEN_ACRONYMS[part.toLowerCase()]) {
+        return EMPLOYER_TOKEN_ACRONYMS[part.toLowerCase()]
+      }
+      return part
+    })
+    .join('')
 }
 
 /** Title-case shouting employers (GRAB → Grab) while keeping known acronyms. */
@@ -233,17 +260,17 @@ export function formatEmployerCasing(value: string): string {
   }
   const letters = trimmed.replace(/[^A-Za-z]/g, '')
   const compact = trimmed.replace(/[\s.]/g, '').toUpperCase()
+  if (EMPLOYER_TOKEN_ACRONYMS[trimmed.replace(/[\s.]/g, '').toLowerCase()]) {
+    return EMPLOYER_TOKEN_ACRONYMS[trimmed.replace(/[\s.]/g, '').toLowerCase()]
+  }
   if (EMPLOYER_ACRONYMS.has(compact) || EMPLOYER_ACRONYMS.has(trimmed.toUpperCase())) {
     return trimmed.toUpperCase() === 'A*STAR' ? 'A*STAR' : compact.length <= 6 ? compact : trimmed
   }
-  // All-caps (or mostly caps) multi-letter names → Title Case.
+  // All-caps (or mostly caps) multi-letter names → Title Case + acronym tokens.
   if (letters.length >= 3 && letters === letters.toUpperCase()) {
-    return trimmed
-      .split(/(\s+)/)
-      .map((part) => (/^\s+$/.test(part) ? part : titleCaseWord(part)))
-      .join('')
+    return rewriteEmployerTokens(trimmed, true)
   }
-  return trimmed
+  return rewriteEmployerTokens(trimmed, false)
 }
 
 export function normalizeKnownEmployer(value: string): string {

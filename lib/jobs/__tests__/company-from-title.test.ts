@@ -107,6 +107,11 @@ describe('company from title', () => {
     expect(resolveCompanyName({ company: 'Ez Link Pte Ltd', title: 'Software Engineer' })).toBe(
       'EZ-Link'
     )
+    expect(resolveCompanyName({ company: 'Hcltech', title: 'Software Engineer' })).toBe('HCLTech')
+    expect(resolveCompanyName({ company: 'Dbs Bank', title: 'Software Engineer' })).toBe('DBS Bank')
+    expect(
+      resolveCompanyName({ company: 'Telus Digital Ai Data Solutions', title: 'Data Scientist' })
+    ).toBe('Telus Digital AI Data Solutions')
   })
 
   it('rejects redacted phone strings and location/date employer fragments', () => {
