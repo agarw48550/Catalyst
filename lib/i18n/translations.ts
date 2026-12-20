@@ -16,6 +16,8 @@ export const translations = {
         'nav.login': 'Login',
         'nav.signup': 'Sign Up',
         'nav.getStarted': 'Get started',
+        'nav.openMenu': 'Open menu',
+        'nav.closeMenu': 'Close menu',
         'nav.free': '100% Free',
 
         // Common
@@ -815,6 +817,8 @@ export const translations = {
         'nav.login': 'लॉगिन',
         'nav.signup': 'साइन अप करें',
         'nav.getStarted': 'शुरू करें',
+        'nav.openMenu': 'मेनू खोलें',
+        'nav.closeMenu': 'मेनू बंद करें',
         'nav.free': '100% मुफ़्त',
 
         // Common
@@ -1613,6 +1617,8 @@ export const translations = {
         'nav.login': 'लॉगिन',
         'nav.signup': 'साइन अप करा',
         'nav.getStarted': 'सुरू करा',
+        'nav.openMenu': 'मेनू उघडा',
+        'nav.closeMenu': 'मेनू बंद करा',
         'nav.free': '100% मोफत',
 
         // Common
@@ -2411,6 +2417,8 @@ export const translations = {
         'nav.login': 'ଲଗଇନ',
         'nav.signup': 'ସାଇନ ଅପ',
         'nav.getStarted': 'ଆରମ୍ଭ କରନ୍ତୁ',
+        'nav.openMenu': 'ମେନୁ ଖୋଲନ୍ତୁ',
+        'nav.closeMenu': 'ମେନୁ ବନ୍ଦ କରନ୍ତୁ',
         'nav.free': '100% ମାଗଣା',
 
         // Common

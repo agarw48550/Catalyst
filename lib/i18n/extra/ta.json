@@ -756,5 +756,7 @@
   "coldEmail.deleting": "நீக்கப்படுகிறது…",
   "coldEmail.deleteConfirm": "இந்த வரைவை நீக்கவா? இதை மீட்க முடியாது.",
   "coldEmail.deleted": "வரைவு நீக்கப்பட்டது",
-  "coldEmail.deleteFailed": "வரைவை நீக்க முடியவில்லை. மீண்டும் முயலவும்."
+  "coldEmail.deleteFailed": "வரைவை நீக்க முடியவில்லை. மீண்டும் முயலவும்.",
+  "nav.openMenu": "மெனுவைத் திற",
+  "nav.closeMenu": "மெனுவை மூடு"
 }

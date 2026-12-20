@@ -7,7 +7,7 @@
   "nav.logout": "تسجيل الخروج",
   "nav.about": "عن",
   "nav.features": "سمات",
-  "nav.login": "تسجيل الدخول",
+  "nav.login": "دخول",
   "nav.signup": "اشتراك",
   "nav.getStarted": "ابدأ",
   "nav.free": "مجاني 100%",
@@ -756,5 +756,7 @@
   "coldEmail.deleting": "جارٍ الحذف…",
   "coldEmail.deleteConfirm": "حذف هذه المسودة؟ لا يمكن التراجع.",
   "coldEmail.deleted": "تم حذف المسودة",
-  "coldEmail.deleteFailed": "تعذر حذف المسودة. حاول مجددًا."
+  "coldEmail.deleteFailed": "تعذر حذف المسودة. حاول مجددًا.",
+  "nav.openMenu": "فتح القائمة",
+  "nav.closeMenu": "إغلاق القائمة"
 }

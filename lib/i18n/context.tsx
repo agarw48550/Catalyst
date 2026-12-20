@@ -82,7 +82,19 @@ export function useLanguage() {
 export function LanguageToggle() {
     const { lang, setLang, t } = useLanguage()
     const [mounted, setMounted] = useState(false)
+    const [open, setOpen] = useState(false)
+
     useEffect(() => setMounted(true), [])
+
+    useEffect(() => {
+        const close = () => setOpen(false)
+        window.addEventListener('resize', close)
+        window.addEventListener('orientationchange', close)
+        return () => {
+            window.removeEventListener('resize', close)
+            window.removeEventListener('orientationchange', close)
+        }
+    }, [])
 
     if (!mounted) {
         return (
@@ -97,7 +109,7 @@ export function LanguageToggle() {
     }
 
     return (
-        <DropdownMenu>
+        <DropdownMenu open={open} onOpenChange={setOpen}>
             <DropdownMenuTrigger asChild>
                 <button
                     className="hm-lang-toggle flex min-h-11 items-center gap-1.5 rounded-full border border-border/50 px-3 py-1.5 text-xs font-medium hover:bg-accent transition-colors"
@@ -107,12 +119,12 @@ export function LanguageToggle() {
                     <span>{LANG_SHORT[lang]}</span>
                 </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="max-h-80 overflow-y-auto hm-lang-menu">
+            <DropdownMenuContent align="end" className="hm-lang-menu overflow-y-auto">
                 {LANG_CYCLE.map((code) => (
                     <DropdownMenuItem
                         key={code}
                         active={code === lang}
-                        className="hm-lang-menu__item"
+                        className="hm-lang-menu__item min-h-11"
                         onSelect={() => setLang(code)}
                     >
                         {LANGUAGE_LABELS[code]}

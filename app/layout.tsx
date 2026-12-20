@@ -24,30 +24,31 @@ const geistMono = Geist_Mono({
 })
 
 const notoSansDevanagari = Noto_Sans_Devanagari({
-  subsets: ['devanagari'],
+  subsets: ['devanagari', 'latin'],
   weight: ['400', '600'],
   variable: '--font-devanagari',
   preload: false,
   display: 'swap',
-  adjustFontFallback: true,
+  // Latin metric fallbacks break Indic shaping / paint.
+  adjustFontFallback: false,
 })
 
 const notoSansOriya = Noto_Sans_Oriya({
-  subsets: ['oriya'],
+  subsets: ['oriya', 'latin'],
   weight: ['400', '600'],
   variable: '--font-oriya',
   preload: false,
   display: 'swap',
-  adjustFontFallback: true,
+  adjustFontFallback: false,
 })
 
 const notoSansTamil = Noto_Sans_Tamil({
-  subsets: ['tamil'],
+  subsets: ['tamil', 'latin'],
   weight: ['400', '600'],
   variable: '--font-tamil',
   preload: false,
   display: 'swap',
-  adjustFontFallback: true,
+  adjustFontFallback: false,
 })
 
 const notoSansSC = Noto_Sans_SC({
@@ -56,16 +57,16 @@ const notoSansSC = Noto_Sans_SC({
   variable: '--font-sc',
   preload: false,
   display: 'swap',
-  adjustFontFallback: true,
+  adjustFontFallback: false,
 })
 
 const notoSansArabic = Noto_Sans_Arabic({
-  subsets: ['arabic'],
+  subsets: ['arabic', 'latin'],
   weight: ['400', '600'],
   variable: '--font-arabic',
   preload: false,
   display: 'swap',
-  adjustFontFallback: true,
+  adjustFontFallback: false,
 })
 
 export const viewport = {
@@ -108,12 +109,6 @@ export default function RootLayout({
       </head>
       <body
         className={`${chillax.variable} ${geistMono.variable} ${notoSansDevanagari.variable} ${notoSansOriya.variable} ${notoSansTamil.variable} ${notoSansSC.variable} ${notoSansArabic.variable} antialiased`}
-        style={{
-          ['--font-outlier' as string]: 'var(--font-outlier-next), ui-monospace, monospace',
-          ['--font-sans' as string]: 'var(--font-chillax), ui-rounded, ui-sans-serif, sans-serif',
-          ['--font-display' as string]: 'var(--font-chillax), ui-rounded, ui-sans-serif, sans-serif',
-          ['--font-body' as string]: 'var(--font-chillax), ui-rounded, ui-sans-serif, sans-serif',
-        }}
       >
         <ThemeProvider>
           <AppClerkProvider>

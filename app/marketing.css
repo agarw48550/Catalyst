@@ -114,6 +114,9 @@
   font-size: var(--text-sm);
   padding: var(--space-xs) var(--space-sm);
   border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 .hm-nav__links a:hover {
@@ -145,23 +148,93 @@ html[dir='rtl'] .hm-path__join--line {
   transform: scaleX(-1);
 }
 
-.hm-nav__phone {
+.hm-nav__phone,
+.hm-nav__cta--phone,
+.hm-nav__menu-btn,
+.hm-nav__sheet {
   display: none;
 }
 
-.hm-nav__cta--phone {
-  display: none;
+.hm-nav__menu-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--radius-pill);
+  place-items: center;
+  cursor: pointer;
+}
+
+.hm-nav__menu-btn:hover {
+  background: var(--color-paper-2);
+}
+
+.hm-nav__sheet[data-open='true'] {
+  display: block;
+}
+
+.hm-nav__sheet-links {
+  display: grid;
+  gap: var(--space-2xs);
+  margin-top: var(--space-sm);
+  padding: var(--space-sm);
+  border-radius: var(--radius-stock);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
+}
+
+.hm-nav__sheet-links a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-input);
+  color: var(--color-ink-2) !important;
+  text-decoration: none !important;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.hm-nav__sheet-links a[aria-current='page'],
+.hm-nav__sheet-links a:hover {
+  background: var(--color-paper-2);
+  color: var(--color-ink) !important;
+}
+
+.hm-nav__sheet-cta {
+  justify-content: center;
+  margin-top: var(--space-2xs);
+}
+
+html[lang='ar'] .hm-nav__login,
+html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
+  white-space: nowrap;
 }
 
 @media (min-width: 64rem) {
   .hm-nav__links { display: flex; }
+
+  .hm-nav__menu-btn,
+  .hm-nav__sheet,
+  .hm-nav__sheet[data-open='true'] {
+    display: none !important;
+  }
 }
 
 @media (max-width: 63.99rem) {
+  .hm-nav {
+    padding-block: 0.35rem;
+  }
+
   .hm-nav__pill {
     gap: var(--space-sm);
     min-height: 52px;
-    padding: var(--space-2xs) var(--space-sm);
+    max-height: 56px;
+    padding: 0.2rem var(--space-sm);
   }
 
   .hm-nav__brand {
@@ -174,62 +247,14 @@ html[dir='rtl'] .hm-path__join--line {
     display: none;
   }
 
-  .hm-nav__phone {
+  .hm-nav__menu-btn {
     display: grid;
-    gap: var(--space-sm);
-    margin-top: var(--space-sm);
-    position: relative;
-    z-index: 1;
   }
 
-  .hm-nav__mobile {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--space-2xs);
-    padding: var(--space-2xs);
-    border-radius: var(--radius-stock);
-    background: var(--color-card);
-    box-shadow: var(--shadow-card);
-  }
-
-  .hm-nav__phone .hm-nav__cta--phone {
-    position: relative;
-    z-index: 0;
-    margin: 0;
-  }
-
-  .hm-nav__mobile a,
-  .hm-nav__mobile-login {
-    appearance: none;
-    border: 0;
-    background: transparent;
-    color: var(--color-ink-2) !important;
-    text-decoration: none !important;
-    font: inherit;
-    font-size: var(--text-sm);
-    font-weight: 600;
-    min-height: 44px;
-    display: grid;
-    place-items: center;
-    border-radius: var(--radius-input);
-    cursor: pointer;
-  }
-
-  .hm-nav__mobile a[aria-current="page"],
-  .hm-nav__mobile a:hover,
-  .hm-nav__mobile-login:hover {
-    background: var(--color-paper-2);
-    color: var(--color-ink) !important;
-  }
-
-  .hm-nav__phone > * {
-    width: 100%;
-  }
-
-  .hm-nav__phone .hm-nav__cta--phone.hm-btn {
-    display: inline-flex;
-    width: 100%;
-    min-height: 48px;
+  .hm-nav__phone,
+  .hm-nav__mobile,
+  .app-chrome-nav__mobile {
+    display: none !important;
   }
 
   .hm-nav__actions button {
@@ -875,6 +900,10 @@ html[dir='rtl'] .hm-path__join--line {
   color: var(--color-ink-2) !important;
   font-size: var(--text-sm);
   text-decoration: none !important;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 0.15rem;
 }
 
 .hm-footer__links a:hover {
@@ -1185,43 +1214,16 @@ html[dir='rtl'] .hm-path__join--line {
 }
 
 .app-chrome-nav__mobile {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-2xs);
-  margin-top: var(--space-sm);
-  padding: var(--space-2xs);
-  border: 1px solid var(--color-edge);
-  border-radius: var(--radius-stock);
-  background: var(--color-card);
-  box-shadow: var(--shadow-card);
+  display: none !important;
 }
 
-.app-chrome-nav__mobile a,
-.app-chrome-nav__mobile button {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: var(--color-ink-2) !important;
-  text-decoration: none !important;
-  font: inherit;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.app-chrome-nav .hm-nav__sheet-links a {
   gap: var(--space-2xs);
-  border-radius: var(--radius-input);
-  cursor: pointer;
 }
 
 @media (min-width: 64rem) {
   .app-chrome-nav .hm-nav__links {
     display: flex;
-  }
-
-  .app-chrome-nav__mobile {
-    display: none;
   }
 }
 
@@ -1701,7 +1703,8 @@ html[dir='rtl'] .hm-path__join--line {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2xs);
-  min-height: 36px;
+  min-height: 44px;
+  padding-block: 0.25rem;
   color: var(--color-muted);
   background: none;
   border: 0;
@@ -1840,17 +1843,32 @@ html[dir='rtl'] .hm-path__join--line {
 .hm-auth__toggle {
   position: absolute;
   top: 50%;
-  right: 0.4rem;
+  right: 0.2rem;
   transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: 44px;
+  min-height: 44px;
   border: 0;
   background: transparent;
   color: var(--color-ink);
   cursor: pointer;
+}
+
+/* Language menu: stay inside the viewport (phone landscape) */
+.hm-lang-menu {
+  max-height: min(80vh, 22rem) !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+}
+
+@media (max-height: 28rem) {
+  .hm-lang-menu {
+    max-height: min(70dvh, 16rem) !important;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

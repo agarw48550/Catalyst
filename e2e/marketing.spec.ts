@@ -16,6 +16,54 @@ async function openLanguageMenu(page: import('@playwright/test').Page) {
   await expect(page.locator('.hm-lang-menu, [role="menu"]').first()).toBeVisible()
 }
 
+const SCRIPT_FONT_HINT: Partial<Record<(typeof LANGUAGES)[number], RegExp>> = {
+  hi: /devanagari|noto/i,
+  mr: /devanagari|noto/i,
+  or: /oriya|odia|noto/i,
+  ta: /tamil|noto/i,
+  zh: /sc|noto|chinese/i,
+  ar: /arabic|noto/i,
+}
+
+async function assertGlyphsRender(page: import('@playwright/test').Page, lang: (typeof LANGUAGES)[number]) {
+  const heading = page.getByRole('heading', { level: 1 }).first()
+  await expect(heading).toBeVisible()
+
+  const metrics = await heading.evaluate((node) => {
+    const el = node as HTMLElement
+    const text = (el.textContent || '').trim()
+    const style = getComputedStyle(el)
+    const rect = el.getBoundingClientRect()
+    const canvas = document.createElement('canvas')
+    const ctx = canvas.getContext('2d')
+    let inkWidth = 0
+    if (ctx) {
+      ctx.font = style.font
+      inkWidth = ctx.measureText(text).width
+    }
+    return {
+      text,
+      fontFamily: style.fontFamily,
+      width: rect.width,
+      height: rect.height,
+      inkWidth,
+      hasTofu: /[\uFFFD□⬚]/.test(text),
+      overflowX: el.scrollWidth > el.clientWidth + 1,
+    }
+  })
+
+  expect(metrics.hasTofu, `${lang} heading contains tofu/replacement glyphs`).toBe(false)
+  expect(metrics.text.length).toBeGreaterThan(0)
+  expect(metrics.height).toBeGreaterThan(12)
+  expect(metrics.inkWidth).toBeGreaterThan(8)
+  expect(metrics.overflowX, `${lang} heading overflows its box`).toBe(false)
+
+  const hint = SCRIPT_FONT_HINT[lang]
+  if (hint) {
+    expect(metrics.fontFamily, `${lang} font-family=${metrics.fontFamily}`).toMatch(hint)
+  }
+}
+
 test.describe('marketing surfaces', () => {
   test('home shows brand hero and start path', async ({ page }) => {
     await page.goto('/')
@@ -74,6 +122,51 @@ test.describe('marketing surfaces', () => {
       /hydrat|did not match|Minified React error/i.test(message)
     )
     expect(hydration, hydration.join('\n')).toEqual([])
+  })
+
+  for (const width of [390, 1440] as const) {
+    test(`every locale on / at ${width}px has glyphs and no overflow`, async ({ page }) => {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+      await page.goto('/')
+      await page.evaluate(() => localStorage.removeItem('catalyst-lang'))
+      await page.reload()
+
+      for (const code of LANGUAGES) {
+        await page.evaluate((lang) => {
+          localStorage.setItem('catalyst-lang', lang)
+        }, code)
+        await page.reload()
+        await expect
+          .poll(async () => page.evaluate(() => document.documentElement.lang))
+          .toBe(code)
+        await assertGlyphsRender(page, code)
+        await noHorizontalScroll(page)
+
+        const heroOverflow = await page.locator('.hm-hero h1, h1').first().evaluate((el) => {
+          const rect = el.getBoundingClientRect()
+          return rect.right > window.innerWidth + 1 || rect.left < -1
+        })
+        expect(heroOverflow, `${code} hero overflows viewport at ${width}`).toBe(false)
+      }
+    })
+  }
+
+  test('sticky header stays compact under 1024px', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/')
+    const header = page.locator('header.hm-nav').first()
+    await expect(header).toBeVisible()
+    const box = await header.boundingBox()
+    expect(box).not.toBeNull()
+    expect(box!.height).toBeLessThanOrEqual(72)
+
+    await page.setViewportSize({ width: 1023, height: 700 })
+    const boxWide = await header.boundingBox()
+    expect(boxWide).not.toBeNull()
+    expect(boxWide!.height).toBeLessThanOrEqual(72)
+
+    await expect(page.locator('.hm-nav__menu-btn')).toBeVisible()
+    await expect(page.locator('.hm-nav__sheet[data-open="true"]')).toHaveCount(0)
   })
 
   test('features page lists live product surface', async ({ page }) => {

@@ -104,49 +104,87 @@
   }
   html {
     scroll-behavior: smooth;
+    /* Keep in-page anchors clear of the sticky marketing / app header. */
+    scroll-padding-top: 6.5rem;
+    --font-outlier: var(--font-outlier-next), ui-monospace, monospace;
+    --font-sans: var(--font-chillax), ui-rounded, ui-sans-serif, sans-serif;
+    --font-display: var(--font-chillax), ui-rounded, ui-sans-serif, sans-serif;
+    --font-body: var(--font-chillax), ui-rounded, ui-sans-serif, sans-serif;
   }
   body {
     @apply bg-background text-foreground;
-    font-family:
-      var(--font-body),
-      var(--font-sans),
-      var(--font-devanagari),
-      var(--font-oriya),
-      var(--font-tamil),
-      var(--font-sc),
-      var(--font-arabic),
-      ui-rounded,
-      sans-serif;
+    font-family: var(--font-body), ui-rounded, sans-serif;
   }
-  html:lang(hi) body,
-  html:lang(mr) body {
-    font-family: var(--font-devanagari), var(--font-body), var(--font-sans), sans-serif;
+
+  /* Per-locale stacks: script face first so Chillax never paints Tamil/Odia/etc. */
+  html:lang(hi),
+  html:lang(mr) {
+    --font-sans: var(--font-devanagari), var(--font-chillax), ui-rounded, sans-serif;
+    --font-display: var(--font-devanagari), var(--font-chillax), ui-rounded, sans-serif;
+    --font-body: var(--font-devanagari), var(--font-chillax), ui-rounded, sans-serif;
   }
-  html:lang(or) body {
-    font-family: var(--font-oriya), var(--font-body), var(--font-sans), sans-serif;
+  html:lang(or) {
+    --font-sans: var(--font-oriya), var(--font-chillax), ui-rounded, sans-serif;
+    --font-display: var(--font-oriya), var(--font-chillax), ui-rounded, sans-serif;
+    --font-body: var(--font-oriya), var(--font-chillax), ui-rounded, sans-serif;
   }
-  html:lang(ta) body {
-    font-family: var(--font-tamil), var(--font-body), var(--font-sans), sans-serif;
+  html:lang(ta) {
+    --font-sans: var(--font-tamil), var(--font-chillax), ui-rounded, sans-serif;
+    --font-display: var(--font-tamil), var(--font-chillax), ui-rounded, sans-serif;
+    --font-body: var(--font-tamil), var(--font-chillax), ui-rounded, sans-serif;
   }
-  html:lang(zh) body {
-    font-family: var(--font-sc), var(--font-body), var(--font-sans), sans-serif;
+  html:lang(zh) {
+    --font-sans: var(--font-sc), var(--font-chillax), ui-rounded, sans-serif;
+    --font-display: var(--font-sc), var(--font-chillax), ui-rounded, sans-serif;
+    --font-body: var(--font-sc), var(--font-chillax), ui-rounded, sans-serif;
   }
-  html:lang(ar) body {
-    font-family: var(--font-arabic), var(--font-body), var(--font-sans), sans-serif;
+  html:lang(ar) {
+    --font-sans: var(--font-arabic), var(--font-chillax), ui-rounded, sans-serif;
+    --font-display: var(--font-arabic), var(--font-chillax), ui-rounded, sans-serif;
+    --font-body: var(--font-arabic), var(--font-chillax), ui-rounded, sans-serif;
   }
+
   html:lang(zh) h1,
   html:lang(zh) h2,
+  html:lang(zh) h3,
   html:lang(ta) h1,
   html:lang(ta) h2,
+  html:lang(ta) h3,
   html:lang(ar) h1,
   html:lang(ar) h2,
+  html:lang(ar) h3,
   html:lang(hi) h1,
   html:lang(hi) h2,
+  html:lang(hi) h3,
   html:lang(mr) h1,
   html:lang(mr) h2,
+  html:lang(mr) h3,
   html:lang(or) h1,
-  html:lang(or) h2 {
+  html:lang(or) h2,
+  html:lang(or) h3,
+  html:lang(ta) .hm-nav,
+  html:lang(or) .hm-nav,
+  html:lang(hi) .hm-nav,
+  html:lang(mr) .hm-nav,
+  html:lang(zh) .hm-nav,
+  html:lang(ar) .hm-nav {
     letter-spacing: 0;
+    font-family: var(--font-display);
+  }
+
+  html:lang(ta) .hm-hero h1,
+  html:lang(or) .hm-hero h1,
+  html:lang(hi) .hm-hero h1,
+  html:lang(mr) .hm-hero h1,
+  html:lang(ar) .hm-hero h1,
+  html:lang(zh) .hm-hero h1 {
+    line-height: 1.22;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  html:lang(ta) .hm-hero h1 {
+    font-size: clamp(1.75rem, 6.5vw + 0.4rem, 3.25rem);
   }
 
   *:focus-visible {

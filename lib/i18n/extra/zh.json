@@ -756,5 +756,7 @@
   "coldEmail.deleting": "正在删除…",
   "coldEmail.deleteConfirm": "删除这份草稿？此操作无法撤销。",
   "coldEmail.deleted": "草稿已删除",
-  "coldEmail.deleteFailed": "无法删除草稿。请重试。"
+  "coldEmail.deleteFailed": "无法删除草稿。请重试。",
+  "nav.openMenu": "打开菜单",
+  "nav.closeMenu": "关闭菜单"
 }
