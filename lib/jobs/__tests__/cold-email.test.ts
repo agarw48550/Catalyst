@@ -29,6 +29,12 @@ function memoryStorage(): Storage {
 }
 
 describe('cold email helpers', () => {
+  it('keys blank company drafts so compose works without a preselected company', () => {
+    expect(companyKeyFromName('')).toBe('new-draft')
+    expect(companyKeyFromName('   ')).toBe('new-draft')
+    expect(companyKeyFromName('DesignCo')).toBe('designco')
+  })
+
   it('persists drafts in localStorage by company key', () => {
     const storage = memoryStorage()
     const key = companyKeyFromName('Acme Design Pte Ltd')
@@ -45,6 +51,24 @@ describe('cold email helpers', () => {
       storage
     )
     expect(readLocalDraft(key, storage)?.toAddress).toBe('careers@acme.sg')
+  })
+
+  it('persists a blank-company draft under new-draft', () => {
+    const storage = memoryStorage()
+    const key = companyKeyFromName('')
+    writeLocalDraft(
+      {
+        companyKey: key,
+        company: 'New draft',
+        toAddress: '',
+        subject: 'Work attachment enquiry',
+        body: 'Hello from a blank compose',
+        resumeAttached: false,
+        updatedAt: '2026-12-20T00:00:00.000Z',
+      },
+      storage
+    )
+    expect(readLocalDraft('new-draft', storage)?.body).toContain('blank compose')
   })
 
   it('builds Gmail and mailto compose URLs without inventing recipients', () => {

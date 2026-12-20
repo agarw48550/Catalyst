@@ -704,6 +704,8 @@
   "coldEmail.checklist.resume.detail": "அனுப்புவதற்கு முன் ரெஸ்யூமை இணைக்கவும் அல்லது இணைப்பு கொடுக்கவும்.",
   "coldEmail.composeLabel": "குளிர் மின்னஞ்சல் வரைவு",
   "coldEmail.toCompany": "தொடர்பு கொள்ள",
+  "coldEmail.company": "நிறுவனம்",
+  "coldEmail.companyPlaceholder": "நிறுவனப் பெயர்",
   "coldEmail.saving": "சேமிக்கிறது…",
   "coldEmail.saved": "சேமிக்கப்பட்டது",
   "coldEmail.saveError": "கிளவுட் ஒத்திசைவு தோல்வி — இந்த சாதனத்தில் வைக்கப்பட்டது.",
@@ -738,6 +740,7 @@
   "coldEmail.missingCompanyTitle": "முதலில் ஒரு நிறுவனத்தைத் தேர்ந்தெடுக்கவும்",
   "coldEmail.missingCompanyLead": "Find திறந்து நிறுவனங்களைத் தேர்ந்தெடுத்து அட்டையிலிருந்து வரைவு தொடங்குங்கள்.",
   "coldEmail.draftsHeading": "குளிர் மின்னஞ்சல் வரைவுகள்",
+  "coldEmail.newDraft": "புதிய வரைவு",
   "coldEmail.draftsEmpty": "இன்னும் வரைவுகள் இல்லை. நிறுவனங்களைத் தேடி வரைவு தொடங்குங்கள்.",
   "coldEmail.openDraft": "வரைவைத் தொடரவும்"
 }

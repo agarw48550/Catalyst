@@ -8,8 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Progress } from '@/components/ui/progress'
 import { LoadingBar } from '@/components/ui/loading-bar'
 import { resolveApiError } from '@/lib/api/resolve-api-error'
-import { downloadResumeDocx } from '@/lib/resume-docx'
-import { generateResumePdfHtml } from '@/lib/resume-pdf'
+import { downloadResumeDocx, downloadResumePdf } from '@/lib/resume-download'
 import type { ResumeCheckerResult } from '@/lib/resume/checker-schema'
 import type { ResumeReviewResult } from '@/lib/resume/review-schema'
 import type { ResumeVisualMetrics } from '@/lib/resume/visual-metrics'
@@ -214,38 +213,14 @@ export function ResumeTailorPanel({
     setTimeout(() => setCopied(false), 2000)
   }
 
-  function openResumePdf(html: string) {
-    const printWindow = window.open('', '_blank')
-    if (!printWindow) return
-    printWindow.document.write(html)
-    printWindow.document.close()
-    printWindow.focus()
-  }
-
   function handleDownloadPdf() {
     if (!result) return
-    openResumePdf(
-      generateResumePdfHtml({
-        tailoredResume: result.tailoredResume,
-        atsScore: result.atsScore,
-        matchedSkills: result.matchedSkills,
-        missingSkills: result.missingSkills,
-        summary: result.summary,
-        jobTitle,
-        company,
-      }),
-    )
+    downloadResumePdf(result.tailoredResume, 'tailored-resume.pdf')
   }
 
   function handleDownloadSavedPdf() {
     if (!resumeText.trim()) return
-    openResumePdf(
-      generateResumePdfHtml({
-        tailoredResume: resumeText,
-        jobTitle,
-        company,
-      }),
-    )
+    downloadResumePdf(resumeText, 'resume.pdf')
   }
 
   return (

@@ -185,3 +185,107 @@ export function generateResumePdfHtml(opts: {
 </script>
 </body></html>`
 }
+
+function pdfEscape(text: string): string {
+  return text.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)')
+}
+
+/** Map characters Helvetica/WinAnsi cannot draw to a safe ASCII stand-in. */
+function toWinAnsi(text: string): string {
+  return Array.from(text)
+    .map((char) => {
+      const code = char.charCodeAt(0)
+      if (code === 0x09) return ' '
+      if (code === 0x0a || code === 0x0d) return char
+      if (code >= 0x20 && code <= 0x7e) return char
+      if (code >= 0xa0 && code <= 0xff) return char
+      return '?'
+    })
+    .join('')
+}
+
+function buildPageContent(pageLines: string[], fontSize: number, marginX: number, marginTop: number, lineHeight: number): string {
+  const commands = ['BT', `/F1 ${fontSize} Tf`, `${marginX} ${marginTop} Td`, `${lineHeight} TL`]
+  pageLines.forEach((line, index) => {
+    const safe = pdfEscape(line)
+    if (index === 0) commands.push(`(${safe}) Tj`)
+    else commands.push(`T* (${safe}) Tj`)
+  })
+  commands.push('ET')
+  return commands.join('\n')
+}
+
+/**
+ * Build a real multi-page text PDF (no print popup). Keeps line breaks from the
+ * resume text so downloads match the editor.
+ */
+export function generateResumePdfBytes(text: string): Uint8Array {
+  const lines = toWinAnsi(text.replace(/\r\n/g, '\n')).split('\n')
+  const fontSize = 11
+  const lineHeight = 14
+  const marginX = 54
+  const marginTop = 720
+  const marginBottom = 54
+  const pageWidth = 612
+  const pageHeight = 792
+  const maxLines = Math.max(1, Math.floor((marginTop - marginBottom) / lineHeight))
+
+  const pages: string[][] = []
+  if (lines.length === 0) {
+    pages.push([''])
+  } else {
+    for (let i = 0; i < lines.length; i += maxLines) {
+      pages.push(lines.slice(i, i + maxLines))
+    }
+  }
+
+  const objects: string[] = []
+  objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>')
+  const fontId = 1
+
+  const contentIds: number[] = []
+  for (const pageLines of pages) {
+    const stream = buildPageContent(pageLines, fontSize, marginX, marginTop, lineHeight)
+    objects.push(`<< /Length ${new TextEncoder().encode(stream).length} >>\nstream\n${stream}\nendstream`)
+    contentIds.push(objects.length)
+  }
+
+  const pageStartId = objects.length + 1
+  const pagesId = pageStartId + pages.length
+  const catalogId = pagesId + 1
+  const pageIds = pages.map((_, index) => pageStartId + index)
+
+  for (let i = 0; i < pages.length; i += 1) {
+    objects.push(
+      `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Contents ${contentIds[i]} 0 R /Resources << /Font << /F1 ${fontId} 0 R >> >> >>`
+    )
+  }
+  objects.push(
+    `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pages.length} >>`
+  )
+  objects.push(`<< /Type /Catalog /Pages ${pagesId} 0 R >>`)
+
+  const encoder = new TextEncoder()
+  let pdf = '%PDF-1.4\n'
+  const offsets: number[] = [0]
+  for (let i = 0; i < objects.length; i += 1) {
+    offsets.push(encoder.encode(pdf).length)
+    pdf += `${i + 1} 0 obj\n${objects[i]}\nendobj\n`
+  }
+  const xrefOffset = encoder.encode(pdf).length
+  pdf += `xref\n0 ${objects.length + 1}\n`
+  pdf += '0000000000 65535 f \n'
+  for (let i = 1; i <= objects.length; i += 1) {
+    pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`
+  }
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\n`
+  pdf += `startxref\n${xrefOffset}\n%%EOF`
+  return encoder.encode(pdf)
+}
+
+export function resumePdfBlob(text: string): Blob {
+  const bytes = generateResumePdfBytes(text)
+  const copy = new Uint8Array(bytes.byteLength)
+  copy.set(bytes)
+  return new Blob([copy], { type: 'application/pdf' })
+}

@@ -2774,6 +2774,28 @@ html.dark .hm-jobs__logo {
   font-size: 1.15rem;
 }
 
+.hm-cold__company {
+  display: block;
+  margin-top: 0.15rem;
+}
+
+.hm-cold__company input {
+  width: min(100%, 22rem);
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 1.15rem;
+  font-weight: 650;
+  padding: 0;
+  outline: none;
+}
+
+.hm-cold__company input::placeholder {
+  color: color-mix(in srgb, var(--color-ink) 42%, transparent);
+  font-weight: 500;
+}
+
 .hm-cold__eyebrow {
   margin: 0;
   font-size: 0.75rem;

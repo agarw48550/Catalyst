@@ -422,4 +422,54 @@ describe('gatherJobCandidates', () => {
     )
     expect(kept.map((item) => item.company)).toEqual(['CSIT'])
   })
+
+  it('drops Cape Town and empty-place foreign cards from a Singapore search', () => {
+    const singapore = {
+      kind: 'internship' as const,
+      field: 'software engineering',
+      location: 'Singapore',
+      workplace: 'any' as const,
+      experience: 'entry' as const,
+      skills: '',
+      startTiming: 'flexible' as const,
+      language: 'en' as const,
+    }
+    const { kept, stats } = filterCandidatesWithStats(
+      [
+        {
+          title: 'Software Engineer Intern',
+          company: 'LocalCo',
+          location: 'Singapore',
+          description: 'Build tools in Singapore.',
+          url: 'https://jobs.lever.co/localco/1',
+          jobType: 'internship',
+          source: 'web',
+        },
+        {
+          title: 'Software Engineer Intern',
+          company: 'CapeSoft',
+          location: 'Cape Town',
+          description: 'Join our Cape Town studio.',
+          url: 'https://boards.greenhouse.io/capesoft/jobs/1',
+          jobType: 'internship',
+          source: 'web',
+        },
+        {
+          title: 'Design Intern — Cape Town studio',
+          company: 'Elsewhere',
+          location: '',
+          description: 'Summer placement in Cape Town, South Africa.',
+          url: 'https://www.glassdoor.sg/job-listing/cape-town-design',
+          jobType: 'internship',
+          source: 'web',
+        },
+      ],
+      singapore,
+      16,
+      'cape-town-leak'
+    )
+    expect(kept.map((item) => item.company)).toEqual(['LocalCo'])
+    expect(kept.some((item) => /cape|elsewhere/i.test(item.company))).toBe(false)
+    expect(stats.location + stats.irrelevant).toBeGreaterThanOrEqual(2)
+  })
 })

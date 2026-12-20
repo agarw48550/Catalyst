@@ -30,7 +30,7 @@ export function companyKeyFromName(company: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 80) || 'company'
+    .slice(0, 80) || 'new-draft'
 }
 
 export function localDraftKey(companyKey: string): string {

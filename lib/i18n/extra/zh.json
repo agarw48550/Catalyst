@@ -704,6 +704,8 @@
   "coldEmail.checklist.resume.detail": "发送前附上或链接简历。",
   "coldEmail.composeLabel": "冷邮件草稿",
   "coldEmail.toCompany": "联系",
+  "coldEmail.company": "公司",
+  "coldEmail.companyPlaceholder": "公司名称",
   "coldEmail.saving": "保存中…",
   "coldEmail.saved": "已保存",
   "coldEmail.saveError": "无法同步到云端——已保存在本机。",
@@ -738,6 +740,7 @@
   "coldEmail.missingCompanyTitle": "请先选择公司",
   "coldEmail.missingCompanyLead": "打开查找，选择可联系公司，然后从卡片起草。",
   "coldEmail.draftsHeading": "冷邮件草稿",
+  "coldEmail.newDraft": "新建草稿",
   "coldEmail.draftsEmpty": "暂无草稿。先找可联系的公司，再开始起草。",
   "coldEmail.openDraft": "继续草稿"
 }

@@ -704,6 +704,8 @@
   "coldEmail.checklist.resume.detail": "Ambatisha au unganisha wasifu kabla ya kutuma.",
   "coldEmail.composeLabel": "Rasimu ya barua pepe baridi",
   "coldEmail.toCompany": "Wasiliana na",
+  "coldEmail.company": "Kampuni",
+  "coldEmail.companyPlaceholder": "Jina la kampuni",
   "coldEmail.saving": "Inahifadhi…",
   "coldEmail.saved": "Imehifadhiwa",
   "coldEmail.saveError": "Imeshindwa kusawazisha wingu — imehifadhiwa kwenye kifaa hiki.",
@@ -738,6 +740,7 @@
   "coldEmail.missingCompanyTitle": "Chagua kampuni kwanza",
   "coldEmail.missingCompanyLead": "Fungua Tafuta, chagua kampuni za kuwasiliana, kisha andika kutoka kadi.",
   "coldEmail.draftsHeading": "Rasimu za barua pepe baridi",
+  "coldEmail.newDraft": "Rasimu mpya",
   "coldEmail.draftsEmpty": "Bado hakuna rasimu. Tafuta kampuni, kisha anza rasimu.",
   "coldEmail.openDraft": "Endelea na rasimu"
 }

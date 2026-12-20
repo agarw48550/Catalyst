@@ -30,7 +30,8 @@ import { useLanguage } from '@/lib/i18n/context'
 import { useToast } from '@/hooks/use-toast'
 
 export interface ColdEmailComposeProps {
-  company: string
+  /** Optional — compose stays usable with a blank company / To field. */
+  company?: string
   toAddress?: string
   contactPage?: string | null
   interests?: string | null
@@ -49,9 +50,10 @@ type SaveState = 'idle' | 'saving' | 'saved' | 'error'
 export function ColdEmailCompose(props: ColdEmailComposeProps) {
   const { t } = useLanguage()
   const { toast } = useToast()
-  const companyKey = useMemo(() => companyKeyFromName(props.company), [props.company])
   const gmailFlag = isGmailSendEnabled()
 
+  const [company, setCompany] = useState(props.company || '')
+  const companyKey = useMemo(() => companyKeyFromName(company), [company])
   const [toAddress, setToAddress] = useState(props.toAddress || '')
   const [subject, setSubject] = useState('')
   const [body, setBody] = useState('')
@@ -67,22 +69,32 @@ export function ColdEmailCompose(props: ColdEmailComposeProps) {
   const saveTimer = useRef<number | null>(null)
   const remoteTimer = useRef<number | null>(null)
   const skipNextPersist = useRef(true)
-
   useEffect(() => {
     let cancelled = false
     async function hydrate() {
-      const local = typeof window !== 'undefined' ? readLocalDraft(companyKey, window.localStorage) : null
+      // Prefer a draft keyed by the current company; for blank compose also try new-draft.
+      const keysToTry = Array.from(
+        new Set([companyKey, companyKeyFromName(props.company || ''), 'new-draft'].filter(Boolean))
+      )
+      let local: ColdEmailDraft | null = null
+      if (typeof window !== 'undefined') {
+        for (const key of keysToTry) {
+          local = readLocalDraft(key, window.localStorage)
+          if (local) break
+        }
+      }
       let remote: ColdEmailDraft | null = null
       try {
-        const response = await fetch(
-          `/api/jobs/cold-email-drafts?companyKey=${encodeURIComponent(companyKey)}`
-        )
-        if (response.ok) {
+        for (const key of keysToTry) {
+          const response = await fetch(
+            `/api/jobs/cold-email-drafts?companyKey=${encodeURIComponent(key)}`
+          )
+          if (!response.ok) continue
           const payload = await response.json()
           if (payload.draft) {
             remote = {
-              companyKey,
-              company: String(payload.draft.company || props.company),
+              companyKey: key,
+              company: String(payload.draft.company || props.company || ''),
               toAddress: String(payload.draft.toAddress || ''),
               subject: String(payload.draft.subject || ''),
               body: String(payload.draft.body || ''),
@@ -93,6 +105,7 @@ export function ColdEmailCompose(props: ColdEmailComposeProps) {
               resumeAttached: Boolean(payload.draft.resumeAttached),
               updatedAt: String(payload.draft.updatedAt || new Date().toISOString()),
             }
+            break
           }
         }
       } catch {
@@ -108,14 +121,20 @@ export function ColdEmailCompose(props: ColdEmailComposeProps) {
 
       if (!cancelled) {
         if (pick) {
+          setCompany(pick.company || props.company || '')
           setToAddress(pick.toAddress || props.toAddress || '')
           setSubject(pick.subject)
           setBody(pick.body)
           setResumeAttached(pick.resumeAttached)
           setResumeApplicationId(pick.resumeApplicationId || null)
         } else {
+          setCompany(props.company || '')
           setToAddress(props.toAddress || '')
-          setSubject(`Work attachment enquiry — ${props.company}`)
+          setSubject(
+            props.company
+              ? `Work attachment enquiry — ${props.company}`
+              : 'Work attachment enquiry'
+          )
           setBody('')
         }
         skipNextPersist.current = true
@@ -126,7 +145,9 @@ export function ColdEmailCompose(props: ColdEmailComposeProps) {
     return () => {
       cancelled = true
     }
-  }, [companyKey, props.company, props.toAddress])
+    // Hydrate once from initial route props; company edits persist under the live key.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.company, props.toAddress])
 
   useEffect(() => {
     let cancelled = false
@@ -156,9 +177,10 @@ export function ColdEmailCompose(props: ColdEmailComposeProps) {
       return
     }
 
+    const draftCompany = company.trim() || 'New draft'
     const draft: ColdEmailDraft = {
       companyKey,
-      company: props.company,
+      company: draftCompany,
       toAddress,
       subject,
       body,
@@ -185,7 +207,7 @@ export function ColdEmailCompose(props: ColdEmailComposeProps) {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              company: props.company,
+              company: draftCompany,
               companyKey,
               toAddress,
               subject,
@@ -215,7 +237,7 @@ export function ColdEmailCompose(props: ColdEmailComposeProps) {
   }, [
     hydrated,
     companyKey,
-    props.company,
+    company,
     props.contactPage,
     props.interests,
     props.evidenceUrl,
@@ -237,7 +259,7 @@ export function ColdEmailCompose(props: ColdEmailComposeProps) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          company: props.company,
+          company: company.trim() || 'New draft',
           subject,
           body,
           interests: props.interests,
@@ -253,7 +275,7 @@ export function ColdEmailCompose(props: ColdEmailComposeProps) {
       // Keep the student writing: checklist hints still work if AI/auth is unavailable.
       setSuggestions(
         heuristicColdEmailSuggestions({
-          company: props.company,
+          company: company.trim() || 'New draft',
           subject,
           body,
           resumeAttached,
@@ -301,7 +323,16 @@ export function ColdEmailCompose(props: ColdEmailComposeProps) {
           <header className="hm-cold__compose-bar">
             <div>
               <p className="hm-cold__eyebrow">{t('coldEmail.toCompany')}</p>
-              <h1>{props.company}</h1>
+              <label className="hm-cold__company">
+                <span className="sr-only">{t('coldEmail.company')}</span>
+                <input
+                  type="text"
+                  value={company}
+                  onChange={(event) => setCompany(event.target.value)}
+                  placeholder={t('coldEmail.companyPlaceholder')}
+                  maxLength={120}
+                />
+              </label>
             </div>
             <p className="hm-cold__save" role="status">
               {saveState === 'saving' && (

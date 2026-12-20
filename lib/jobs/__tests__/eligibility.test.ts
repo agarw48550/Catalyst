@@ -15,10 +15,20 @@ describe('job eligibility', () => {
     expect(canUseListingKind(11, 'internship')).toBe(false)
   })
 
-  it.each([12, 13, 17, 18])('opens jobs and internships at age %i', (age) => {
+  it.each([12, 13, 16, 17, 18])('opens jobs and internships at age %i', (age) => {
     expect(eligibilityForAge(age)).toMatchObject({ ok: true, canJob: true, canInternship: true })
     expect(canUseListingKind(age, 'job')).toBe(true)
     expect(canUseListingKind(age, 'internship')).toBe(true)
+  })
+
+  it('allows age-16 reach-out / listing kinds when passed a number or Eligibility object', () => {
+    const eligibility = eligibilityForAge(16)
+    expect(eligibility.ok).toBe(true)
+    expect(canUseListingKind(16, 'internship')).toBe(true)
+    expect(canUseListingKind(16, 'job')).toBe(true)
+    // Outreach previously passed the Eligibility object by mistake; both forms must work.
+    expect(canUseListingKind(eligibility, 'internship')).toBe(true)
+    expect(canUseListingKind(eligibility, 'job')).toBe(true)
   })
 
   it('requires a saved age', () => {

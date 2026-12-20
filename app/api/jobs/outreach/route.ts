@@ -29,7 +29,7 @@ export async function POST(request: Request) {
         { status: 403 }
       )
     }
-    if (!canUseListingKind(eligibility, parsed.data.kind)) {
+    if (!canUseListingKind(age, parsed.data.kind)) {
       return NextResponse.json(
         apiErrorBody('INVALID_INPUT', 'This search kind is not available for your age.'),
         { status: 403 }

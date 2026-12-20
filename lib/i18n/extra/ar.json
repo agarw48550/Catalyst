@@ -704,6 +704,8 @@
   "coldEmail.checklist.resume.detail": "أرفق أو اربط سيرتك قبل الإرسال.",
   "coldEmail.composeLabel": "مسودة بريد بارد",
   "coldEmail.toCompany": "تواصل مع",
+  "coldEmail.company": "الشركة",
+  "coldEmail.companyPlaceholder": "اسم الشركة",
   "coldEmail.saving": "جارٍ الحفظ…",
   "coldEmail.saved": "تم الحفظ",
   "coldEmail.saveError": "تعذر المزامنة مع السحابة — حُفظ على هذا الجهاز.",
@@ -738,6 +740,7 @@
   "coldEmail.missingCompanyTitle": "اختر شركة أولاً",
   "coldEmail.missingCompanyLead": "افتح البحث، اختر شركات للتواصل، ثم اكتب من البطاقة.",
   "coldEmail.draftsHeading": "مسودات البريد البارد",
+  "coldEmail.newDraft": "مسودة جديدة",
   "coldEmail.draftsEmpty": "لا مسودات بعد. ابحث عن شركات ثم ابدأ مسودة.",
   "coldEmail.openDraft": "متابعة المسودة"
 }

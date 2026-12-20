@@ -8,8 +8,7 @@ import { LoadingBar } from '@/components/ui/loading-bar'
 import { ResumeBuilderWizard } from '@/components/resume-builder-wizard'
 import { ResumeTailorPanel } from '@/components/resume-tailor-panel'
 import { resolveApiError } from '@/lib/api/resolve-api-error'
-import { downloadResumeDocx } from '@/lib/resume-docx'
-import { generateResumePdfHtml } from '@/lib/resume-pdf'
+import { downloadResumeDocx, downloadResumePdf } from '@/lib/resume-download'
 import { RESUME_INPUT_MAX_CHARS, type ResumeOutputLanguage } from '@/lib/validations'
 import { useLanguage } from '@/lib/i18n/context'
 
@@ -165,19 +164,6 @@ export function JobResumeStep({
     }
   }
 
-  function downloadResumePdf(text: string) {
-    const html = generateResumePdfHtml({
-      tailoredResume: text,
-      jobTitle,
-      company,
-    })
-    const printWindow = window.open('', '_blank')
-    if (!printWindow) return
-    printWindow.document.write(html)
-    printWindow.document.close()
-    printWindow.focus()
-  }
-
   if (mode === 'ready' && resumeText.trim()) {
     return (
       <div className="space-y-4">
@@ -190,7 +176,7 @@ export function JobResumeStep({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => downloadResumePdf(resumeText)}>
+            <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => downloadResumePdf(resumeText, 'resume.pdf')}>
               <Download className="h-3.5 w-3.5" />
               {t('resume.downloadSaved')}
             </Button>
@@ -220,10 +206,7 @@ export function JobResumeStep({
 
   return (
     <div className="space-y-5">
-      <div>
-        <h2 className="text-lg font-semibold">{t('apps.stepResume')}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{t('apps.resumePathDesc')}</p>
-      </div>
+      <p className="text-sm text-muted-foreground">{t('apps.resumePathDesc')}</p>
 
       {mode === 'choose' && (
         <div className="grid gap-3">
@@ -238,7 +221,7 @@ export function JobResumeStep({
                 <Button type="button" onClick={() => persistResume(savedResume)} disabled={saving}>
                   {t('apps.useSavedResume')}
                 </Button>
-                <Button type="button" variant="outline" className="gap-1.5" onClick={() => downloadResumePdf(savedResume)}>
+                <Button type="button" variant="outline" className="gap-1.5" onClick={() => downloadResumePdf(savedResume, 'resume.pdf')}>
                   <Download className="h-4 w-4" />
                   {t('resume.downloadSaved')}
                 </Button>

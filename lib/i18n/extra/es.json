@@ -704,6 +704,8 @@
   "coldEmail.checklist.resume.detail": "Adjunta o enlaza tu currículum antes de enviar.",
   "coldEmail.composeLabel": "Borrador de correo en frío",
   "coldEmail.toCompany": "Contactar a",
+  "coldEmail.company": "Empresa",
+  "coldEmail.companyPlaceholder": "Nombre de la empresa",
   "coldEmail.saving": "Guardando…",
   "coldEmail.saved": "Guardado",
   "coldEmail.saveError": "No se pudo sincronizar en la nube — guardado en este dispositivo.",
@@ -738,6 +740,7 @@
   "coldEmail.missingCompanyTitle": "Elige una empresa primero",
   "coldEmail.missingCompanyLead": "Abre Buscar, elige empresas para contactar y redacta desde una tarjeta.",
   "coldEmail.draftsHeading": "Borradores de correo en frío",
+  "coldEmail.newDraft": "Nuevo borrador",
   "coldEmail.draftsEmpty": "Aún no hay borradores. Busca empresas y empieza un borrador.",
   "coldEmail.openDraft": "Continuar borrador"
 }

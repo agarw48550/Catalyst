@@ -82,7 +82,7 @@ const STALE_MS = 1000 * 60 * 60 * 24 * 90 // ~90 days
 
 /** Places we trust without JSON-LD (cities, countries, regions). */
 const KNOWN_PLACE =
-  /\b(?:singapore|india|bengaluru|bangalore|mumbai|delhi|new delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram|ahmedabad|jaipur|kochi|lucknow|indore|bhubaneswar|bhubaneshwar|cuttack|remote|worldwide|global|anywhere|united states|usa|u\.s\.a?|united kingdom|uk|london|new york|san francisco|chicago|seattle|austin|toronto|vancouver|canada|australia|sydney|melbourne|berlin|germany|ireland|dublin|netherlands|amsterdam|france|paris|spain|madrid|uae|dubai|hong kong|tokyo|japan|seoul|korea|malaysia|kuala lumpur|indonesia|jakarta|philippines|manila|thailand|bangkok|vietnam|ho chi minh|taiwan|taipei)\b/i
+  /\b(?:singapore|india|bengaluru|bangalore|mumbai|delhi|new delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram|ahmedabad|jaipur|kochi|lucknow|indore|bhubaneswar|bhubaneshwar|cuttack|remote|worldwide|global|anywhere|united states|usa|u\.s\.a?|united kingdom|uk|london|new york|san francisco|chicago|seattle|austin|toronto|vancouver|canada|australia|sydney|melbourne|berlin|germany|ireland|dublin|netherlands|amsterdam|france|paris|spain|madrid|uae|dubai|hong kong|tokyo|japan|seoul|korea|malaysia|kuala lumpur|indonesia|jakarta|philippines|manila|thailand|bangkok|vietnam|ho chi minh|taiwan|taipei|cape town|johannesburg|pretoria|durban|south africa)\b/i
 
 /** Job categories / industries that must not be treated as locations. */
 const LOCATION_CATEGORY =

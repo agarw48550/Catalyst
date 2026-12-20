@@ -85,8 +85,9 @@ export interface FilterStageStats {
   verifiedRemote: number
 }
 
+/** Non-Singapore places that must not survive an empty/unknown location for SG searches. */
 const FOREIGN_TO_SINGAPORE =
-  /taguig|manila|philippines|jakarta|kuala lumpur|bangkok|ho chi minh|mumbai|bengaluru|bangalore|delhi|hyderabad|chennai|pune/i
+  /taguig|manila|philippines|jakarta|kuala lumpur|bangkok|ho chi minh|mumbai|bengaluru|bangalore|delhi|hyderabad|chennai|pune|cape town|johannesburg|pretoria|durban|south africa|\bsa\b|nairobi|lagos|cairo|london|manchester|berlin|munich|paris|amsterdam|dublin|toronto|vancouver|montreal|sydney|melbourne|auckland|new york|san francisco|los angeles|chicago|seattle|austin|boston|miami|texas|california|united states|\busa\b|\buk\b|united kingdom|hong kong|tokyo|seoul|taipei|dubai|abu dhabi/i
 
 export function locationFitsPoll(candidate: JobCandidate, poll: JobPoll): boolean {
   const wanted = (poll.location || '').trim()
@@ -97,10 +98,13 @@ export function locationFitsPoll(candidate: JobCandidate, poll: JobPoll): boolea
     // A city search such as Singapore should not keep Remote-only Glassdoor cards.
     return false
   }
+  const sgWanted = /\bsingapore\b|\bsg\b/i.test(wanted)
   if (!place || /^see listing$/i.test(place)) {
-    // Unknown structured place: still drop a city search when title/snippet/URL names another country.
-    if (/\bsingapore\b|\bsg\b/i.test(wanted) && FOREIGN_TO_SINGAPORE.test(evidence)) return false
+    // Unknown structured place: drop when title/snippet/URL names another country/city.
+    if (sgWanted && FOREIGN_TO_SINGAPORE.test(evidence)) return false
     if (/\bremote\b/i.test(`${candidate.title} ${candidate.location}`)) return false
+    // For Singapore city searches, require a positive SG signal when place is missing.
+    if (sgWanted) return /\bsingapore\b|\bsg\b/i.test(evidence)
     return true
   }
   const wantedBits = wanted
@@ -109,8 +113,8 @@ export function locationFitsPoll(candidate: JobCandidate, poll: JobPoll): boolea
     .filter((bit) => bit.length >= 2)
   const hay = place.toLowerCase()
   if (wantedBits.some((bit) => hay.includes(bit))) return true
-  // Parsed job location must match the searched city. Singapore searches drop Taguig/Philippines.
-  if (/\bsingapore\b|\bsg\b/i.test(wanted)) {
+  // Parsed job location must match the searched city. Singapore searches drop Cape Town/etc.
+  if (sgWanted) {
     return /\bsingapore\b|\bsg\b/i.test(hay)
   }
   return false

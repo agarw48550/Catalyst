@@ -34,8 +34,13 @@ export function eligibilityForAge(value: unknown): Eligibility {
   }
 }
 
+function isEligibility(value: unknown): value is Eligibility {
+  return Boolean(value && typeof value === 'object' && 'ok' in value && 'canJob' in value)
+}
+
+/** Accepts a raw age or an Eligibility object (avoids re-parsing objects as invalid ages). */
 export function canUseListingKind(value: unknown, kind: ListingKind): boolean {
-  const eligibility = eligibilityForAge(value)
+  const eligibility = isEligibility(value) ? value : eligibilityForAge(value)
   if (!eligibility.ok) return false
   return kind === 'job' ? eligibility.canJob : eligibility.canInternship
 }

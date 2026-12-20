@@ -704,6 +704,8 @@
   "coldEmail.checklist.resume.detail": "Joignez ou liez votre CV avant d’envoyer.",
   "coldEmail.composeLabel": "Brouillon d’e-mail à froid",
   "coldEmail.toCompany": "Contacter",
+  "coldEmail.company": "Entreprise",
+  "coldEmail.companyPlaceholder": "Nom de l'entreprise",
   "coldEmail.saving": "Enregistrement…",
   "coldEmail.saved": "Enregistré",
   "coldEmail.saveError": "Sync cloud impossible — conservé sur cet appareil.",
@@ -738,6 +740,7 @@
   "coldEmail.missingCompanyTitle": "Choisissez d’abord une entreprise",
   "coldEmail.missingCompanyLead": "Ouvrez Rechercher, choisissez des entreprises, puis rédigez depuis une carte.",
   "coldEmail.draftsHeading": "Brouillons d’e-mail à froid",
+  "coldEmail.newDraft": "Nouveau brouillon",
   "coldEmail.draftsEmpty": "Pas encore de brouillons. Trouvez des entreprises, puis commencez un brouillon.",
   "coldEmail.openDraft": "Continuer le brouillon"
 }

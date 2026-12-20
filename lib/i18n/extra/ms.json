@@ -704,6 +704,8 @@
   "coldEmail.checklist.resume.detail": "Lampirkan atau pautkan resume sebelum menghantar.",
   "coldEmail.composeLabel": "Draf e-mel dingin",
   "coldEmail.toCompany": "Hubungi",
+  "coldEmail.company": "Syarikat",
+  "coldEmail.companyPlaceholder": "Nama syarikat",
   "coldEmail.saving": "Menyimpan…",
   "coldEmail.saved": "Disimpan",
   "coldEmail.saveError": "Tidak dapat segerak ke awan — disimpan pada peranti ini.",
@@ -738,6 +740,7 @@
   "coldEmail.missingCompanyTitle": "Pilih syarikat dahulu",
   "coldEmail.missingCompanyLead": "Buka Cari, pilih syarikat untuk dihubungi, lalu draf dari kad.",
   "coldEmail.draftsHeading": "Draf e-mel dingin",
+  "coldEmail.newDraft": "Draf baharu",
   "coldEmail.draftsEmpty": "Belum ada draf. Cari syarikat, lalu mula draf.",
   "coldEmail.openDraft": "Teruskan draf"
 }

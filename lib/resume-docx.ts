@@ -170,12 +170,15 @@ export function resumeDocxBlob(text: string): Blob {
   })
 }
 
+/** @deprecated Prefer `downloadResumeDocx` from `@/lib/resume-download` (debounced). */
 export function downloadResumeDocx(text: string, filename = 'resume.docx') {
   const blob = resumeDocxBlob(text)
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
   anchor.download = filename
+  document.body.appendChild(anchor)
   anchor.click()
+  anchor.remove()
   URL.revokeObjectURL(url)
 }

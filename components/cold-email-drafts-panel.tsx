@@ -76,6 +76,9 @@ export function ColdEmailDraftsPanel() {
     <section className="hm-dash__panel" aria-labelledby="dash-cold-drafts-heading">
       <div className="hm-dash__panel-head">
         <h2 id="dash-cold-drafts-heading">{t('coldEmail.draftsHeading')}</h2>
+        <Link href="/dashboard/outreach/compose" className="hm-dash__note">
+          {t('coldEmail.newDraft')}
+        </Link>
       </div>
       {drafts.length === 0 ? (
         <p className="hm-dash__note">{t('coldEmail.draftsEmpty')}</p>
