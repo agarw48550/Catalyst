@@ -92,6 +92,25 @@ export const SG_SWE_JOB_FIXTURES: JobCandidate[] = [
     jobType: 'full_time',
     source: 'web',
   },
+  // ATS hosts often omit "Singapore" in the Tavily snippet — still keep for SG searches.
+  {
+    title: 'Software Engineer',
+    company: 'Lazada',
+    location: '',
+    description: 'Build checkout services for marketplace sellers.',
+    url: 'https://jobs.lever.co/lazada/swe-checkout-1',
+    jobType: 'full_time',
+    source: 'web',
+  },
+  {
+    title: 'Software Developer',
+    company: 'Ninja Van',
+    location: '',
+    description: 'Own logistics APIs and developer tooling.',
+    url: 'https://boards.greenhouse.io/ninjavan/jobs/developer-1',
+    jobType: null,
+    source: 'web',
+  },
   // Should be dropped: Netherlands employer in SG search.
   {
     title: 'Block Tech (Netherlands) hiring Software Engineer | Internship | Summer \'27',
@@ -185,6 +204,25 @@ export const SG_SWE_INTERNSHIP_FIXTURES: JobCandidate[] = [
     description: 'Developer internship based in Singapore.',
     url: 'https://boards.greenhouse.io/stripe/jobs/intern-sg',
     jobType: 'internship',
+    source: 'web',
+  },
+  // Ambiguous engineer title on ATS (no "intern" word) — adult internship polls must keep these.
+  {
+    title: 'Software Engineer',
+    company: 'Lazada',
+    location: '',
+    description: 'Join the engineering team building seller tools.',
+    url: 'https://jobs.lever.co/lazada/eng-intern-track',
+    jobType: null,
+    source: 'web',
+  },
+  {
+    title: 'Backend Engineer',
+    company: 'Ninja Van',
+    location: '',
+    description: 'Work on logistics platform services with mentors.',
+    url: 'https://boards.greenhouse.io/ninjavan/jobs/backend-early-career',
+    jobType: null,
     source: 'web',
   },
 ]

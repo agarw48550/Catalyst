@@ -684,7 +684,7 @@ export function titleMatchesPollField(title: string, field: string): boolean {
         hay
       )
     const sweVerb =
-      /\b(?:engineer|engineering|developer|programmer|swe|devops|sre)\b/i.test(hay)
+      /\b(?:engineer|engineering|developer|programmer|swe|devops|sre|intern(?:ship)?)\b/i.test(hay)
     if (sweRole && sweVerb) return true
   }
   return false

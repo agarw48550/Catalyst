@@ -86,28 +86,54 @@ async function finalizeMatches(matches: JobMatchItem[]): Promise<JobMatchItem[]>
   )
   const validated = await validateListingUrls(normalized, {
     budgetMs: 4_000,
-    minKeep: 5,
+    minKeep: Math.min(6, Math.max(3, normalized.length)),
     timeoutMs: 2_800,
   })
-  const open = validated
+  const closedDropped: Array<{ title: string; url: string }> = []
+  let open = validated
     .map((match) => ({
       ...match,
       url: canonicalizeListingUrl(match.url) || match.url,
     }))
-    .filter(
-      (match) =>
-        !isClosedOrStaleListing({
-          title: match.title,
-          description: `${match.details || ''} ${match.whySuggested || ''}`,
-        })
-    )
+    .filter((match) => {
+      const closed = isClosedOrStaleListing({
+        title: match.title,
+        description: `${match.details || ''} ${match.whySuggested || ''}`,
+      })
+      if (closed) {
+        closedDropped.push({ title: match.title, url: match.url })
+        return false
+      }
+      return true
+    })
+
+  // Never wipe a non-empty candidate set to zero — adults searching common roles must see cards.
+  if (open.length === 0 && validated.length > 0) {
+    console.warn('[jobs.match] finalize closed/stale wiped set; salvaging validated', {
+      validated: validated.length,
+      sample: closedDropped.slice(0, 6),
+    })
+    open = validated.map((match) => ({
+      ...match,
+      url: canonicalizeListingUrl(match.url) || match.url,
+      linkUnverified: true,
+    }))
+  }
+  if (open.length === 0 && normalized.length > 0) {
+    console.warn('[jobs.match] finalize empty after validate; salvaging input as unverified', {
+      input: normalized.length,
+    })
+    open = normalized.map((match) => ({ ...match, linkUnverified: true }))
+  }
+
   console.info('[jobs.match] finalize', {
     input: matches.length,
     afterValidate: validated.length,
     afterExpired: open.length,
-    droppedExpired: validated.length - open.length,
+    droppedExpired: closedDropped.length,
+    unverifiedLink: open.filter((match) => match.linkUnverified).length,
+    closedSample: closedDropped.slice(0, 6),
   })
-  // Never restore expired / closed listings just to fill the set.
   return capGlassdoorCandidates(dedupeMatchCards(open), 2)
 }
 

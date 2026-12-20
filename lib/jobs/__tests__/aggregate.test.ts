@@ -635,7 +635,7 @@ describe('gatherJobCandidates', () => {
     expect(stats.location + stats.irrelevant).toBeGreaterThanOrEqual(2)
   })
 
-  it('keeps at least 6–8 real SG software engineering listings from recorded fixtures', () => {
+  it('keeps at least 6 real SG software engineering listings from recorded fixtures', () => {
     const singaporeJob = {
       kind: 'job' as const,
       field: 'software engineering',
@@ -651,29 +651,74 @@ describe('gatherJobCandidates', () => {
       kind: 'internship' as const,
     }
 
-    const { kept: jobs } = filterCandidatesWithStats(
+    const { kept: jobs, stats: jobStats } = filterCandidatesWithStats(
       SG_SWE_JOB_FIXTURES,
       singaporeJob,
       22,
       'sg-swe-jobs'
     )
     expect(jobs.length).toBeGreaterThanOrEqual(6)
-    expect(jobs.length).toBeLessThanOrEqual(10)
+    expect(jobs.length).toBeLessThanOrEqual(12)
     expect(jobs.every((item) => !/islamabad|netherlands|blocktech/i.test(`${item.title} ${item.company}`))).toBe(
       true
     )
-    expect(jobs.some((item) => /backend engineer|full stack|frontend|platform|junior|swe/i.test(item.title))).toBe(
+    expect(jobs.some((item) => /backend engineer|full stack|frontend|platform|junior|swe|developer/i.test(item.title))).toBe(
+      true
+    )
+    expect(jobs.some((item) => /lazada|ninja van/i.test(item.company))).toBe(true)
+    expect(jobStats.drops.some((drop) => drop.reason === 'location' && /islamabad|netherlands/i.test(drop.title))).toBe(
       true
     )
 
-    const { kept: interns } = filterCandidatesWithStats(
+    const { kept: interns, stats: internStats } = filterCandidatesWithStats(
       SG_SWE_INTERNSHIP_FIXTURES,
       singaporeIntern,
       22,
       'sg-swe-interns'
     )
     expect(interns.length).toBeGreaterThanOrEqual(6)
-    expect(interns.length).toBeLessThanOrEqual(10)
+    expect(interns.length).toBeLessThanOrEqual(12)
+    expect(interns.some((item) => /lazada|ninja van/i.test(item.company))).toBe(true)
+    expect(internStats.kindMismatch).toBe(0)
+  })
+
+  it('keeps ATS listings without Singapore in the snippet for SG software searches', () => {
+    const poll = {
+      kind: 'job' as const,
+      field: 'software engineering',
+      location: 'Singapore',
+      workplace: 'any' as const,
+      skills: '',
+      language: 'en' as const,
+    }
+    expect(
+      locationFitsPoll(
+        {
+          title: 'Software Engineer',
+          company: 'Grab',
+          location: '',
+          description: 'Build backend services for rides.',
+          url: 'https://jobs.lever.co/grab/swe-volume',
+          jobType: 'full_time',
+          source: 'web',
+        },
+        poll
+      )
+    ).toBe(true)
+    expect(
+      locationFitsPoll(
+        {
+          title: 'Software Engineer',
+          company: 'Block Tech',
+          location: '',
+          description: 'Internship in Amsterdam office.',
+          url: 'https://jobs.lever.co/blocktech/nl-1',
+          jobType: 'internship',
+          source: 'web',
+        },
+        poll
+      )
+    ).toBe(false)
   })
 
   it('rejects Netherlands title cues from Singapore searches', () => {

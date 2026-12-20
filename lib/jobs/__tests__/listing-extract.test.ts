@@ -399,6 +399,7 @@ describe('search-index URLs and title relevance', () => {
     expect(titleMatchesPollField('Basket Weaving Intern', 'underwater basket weaving')).toBe(true)
     expect(titleMatchesPollField('Backend Engineer', 'software engineering')).toBe(true)
     expect(titleMatchesPollField('Full Stack Developer', 'software engineering')).toBe(true)
+    expect(titleMatchesPollField('Full Stack Intern', 'software engineering')).toBe(true)
     expect(titleMatchesPollField('Software Engineer', 'software engineering')).toBe(true)
   })
 })

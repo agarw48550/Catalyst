@@ -18,6 +18,7 @@ import {
   extractListingContent,
   isAggregatorLanding,
   isClosedOrStaleListing,
+  isPreferredAtsHost,
   listingSourceScore,
   looksLikeAuthWall,
   resolveCandidateLocation,
@@ -84,6 +85,20 @@ export interface GatherJobCandidatesOptions {
 /** Soft floor: widen sources when filtering leaves fewer than this. */
 export const MATCH_CANDIDATE_FLOOR = 6
 
+export type FilterDropReason =
+  | 'notListing'
+  | 'aggregator'
+  | 'titleMismatch'
+  | 'authWall'
+  | 'closedStale'
+  | 'location'
+  | 'kindMismatch'
+  | 'youthSenior'
+  | 'dedupeUrl'
+  | 'dedupeRole'
+  | 'unverifiedLink'
+  | 'finalizeClosed'
+
 export interface FilterStageStats {
   input: number
   notListing: number
@@ -91,10 +106,14 @@ export interface FilterStageStats {
   authWall: number
   closedStale: number
   youthSenior: number
+  /** @deprecated prefer titleMismatch + kindMismatch */
   irrelevant: number
+  titleMismatch: number
+  kindMismatch: number
   location: number
   kept: number
   verifiedRemote: number
+  drops: Array<{ reason: FilterDropReason; title: string; company: string; url: string }>
 }
 
 /** Foreign cues in title/company/place/URL path always block Singapore searches. */
@@ -118,6 +137,37 @@ function isSingaporeBoardHost(url: string): boolean {
   } catch {
     return false
   }
+}
+
+/** LinkedIn job posts discovered via a Singapore-scoped query often omit the city in the snippet. */
+function isLinkedInJobView(url: string): boolean {
+  return /linkedin\.com\/jobs\/view/i.test(url || '')
+}
+
+/**
+ * Query variants for common fields so web/board search is not stuck on one phrase.
+ * Keeps junk-title filters intact — only widens discovery.
+ */
+export function fieldSearchVariants(
+  field: string,
+  kind: 'job' | 'internship' = 'job'
+): string[] {
+  const base = field.trim() || 'software engineering'
+  const out: string[] = [base]
+  if (/software\s+engineer/i.test(base)) {
+    out.push(
+      'software engineer',
+      'software developer',
+      'SWE',
+      'backend engineer',
+      'full stack developer',
+      'frontend engineer'
+    )
+    if (kind === 'internship') {
+      out.push('SWE intern', 'software engineer intern', 'software engineering intern')
+    }
+  }
+  return [...new Set(out.map((item) => item.trim()).filter(Boolean))]
 }
 
 /** Location cues from title/description such as "Job in Islamabad". */
@@ -190,8 +240,19 @@ export function locationFitsPoll(candidate: JobCandidate, poll: JobPoll): boolea
   }
   if (!place || /^see listing$/i.test(place)) {
     if (/\bremote\b/i.test(`${candidate.title} ${candidate.location}`)) return false
-    // For Singapore city searches, require a positive SG signal (wording or SG board host).
-    if (sgWanted) return hasSingaporeSignal(withPlace)
+    // For Singapore city searches, prefer an SG wording/board signal; also keep ATS /
+    // LinkedIn posts found via Singapore-scoped queries when they are not foreign.
+    if (sgWanted) {
+      if (hasSingaporeSignal(withPlace)) return true
+      const url = candidate.url || ''
+      if (
+        (isPreferredAtsHost(url) || isLinkedInJobView(url) || isSingaporeBoardHost(url)) &&
+        !foreignBlocksSingapore(withPlace)
+      ) {
+        return true
+      }
+      return false
+    }
     return true
   }
   const wantedBits = wanted
@@ -230,22 +291,25 @@ export function listingKindFitsPoll(candidate: JobCandidate, poll: JobPoll): boo
 
   if (poll.kind === 'internship') {
     if (clearlyFullTime && !clearlyIntern) return false
-    if (normalized.includes('full_time') && !clearlyIntern) return false
+    if (normalized.includes('full_time') && clearlyFullTime && !clearlyIntern) return false
     if (
       clearlyIntern ||
       normalized.includes('intern') ||
       normalized === 'internship' ||
       // Soft keep when boards omit type but the poll asked for internship and title is junior-friendly.
-      (/\b(?:junior|graduate|entry)\b/i.test(title) && !clearlyFullTime)
+      (/\b(?:junior|graduate|entry|intern)\b/i.test(title) && !clearlyFullTime)
     ) {
       return true
     }
-    // Ambiguous "Software Engineer" on InternSG / MyCareersFuture internship searches: keep.
+    // Ambiguous "Software Engineer" on InternSG / MCF / ATS hosts: keep for internship polls.
+    const url = candidate.url || ''
     if (
       !clearlyFullTime &&
-      /(?:internsg\.com|mycareersfuture\.gov\.sg)/i.test(candidate.url || '')
+      (isPreferredAtsHost(url) ||
+        isSingaporeBoardHost(url) ||
+        /(?:internsg\.com|mycareersfuture\.gov\.sg)/i.test(url))
     ) {
-      return !/\b(?:senior|staff|principal|lead|director|manager)\b/i.test(title)
+      return !/\b(?:senior|staff|principal|lead|director|manager|mid[\s-]?senior)\b/i.test(title)
     }
     return false
   }
@@ -504,6 +568,21 @@ function applyEnrichment(candidate: JobCandidate, extracted: ExtractedListing, p
   )
 }
 
+function pushDrop(
+  stats: FilterStageStats,
+  reason: FilterDropReason,
+  candidate: Pick<JobCandidate, 'title' | 'company' | 'url'>
+): void {
+  if (stats.drops.length < 24) {
+    stats.drops.push({
+      reason,
+      title: (candidate.title || '').slice(0, 80),
+      company: (candidate.company || '').slice(0, 40),
+      url: (candidate.url || '').slice(0, 120),
+    })
+  }
+}
+
 export function filterCandidatesWithStats(
   candidates: JobCandidate[],
   poll: JobPoll,
@@ -518,26 +597,34 @@ export function filterCandidatesWithStats(
     closedStale: 0,
     youthSenior: 0,
     irrelevant: 0,
+    titleMismatch: 0,
+    kindMismatch: 0,
     location: 0,
     kept: 0,
     verifiedRemote: 0,
+    drops: [],
   }
   const kept: JobCandidate[] = []
   for (const candidate of candidates) {
     if (!looksLikeJobListing(candidate)) {
       stats.notListing += 1
+      pushDrop(stats, 'notListing', candidate)
       continue
     }
     if (isAggregatorLanding(candidate.url, candidate.title, candidate.description)) {
       stats.aggregator += 1
+      pushDrop(stats, 'aggregator', candidate)
       continue
     }
     if (!titleMatchesPollField(candidate.title, poll.field)) {
+      stats.titleMismatch += 1
       stats.irrelevant += 1
+      pushDrop(stats, 'titleMismatch', candidate)
       continue
     }
     if (looksLikeAuthWall(candidate.description)) {
       stats.authWall += 1
+      pushDrop(stats, 'authWall', candidate)
       continue
     }
     if (
@@ -549,14 +636,18 @@ export function filterCandidatesWithStats(
       })
     ) {
       stats.closedStale += 1
+      pushDrop(stats, 'closedStale', candidate)
       continue
     }
     if (!locationFitsPoll(candidate, poll)) {
       stats.location += 1
+      pushDrop(stats, 'location', candidate)
       continue
     }
     if (!listingKindFitsPoll(candidate, poll)) {
+      stats.kindMismatch += 1
       stats.irrelevant += 1
+      pushDrop(stats, 'kindMismatch', candidate)
       continue
     }
     if (
@@ -567,6 +658,7 @@ export function filterCandidatesWithStats(
       })
     ) {
       stats.youthSenior += 1
+      pushDrop(stats, 'youthSenior', candidate)
       continue
     }
     const inferredType = inferListingJobType({
@@ -580,6 +672,9 @@ export function filterCandidatesWithStats(
   }
   stats.kept = kept.length
   logFilterStages(label, stats)
+  if (stats.drops.length > 0) {
+    console.info(`[jobs.match] ${label} drops`, stats.drops.slice(0, 12))
+  }
   return { kept, stats }
 }
 
@@ -591,7 +686,10 @@ function preferredExperience(poll: JobPoll, age: number | null | undefined): Exp
 function dedupeCandidates(candidates: JobCandidate[]): JobCandidate[] {
   const seenUrl = new Set<string>()
   const seenRole = new Set<string>()
-  return candidates.filter((candidate) => {
+  let droppedUrl = 0
+  let droppedRole = 0
+  const samples: Array<{ reason: FilterDropReason; title: string; company: string; url: string }> = []
+  const kept = candidates.filter((candidate) => {
     const urlKey = listingIdentityKey(candidate.url) || normalizeUrl(candidate.url)
     const employer = resolveCandidateCompany({
       company: candidate.company,
@@ -600,13 +698,45 @@ function dedupeCandidates(candidates: JobCandidate[]): JobCandidate[] {
     })
     const roleKey = sameRoleKey(listingDisplayTitle(candidate.title), employer)
     if (!candidate.url) return false
-    if (seenUrl.has(urlKey)) return false
+    if (seenUrl.has(urlKey)) {
+      droppedUrl += 1
+      if (samples.length < 8) {
+        samples.push({
+          reason: 'dedupeUrl',
+          title: (candidate.title || '').slice(0, 80),
+          company: (candidate.company || '').slice(0, 40),
+          url: (candidate.url || '').slice(0, 120),
+        })
+      }
+      return false
+    }
     // Only collapse same-title cards when we know the employer; empty companies used to wipe volume.
-    if (employer && seenRole.has(roleKey)) return false
+    if (employer && seenRole.has(roleKey)) {
+      droppedRole += 1
+      if (samples.length < 8) {
+        samples.push({
+          reason: 'dedupeRole',
+          title: (candidate.title || '').slice(0, 80),
+          company: (candidate.company || '').slice(0, 40),
+          url: (candidate.url || '').slice(0, 120),
+        })
+      }
+      return false
+    }
     seenUrl.add(urlKey)
     if (employer) seenRole.add(roleKey)
     return true
   })
+  if (droppedUrl + droppedRole > 0) {
+    console.info('[jobs.match] dedupe', {
+      input: candidates.length,
+      kept: kept.length,
+      dedupeUrl: droppedUrl,
+      dedupeRole: droppedRole,
+      sample: samples,
+    })
+  }
+  return kept
 }
 
 function rankCandidates(
@@ -667,25 +797,32 @@ function applyRemoteHonesty(candidates: JobCandidate[], poll: JobPoll): JobCandi
 function relatedSearchQueries(poll: JobPoll): string[] {
   const field = poll.field.trim()
   if (!field) return []
-  const base = field.replace(/\s+/g, ' ')
+  const variants = fieldSearchVariants(field, poll.kind)
+  const base = variants[0]
+  const alt = variants[1] || base
+  const swe = variants[2] || alt
   const location = (poll.location || '').trim()
   const related =
     poll.kind === 'internship'
       ? [
           `${base} internship`,
-          `${base} intern`,
+          `${alt} intern`,
+          `SWE intern ${location || 'Singapore'}`.trim(),
           `junior ${base}`,
           `${base} trainee`,
           `${base} internship ${location || 'Singapore'}`.trim(),
-          `site:mycareersfuture.gov.sg ${base} internship`,
-          `"${base}" internship (Singapore OR SG) (greenhouse OR lever OR careers)`,
+          `site:mycareersfuture.gov.sg ${alt} internship`,
+          `site:linkedin.com/jobs/view ${swe} intern Singapore`,
+          `"${alt}" internship (Singapore OR SG) (greenhouse OR lever OR careers)`,
         ]
       : [
           `junior ${base}`,
           `entry level ${base}`,
-          `${base} ${location || 'Singapore'}`.trim(),
-          `site:mycareersfuture.gov.sg ${base}`,
-          `"${base}" (Singapore OR SG) (greenhouse OR lever OR careers)`,
+          `${alt} ${location || 'Singapore'}`.trim(),
+          `${swe} ${location || 'Singapore'}`.trim(),
+          `site:mycareersfuture.gov.sg ${alt}`,
+          `site:linkedin.com/jobs/view ${alt} Singapore`,
+          `"${alt}" (Singapore OR SG) (greenhouse OR lever OR mycareersfuture OR careers)`,
         ]
   const primary = pollToSearchQuery(poll).toLowerCase()
   return related.filter((query) => query.toLowerCase() !== primary)
@@ -755,16 +892,27 @@ async function boardCandidates(
 }
 
 function singaporeSiteQueries(poll: JobPoll): string[] {
-  const field = poll.field.trim() || 'software engineering'
+  const variants = fieldSearchVariants(poll.field, poll.kind)
   const kind = poll.kind === 'internship' ? 'internship' : 'job'
-  return [
-    `site:mycareersfuture.gov.sg ${field} ${kind}`,
-    `site:sg.indeed.com/viewjob ${field} ${kind}`,
-    `site:linkedin.com/jobs/view ${field} ${kind} Singapore`,
-    `site:glassdoor.sg/job-listing ${field}`,
-    `site:internsg.com ${field}`,
-    `"${field}" ${kind} Singapore (careers OR "apply now" OR greenhouse OR lever)`,
+  const f0 = variants[0]
+  const f1 = variants[1] || f0
+  const f2 = variants[2] || f1
+  const queries = [
+    `site:mycareersfuture.gov.sg ${f0} ${kind}`,
+    `site:mycareersfuture.gov.sg ${f1} ${kind}`,
+    `site:sg.indeed.com/viewjob ${f0} ${kind}`,
+    `site:linkedin.com/jobs/view ${f1} ${kind} Singapore`,
+    `site:linkedin.com/jobs/view ${f2} ${kind} Singapore`,
+    `site:glassdoor.sg/job-listing ${f0}`,
+    `site:internsg.com ${poll.kind === 'internship' ? 'SWE intern' : f0}`,
+    `"${f0}" ${kind} Singapore (careers OR "apply now" OR greenhouse OR lever OR mycareersfuture)`,
+    `"${f1}" Singapore (greenhouse OR lever OR mycareersfuture)`,
   ]
+  if (poll.kind === 'internship') {
+    queries.push(`site:internsg.com ${f1}`)
+    queries.push(`"${f2}" intern Singapore (greenhouse OR lever)`)
+  }
+  return [...new Set(queries)]
 }
 
 async function searchOneWebQuery(
@@ -803,7 +951,7 @@ async function webCandidates(
     : [`${query} ${remoteBits} ${poll.location || ''} ${poll.kind} apply`.replace(/\s+/g, ' ').trim()]
 
   const batches = await Promise.all(
-    queries.map((webQuery) => searchOneWebQuery(webQuery, poll, isSingapore ? 5 : 6))
+    queries.map((webQuery) => searchOneWebQuery(webQuery, poll, isSingapore ? 6 : 6))
   )
   const collected = batches.flat()
   const beforeDedupe = collected.length
@@ -909,28 +1057,41 @@ export async function gatherJobCandidates(
   // Sparse widen — internship and thin job searches need more query variants.
   const candidateFloor = poll.kind === 'internship' ? 8 : MATCH_CANDIDATE_FLOOR
   if (collected.length < candidateFloor) {
-    const relatedLimit = poll.kind === 'internship' ? 3 : 2
+    const relatedLimit = poll.kind === 'internship' ? 4 : 3
     const related = relatedSearchQueries(poll).slice(0, relatedLimit)
+    const variants = fieldSearchVariants(poll.field, poll.kind)
+    const altField = variants[1] || poll.field
+    const sweField = variants[2] || altField
     const kindToken = poll.kind === 'internship' ? 'internship' : 'job'
     const widen = await Promise.all([
       boardCandidates(poll, age, {
         extraAdzunaPages: poll.kind === 'internship' ? 2 : 1,
         query:
           poll.kind === 'internship'
-            ? `${poll.field} internship`
-            : `junior ${poll.field}`,
+            ? `${altField} internship`
+            : `junior ${altField}`,
+      }),
+      boardCandidates(poll, age, {
+        query: poll.kind === 'internship' ? `${sweField} intern` : sweField,
+        location: pollRemote || !poll.location.trim() ? '' : poll.location,
+        workplace: pollRemote ? 'remote' : poll.workplace,
       }),
       webCandidates(
         poll,
         age,
-        `${poll.field} ${poll.location || ''} ${kindToken} apply`.trim()
+        `${altField} ${poll.location || ''} ${kindToken} apply`.trim()
       ),
       ...(poll.kind === 'internship'
         ? [
             webCandidates(
               poll,
               age,
-              `${poll.field} intern ${poll.location || 'Singapore'} (greenhouse OR lever OR mycareersfuture)`.trim()
+              `SWE intern ${poll.location || 'Singapore'} (greenhouse OR lever OR mycareersfuture)`.trim()
+            ),
+            webCandidates(
+              poll,
+              age,
+              `${altField} intern ${poll.location || 'Singapore'} (greenhouse OR lever OR linkedin)`.trim()
             ),
             boardCandidates(poll, age, {
               query: `${poll.field} intern`,
@@ -942,10 +1103,15 @@ export async function gatherJobCandidates(
             webCandidates(
               poll,
               age,
-              `${poll.field} ${poll.location || 'Singapore'} (greenhouse OR lever OR mycareersfuture)`.trim()
+              `${altField} ${poll.location || 'Singapore'} (greenhouse OR lever OR mycareersfuture)`.trim()
+            ),
+            webCandidates(
+              poll,
+              age,
+              `${sweField} Singapore (linkedin OR greenhouse OR lever)`.trim()
             ),
             boardCandidates(poll, age, {
-              query: `entry level ${poll.field}`,
+              query: `entry level ${altField}`,
               location: pollRemote || !poll.location.trim() ? '' : poll.location,
               workplace: pollRemote ? 'remote' : poll.workplace,
             }),
@@ -957,7 +1123,7 @@ export async function gatherJobCandidates(
           workplace: pollRemote ? 'remote' : poll.workplace,
         })
       ),
-      ...related.slice(0, poll.kind === 'internship' ? 2 : 1).map((relatedQuery) =>
+      ...related.slice(0, poll.kind === 'internship' ? 3 : 2).map((relatedQuery) =>
         webCandidates(poll, age, relatedQuery)
       ),
     ])
