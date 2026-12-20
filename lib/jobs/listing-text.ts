@@ -69,6 +69,28 @@ const BLOCKED_PATH =
 const SEARCH_INDEX_URL =
   /indeed\.[^/]+\/q-[^/]*jobs\.html|\/jobs\?[^#]*\bq=|linkedin\.com\/jobs\/search|glassdoor\.[^/]+\/(?:Job\/)?(?:jobs-)?SRCH_|indeed\.[^/]+\/jobs\b|glassdoor\.[^/]+\/Job\/jobs\.htm|\/jobsearch\b|\/search\/?\?(?:[^#]*\b(?:q|query|keywords)=)|jobstreet\.[^/]+\/(?:[^/?#]+-)?jobs(?:\/|$)|jobstreet\.[^/]+\/(?:en\/)?job-search|\/jobs-in-[^/?#]+/i
 
+/** Dedicated posting URLs — never treat these as SERP / aggregator indexes. */
+export function isDedicatedJobPostingUrl(url: string): boolean {
+  if (!url) return false
+  try {
+    const parsed = new URL(url)
+    const host = parsed.hostname.replace(/^www\./i, '').toLowerCase()
+    const path = parsed.pathname
+    if (/linkedin\.com$/i.test(host) && /\/jobs\/view\//i.test(path)) return true
+    if (/jobs\.lever\.co$/i.test(host) && path.split('/').filter(Boolean).length >= 2) return true
+    if (/(?:boards|job-boards)\.greenhouse\.io$/i.test(host)) {
+      if (/\/jobs\/\d+/i.test(path)) return true
+      if (/\/embed\/job_app/i.test(path) && parsed.searchParams.get('token')) return true
+    }
+    if (/mycareersfuture\.gov\.sg$/i.test(host) && /\/job\//i.test(path)) return true
+    if (/jobstreet\./i.test(host) && /\/job\//i.test(path) && !/-jobs(?:\/|$)/i.test(path)) return true
+    if (/internsg\.com$/i.test(host) && /\/job\//i.test(path)) return true
+    return false
+  } catch {
+    return /linkedin\.com\/jobs\/view\//i.test(url)
+  }
+}
+
 const SPAM_TITLE =
   /\bhiring\s+alert\b|[»>]\s*apply\s+today\b|\bapply\s+now!\s*$/i
 
@@ -146,6 +168,8 @@ export function isBlockedListingHost(url: string): boolean {
 
 export function isSearchIndexUrl(url: string): boolean {
   if (!url) return false
+  // LinkedIn /jobs/view/… is a real posting, not a SERP.
+  if (isDedicatedJobPostingUrl(url)) return false
   try {
     const parsed = new URL(url)
     const target = `${parsed.hostname}${parsed.pathname}${parsed.search}`

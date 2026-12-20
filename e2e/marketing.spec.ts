@@ -206,9 +206,21 @@ test.describe('marketing surfaces', () => {
     const sheet = page.locator('.hm-nav__sheet[data-open="true"]')
     await expect(sheet).toBeVisible()
     await expect(page.locator('#main-content')).toHaveAttribute('inert', '')
+    await expect(page.locator('.hm-footer')).toHaveAttribute('inert', '')
+    await expect(page.locator('.hm-nav__brand').first()).toHaveAttribute('inert', '')
+    await expect(page.locator('.hm-lang-toggle').first()).toHaveAttribute('inert', '')
+    await expect(page.locator('a[href="#main-content"]')).toHaveAttribute('inert', '')
 
     const firstLink = sheet.locator('a[href]').first()
     await expect(firstLink).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(page.locator('.hm-lang-toggle').first()).not.toBeFocused()
+    await expect(page.locator('.hm-footer a').first()).not.toBeFocused()
+    const focusedInside =
+      (await sheet.locator(':focus').count()) + (await menuBtn.evaluate((el) => (el === document.activeElement ? 1 : 0)))
+    expect(focusedInside).toBeGreaterThan(0)
+    await page.keyboard.press('Shift+Tab')
+    await expect(page.locator('.hm-lang-toggle').first()).not.toBeFocused()
     await page.keyboard.press('Escape')
     await expect(page.locator('.hm-nav__sheet[data-open="true"]')).toHaveCount(0)
     await expect(menuBtn).toBeFocused()
@@ -219,6 +231,19 @@ test.describe('marketing surfaces', () => {
     await expect(page.locator('.hm-nav__sheet[data-open="true"]')).toHaveCount(0)
   })
 
+  test('Tamil footer wraps at 360px without horizontal overflow', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    await page.goto('/')
+    await page.evaluate(() => localStorage.setItem('catalyst-lang', 'ta'))
+    await page.reload()
+    await expect.poll(async () => page.evaluate(() => document.documentElement.lang)).toBe('ta')
+    await noHorizontalScroll(page)
+    const statement = page.locator('.hm-footer__statement')
+    await statement.scrollIntoViewIfNeeded()
+    const overflow = await statement.evaluate((el) => el.scrollWidth > el.clientWidth + 1)
+    expect(overflow).toBe(false)
+  })
+
   test('brand, footer, and auth switch links meet 44px tap targets', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/')
@@ -226,6 +251,15 @@ test.describe('marketing surfaces', () => {
     const brandBox = await brand.boundingBox()
     expect(brandBox).not.toBeNull()
     expect(brandBox!.height).toBeGreaterThanOrEqual(44)
+    expect(brandBox!.width).toBeGreaterThanOrEqual(44)
+
+    await page.setViewportSize({ width: 320, height: 700 })
+    await page.reload()
+    const brandNarrow = page.locator('.hm-nav__brand').first()
+    const brandNarrowBox = await brandNarrow.boundingBox()
+    expect(brandNarrowBox).not.toBeNull()
+    expect(brandNarrowBox!.height).toBeGreaterThanOrEqual(44)
+    expect(brandNarrowBox!.width).toBeGreaterThanOrEqual(44)
 
     const footerJobs = page.locator('.hm-footer__links a[href="/jobs"]').first()
     await footerJobs.scrollIntoViewIfNeeded()
@@ -240,7 +274,7 @@ test.describe('marketing surfaces', () => {
     expect(loginBox!.height).toBeGreaterThanOrEqual(44)
     expect(loginBox!.width).toBeGreaterThanOrEqual(44)
 
-    await page.goto('/auth/login')
+    await page.goto('/auth/login', { waitUntil: 'domcontentloaded' })
     const switchLink = page.locator('.hm-auth__switch a').first()
     await expect(switchLink).toBeVisible()
     const switchBox = await switchLink.boundingBox()

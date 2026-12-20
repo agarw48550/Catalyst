@@ -1,6 +1,6 @@
 /** Server-side listing URL checks before jobs are returned to the UI. */
 
-import { isSearchIndexUrl } from './listing-text'
+import { isDedicatedJobPostingUrl, isSearchIndexUrl } from './listing-text'
 import {
   extractPostedDateFromHtml,
   isClosedOrStaleListing,
@@ -78,13 +78,17 @@ export function parseLeverPostingUrl(
   }
 }
 
-/** Greenhouse board job id from boards / embed URLs. */
+/** Greenhouse board job id from boards / embed / Squarepoint careers URLs. */
 export function parseGreenhouseJobUrl(
   url: string
 ): { company: string; jobId: string } | null {
   try {
     const parsed = new URL(url)
     const host = parsed.hostname.replace(/^www\./i, '').toLowerCase()
+    if (host === 'squarepoint-capital.com' || host.endsWith('.squarepoint-capital.com')) {
+      const token = parsed.searchParams.get('gh_jid') || parsed.searchParams.get('id')
+      if (token && /^\d+$/.test(token)) return { company: 'squarepointcapital', jobId: token }
+    }
     if (host !== 'boards.greenhouse.io' && host !== 'job-boards.greenhouse.io') return null
     if (/\/embed\/job_app/i.test(parsed.pathname)) {
       const company = parsed.searchParams.get('for')
@@ -123,10 +127,9 @@ async function validateViaLeverApi(
       headers: { Accept: 'application/json', 'User-Agent': 'CatalystJobResearch/1.0' },
       signal: AbortSignal.timeout(timeoutMs),
     })
-    if (DEAD_STATUS.has(response.status)) {
-      return { url: parsed.hostedUrl, status: 'dead', reason: String(response.status) }
-    }
-    if (!response.ok) return null
+    // API 404 is not proof the hosted page is gone — fall through to HTML verify.
+    // A failed API check must not drop a live card.
+    if (DEAD_STATUS.has(response.status) || !response.ok) return null
     const data = (await response.json()) as {
       text?: string
       hostedUrl?: string
@@ -191,6 +194,7 @@ function remember(url: string, result: LinkCheckResult): LinkCheckResult {
 function looksGenericLanding(url: string): boolean {
   try {
     const parsed = new URL(url)
+    if (isDedicatedJobPostingUrl(url)) return false
     if (isSearchIndexUrl(url)) return true
     if (GENERIC_CAREERS_PATH.test(parsed.pathname) && !parsed.search) return true
     if (/\/open-opportunities\/?$/i.test(parsed.pathname)) return true
@@ -371,7 +375,10 @@ export async function validateListingUrl(
       try {
         response = await request(trimmed, 'GET', fetchImpl, timeoutMs)
       } catch {
-        return remember(trimmed, { url: trimmed, status: 'unverified', reason: 'timeout' })
+        const datePosted = parseGreenhouseJobUrl(trimmed)
+          ? await enrichGreenhouseDatePosted(trimmed, fetchImpl, timeoutMs)
+          : undefined
+        return remember(trimmed, { url: trimmed, status: 'unverified', reason: 'timeout', datePosted })
       }
     }
 
@@ -387,6 +394,10 @@ export async function validateListingUrl(
       return remember(trimmed, { url: trimmed, status: 'unverified', reason: String(response.status) })
     }
     if (looksGenericLanding(finalUrl) && finalUrl.replace(/\/$/, '') !== trimmed.replace(/\/$/, '')) {
+      // LinkedIn /jobs/view/ often bounces bots to search/login. Keep the posting unverified.
+      if (isDedicatedJobPostingUrl(trimmed)) {
+        return remember(trimmed, { url: trimmed, status: 'unverified', reason: 'redirected-generic' })
+      }
       return remember(trimmed, { url: trimmed, status: 'dead', reason: 'redirected-generic' })
     }
 
@@ -396,18 +407,33 @@ export async function validateListingUrl(
         return remember(trimmed, { url: trimmed, status: 'dead', reason: String(getResponse.status) })
       }
       if (getResponse.status === 403 || getResponse.status === 401 || getResponse.status === 429) {
+        const datePosted = parseGreenhouseJobUrl(trimmed)
+          ? await enrichGreenhouseDatePosted(trimmed, fetchImpl, timeoutMs)
+          : undefined
         return remember(trimmed, {
           url: getResponse.url || finalUrl,
           status: 'unverified',
           reason: String(getResponse.status),
+          datePosted,
         })
       }
       if (!getResponse.ok) {
-        return remember(trimmed, { url: trimmed, status: 'unverified', reason: String(getResponse.status) })
+        const datePosted = parseGreenhouseJobUrl(trimmed)
+          ? await enrichGreenhouseDatePosted(trimmed, fetchImpl, timeoutMs)
+          : undefined
+        return remember(trimmed, {
+          url: trimmed,
+          status: 'unverified',
+          reason: String(getResponse.status),
+          datePosted,
+        })
       }
       const html = (await getResponse.text()).slice(0, URL_VALIDATE_HTML_LIMIT)
       const getFinal = getResponse.url || finalUrl
       if (looksGenericLanding(getFinal) && getFinal.replace(/\/$/, '') !== trimmed.replace(/\/$/, '')) {
+        if (isDedicatedJobPostingUrl(trimmed)) {
+          return remember(trimmed, { url: trimmed, status: 'unverified', reason: 'redirected-generic' })
+        }
         return remember(trimmed, { url: trimmed, status: 'dead', reason: 'redirected-generic' })
       }
       if (pageLooksDead(html)) {
@@ -424,8 +450,10 @@ export async function validateListingUrl(
       const json = parseJobPostingJsonLd(html)
       let datePosted =
         extractPostedDateFromHtml(html) || json?.datePosted || undefined
-      if (!datePosted && parseGreenhouseJobUrl(jobUrl || trimmed)) {
-        datePosted = await enrichGreenhouseDatePosted(jobUrl || trimmed, fetchImpl, timeoutMs)
+      // Squarepoint embed HTML often omits a posted date; boards-api updated_at is authoritative.
+      if (parseGreenhouseJobUrl(jobUrl || trimmed)) {
+        const fromApi = await enrichGreenhouseDatePosted(jobUrl || trimmed, fetchImpl, timeoutMs)
+        if (fromApi) datePosted = fromApi
       }
       // Lever HTML fallback when API was skipped / failed earlier in this request.
       if (!datePosted && parseLeverPostingUrl(trimmed)) {
@@ -453,14 +481,20 @@ export async function validateListingUrl(
         const viaApi = await validateViaLeverApi(trimmed, fetchImpl, timeoutMs)
         if (viaApi) return remember(trimmed, viaApi)
       }
-      return remember(trimmed, { url: finalUrl, status: 'unverified', reason: 'body' })
+      const datePosted = parseGreenhouseJobUrl(trimmed)
+        ? await enrichGreenhouseDatePosted(trimmed, fetchImpl, timeoutMs)
+        : undefined
+      return remember(trimmed, { url: finalUrl, status: 'unverified', reason: 'body', datePosted })
     }
   } catch {
     if (parseLeverPostingUrl(trimmed)) {
       const viaApi = await validateViaLeverApi(trimmed, fetchImpl, timeoutMs)
       if (viaApi) return remember(trimmed, viaApi)
     }
-    return remember(trimmed, { url: trimmed, status: 'unverified', reason: 'error' })
+    const datePosted = parseGreenhouseJobUrl(trimmed)
+      ? await enrichGreenhouseDatePosted(trimmed, fetchImpl, timeoutMs)
+      : undefined
+    return remember(trimmed, { url: trimmed, status: 'unverified', reason: 'error', datePosted })
   }
 }
 

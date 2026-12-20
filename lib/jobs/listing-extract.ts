@@ -1,4 +1,9 @@
-import { cleanListingText, isSearchIndexUrl, stripHtml } from './listing-text'
+import {
+  cleanListingText,
+  isDedicatedJobPostingUrl,
+  isSearchIndexUrl,
+  stripHtml,
+} from './listing-text'
 
 export type ExtractSource = 'jsonld' | 'og' | 'snippet' | 'readability' | 'title'
 
@@ -1051,8 +1056,19 @@ export function isAggregatorListingTitle(title: string): boolean {
   // "Remote Data Analyst Jobs — Work From Home (2026) | Jobfound"
   if (AGGREGATOR_TITLE.test(t)) return true
   // JobStreet SERP: "Software Engineer Internship Full Time Jobs in Singapore - Dec 2026"
-  if (/\bjobs in\b/i.test(t)) return true
+  // Require plural "jobs in" plus a place or month-year tail so real postings survive.
   if (
+    /\bjobs in\b/i.test(t) &&
+    (/\b(?:singapore|india|remote)\b/i.test(t) ||
+      /\s[-–—]\s*(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+20\d{2}\s*$/i.test(
+        t
+      ) ||
+      /\b(?:full[\s-]?time|part[\s-]?time|internship)\b.+\bjobs in\b/i.test(t))
+  ) {
+    return true
+  }
+  if (
+    /\b(?:jobs|vacancies|openings)\b/i.test(t) &&
     /\s[-–—]\s*(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+20\d{2}\s*$/i.test(t)
   ) {
     return true
@@ -1096,6 +1112,9 @@ export function isAggregatorLanding(
   description = '',
   company = ''
 ): boolean {
+  // Dedicated postings (LinkedIn /jobs/view/, Lever, Greenhouse, MCF /job/) are never SERPs.
+  // Scraped titles such as "Data Scientist Jobs in Singapore" still point at one job page.
+  if (isDedicatedJobPostingUrl(url)) return false
   if (isSearchIndexUrl(url)) return true
   if (isAggregatorListingTitle(title)) return true
   if (looksLikeDateEmployer(company)) return true

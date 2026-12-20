@@ -187,6 +187,17 @@
     font-size: clamp(1.75rem, 6.5vw + 0.4rem, 3.25rem);
   }
 
+  html:lang(ta) .hm-footer,
+  html:lang(ta) .hm-footer .hm-wrap,
+  html:lang(ta) .hm-footer__statement,
+  html:lang(ta) .hm-footer__links,
+  html:lang(ta) .hm-footer__meta {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
   *:focus-visible {
     @apply outline-2 outline-offset-2 outline-ring rounded-sm;
   }

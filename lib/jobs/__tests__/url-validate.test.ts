@@ -178,6 +178,50 @@ describe('listing URL validation', () => {
     ).toMatch(/^Posted /)
   })
 
+  it('does not drop a Lever posting when the API returns 404 but HTML is live', async () => {
+    const postingId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+    const hosted = `https://jobs.lever.co/hcltech/${postingId}`
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).includes('api.lever.co')) {
+        return response({ status: 404, url: String(url), body: 'Not Found' })
+      }
+      if (init?.method === 'HEAD') {
+        return response({ status: 200, url: hosted })
+      }
+      return response({
+        status: 200,
+        url: hosted,
+        body: '<html><body><h1>Data Scientist</h1><p>Build models at HCLTech in Singapore. Apply now.</p></body></html>',
+      })
+    }) as unknown as typeof fetch
+
+    const result = await validateListingUrl(hosted, { fetchImpl })
+    expect(result.status).toBe('ok')
+    const kept = await validateListingUrls([{ url: hosted, title: 'Data Scientist', company: 'HCLTech' }], {
+      fetchImpl,
+    })
+    expect(kept).toHaveLength(1)
+  })
+
+  it('keeps a LinkedIn /jobs/view/ URL unverified when bots are redirected to search', async () => {
+    const view = 'https://www.linkedin.com/jobs/view/software-engineer-at-grab-4011001001'
+    const fetchImpl = vi.fn(async () =>
+      response({
+        status: 200,
+        url: 'https://www.linkedin.com/jobs/search/?keywords=software',
+        body: '<html><body><h1>Software Engineer Jobs in Singapore</h1></body></html>',
+      })
+    ) as unknown as typeof fetch
+
+    const result = await validateListingUrl(view, { fetchImpl })
+    expect(result.status).toBe('unverified')
+    const kept = await validateListingUrls([{ url: view, title: 'Software Engineer Jobs in Singapore', company: 'Grab' }], {
+      fetchImpl,
+    })
+    expect(kept).toHaveLength(1)
+    expect(kept[0].linkUnverified).toBe(true)
+  })
+
   it('keeps evergreen Lever postings verified without attaching ancient createdAt', async () => {
     const postingId = '2b5aacac-69ac-4984-8d7f-f716dde8299e'
     const hosted = `https://jobs.lever.co/csit/${postingId}`

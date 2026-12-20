@@ -457,6 +457,17 @@ describe('search-index URLs and title relevance', () => {
     ).toBe(true)
     expect(isSearchIndexUrl('https://sg.jobstreet.com/software-engineering-intern-jobs')).toBe(true)
     expect(isSearchIndexUrl('https://www.jobstreet.com.sg/en/jobs-in-singapore')).toBe(true)
+    expect(isSearchIndexUrl('https://www.linkedin.com/jobs/view/software-engineer-at-grab-4011001001')).toBe(
+      false
+    )
+    expect(
+      isAggregatorLanding(
+        'https://www.linkedin.com/jobs/view/data-scientist-at-hcltech-4022002002',
+        'Data Scientist Jobs in Singapore',
+        'Enterprise ML in Singapore.',
+        'HCLTech'
+      )
+    ).toBe(false)
     expect(
       looksLikeMultiPostingPage(
         'Apply now Data Analyst. View job Designer. See listing Engineer. Open positions this week.'

@@ -11,20 +11,37 @@ function queryFocusables(container: HTMLElement): HTMLElement[] {
   )
 }
 
-function resolveInertTargets(menuBtn: HTMLButtonElement | null): HTMLElement[] {
-  const mainContent = document.getElementById('main-content')
-  if (mainContent) return [mainContent]
+/**
+ * Inert every sibling along the path from body → sheet/close button.
+ * That covers skip links, header controls (except close), main, and footer.
+ */
+export function collectInertTargets(
+  keep: Array<HTMLElement | null | undefined>,
+  root: HTMLElement = document.body,
+): HTMLElement[] {
+  const keepSet = new Set(keep.filter((el): el is HTMLElement => Boolean(el)))
+  if (keepSet.size === 0) return []
 
-  const header = menuBtn?.closest('header')
-  if (header?.parentElement) {
-    const siblings = Array.from(header.parentElement.children).filter(
-      (el) => el !== header && el instanceof HTMLElement,
-    ) as HTMLElement[]
-    if (siblings.length > 0) return siblings
+  const out: HTMLElement[] = []
+  const visit = (parent: HTMLElement) => {
+    for (const child of Array.from(parent.children) as HTMLElement[]) {
+      if (keepSet.has(child)) continue
+      let holdsKeep = false
+      for (const el of keepSet) {
+        if (child.contains(el)) {
+          holdsKeep = true
+          break
+        }
+      }
+      if (holdsKeep) {
+        visit(child)
+        continue
+      }
+      out.push(child)
+    }
   }
-
-  const main = document.querySelector('main')
-  return main instanceof HTMLElement ? [main] : []
+  visit(root)
+  return out
 }
 
 export type UseNavSheetOptions = {
@@ -52,7 +69,7 @@ export function useNavSheet({ menuId }: UseNavSheetOptions) {
   useEffect(() => {
     if (!menuOpen) return
 
-    const inerted = resolveInertTargets(menuBtnRef.current)
+    const inerted = collectInertTargets([sheetRef.current, menuBtnRef.current])
     for (const el of inerted) {
       el.setAttribute('inert', '')
     }
@@ -69,6 +86,7 @@ export function useNavSheet({ menuId }: UseNavSheetOptions) {
       const btn = menuBtnRef.current
       const inSheet = sheet ? queryFocusables(sheet) : []
       const list = [...inSheet]
+      // Close button is the last stop so Shift+Tab from the first sheet link lands on it.
       if (btn && !list.includes(btn)) list.push(btn)
       return list
     }
@@ -87,18 +105,16 @@ export function useNavSheet({ menuId }: UseNavSheetOptions) {
       const focusables = getTrapFocusables()
       if (focusables.length === 0) return
 
-      const first = focusables[0]
-      const last = focusables[focusables.length - 1]
+      // Always cycle inside the trap — native order would otherwise reach language/footer.
+      event.preventDefault()
       const active = document.activeElement
-
+      const idx = active instanceof HTMLElement ? focusables.indexOf(active) : -1
       if (event.shiftKey) {
-        if (active === first || (active instanceof HTMLElement && !focusables.includes(active))) {
-          event.preventDefault()
-          last.focus()
-        }
-      } else if (active === last || (active instanceof HTMLElement && !focusables.includes(active))) {
-        event.preventDefault()
-        first.focus()
+        const next = idx <= 0 ? focusables.length - 1 : idx - 1
+        focusables[next]?.focus()
+      } else {
+        const next = idx < 0 || idx >= focusables.length - 1 ? 0 : idx + 1
+        focusables[next]?.focus()
       }
     }
 
