@@ -25,6 +25,36 @@ describe('job card copy', () => {
     expect(kept[0].company).toBe('Blocktech')
   })
 
+  it('dedupes the same role when employer/title chrome differs', () => {
+    const kept = dedupeMatchCards([
+      {
+        title: 'Intern Software Developer – Singapore – 2027 at Squarepoint Capital',
+        company: 'Squarepoint Capital',
+        url: 'https://boards.greenhouse.io/squarepoint/jobs/1',
+      },
+      {
+        title: 'Job Application for Intern Software Developer – Singapore – 2027 at Squarepoint Capital',
+        company: 'Singapore - 2027 at Squarepoint Capital · Singapore',
+        url: 'https://boards.greenhouse.io/squarepoint/jobs/1?gh_src=x',
+      },
+      {
+        title: 'Software Engineer Intern',
+        company: '[phone hidden]',
+        url: 'https://jobs.lever.co/garena/abc',
+      },
+      {
+        title: 'Software Engineer Intern at Garena',
+        company: 'Garena',
+        url: 'https://jobs.lever.co/garena/abc?utm=1',
+      },
+    ])
+    expect(kept).toHaveLength(2)
+    expect(kept.map((item) => item.url)).toEqual([
+      'https://boards.greenhouse.io/squarepoint/jobs/1',
+      'https://jobs.lever.co/garena/abc',
+    ])
+  })
+
   it('dedupes the same listing URL with tracking noise', () => {
     const kept = dedupeMatchCards([
       {

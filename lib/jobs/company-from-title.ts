@@ -1,7 +1,8 @@
 /** Guess employer name from common title patterns when JSON-LD is missing. */
 
 const SEE_LISTING = /^see listing$/i
-const PLACEHOLDER_COMPANY = /^(?:company|unknown|n\/?a|employer on listing)$/i
+const PLACEHOLDER_COMPANY =
+  /^(?:company|unknown|n\/?a|employer on listing|\[phone hidden\]|\[email hidden\]|phone hidden|email hidden)$/i
 
 const JOB_BOARD_NAME =
   /^(?:linked\s*in(?:\s+jobs?)?|glassdoor(?:\s+jobs?)?|indeed(?:\s+jobs?)?|jobstreet|naukri|internsg|mycareersfuture|jobicy|adzuna|jooble)$/i
@@ -18,9 +19,14 @@ const ROLE_PHRASE =
 const ROLE_SUFFIX =
   /\s*[-–—|·]\s*(?:(?:senior|junior|entry[\s-]?level)\s+)?(?:software\s+)?(?:engineer(?:ing)?|developer|designer|analyst|intern(?:ship)?|graduate|marketing|manager|assistant|associate|specialist|coordinator|executive).*$/i
 
+const REDACTED_OR_HIDDEN = /\[(?:phone|email|contact)\s+hidden\]/i
+
 export function isUnknownCompany(value: string | null | undefined): boolean {
-  const trimmed = (value || '').trim()
-  return !trimmed || SEE_LISTING.test(trimmed) || PLACEHOLDER_COMPANY.test(trimmed)
+  const trimmed = (value || '').replace(/\s+/g, ' ').trim()
+  if (!trimmed) return true
+  if (SEE_LISTING.test(trimmed) || PLACEHOLDER_COMPANY.test(trimmed)) return true
+  if (REDACTED_OR_HIDDEN.test(trimmed)) return true
+  return false
 }
 
 export function isJobBoardName(value: string | null | undefined): boolean {
@@ -42,18 +48,33 @@ export function stripBoardSuffix(title: string): string {
     .trim()
 }
 
-/** Strip Greenhouse/ATS chrome and repeated location suffixes from card titles. */
+/** Strip Greenhouse/ATS/Glassdoor chrome and trailing location suffixes from card titles. */
 export function listingDisplayTitle(title: string): string {
   let cleaned = stripBoardSuffix(String(title || '').replace(/\s+/g, ' ').trim())
   cleaned = cleaned.replace(/^Job Application for\s+/i, '')
-  // "Intern Software Developer – Singapore – 2027 at Squarepoint Capital"
-  cleaned = cleaned.replace(/\s+at\s+[A-Z][\w&.'’\-]+(?:\s+[A-Z][\w&.'’\-]+){0,6}\s*$/u, '')
+  // "Doctor Anywhere hiring [SG] Intern, Software Engineer Job in Singapore"
+  cleaned = cleaned.replace(
+    /^[A-Z][\w&.'’\-]+(?:\s+[A-Z][\w&.'’\-]+){0,5}\s+hiring\s+/u,
+    ''
+  )
+  cleaned = cleaned.replace(/\[(?:SG|Singapore|Remote|HYBRID|On[\s-]?site|Full[\s-]?time)\]\s*/gi, '')
+  cleaned = cleaned.replace(/\s+Job\s+in\s+[A-Z][A-Za-z .'-]{1,48}\s*$/i, '')
+  // "Internship - AI … at Infineon Technologies — Singapore"
+  cleaned = cleaned.replace(
+    /\s+at\s+[A-Z][\w&.'’\-]+(?:\s+[A-Z][\w&.'’\-]+){0,6}(?:\s*[|\-–—·]\s*[A-Za-z][A-Za-z ,.'-]{0,40})?\s*$/u,
+    ''
+  )
+  cleaned = cleaned.replace(
+    /\s*[|\-–—·]\s*(?:Singapore|India|Remote|Hong Kong|United States|United Kingdom)(?:\s*,\s*(?:Singapore|India))?\s*$/i,
+    ''
+  )
   // "Role — Singapore, Singapore" / "Role - Singapore - Singapore"
   cleaned = cleaned.replace(
     /\s*[|\-–—·,]\s*([A-Za-z][A-Za-z .']{1,40})\s*[|\-–—·,]\s*\1\s*$/i,
     ' – $1'
   )
   cleaned = cleaned.replace(/\s*[|\-–—·]\s*Singapore\s*,\s*Singapore\s*$/i, ' – Singapore')
+  cleaned = cleaned.replace(/\s*[|\-–—·]\s*20\d{2}\s*$/i, '')
   return cleaned.replace(/\s+/g, ' ').trim()
 }
 
@@ -82,6 +103,21 @@ function looksLikeRole(value: string): boolean {
 export function stripRoleFromCompany(value: string): string {
   let name = value.replace(/\s+/g, ' ').trim()
   if (!name) return ''
+  if (REDACTED_OR_HIDDEN.test(name)) return ''
+
+  // "Singapore - 2027 at Squarepoint Capital · Singapore" → Squarepoint Capital
+  const atEmployer = name.match(
+    /\bat\s+([A-Z][\w&.'’\-]+(?:\s+[A-Z][\w&.'’\-]+){0,5})(?:\s*[·|].*)?$/u
+  )
+  if (atEmployer?.[1]) {
+    name = atEmployer[1].trim()
+  } else {
+    name = name
+      .replace(/^(?:singapore|india|remote)(?:\s*[-–—,·]\s*20\d{2})?\s*/i, '')
+      .replace(/\s*[·|]\s*(?:singapore|india|remote)\s*$/i, '')
+      .trim()
+  }
+
   name = name.replace(ROLE_SUFFIX, '').trim()
   name = name
     .replace(
@@ -104,6 +140,8 @@ const KNOWN_EMPLOYER_FIXES: Array<[RegExp, string]> = [
   [/^micro\s*agility(?:\s+services?)?$/i, 'Micro Agility Services'],
   [/^a\s*\*?\s*star$/i, 'A*STAR'],
   [/^gov\s*tech$/i, 'GovTech'],
+  [/^squarepoint(?:\s+capital)?$/i, 'Squarepoint Capital'],
+  [/^garena$/i, 'Garena'],
 ]
 
 export function normalizeKnownEmployer(value: string): string {
@@ -123,8 +161,15 @@ export function normalizeKnownEmployer(value: string): string {
 }
 
 export function companyFromTitle(title: string): string | null {
+  // Parse from board-stripped title only — do not use listingDisplayTitle here,
+  // because that removes "at Employer" / "X hiring" clues we need for extraction.
   const cleaned = stripBoardSuffix(title)
   if (!cleaned) return null
+
+  const hiring = cleaned.match(/^([A-Z][\w&.'’\-]+(?:\s+[A-Z][\w&.'’\-]+){0,5})\s+hiring\b/iu)
+  if (hiring?.[1] && !looksLikeRole(hiring[1]) && !isJobBoardName(hiring[1])) {
+    return stripRoleFromCompany(hiring[1])
+  }
 
   const orgParen = cleaned.match(/^(.+?)\s*\(([^)]{2,60})\)\s*$/)
   if (orgParen) {
@@ -159,15 +204,8 @@ export function companyFromTitle(title: string): string | null {
     return stripRoleFromCompany(leading[1])
   }
 
-  const hiring = cleaned.match(
-    /^([A-Z][\w&.\'\-]+(?:\s+[A-Z][\w&.\'\-]+){0,5})\s+hiring\b/i
-  )
-  if (hiring?.[1] && !looksLikeRole(hiring[1]) && !isJobBoardName(hiring[1])) {
-    return stripRoleFromCompany(hiring[1])
-  }
-
   const patterns = [
-    /\bat\s+([A-Z][\w&.\'\-]+(?:\s+[A-Z][\w&.\'\-]+){0,4})\s*$/,
+    /\bat\s+([A-Z][\w&.\'\-]+(?:\s+[A-Z][\w&.\'\-]+){0,4})(?:\s*[|\-–—·].*)?$/,
     /\s[-–—|·]\s+([A-Z][\w&.\'\-]+(?:\s+[A-Z][\w&.\'\-]+){0,4})\s*$/,
   ]
   for (const pattern of patterns) {
@@ -186,6 +224,9 @@ function usableEmployer(value: string | null | undefined, title?: string | null)
   if (isUnknownCompany(trimmed) || isJobBoardName(trimmed) || isTeamOrDepartmentName(trimmed, title)) {
     return ''
   }
+  if (REDACTED_OR_HIDDEN.test(trimmed)) return ''
+  // Reject location/date fragments that leaked in as employer.
+  if (/^(?:singapore|india|remote)(?:\s*[-–]\s*20\d{2})?$/i.test(trimmed)) return ''
   if (looksLikeRole(trimmed) && trimmed.split(/\s+/).length <= 4) return ''
   return trimmed
 }

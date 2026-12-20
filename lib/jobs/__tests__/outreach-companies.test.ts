@@ -126,8 +126,32 @@ describe('outreach contact safety', () => {
     expect(cards.some((card) => /A\*STAR|GovTech|DSO|Grab|Google|Microsoft/i.test(card.company))).toBe(
       true
     )
-    // Prefer a published org email when we have one mapped for the domain.
-    expect(cards.some((card) => card.contact.kind === 'email')).toBe(true)
+    // Never invent careers@domain addresses — contact pages unless an email was sourced.
+    expect(cards.every((card) => card.contact.kind === 'page' || Boolean(card.contact.sourcedFromUrl))).toBe(
+      true
+    )
+    expect(cards.every((card) => !/^careers@/i.test(card.contact.value) || Boolean(card.contact.sourcedFromUrl))).toBe(
+      true
+    )
+    expect(cards.some((card) => /general student programmes/i.test(card.evidence.title))).toBe(true)
+  })
+
+  it('extracts emails only when they appear in sourced page text', () => {
+    expect(
+      extractPublicContact(
+        'Write to careers@designco.sg for attachments.',
+        'https://designco.sg/students'
+      )
+    ).toEqual({
+      kind: 'email',
+      value: 'careers@designco.sg',
+      sourcedFromUrl: 'https://designco.sg/students',
+    })
+    // No email in the text → contact page, never a guessed careers@domain.
+    expect(extractPublicContact('See our programmes.', 'https://grab.com/sg/about/careers/')).toEqual({
+      kind: 'page',
+      value: 'https://grab.com/sg/about/careers/',
+    })
   })
 
   it('pads sparse live results up to the curated floor and keeps stable seed names', () => {

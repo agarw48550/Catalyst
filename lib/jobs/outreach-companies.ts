@@ -5,9 +5,9 @@ import { repairGluedWords } from './listing-text'
 import type { JobPoll } from './poll'
 import { companyDomain, companyInitial } from './company-logo'
 import {
-  OUTREACH_ORG_EMAILS,
   seedToOutreachCompany,
   selectOutreachSeeds,
+  type OutreachEvidenceScope,
   type OutreachSeed,
 } from './outreach-seeds'
 
@@ -15,6 +15,7 @@ export interface OutreachEvidence {
   title: string
   url: string
   snippet: string
+  scope?: OutreachEvidenceScope
 }
 
 export interface OutreachCompany {
@@ -25,6 +26,8 @@ export interface OutreachCompany {
   contact: {
     kind: 'email' | 'page'
     value: string
+    /** Present only when the address was copied from a sourced org page. */
+    sourcedFromUrl?: string
   }
   interests: string
 }
@@ -220,30 +223,18 @@ export function resolveOutreachCompanyName(input: {
   }
 }
 
-export function orgEmailForDomain(domainOrUrl: string): string | null {
-  const raw = String(domainOrUrl || '').trim().toLowerCase()
-  if (!raw) return null
-  let host = raw.replace(/^www\./, '')
-  if (raw.includes('://') || raw.includes('/')) {
-    try {
-      host = new URL(raw.includes('://') ? raw : `https://${raw}`).hostname.replace(/^www\./, '')
-    } catch {
-      return null
-    }
-  }
-  return OUTREACH_ORG_EMAILS[host] || null
-}
-
 export function extractPublicContact(text: string, pageUrl?: string): OutreachCompany['contact'] | null {
+  // Only keep an email that actually appears in the sourced page text — never invent careers@domain.
   const emails = [...text.matchAll(PUBLIC_EMAIL)].map((m) => m[1].toLowerCase())
   const publicEmail = emails.find(
     (email) => !PERSONAL_EMAIL.test(email) && !isSchoolOrTeacherEmail(email) && !isFabricatedOrPersonalEmail(email)
   )
-  if (publicEmail) return { kind: 'email', value: publicEmail }
-
-  const mapped = pageUrl ? orgEmailForDomain(pageUrl) : null
-  if (mapped && !isFabricatedOrPersonalEmail(mapped)) {
-    return { kind: 'email', value: mapped }
+  if (publicEmail) {
+    return {
+      kind: 'email',
+      value: publicEmail,
+      sourcedFromUrl: pageUrl && /^https?:\/\//i.test(pageUrl) ? pageUrl : undefined,
+    }
   }
 
   const page = text.match(CONTACT_PAGE)?.[0] || pageUrl
@@ -301,14 +292,17 @@ function companyKey(company: OutreachCompany): string {
 }
 
 function withPreferredContact(company: OutreachCompany): OutreachCompany {
-  const mapped =
-    orgEmailForDomain(company.companyDomain || '') || orgEmailForDomain(company.evidence.url)
-  const contact =
-    company.contact.kind === 'email'
+  // Emails must be sourced (appeared on a cited org page). Never keep guessed careers@ inboxes.
+  const emailOk =
+    company.contact.kind === 'email' &&
+    company.contact.value.includes('@') &&
+    !isFabricatedOrPersonalEmail(company.contact.value) &&
+    Boolean(company.contact.sourcedFromUrl)
+  const contact = emailOk
+    ? company.contact
+    : company.contact.kind === 'page' && /^https?:\/\//i.test(company.contact.value)
       ? company.contact
-      : mapped && !isFabricatedOrPersonalEmail(mapped)
-        ? ({ kind: 'email', value: mapped } as const)
-        : company.contact
+      : ({ kind: 'page', value: company.evidence.url } as const)
   return {
     ...company,
     contact,
@@ -529,8 +523,13 @@ Rules:
       let contact: OutreachCompany['contact'] | null = null
       const claimed = String(raw.contactValue || '').trim()
       if (raw.contactKind === 'email' && claimed.includes('@') && !isFabricatedOrPersonalEmail(claimed)) {
+        // Require the address to appear in the cited source text — never invent it.
         if (source.content.toLowerCase().includes(claimed.toLowerCase())) {
-          contact = { kind: 'email', value: claimed.toLowerCase() }
+          contact = {
+            kind: 'email',
+            value: claimed.toLowerCase(),
+            sourcedFromUrl: evidenceUrl,
+          }
         }
       }
       if (!contact && /^https?:\/\//i.test(claimed)) {

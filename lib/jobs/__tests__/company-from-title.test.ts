@@ -65,9 +65,37 @@ describe('company from title', () => {
       listingDisplayTitle(
         'Job Application for Intern Software Developer – Singapore – 2027 at Squarepoint Capital'
       )
-    ).toBe('Intern Software Developer – Singapore – 2027')
+    ).toBe('Intern Software Developer – Singapore')
     expect(listingDisplayTitle('Product Designer — Singapore, Singapore')).toBe(
-      'Product Designer – Singapore'
+      'Product Designer'
     )
+  })
+
+  it('strips Glassdoor hiring chrome and trailing employer/location tails', () => {
+    expect(
+      listingDisplayTitle(
+        'Doctor Anywhere hiring [SG] Intern, Software Engineer Job in Singapore'
+      )
+    ).toBe('Intern, Software Engineer')
+    expect(
+      listingDisplayTitle(
+        'Internship - AI Software Engineering at Infineon Technologies — Singapore'
+      )
+    ).toBe('Internship - AI Software Engineering')
+  })
+
+  it('rejects redacted phone strings and location/date employer fragments', () => {
+    expect(
+      resolveCompanyName({
+        company: '[phone hidden]',
+        title: 'Software Engineer Intern at Garena',
+      })
+    ).toBe('Garena')
+    expect(
+      resolveCompanyName({
+        company: 'Singapore - 2027 at Squarepoint Capital · Singapore',
+        title: 'Intern Software Developer – Singapore – 2027 at Squarepoint Capital',
+      })
+    ).toBe('Squarepoint Capital')
   })
 })

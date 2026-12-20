@@ -27,6 +27,7 @@ import {
 } from './listing-extract'
 import { enrichTopListings } from './page-enrich'
 import { listingDisplayTitle, resolveCompanyName } from './company-from-title'
+import { sameRoleKey } from './card-copy'
 import { canonicalizeListingUrl, listingIdentityKey } from './listing-url'
 import {
   employerFromGlassdoorUrl,
@@ -529,11 +530,21 @@ function preferredExperience(poll: JobPoll, age: number | null | undefined): Exp
 }
 
 function dedupeCandidates(candidates: JobCandidate[]): JobCandidate[] {
-  const seen = new Set<string>()
+  const seenUrl = new Set<string>()
+  const seenRole = new Set<string>()
   return candidates.filter((candidate) => {
-    const key = listingIdentityKey(candidate.url) || normalizeUrl(candidate.url)
-    if (!candidate.url || seen.has(key)) return false
-    seen.add(key)
+    const urlKey = listingIdentityKey(candidate.url) || normalizeUrl(candidate.url)
+    const employer =
+      resolveCandidateCompany({
+        company: candidate.company,
+        title: candidate.title,
+        url: candidate.url,
+      }) || candidate.company
+    const roleKey = sameRoleKey(listingDisplayTitle(candidate.title), employer)
+    if (!candidate.url) return false
+    if (seenUrl.has(urlKey) || seenRole.has(roleKey)) return false
+    seenUrl.add(urlKey)
+    seenRole.add(roleKey)
     return true
   })
 }
@@ -597,9 +608,18 @@ function relatedSearchQueries(poll: JobPoll): string[] {
   const field = poll.field.trim()
   if (!field) return []
   const base = field.replace(/\s+/g, ' ')
+  const location = (poll.location || '').trim()
   const related =
     poll.kind === 'internship'
-      ? [`${base} internship`, `junior ${base}`, `${base} trainee`]
+      ? [
+          `${base} internship`,
+          `${base} intern`,
+          `junior ${base}`,
+          `${base} trainee`,
+          `${base} internship ${location || 'Singapore'}`.trim(),
+          `site:mycareersfuture.gov.sg ${base} internship`,
+          `"${base}" internship (Singapore OR SG) (greenhouse OR lever OR careers)`,
+        ]
       : [`junior ${base}`, `${base} intern`, `entry level ${base}`]
   const primary = pollToSearchQuery(poll).toLowerCase()
   return related.filter((query) => query.toLowerCase() !== primary)
@@ -820,20 +840,48 @@ export async function gatherJobCandidates(
     })
   }
 
-  // Sparse widen only when still below the floor — keep widen narrow so cold path stays ≤4s.
-  if (collected.length < MATCH_CANDIDATE_FLOOR) {
+  // Sparse widen — internship searches need a higher floor and more query variants.
+  const candidateFloor = poll.kind === 'internship' ? 8 : MATCH_CANDIDATE_FLOOR
+  if (collected.length < candidateFloor) {
+    const relatedLimit = poll.kind === 'internship' ? 3 : 1
+    const related = relatedSearchQueries(poll).slice(0, relatedLimit)
     const widen = await Promise.all([
-      boardCandidates(poll, age, { extraAdzunaPages: 1 }),
-      webCandidates(poll, age, `${poll.field} ${poll.location || ''} internship apply`.trim()),
-      ...relatedSearchQueries(poll)
-        .slice(0, 1)
-        .map((relatedQuery) =>
-          boardCandidates(poll, age, {
-            query: relatedQuery,
-            location: pollRemote || !poll.location.trim() ? '' : poll.location,
-            workplace: pollRemote ? 'remote' : poll.workplace,
-          })
-        ),
+      boardCandidates(poll, age, {
+        extraAdzunaPages: poll.kind === 'internship' ? 2 : 1,
+        query:
+          poll.kind === 'internship'
+            ? `${poll.field} internship`
+            : undefined,
+      }),
+      webCandidates(
+        poll,
+        age,
+        `${poll.field} ${poll.location || ''} ${poll.kind === 'internship' ? 'internship' : 'internship'} apply`.trim()
+      ),
+      ...(poll.kind === 'internship'
+        ? [
+            webCandidates(
+              poll,
+              age,
+              `${poll.field} intern ${poll.location || 'Singapore'} (greenhouse OR lever OR mycareersfuture)`.trim()
+            ),
+            boardCandidates(poll, age, {
+              query: `${poll.field} intern`,
+              location: pollRemote || !poll.location.trim() ? '' : poll.location,
+              workplace: pollRemote ? 'remote' : poll.workplace,
+            }),
+          ]
+        : []),
+      ...related.map((relatedQuery) =>
+        boardCandidates(poll, age, {
+          query: relatedQuery,
+          location: pollRemote || !poll.location.trim() ? '' : poll.location,
+          workplace: pollRemote ? 'remote' : poll.workplace,
+        })
+      ),
+      ...related.slice(0, poll.kind === 'internship' ? 2 : 0).map((relatedQuery) =>
+        webCandidates(poll, age, relatedQuery)
+      ),
     ])
     collected = dedupeCandidates([...collected, ...widen.flat()])
   }

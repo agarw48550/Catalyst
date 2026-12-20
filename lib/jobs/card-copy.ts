@@ -2,6 +2,7 @@ import { cleanListingText, stripHtml } from './listing-text'
 import { extractListingContent, scoreAndKeepSentences } from './listing-extract'
 import { normalizeUrl } from './match-schema'
 import { listingIdentityKey } from './listing-url'
+import { listingDisplayTitle, resolveCompanyName } from './company-from-title'
 
 const NAV_BOILER =
   /\b(?:for recruiters|for employers|sign in|log in|create account|posted\s+\d+|apply now|share this job|save job|similar jobs|jobs you may like|related jobs)\b/gi
@@ -188,7 +189,16 @@ export function listingSourceLabel(input: {
 }
 
 export function sameRoleKey(title: string, company: string): string {
-  return `${title.replace(/\s*[|·].*$/, '').replace(/\s+/g, ' ').trim().toLowerCase()}|${company.trim().toLowerCase()}`
+  const cleanTitle = listingDisplayTitle(title)
+    .replace(/\s*[|·].*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+  const cleanCompany = (
+    resolveCompanyName({ company, title }) ||
+    company.replace(/\[(?:phone|email)\s+hidden\]/gi, '').replace(/\s+/g, ' ').trim()
+  ).toLowerCase()
+  return `${cleanTitle}|${cleanCompany}`
 }
 
 export function normalizeListingUrl(url: string): string {

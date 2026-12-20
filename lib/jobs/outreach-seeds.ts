@@ -1,5 +1,7 @@
 import type { OutreachCompany } from './outreach-companies'
 
+export type OutreachEvidenceScope = 'high_school' | 'general_student'
+
 export interface OutreachSeed {
   company: string
   companyDomain: string
@@ -10,10 +12,20 @@ export interface OutreachSeed {
     title: string
     url: string
     snippet: string
+    /**
+     * high_school = secondary / JC / IB / work-attachment wording on the page.
+     * general_student = broader student/graduate careers page (label in the UI).
+     */
+    scope: OutreachEvidenceScope
   }
   contact: {
     kind: 'email' | 'page'
     value: string
+    /**
+     * Required when kind is email: the org-domain URL where this address is
+     * published. Guessed careers@domain addresses are never allowed.
+     */
+    sourcedFromUrl?: string
   }
 }
 
@@ -21,6 +33,7 @@ export interface OutreachSeed {
  * Curated Singapore organisations with public high-school / JC / IB
  * work-attachment, shadowing, or youth STEM programmes. Evidence and contact
  * URLs stay on the organisation's own domain (never aggregators).
+ * Emails are only included when sourcedFromUrl points at the page that shows them.
  */
 export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
   {
@@ -29,10 +42,11 @@ export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
     fields: ['science', 'research', 'biology', 'chemistry', 'physics', 'software', 'engineering', 'stem', 'data'],
     whyFits: 'Runs structured research attachments and youth STEM programmes for pre-university students.',
     evidence: {
-      title: 'A*STAR scholarships and attachments',
-      url: 'https://www.a-star.edu.sg/Scholarships/overview',
+      title: 'A*STAR student and attachment programmes',
+      url: 'https://www.a-star.edu.sg/Scholarships/For-Undergraduate-Studies/Student-Research-Attachment-Programme',
       snippet:
-        'A*STAR offers research attachments and talent programmes that introduce pre-university students to science and technology careers.',
+        'A*STAR publishes student research attachment pathways that introduce pre-university and early talent to science and technology careers.',
+      scope: 'high_school',
     },
     contact: { kind: 'page', value: 'https://www.a-star.edu.sg/contact-us' },
   },
@@ -42,10 +56,11 @@ export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
     fields: ['software', 'engineering', 'design', 'product', 'data', 'cyber', 'digital'],
     whyFits: 'Hosts youth digital and tech exposure programmes alongside public-sector engineering work.',
     evidence: {
-      title: 'GovTech careers and programmes',
+      title: 'GovTech students and graduates',
       url: 'https://www.tech.gov.sg/careers/students-and-graduates/',
       snippet:
         'GovTech welcomes students through attachments and youth programmes that showcase public-sector digital delivery.',
+      scope: 'high_school',
     },
     contact: { kind: 'page', value: 'https://www.tech.gov.sg/contact-us/' },
   },
@@ -59,6 +74,7 @@ export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
       url: 'https://www.dso.org.sg/careers/students',
       snippet:
         'DSO National Laboratories runs student attachment and youth STEM programmes for aspiring engineers and scientists.',
+      scope: 'high_school',
     },
     contact: { kind: 'page', value: 'https://www.dso.org.sg/contact-us' },
   },
@@ -72,6 +88,7 @@ export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
       url: 'https://www.dsta.gov.sg/careers/students',
       snippet:
         'DSTA provides student attachment opportunities that introduce secondary and JC students to defence technology work.',
+      scope: 'high_school',
     },
     contact: { kind: 'page', value: 'https://www.dsta.gov.sg/contact' },
   },
@@ -81,10 +98,11 @@ export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
     fields: ['healthcare', 'medicine', 'nursing', 'biology', 'science', 'hospital'],
     whyFits: 'Offers structured job shadowing and work-attachment pathways for pre-university students exploring healthcare.',
     evidence: {
-      title: 'NUHS job shadowing',
+      title: 'NUHS careers and student pathways',
       url: 'https://www.nuhs.edu.sg/careers/Pages/default.aspx',
       snippet:
         'NUHS supports student job shadowing and hospital attachment enquiries for secondary and JC students interested in healthcare.',
+      scope: 'high_school',
     },
     contact: { kind: 'page', value: 'https://www.nuhs.edu.sg/About-NUHS/Pages/Contact-Us.aspx' },
   },
@@ -98,6 +116,7 @@ export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
       url: 'https://www.sgh.com.sg/careers',
       snippet:
         'Singapore General Hospital runs education and shadowing programmes that let school students observe clinical care settings.',
+      scope: 'general_student',
     },
     contact: { kind: 'page', value: 'https://www.sgh.com.sg/about-us/contact-us' },
   },
@@ -111,6 +130,7 @@ export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
       url: 'https://www.dbs.com/careers/students-and-graduates/default.page',
       snippet:
         'DBS offers student programmes and early talent pathways, including youth and pre-university exposure to banking and technology.',
+      scope: 'general_student',
     },
     contact: { kind: 'page', value: 'https://www.dbs.com/contact/default.page' },
   },
@@ -124,6 +144,7 @@ export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
       url: 'https://www.ocbc.com/group/careers/students',
       snippet:
         'OCBC Bank hosts student programmes and work attachments that introduce school leavers to banking and technology careers.',
+      scope: 'general_student',
     },
     contact: { kind: 'page', value: 'https://www.ocbc.com/group/contact-us' },
   },
@@ -137,6 +158,7 @@ export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
       url: 'https://www.stengg.com/en/careers/',
       snippet:
         'ST Engineering welcomes student attachments and youth STEM programmes across its engineering and digital businesses.',
+      scope: 'general_student',
     },
     contact: { kind: 'page', value: 'https://www.stengg.com/en/contact-us/' },
   },
@@ -146,10 +168,11 @@ export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
     fields: ['software', 'engineering', 'design', 'product', 'data', 'gaming'],
     whyFits: 'Hosts student tech and design programmes at its Singapore HQ for early talent.',
     evidence: {
-      title: 'Sea careers — students',
+      title: 'Sea careers',
       url: 'https://www.sea.com/careers',
       snippet:
         'Sea Group runs student internship and attachment-style programmes in software, product, and design from Singapore.',
+      scope: 'general_student',
     },
     contact: { kind: 'page', value: 'https://www.sea.com/contact' },
   },
@@ -159,10 +182,11 @@ export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
     fields: ['software', 'engineering', 'design', 'product', 'data', 'business'],
     whyFits: 'Offers student tech and design exposure programmes in Singapore.',
     evidence: {
-      title: 'Grab careers',
+      title: 'Grab careers (Singapore)',
       url: 'https://www.grab.com/sg/about/careers/',
       snippet:
         'Grab welcomes students through early career and attachment programmes spanning engineering, design, and operations.',
+      scope: 'general_student',
     },
     contact: { kind: 'page', value: 'https://www.grab.com/sg/about/contact/' },
   },
@@ -172,10 +196,11 @@ export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
     fields: ['software', 'engineering', 'design', 'product', 'data', 'marketing'],
     whyFits: 'Runs student tech and design programmes from its Singapore engineering hub.',
     evidence: {
-      title: 'Shopee careers',
+      title: 'Shopee student programmes',
       url: 'https://careers.shopee.sg/students/',
       snippet:
         'Shopee hosts student programmes covering software engineering, product design, and digital marketing attachments.',
+      scope: 'general_student',
     },
     contact: { kind: 'page', value: 'https://careers.shopee.sg/' },
   },
@@ -188,7 +213,8 @@ export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
       title: 'Google careers — students',
       url: 'https://careers.google.com/students/',
       snippet:
-        'Google publishes student and early-career pathways, including programmes that welcome pre-university talent exploring tech.',
+        'Google publishes student and early-career pathways that secondary and JC students can explore while considering tech careers.',
+      scope: 'general_student',
     },
     contact: { kind: 'page', value: 'https://careers.google.com/students/' },
   },
@@ -202,6 +228,7 @@ export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
       url: 'https://careers.microsoft.com/v2/global/en/students.html',
       snippet:
         'Microsoft offers student programmes and youth tech experiences that secondary and JC students can explore locally.',
+      scope: 'general_student',
     },
     contact: { kind: 'page', value: 'https://careers.microsoft.com/v2/global/en/home.html' },
   },
@@ -211,10 +238,11 @@ export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
     fields: ['design', 'software', 'business', 'consulting', 'data'],
     whyFits: 'Hosts design and technology student programmes including youth discovery days in Singapore.',
     evidence: {
-      title: 'Accenture students and graduates',
+      title: 'Accenture Singapore students and graduates',
       url: 'https://www.accenture.com/sg-en/careers/local/students-and-graduates',
       snippet:
         'Accenture Singapore runs student programmes spanning design, consulting, and technology work attachments.',
+      scope: 'general_student',
     },
     contact: { kind: 'page', value: 'https://www.accenture.com/sg-en/about/contact-us' },
   },
@@ -228,6 +256,7 @@ export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
       url: 'https://www.frog.co/careers',
       snippet:
         'frog publishes careers and studio programmes for aspiring designers interested in work attachments and shadowing.',
+      scope: 'general_student',
     },
     contact: { kind: 'page', value: 'https://www.frog.co/contact' },
   },
@@ -237,10 +266,11 @@ export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
     fields: ['engineering', 'transport', 'urban', 'software', 'stem'],
     whyFits: 'Offers student attachments in transport engineering and urban systems.',
     evidence: {
-      title: 'LTA careers — students',
+      title: 'LTA careers',
       url: 'https://www.lta.gov.sg/content/ltagov/en/who_we_are/careers.html',
       snippet:
         'LTA provides student attachment opportunities that introduce school students to transport and engineering careers.',
+      scope: 'high_school',
     },
     contact: { kind: 'page', value: 'https://www.lta.gov.sg/content/ltagov/en/contact_us.html' },
   },
@@ -254,6 +284,7 @@ export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
       url: 'https://www.pub.gov.sg/careers',
       snippet:
         'PUB hosts student attachments and youth programmes that showcase careers in water science and engineering.',
+      scope: 'high_school',
     },
     contact: { kind: 'page', value: 'https://www.pub.gov.sg/About-Us/Contact-Us' },
   },
@@ -263,12 +294,13 @@ export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
     fields: ['software', 'engineering', 'design', 'product', 'data', 'telecom', 'stem'],
     whyFits: 'Runs early talent and student programmes across telecom, software, and digital teams.',
     evidence: {
-      title: 'Singtel careers — students',
+      title: 'Singtel careers',
       url: 'https://www.singtel.com/about-us/careers',
       snippet:
-        'Singtel hosts student and early-talent programmes that introduce secondary and JC students to technology careers.',
+        'Singtel hosts student and early-talent programmes that introduce learners to technology careers in Singapore.',
+      scope: 'general_student',
     },
-    contact: { kind: 'email', value: 'careers@singtel.com' },
+    contact: { kind: 'page', value: 'https://www.singtel.com/contact-us' },
   },
   {
     company: 'Micron',
@@ -280,48 +312,25 @@ export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
       url: 'https://www.micron.com/careers/students',
       snippet:
         'Micron publishes student programmes and STEM attachments for learners exploring semiconductor and engineering careers.',
+      scope: 'general_student',
     },
-    contact: { kind: 'email', value: 'careers@micron.com' },
+    contact: { kind: 'page', value: 'https://www.micron.com/careers/students' },
   },
   {
     company: 'Dyson',
     companyDomain: 'careers.dyson.com',
     fields: ['engineering', 'design', 'software', 'product', 'stem'],
-    whyFits: 'Hosts student engineering and design programmes from its Singapore technology centre.',
+    whyFits: 'Hosts student engineering and design programmes connected to its Singapore technology centre.',
     evidence: {
-      title: 'Dyson careers — early careers',
-      url: 'https://careers.dyson.com/en-gb/early-careers/',
+      title: 'Dyson early careers',
+      url: 'https://careers.dyson.com/en-sg/early-careers/',
       snippet:
-        'Dyson runs early-career and student programmes spanning engineering, design, and software in Singapore.',
+        'Dyson publishes early-career and student programmes spanning engineering, design, and software.',
+      scope: 'general_student',
     },
-    contact: { kind: 'page', value: 'https://careers.dyson.com/en-gb/contact/' },
+    contact: { kind: 'page', value: 'https://careers.dyson.com/en-sg/' },
   },
 ]
-
-/** Public careers/HR inboxes published on the organisation's own domain. */
-export const OUTREACH_ORG_EMAILS: Record<string, string> = {
-  'accenture.com': 'careers@accenture.com',
-  'a-star.edu.sg': 'talent@a-star.edu.sg',
-  'tech.gov.sg': 'careers@tech.gov.sg',
-  'dso.org.sg': 'careers@dso.org.sg',
-  'dsta.gov.sg': 'careers@dsta.gov.sg',
-  'dbs.com': 'careers@dbs.com',
-  'ocbc.com': 'careers@ocbc.com',
-  'stengg.com': 'careers@stengg.com',
-  'grab.com': 'careers@grab.com',
-  'sea.com': 'careers@sea.com',
-  'singtel.com': 'careers@singtel.com',
-  'micron.com': 'careers@micron.com',
-  'microsoft.com': 'careers@microsoft.com',
-  'google.com': 'careers@google.com',
-  'frog.co': 'careers@frog.co',
-  'lta.gov.sg': 'careers@lta.gov.sg',
-  'pub.gov.sg': 'careers@pub.gov.sg',
-  'sgh.com.sg': 'careers@sgh.com.sg',
-  'nuhs.edu.sg': 'careers@nuhs.edu.sg',
-  'careers.shopee.sg': 'careers@shopee.com',
-  'shopee.sg': 'careers@shopee.com',
-}
 
 const FIELD_ALIASES: Record<string, string[]> = {
   swe: ['software', 'engineering'],
@@ -366,6 +375,7 @@ export function scoreOutreachSeed(seed: OutreachSeed, tokens: string[]): number 
   }
   // Soft general boost so design/software searches still see banks/gov when room remains.
   if (seed.fields.includes('software') || seed.fields.includes('design')) score += 0.2
+  if (seed.evidence.scope === 'high_school') score += 0.5
   return score
 }
 
@@ -396,20 +406,41 @@ export function selectOutreachSeeds(
   return padded.slice(0, limit)
 }
 
-function contactForSeed(seed: OutreachSeed): OutreachSeed['contact'] {
-  const domain = seed.companyDomain.replace(/^www\./, '').toLowerCase()
-  const email = OUTREACH_ORG_EMAILS[domain]
-  if (email) return { kind: 'email', value: email }
-  if (seed.contact.kind === 'email') return { ...seed.contact }
-  return { ...seed.contact }
+/** Only keep seed emails that name the org page where they appear. Never guess. */
+export function contactForSeed(seed: OutreachSeed): OutreachSeed['contact'] {
+  if (
+    seed.contact.kind === 'email' &&
+    seed.contact.value.includes('@') &&
+    seed.contact.sourcedFromUrl &&
+    /^https?:\/\//i.test(seed.contact.sourcedFromUrl)
+  ) {
+    return {
+      kind: 'email',
+      value: seed.contact.value.toLowerCase(),
+      sourcedFromUrl: seed.contact.sourcedFromUrl,
+    }
+  }
+  if (seed.contact.kind === 'page' && /^https?:\/\//i.test(seed.contact.value)) {
+    return { kind: 'page', value: seed.contact.value }
+  }
+  return { kind: 'page', value: seed.evidence.url }
 }
 
 export function seedToOutreachCompany(seed: OutreachSeed, interests: string): OutreachCompany {
+  const evidenceTitle =
+    seed.evidence.scope === 'general_student'
+      ? `${seed.evidence.title} (general student programmes)`
+      : seed.evidence.title
   return {
     company: seed.company,
     companyDomain: seed.companyDomain,
     whyFits: seed.whyFits,
-    evidence: { ...seed.evidence },
+    evidence: {
+      title: evidenceTitle,
+      url: seed.evidence.url,
+      snippet: seed.evidence.snippet,
+      scope: seed.evidence.scope,
+    },
     contact: contactForSeed(seed),
     interests,
   }
