@@ -66,8 +66,8 @@ describe('mergeSparseMatches', () => {
     expect(merged.map((item) => item.company)).toEqual(
       expect.arrayContaining(['Grab', 'HCLTech', 'Manulife', 'Tencent', 'DBS'])
     )
-    expect(merged.map((item) => item.company)).not.toEqual(expect.arrayContaining(['Yipitdata']))
-    expect(merged.map((item) => item.company)).not.toEqual(expect.arrayContaining(['SIX']))
+    expect(merged.map((item) => item.company)).not.toContain('Yipitdata')
+    expect(merged.map((item) => item.company)).not.toContain('SIX')
   })
 })
 

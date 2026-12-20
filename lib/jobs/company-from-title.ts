@@ -5,7 +5,7 @@ const PLACEHOLDER_COMPANY =
   /^(?:company|unknown|n\/?a|employer on listing|\[phone hidden\]|\[email hidden\]|phone hidden|email hidden)$/i
 
 const JOB_BOARD_NAME =
-  /^(?:linked\s*in(?:\s+jobs?)?|glassdoor(?:\s+jobs?)?|indeed(?:\s+jobs?)?|jobstreet|naukri|internsg|mycareersfuture|jobicy|adzuna|jooble)$/i
+  /^(?:linked\s*in(?:\s+jobs?)?|glassdoor(?:\s+jobs?)?|indeed(?:\s+jobs?)?|jobstreet(?:\s+singapore)?|naukri|internsg|intern\s*sg|my\s*careers?\s*future(?:\s+singapore)?|mycareersfuture|jobicy|adzuna|jooble|seek(?:\s+singapore)?)$/i
 
 const TEAM_OR_DEPARTMENT =
   /^(?:it(?:\s+applications?)?|hr|human resources|engineering|marketing|sales|finance|operations|design|product|legal|admin|administration|recruiting|talent)$/i
@@ -37,7 +37,10 @@ export function isJobBoardName(value: string | null | undefined): boolean {
   const trimmed = (value || '').replace(/\s+/g, ' ').trim()
   if (!trimmed) return false
   if (JOB_BOARD_NAME.test(trimmed)) return true
-  return /^(?:linked\s*in|glassdoor|indeed)\b/i.test(trimmed)
+  if (/^(?:linked\s*in|glassdoor|indeed|jobstreet|internsg|my\s*careers?\s*future)\b/i.test(trimmed)) {
+    return true
+  }
+  return false
 }
 
 /** Strip job-board suffixes from listing titles for display and parsing. */

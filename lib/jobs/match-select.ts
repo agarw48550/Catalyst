@@ -1,14 +1,15 @@
 import { normalizeUrl, type JobMatchItem } from './match-schema'
 import { isPreferredAtsHost } from './listing-extract'
 
-const TARGET_MATCHES = 6
-const CAP_MATCHES = 8
+const TARGET_MATCHES = 8
+const CAP_MATCHES = 10
 
 /** Prefer these when padding sparse AI sets (Grab/HCLTech over Yipitdata/SIX). */
 const HIGH_PRIORITY_EMPLOYER =
-  /^(?:grab|hcltech|hcl\s*tech|telus(?:\s+digital.*)?|dbs(?:\s+bank)?|ocbc|uob|shopee|sea|govtech|csit|dso(?:\s+national.*)?|bytedance|tiktok|carousell|ninja\s*van|manulife|tencent|stripe|google|microsoft|meta|amazon|apple|garena|razer|lazada)$/i
+  /^(?:grab|hcltech|hcl\s*tech|telus(?:\s+digital.*)?|dbs(?:\s+bank)?|ocbc|uob|shopee|sea|govtech|csit|dso(?:\s+national.*)?|bytedance|tiktok|carousell|ninja\s*van|manulife|tencent|stripe|google|microsoft|meta|amazon|apple|garena|razer|lazada|squarepoint(?:\s+capital)?)$/i
 
-const LOW_PRIORITY_EMPLOYER = /^(?:yipitdata|yipit|six(?:\s+group)?)$/i
+const LOW_PRIORITY_EMPLOYER =
+  /^(?:yipitdata|yipit|six(?:\s+group)?|snaphunt|talent(?:\s*net)?|recruit(?:er|ment)?\s*(?:co|pte)?)$/i
 
 export function employerPadPriority(company: string, url = ''): number {
   const name = (company || '').replace(/\s+/g, ' ').trim()
@@ -46,18 +47,7 @@ export function mergeSparseMatches(
   const seen = new Set(primary.map((item) => normalizeUrl(item.url)))
   let out = [...primary]
 
-  // Pad when under target, preferring high-priority employers first.
-  if (out.length < target) {
-    for (const item of rankedBackup) {
-      if (out.length >= cap) break
-      const key = normalizeUrl(item.url)
-      if (seen.has(key)) continue
-      out.push(item)
-      seen.add(key)
-    }
-  }
-
-  // Swap Yipitdata/SIX (and other low-priority) for Grab/HCLTech before padding further.
+  // Swap Yipitdata/SIX/Snaphunt for Grab/HCLTech before padding, even when already at target.
   const missingPreferred = rankedBackup.filter(
     (item) =>
       employerPadPriority(item.company || '', item.url) >= 30 && !seen.has(normalizeUrl(item.url))
@@ -74,7 +64,7 @@ export function mergeSparseMatches(
       }
     }
     if (worstIdx >= 0) {
-      seen.delete(normalizeUrl(out[worstIdx].url))
+      // Keep the displaced low-priority URL in `seen` so pad does not re-add it.
       out[worstIdx] = pref
       seen.add(normalizeUrl(pref.url))
       continue
@@ -85,10 +75,19 @@ export function mergeSparseMatches(
     }
   }
 
-  // If still sparse and backup alone is richer, prefer the fuller ranked backup.
-  if (out.length < target && rankedBackup.length > out.length) {
-    return rankedBackup.slice(0, cap)
+  // Pad when under target, preferring high-priority employers first.
+  // Never re-introduce low-priority cards that were swapped out.
+  if (out.length < target) {
+    for (const item of rankedBackup) {
+      if (out.length >= cap) break
+      const key = normalizeUrl(item.url)
+      if (seen.has(key)) continue
+      if (employerPadPriority(item.company || '', item.url) < 0) continue
+      out.push(item)
+      seen.add(key)
+    }
   }
+
   return out.slice(0, cap)
 }
 

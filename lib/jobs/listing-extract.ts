@@ -1,9 +1,11 @@
 import {
   cleanListingText,
+  isBoardHomepageUrl,
   isDedicatedJobPostingUrl,
   isSearchIndexUrl,
   stripHtml,
 } from './listing-text'
+import { isJobBoardName } from './company-from-title'
 
 export type ExtractSource = 'jsonld' | 'og' | 'snippet' | 'readability' | 'title'
 
@@ -1055,6 +1057,15 @@ export function isAggregatorListingTitle(title: string): boolean {
   if (!t) return false
   // "Remote Data Analyst Jobs — Work From Home (2026) | Jobfound"
   if (AGGREGATOR_TITLE.test(t)) return true
+  // MyCareersFuture / board chrome: "… Engineering Jobs Singapore | My Careers Future Singapore"
+  if (
+    /\|\s*(?:my\s*careers?\s*future|jobstreet|linked\s*in|indeed|internsg|glassdoor|nodesk|jobfound)(?:\s+singapore)?\s*$/i.test(
+      t
+    )
+  ) {
+    return true
+  }
+  if (/\b(?:engineering\s+)?jobs\s+singapore\b/i.test(t)) return true
   // JobStreet SERP: "Software Engineer Internship Full Time Jobs in Singapore - Dec 2026"
   // Require plural "jobs in" plus a place or month-year tail so real postings survive.
   if (
@@ -1114,10 +1125,14 @@ export function isAggregatorLanding(
 ): boolean {
   // Dedicated postings (LinkedIn /jobs/view/, Lever, Greenhouse, MCF /job/) are never SERPs.
   // Scraped titles such as "Data Scientist Jobs in Singapore" still point at one job page.
-  if (isDedicatedJobPostingUrl(url)) return false
-  if (isSearchIndexUrl(url)) return true
+  // Still reject when the employer itself is the job board (home / SERP scrape).
+  if (isDedicatedJobPostingUrl(url)) {
+    if (isJobBoardName(company) || looksLikeDateEmployer(company)) return true
+    return false
+  }
+  if (isBoardHomepageUrl(url) || isSearchIndexUrl(url)) return true
   if (isAggregatorListingTitle(title)) return true
-  if (looksLikeDateEmployer(company)) return true
+  if (isJobBoardName(company) || looksLikeDateEmployer(company)) return true
   if (looksLikeMultiPostingPage(description)) return true
   const host = hostOf(url)
   if (AGGREGATOR_HOST_EXTRA.test(host)) return true
@@ -1125,6 +1140,7 @@ export function isAggregatorLanding(
   if (/jobstreet\./i.test(host) && (/-jobs(?:\/|$)/i.test(url) || /\/jobs-in-/i.test(url) || /job-search/i.test(url))) {
     return true
   }
+  if (/mycareersfuture\.gov\.sg/i.test(host) && !/\/job\//i.test(url)) return true
   if (AGGREGATOR_HOST.test(host) && /\/(?:job|jobs|view|apply)\b/i.test(url) === false) {
     return true
   }

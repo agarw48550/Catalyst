@@ -2,7 +2,8 @@ import { cleanListingText, stripHtml } from './listing-text'
 import { extractListingContent, scoreAndKeepSentences } from './listing-extract'
 import { normalizeUrl } from './match-schema'
 import { listingIdentityKey } from './listing-url'
-import { listingDisplayTitle, resolveCompanyName } from './company-from-title'
+import { isJobBoardName, listingDisplayTitle, resolveCompanyName } from './company-from-title'
+import { isAggregatorListingTitle } from './listing-extract'
 
 const NAV_BOILER =
   /\b(?:for recruiters|for employers|sign in|log in|create account|posted\s+\d+|apply now|share this job|save job)\b/gi
@@ -72,7 +73,11 @@ function repairJoinedHeading(text: string): string {
 function stripRelatedJobsDump(text: string): string {
   return text
     .replace(
-      /\b(?:similar jobs|related jobs|jobs you may (?:like|be interested in)|people also viewed|more jobs (?:from|like this)|recommended jobs|see also|other openings|jobs at .+ you might like|explore similar|other jobs at|other similar jobs|jobs that may interest you|you may also (?:like|be interested in)|explore more jobs|more openings like this)\b[\s\S]*$/i,
+      /\b(?:similar jobs|related (?:jobs|posts?|articles?)|jobs you may (?:like|be interested in)|people also viewed|more jobs (?:from|like this)|recommended jobs|see also|other openings|jobs at .+ you might like|explore similar|other jobs at|other similar jobs|jobs that may interest you|you may also (?:like|be interested in)|explore more jobs|more openings like this|recent posts?|you might also (?:like|enjoy))\b[\s\S]*$/i,
+      ' '
+    )
+    .replace(
+      /\b(?:see (?:responsibilities|qualifications|requirements)|view (?:full )?(?:job|role) description|click (?:here )?for (?:more|details)|read more on the listing)\b[\s\S]*$/i,
       ' '
     )
     // HCLTech / board rails that list many "Role - Company - Location" rows after the JD.
@@ -136,17 +141,37 @@ function dropRepeatedFragments(text: string): string {
 }
 
 function fixMidSentenceStart(text: string): string {
-  const trimmed = text.trim()
+  let trimmed = text.trim().replace(/^[,;:)\].\-–—•·|]+/, '').trim()
   if (!trimmed) return trimmed
-  // Drop orphaned clause fragments that start mid-sentence.
-  if (/^(?:and|or|but|with|for|to|of|in|on|as|including)\b/i.test(trimmed)) {
-    const next = trimmed.replace(/^[a-z]+(?:\s+[a-z]+)?\s+/i, '').trim()
-    if (next.length > 40) return next.charAt(0).toUpperCase() + next.slice(1)
+  // Drop orphaned clause fragments that start mid-sentence / mid-list.
+  if (
+    /^(?:and|or|but|with|for|to|of|in|on|as|including|python|java|sql|javascript|typescript|react|aws)\b/i.test(
+      trimmed
+    )
+  ) {
+    const next = trimmed.replace(/^[a-zA-Z+#/.]+(?:\s*,\s*[a-zA-Z+#/.]+)*\s*/i, '').trim()
+    if (next.length > 40) trimmed = next
+    else if (/^(?:and|or|but|with|for|to|of|in|on|as|including)\b/i.test(trimmed)) {
+      const conj = trimmed.replace(/^[a-z]+(?:\s+[a-z]+)?\s+/i, '').trim()
+      if (conj.length > 40) trimmed = conj
+    }
   }
   if (/^[a-z]/.test(trimmed)) {
     return trimmed.charAt(0).toUpperCase() + trimmed.slice(1)
   }
   return trimmed
+}
+
+const NEUTRAL_ROLE_SUMMARY =
+  'Open role — see the listing for responsibilities and requirements.'
+
+function looksLikeTitleEcho(summary: string, title: string): boolean {
+  const a = summary.replace(/\s+/g, ' ').trim().toLowerCase()
+  const b = title.replace(/\s+/g, ' ').trim().toLowerCase()
+  if (!a || !b) return false
+  if (a === b) return true
+  if (a.length <= b.length + 8 && (a.includes(b) || b.includes(a))) return true
+  return false
 }
 
 export function buildCardCopy(input: {
@@ -166,8 +191,14 @@ export function buildCardCopy(input: {
     cleanListingText(focused)
   let summary = fixMidSentenceStart(scoreAndKeepSentences(extracted, 3) || extracted.slice(0, 280))
   const title = (input.title || '').trim()
-  if (title && summary.replace(/\s+/g, ' ').toLowerCase() === title.toLowerCase()) {
+  if (title && looksLikeTitleEcho(summary, title)) {
     summary = ''
+  }
+  if (
+    !summary.trim() ||
+    /^(?:see (?:responsibilities|qualifications)|related posts?|apply now)\b/i.test(summary)
+  ) {
+    summary = NEUTRAL_ROLE_SUMMARY
   }
   const full = dropRepeatedHeadings(cleanListingText(focused)).slice(0, 2_000)
   return {
@@ -195,12 +226,18 @@ export function listingSourceLabel(input: {
   return { kind: 'web' }
 }
 
-export function sameRoleKey(title: string, company: string): string {
-  const cleanTitle = listingDisplayTitle(title)
+export function normalizeListingTitleKey(title: string): string {
+  return listingDisplayTitle(title)
     .replace(/\s*[|·].*$/, '')
+    .replace(/\b(?:engineering\s+)?jobs\s+singapore\b/gi, ' ')
+    .replace(/[^a-z0-9]+/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase()
+}
+
+export function sameRoleKey(title: string, company: string): string {
+  const cleanTitle = normalizeListingTitleKey(title)
   const cleanCompany = (
     resolveCompanyName({ company, title }) ||
     company.replace(/\[(?:phone|email)\s+hidden\]/gi, '').replace(/\s+/g, ' ').trim()
@@ -227,15 +264,32 @@ export function dedupeMatchCards<T extends { title: string; company: string; url
 ): T[] {
   const seenUrl = new Set<string>()
   const seenRole = new Set<string>()
+  const seenTitle = new Set<string>()
   const out: T[] = []
   for (const item of items) {
     const urlKey = listingIdentityKey(item.url) || normalizeListingUrl(item.url)
     const roleKey = sameRoleKey(item.title, item.company)
+    const titleKey = normalizeListingTitleKey(item.title)
     const employer = resolveCompanyName({ company: item.company, title: item.title })
     if (seenUrl.has(urlKey)) continue
     if (employer && seenRole.has(roleKey)) continue
+    // Same normalised SERP / board title with missing or board employers (MCF duplicates).
+    const titleLooksBoard =
+      isAggregatorListingTitle(item.title) ||
+      titleKey.length >= 40 ||
+      /\bjobs singapore\b/i.test(item.title) ||
+      /\|\s*[A-Za-z]/.test(item.title)
+    if (
+      titleLooksBoard &&
+      titleKey &&
+      (!employer || isJobBoardName(employer)) &&
+      seenTitle.has(titleKey)
+    ) {
+      continue
+    }
     seenUrl.add(urlKey)
     if (employer) seenRole.add(roleKey)
+    if (titleLooksBoard && titleKey) seenTitle.add(titleKey)
     out.push(item)
   }
   return out

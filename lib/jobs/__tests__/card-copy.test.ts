@@ -122,6 +122,51 @@ describe('job card copy', () => {
     expect(copy.full).not.toMatch(/Other similar jobs|Contoso|Fabrikam/i)
   })
 
+  it('strips Related Posts dumps, mid-list starts, and title-echo descriptions', () => {
+    const related = buildCardCopy({
+      title: 'Software Engineer Intern',
+      details:
+        'Join OrcaSlicer to ship slicing tools. Related Posts Summer Camp 2024 How we hire Intern blogs Apply tips',
+    })
+    expect(related.summary).toMatch(/OrcaSlicer|slicing tools/i)
+    expect(related.summary).not.toMatch(/Related Posts|Summer Camp/i)
+
+    const mid = buildCardCopy({
+      title: 'Data Scientist',
+      details: ', Python, Java) experience preferred. Build risk models for Manulife in Singapore.',
+    })
+    expect(mid.summary).toMatch(/Build risk models|Manulife/i)
+    expect(mid.summary).not.toMatch(/^,\s*Python/)
+
+    const echo = buildCardCopy({
+      title: 'Software Engineer',
+      details: 'Software Engineer',
+    })
+    expect(echo.summary).toMatch(/Open role|see the listing/i)
+
+    const boilerplate = buildCardCopy({
+      title: 'Actuarial Analyst',
+      details: 'See responsibilities, qualifications, and similar roles on the careers site.',
+    })
+    expect(boilerplate.summary).toMatch(/Open role|see the listing/i)
+  })
+
+  it('dedupes MyCareersFuture SERP titles that share the same normalised title', () => {
+    const title =
+      'Full Stack Software Engineer (Multiple vacancies, Islandwide locations) Engineering Jobs Singapore | My Careers Future Singapore'
+    const kept = dedupeMatchCards([
+      { title, company: 'My Careers Future Singapore', url: 'https://www.mycareersfuture.gov.sg/' },
+      { title, company: 'MyCareersFuture', url: 'https://www.mycareersfuture.gov.sg/home' },
+      {
+        title: 'Software Engineer',
+        company: 'Grab',
+        url: 'https://jobs.lever.co/grab/swe-1',
+      },
+    ])
+    expect(kept).toHaveLength(2)
+    expect(kept.some((item) => /grab/i.test(item.company))).toBe(true)
+  })
+
   it('keeps distinct Software Engineer cards when the employer is unknown', () => {
     const kept = dedupeMatchCards([
       {

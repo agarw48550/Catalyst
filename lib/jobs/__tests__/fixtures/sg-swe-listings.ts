@@ -361,6 +361,26 @@ export const SG_SWE_JOB_PIPELINE_FIXTURES: JobCandidate[] = [
     jobType: 'full_time',
     source: 'web',
   },
+  {
+    title:
+      'Full Stack Software Engineer (Multiple vacancies, Islandwide locations) Engineering Jobs Singapore | My Careers Future Singapore',
+    company: 'My Careers Future Singapore',
+    location: 'Singapore',
+    description: 'MyCareersFuture is a national job portal by Workforce Singapore.',
+    url: 'https://www.mycareersfuture.gov.sg/',
+    jobType: 'full_time',
+    source: 'web',
+  },
+  {
+    title:
+      'Full Stack Software Engineer (Multiple vacancies, Islandwide locations) Engineering Jobs Singapore | My Careers Future Singapore',
+    company: 'MyCareersFuture',
+    location: 'Singapore',
+    description: 'MyCareersFuture is a national job portal by Workforce Singapore.',
+    url: 'https://www.mycareersfuture.gov.sg/home',
+    jobType: 'full_time',
+    source: 'web',
+  },
 ]
 
 export const SG_DS_JOB_PIPELINE_FIXTURES: JobCandidate[] = [
@@ -467,10 +487,19 @@ export const SG_SWE_INTERNSHIP_PIPELINE_FIXTURES: JobCandidate[] = [
     source: 'web',
   },
   {
-    title: 'Software Engineer Intern Jobs in Singapore',
+    title: 'Software Engineer Intern (IT Applications)',
     company: 'CSIT',
     location: 'Singapore',
     description: 'Join CSIT as a Software Engineer Intern (IT Applications). Mentorship from May 2024 cohort alumni.',
+    url: 'https://jobs.lever.co/csit/2b5aacac-69ac-4984-8d7f-f716dde8299e',
+    jobType: 'internship',
+    source: 'web',
+  },
+  {
+    title: 'Software Engineer Intern Jobs in Singapore',
+    company: 'CSIT',
+    location: 'Singapore',
+    description: 'Cyber systems internship with CSIT mentors in Singapore. Apply now.',
     url: 'https://www.linkedin.com/jobs/view/software-engineer-intern-at-csit-4033003001',
     jobType: 'internship',
     source: 'web',

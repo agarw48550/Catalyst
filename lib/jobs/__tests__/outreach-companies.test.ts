@@ -101,6 +101,13 @@ describe('outreach contact safety', () => {
         content: 'DesignCo hosts secondary school work attachments each June.',
       })
     ).toBe('DesignCo')
+    expect(
+      resolveOutreachCompanyName({
+        url: 'https://g.co/xyz',
+        title: 'Student programmes',
+        content: 'We host secondary school work attachments.',
+      })
+    ).toBe('')
   })
 
   it('repairs glued evidence snippets such as ourlow latency', () => {

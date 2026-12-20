@@ -75,7 +75,7 @@ export function isDedicatedJobPostingUrl(url: string): boolean {
   try {
     const parsed = new URL(url)
     const host = parsed.hostname.replace(/^www\./i, '').toLowerCase()
-    const path = parsed.pathname
+    const path = parsed.pathname.replace(/\/+$/, '') || '/'
     if (/linkedin\.com$/i.test(host) && /\/jobs\/view\//i.test(path)) return true
     if (/jobs\.lever\.co$/i.test(host) && path.split('/').filter(Boolean).length >= 2) return true
     if (/(?:boards|job-boards)\.greenhouse\.io$/i.test(host)) {
@@ -88,6 +88,29 @@ export function isDedicatedJobPostingUrl(url: string): boolean {
     return false
   } catch {
     return /linkedin\.com\/jobs\/view\//i.test(url)
+  }
+}
+
+/** Board roots / marketing homes that are not a single job posting. */
+export function isBoardHomepageUrl(url: string): boolean {
+  if (!url) return false
+  if (isDedicatedJobPostingUrl(url)) return false
+  try {
+    const parsed = new URL(url)
+    const host = parsed.hostname.replace(/^www\./i, '').toLowerCase()
+    const path = parsed.pathname.replace(/\/+$/, '') || '/'
+    const bare = path === '/' || path === ''
+    if (/mycareersfuture\.gov\.sg$/i.test(host) && (bare || /^\/(?:home|search)?$/i.test(path))) {
+      return true
+    }
+    if (/jobstreet\./i.test(host) && (bare || /^\/(?:en|sg)?$/i.test(path))) return true
+    if (/linkedin\.com$/i.test(host) && (bare || /^\/(?:jobs)?$/i.test(path))) return true
+    if (/indeed\./i.test(host) && bare) return true
+    if (/internsg\.com$/i.test(host) && (bare || /^\/(?:jobs)?$/i.test(path))) return true
+    if (/glassdoor\./i.test(host) && bare) return true
+    return false
+  } catch {
+    return false
   }
 }
 
@@ -170,6 +193,7 @@ export function isSearchIndexUrl(url: string): boolean {
   if (!url) return false
   // LinkedIn /jobs/view/… is a real posting, not a SERP.
   if (isDedicatedJobPostingUrl(url)) return false
+  if (isBoardHomepageUrl(url)) return true
   try {
     const parsed = new URL(url)
     const target = `${parsed.hostname}${parsed.pathname}${parsed.search}`

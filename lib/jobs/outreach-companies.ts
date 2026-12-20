@@ -66,6 +66,8 @@ const GENERIC_SCRAPE_NAME =
 function looksLikeUrlSlug(name: string): boolean {
   const compact = name.replace(/\s+/g, '').trim()
   if (!compact) return true
+  // Single-letter host brands (g.co → "G") are never usable org names.
+  if (compact.length < 2) return true
   if (
     /^(?:see listing|unknown|company|linkedin|glassdoor|indeed|isomer|tracker|ecg|moe|blocktech)$/i.test(
       compact
@@ -203,7 +205,13 @@ export function resolveOutreachCompanyName(input: {
     if (!name || looksLikeUrlSlug(name) || SCHOOL_OR_LETTER.test(name) || GENERIC_SCRAPE_NAME.test(name)) {
       continue
     }
-    if (/^(?:the|our|this|singapore|secondary|national)$/i.test(name)) continue
+    if (
+      /^(?:the|our|we|us|this|that|singapore|secondary|national|join|host|hosts|offer|offers)$/i.test(
+        name
+      )
+    ) {
+      continue
+    }
     return name
   }
 
@@ -214,10 +222,15 @@ export function resolveOutreachCompanyName(input: {
       parts.length >= 3 && /^(sg|uk|au|com|co|org|net|gov)$/i.test(parts[parts.length - 1])
         ? parts[parts.length - 2]
         : parts[0]
-    if (!brand || OUTREACH_AGGREGATOR_HOST.test(host) || SCHOOL_HOST.test(host)) return ''
+    if (!brand || brand.length < 2 || OUTREACH_AGGREGATOR_HOST.test(host) || SCHOOL_HOST.test(host)) {
+      return ''
+    }
     if (/^(edu|gov|sch|moe|ecg|www|isomer|tracker|careers)$/i.test(brand)) return ''
     if (looksLikeUrlSlug(brand) || GENERIC_SCRAPE_NAME.test(brand)) return ''
-    return brand.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+    const pretty = brand.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+    // Reject single-letter org names such as "G" from g.co / g.com.
+    if (pretty.replace(/\s+/g, '').length < 2) return ''
+    return pretty
   } catch {
     return ''
   }

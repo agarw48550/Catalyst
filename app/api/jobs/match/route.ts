@@ -28,6 +28,14 @@ import { employerFromGlassdoorUrl, employerFromInternSgUrl } from '@/lib/jobs/em
 import { canonicalizeListingUrl } from '@/lib/jobs/listing-url'
 import { capGlassdoorCandidates } from '@/lib/jobs/aggregate'
 import { explainCandidateFates, mergeSparseMatches } from '@/lib/jobs/match-select'
+import {
+  matchResultCacheKey,
+  readMatchResultCache,
+  stabilizeMatchResults,
+  writeMatchResultCache,
+} from '@/lib/jobs/match-result-cache'
+import { buildCardCopy } from '@/lib/jobs/card-copy'
+import { isPreferredAtsHost } from '@/lib/jobs/listing-extract'
 
 function resolveMatchCompany(match: { company?: string; title?: string; url?: string }): string {
   const structured = resolveCompanyName({
@@ -82,11 +90,23 @@ async function callOpenRouterWithTimeout(
 }
 
 function isMatchClosedOrStale(match: JobMatchItem): boolean {
-  return isClosedOrStaleListing({
+  const input = {
     title: match.title,
     description: `${match.details || ''} ${match.whySuggested || ''}`,
     datePosted: match.datePosted,
-  })
+  }
+  if (!isClosedOrStaleListing(input)) return false
+  // Verified live ATS (Lever/Greenhouse): keep even when createdAt/updated_at is old so
+  // Posted labels can show without Round 30 stale rules wiping evergreen CSIT cards.
+  if (
+    !match.linkUnverified &&
+    isPreferredAtsHost(match.url) &&
+    match.datePosted &&
+    !isClosedOrStaleListing({ ...input, datePosted: undefined })
+  ) {
+    return false
+  }
+  return true
 }
 
 async function finalizeMatches(matches: JobMatchItem[]): Promise<JobMatchItem[]> {
@@ -161,11 +181,6 @@ function sanitizeMatchItem(
   poll?: JobPoll,
   profile: { age?: number | null } = {}
 ): JobMatchItem {
-  const details =
-    extractListingContent(match.details || '', {
-      snippet: match.details || '',
-      title: match.title,
-    }).description || cleanListingText(match.details || '')
   let location = cleanListingText(match.location || '')
   // Repair bad locations — never drop the card for a prose location crumb.
   if (location && !isPlausibleLocation(location)) {
@@ -178,6 +193,18 @@ function sanitizeMatchItem(
   ) {
     location = 'Singapore'
   }
+  const copy = buildCardCopy({
+    title: match.title,
+    details: match.details,
+    location,
+  })
+  const details =
+    copy.summary ||
+    extractListingContent(match.details || '', {
+      snippet: match.details || '',
+      title: match.title,
+    }).description ||
+    cleanListingText(match.details || '')
   const company = cleanListingText(resolveMatchCompany(match))
   let whySuggested = cleanListingText(match.whySuggested || '')
   if (poll) {
@@ -373,11 +400,18 @@ type MatchPayload = {
 }
 
 async function runMatch(poll: JobPoll, age: number | null, onPartial?: (matches: JobMatchItem[]) => void): Promise<MatchPayload> {
+  const cacheKey = matchResultCacheKey(poll)
+  const cached = readMatchResultCache(cacheKey)
+
   let candidates = await gatherJobCandidates(poll, { age })
   if (candidates.length === 0) {
     candidates = await gatherJobCandidates(poll, { age })
   }
   if (candidates.length === 0) {
+    if (cached && cached.length > 0) {
+      onPartial?.(cached)
+      return { matches: cached, candidates: 0 }
+    }
     return {
       matches: [],
       candidates: 0,
@@ -396,6 +430,24 @@ async function runMatch(poll: JobPoll, age: number | null, onPartial?: (matches:
 
   const heuristicUrls = new Set(validatedHeuristic.map((item) => normalizeUrl(item.url)))
 
+  const finish = (live: JobMatchItem[], model?: string): MatchPayload => {
+    const matches = stabilizeMatchResults(live, cached, {
+      target: poll.kind === 'job' ? 8 : 6,
+      cap: 10,
+      minQuality: 6,
+    })
+    writeMatchResultCache(cacheKey, matches)
+    const fates = explainCandidateFates(candidates, matches, { heuristicUrls })
+    console.info('[jobs.match] candidate fates', {
+      candidates: candidates.length,
+      live: live.length,
+      cached: cached?.length || 0,
+      final: matches.length,
+      sample: fates.filter((row) => row.reason !== 'kept').slice(0, 16),
+    })
+    return { matches, candidates: candidates.length, model }
+  }
+
   if (ai) {
     const aiFinal = await finalizeMatches(
       ai.matches.filter(
@@ -408,37 +460,25 @@ async function runMatch(poll: JobPoll, age: number | null, onPartial?: (matches:
       )
     )
     if (aiFinal.length > 0) {
-      const matches = mergeSparseMatches(aiFinal, validatedHeuristic)
-      const aiUrls = new Set(aiFinal.map((item) => normalizeUrl(item.url)))
-      const fates = explainCandidateFates(candidates, matches, { heuristicUrls, aiUrls })
-      const dropped = fates.filter((row) => row.reason !== 'kept')
-      console.info('[jobs.match] candidate fates', {
-        candidates: candidates.length,
-        ai: aiFinal.length,
-        heuristic: validatedHeuristic.length,
-        final: matches.length,
-        dropped: dropped.length,
-        sample: dropped.slice(0, 16),
+      const live = mergeSparseMatches(aiFinal, validatedHeuristic, {
+        target: poll.kind === 'job' ? 8 : 6,
+        cap: 10,
       })
-      return { matches, candidates: candidates.length, model: ai.model }
+      return finish(live, ai.model)
     }
   }
 
   if (validatedHeuristic.length === 0) {
+    if (cached && cached.length > 0) {
+      return { matches: cached, candidates: candidates.length }
+    }
     return {
       matches: [],
       candidates: candidates.length,
       suggestions: emptyMatchSuggestions(poll),
     }
   }
-  const fates = explainCandidateFates(candidates, validatedHeuristic, { heuristicUrls })
-  console.info('[jobs.match] candidate fates', {
-    candidates: candidates.length,
-    heuristic: validatedHeuristic.length,
-    final: validatedHeuristic.length,
-    sample: fates.filter((row) => row.reason !== 'kept').slice(0, 16),
-  })
-  return { matches: validatedHeuristic, candidates: candidates.length }
+  return finish(validatedHeuristic)
 }
 
 function ndjsonStream(run: (emit: (event: Record<string, unknown>) => void) => Promise<void>): Response {

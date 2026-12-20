@@ -1,7 +1,7 @@
 import { capGlassdoorCandidates, filterCandidatesWithStats, type JobCandidate } from './aggregate'
 import { dedupeMatchCards } from './card-copy'
 import { shouldDropForYouthOrInternship } from './filters'
-import { isClosedOrStaleListing } from './listing-extract'
+import { isClosedOrStaleListing, isPreferredAtsHost } from './listing-extract'
 import { canonicalizeListingUrl } from './listing-url'
 import { normalizeUrl, type JobMatchItem } from './match-schema'
 import { explainCandidateFates, mergeSparseMatches, type CandidateFate } from './match-select'
@@ -38,11 +38,21 @@ function toMatch(candidate: JobCandidate, poll: JobPoll): JobMatchItem {
 }
 
 function isMatchClosedOrStale(match: JobMatchItem): boolean {
-  return isClosedOrStaleListing({
+  const input = {
     title: match.title,
     description: match.details,
     datePosted: match.datePosted,
-  })
+  }
+  if (!isClosedOrStaleListing(input)) return false
+  if (
+    !match.linkUnverified &&
+    isPreferredAtsHost(match.url) &&
+    match.datePosted &&
+    !isClosedOrStaleListing({ ...input, datePosted: undefined })
+  ) {
+    return false
+  }
+  return true
 }
 
 async function finalizeMatches(

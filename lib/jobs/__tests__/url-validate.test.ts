@@ -222,7 +222,7 @@ describe('listing URL validation', () => {
     expect(kept[0].linkUnverified).toBe(true)
   })
 
-  it('keeps evergreen Lever postings verified without attaching ancient createdAt', async () => {
+  it('attaches evergreen Lever createdAt for Posted while keeping the card verified', async () => {
     const postingId = '2b5aacac-69ac-4984-8d7f-f716dde8299e'
     const hosted = `https://jobs.lever.co/csit/${postingId}`
     const fetchImpl = vi.fn(async (url: string) => {
@@ -242,7 +242,13 @@ describe('listing URL validation', () => {
 
     const result = await validateListingUrl(hosted, { fetchImpl })
     expect(result.status).toBe('ok')
-    expect(result.datePosted).toBeUndefined()
+    expect(result.datePosted).toMatch(/^2022-01-27/)
+    expect(
+      formatPostedAgo({
+        datePosted: result.datePosted,
+        now: Date.parse('2026-12-19T00:00:00.000Z'),
+      })
+    ).toMatch(/^Posted /)
   })
 
   it('reads Squarepoint Greenhouse updated_at from boards-api when embed HTML has no date', async () => {

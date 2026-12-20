@@ -11,6 +11,7 @@ import {
 } from './fixtures/sg-swe-listings'
 
 const CSIT_UUID = '9c892188-178d-466d-aa7c-3476253bf42c'
+const CSIT_IT_UUID = '2b5aacac-69ac-4984-8d7f-f716dde8299e'
 const SQUAREPOINT =
   'https://job-boards.greenhouse.io/embed/job_app?for=squarepointcapital&token=8119061'
 
@@ -42,6 +43,13 @@ const fixtureFetch = (async (input: string | URL | Request, init?: RequestInit) 
     return htmlResponse(url, 'Sign in to continue', 403)
   }
   if (/api\.lever\.co\/v0\/postings\/csit\//i.test(url)) {
+    if (url.includes(CSIT_IT_UUID)) {
+      return jsonResponse(url, {
+        text: 'Software Engineer Intern (IT Applications)',
+        hostedUrl: `https://jobs.lever.co/csit/${CSIT_IT_UUID}`,
+        createdAt: Date.parse('2022-01-27T04:22:24.961Z'),
+      })
+    }
     return jsonResponse(url, {
       text: 'Software Engineer Intern (Corporate Systems)',
       hostedUrl: `https://jobs.lever.co/csit/${CSIT_UUID}`,
@@ -120,7 +128,7 @@ describe('SG jobs fixture pipeline', () => {
     })
 
     console.info('[sg-swe-jobs] fates', fates)
-    expect(matches.length).toBeGreaterThanOrEqual(6)
+    expect(matches.length).toBeGreaterThanOrEqual(8)
     expect(companies(matches)).toEqual(expect.arrayContaining(['Grab', 'HCLTech', 'TELUS Digital']))
     expectNoSerp(matches)
     expect(fates.some((row) => /jobstreet\.com\/software-engineer-jobs/.test(row.url) && /filter:/.test(row.reason))).toBe(
@@ -197,7 +205,10 @@ describe('SG jobs fixture pipeline', () => {
     ).toBe(true)
     const squarepoint = matches.find((item) => /squarepoint|8119061/.test(`${item.company} ${item.url}`))
     expect(squarepoint?.datePosted).toMatch(/^2026-11-20/)
-    const csit = matches.find((item) => item.url.includes(CSIT_UUID))
-    expect(csit?.datePosted).toMatch(/^2026-08-13/)
+    const csitCorporate = matches.find((item) => item.url.includes(CSIT_UUID))
+    expect(csitCorporate?.datePosted).toMatch(/^2026-08-13/)
+    const csitIt = matches.find((item) => item.url.includes(CSIT_IT_UUID))
+    expect(csitIt?.datePosted).toMatch(/^2022-01-27/)
   })
 })
+
