@@ -282,7 +282,8 @@ function fallbackMatchesFromCandidates(
   poll: JobPoll,
   age: number | null
 ): JobMatchItem[] {
-  // Keep up to 12 through finalize so sparse AI sets can be padded past 6.
+  // Internship needs a deeper heuristic pool so the ≥6 floor can backfill.
+  const slice = poll.kind === 'internship' ? 16 : 12
   return candidates
     .filter(
       (candidate) =>
@@ -292,7 +293,7 @@ function fallbackMatchesFromCandidates(
           experience: poll.experience,
         })
     )
-    .slice(0, 12)
+    .slice(0, slice)
     .map((candidate) =>
       sanitizeMatchItem(
         {

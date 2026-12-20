@@ -37,7 +37,10 @@ export function readMatchResultCache(key: string, now = Date.now()): JobMatchIte
 }
 
 export function writeMatchResultCache(key: string, matches: JobMatchItem[], now = Date.now()): void {
-  if (matches.length < MATCH_RESULT_CACHE_MIN_QUALITY) return
+  // Seed internship caches from 5+ so the next thin run can pad to the ≥6 floor.
+  const isInternship = key.startsWith('internship|')
+  const minWrite = isInternship ? 5 : MATCH_RESULT_CACHE_MIN_QUALITY
+  if (matches.length < minWrite) return
   const ranked = [...matches].sort(
     (a, b) => employerPadPriority(b.company || '', b.url) - employerPadPriority(a.company || '', a.url)
   )

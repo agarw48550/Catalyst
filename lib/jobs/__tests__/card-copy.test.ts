@@ -132,18 +132,26 @@ describe('job card copy', () => {
     expect(related.summary).toMatch(/OrcaSlicer|slicing tools/i)
     expect(related.summary).not.toMatch(/Related Posts|Summer Camp/i)
 
+    // Live Manulife fragment from Round 36 QA.
     const mid = buildCardCopy({
       title: 'Data Scientist',
       details: ', Python, Java) experience preferred. Build risk models for Manulife in Singapore.',
     })
     expect(mid.summary).toMatch(/Build risk models|Manulife/i)
-    expect(mid.summary).not.toMatch(/^,?\s*Python/)
+    expect(mid.summary).not.toMatch(/Python,\s*Java\)|^,\s*Python/i)
 
     const echo = buildCardCopy({
       title: 'Software Engineer',
       details: 'Software Engineer',
     })
     expect(echo.summary).toMatch(/Open role|see the listing/i)
+
+    // Grab / SUSE title-echo cards.
+    const grabEcho = buildCardCopy({
+      title: 'Data Scientist',
+      details: 'Data Scientist',
+    })
+    expect(grabEcho.summary).toMatch(/Open role|see the listing/i)
 
     const suse = buildCardCopy({
       title: 'Software Engineer Intern',
@@ -156,6 +164,7 @@ describe('job card copy', () => {
       details: 'Welcome back. Sign in to continue to HoYoverse careers.',
     })
     expect(welcome.summary).toMatch(/Open role|see the listing/i)
+    expect(welcome.summary).not.toMatch(/Welcome back/i)
 
     const jsonLd = buildCardCopy({
       title: 'Software Engineer',
@@ -165,13 +174,32 @@ describe('job card copy', () => {
     expect(jsonLd.summary).toMatch(/Build low-latency|Razer/i)
     expect(jsonLd.summary).not.toMatch(/Welcome back|Open role/i)
 
+    // PartnerRe / TELUS / Advanced Energy: og + first <p> before neutral placeholder.
+    const ogCard = buildCardCopy({
+      title: 'Pricing Actuary',
+      details:
+        '<meta property="og:description" content="Partner with underwriters on treaty pricing for PartnerRe in Singapore." /><p>Welcome back</p>',
+    })
+    expect(ogCard.summary).toMatch(/Partner with underwriters|PartnerRe/i)
+    expect(ogCard.summary).not.toMatch(/Open role|Welcome back/i)
+
+    const pCard = buildCardCopy({
+      title: 'Online Data Analyst',
+      details:
+        '<html><body><p>Welcome back</p><p>Review online content quality for TELUS Digital AI Data Solutions in Singapore.</p></body></html>',
+    })
+    expect(pCard.summary).toMatch(/Review online content|TELUS/i)
+    expect(pCard.summary).not.toMatch(/Open role|Welcome back/i)
+
+    // Live privacy leaks: Derrick Lee (Accredify) and Qashrina (HCLTech).
     const privacy = buildCardCopy({
       title: 'Security Engineer',
       details:
-        'Accredify is hiring security engineers in Singapore. Recruiter: Derrick Lee. Qashrina Quzaima posted this role for HCLTech partners.',
+        'Security Engineer Derrick Lee Accredify is hiring security engineers in Singapore. Recruiter: Derrick Lee. Qashrina posted this role for HCLTech partners.',
     })
-    expect(privacy.summary).toMatch(/Accredify|security engineers/i)
-    expect(privacy.summary).not.toMatch(/Derrick Lee|Qashrina Quzaima/i)
+    expect(privacy.summary).toMatch(/Accredify|security engineers|HCLTech/i)
+    expect(privacy.summary).not.toMatch(/Derrick Lee|Qashrina/i)
+    expect(privacy.full).not.toMatch(/Derrick Lee|Qashrina/i)
 
     const boilerplate = buildCardCopy({
       title: 'Actuarial Analyst',

@@ -69,6 +69,29 @@ describe('mergeSparseMatches', () => {
     expect(merged.map((item) => item.company)).not.toContain('Yipitdata')
     expect(merged.map((item) => item.company)).not.toContain('SIX')
   })
+
+  it('keeps Grab in a full DS set by swapping a mid-priority peer', () => {
+    const ai = [
+      match({ url: 'https://jobs.example/manulife', title: 'Data Scientist', company: 'Manulife' }),
+      match({ url: 'https://jobs.example/tencent', title: 'Data Scientist', company: 'Tencent' }),
+      match({ url: 'https://jobs.example/dbs', title: 'Data Scientist', company: 'DBS' }),
+      match({ url: 'https://jobs.example/ocbc', title: 'Data Scientist', company: 'OCBC' }),
+      match({ url: 'https://jobs.example/uob', title: 'Data Scientist', company: 'UOB' }),
+      match({ url: 'https://jobs.example/sea', title: 'Data Scientist', company: 'Sea' }),
+      match({ url: 'https://jobs.example/shopee', title: 'Data Scientist', company: 'Shopee' }),
+      match({ url: 'https://jobs.example/stripe', title: 'Data Scientist', company: 'Stripe' }),
+    ]
+    const heuristic = [
+      ...ai,
+      match({
+        url: 'https://jobs.lever.co/grab/ds-keep',
+        title: 'Data Scientist',
+        company: 'Grab',
+      }),
+    ]
+    const merged = mergeSparseMatches(ai, heuristic, { target: 8, cap: 10 })
+    expect(merged.map((item) => item.company)).toContain('Grab')
+  })
 })
 
 describe('data science candidate volume', () => {

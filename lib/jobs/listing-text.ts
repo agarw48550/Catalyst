@@ -82,6 +82,14 @@ export function isDedicatedJobPostingUrl(url: string): boolean {
       if (/\/jobs\/\d+/i.test(path)) return true
       if (/\/embed\/job_app/i.test(path) && parsed.searchParams.get('token')) return true
     }
+    // Squarepoint careers deep-link with gh_jid is a real posting, not a board root.
+    if (
+      /squarepoint-capital\.com$/i.test(host) &&
+      /\/open-opportunities\/?$/i.test(path) &&
+      (parsed.searchParams.get('gh_jid') || parsed.searchParams.get('id'))
+    ) {
+      return true
+    }
     if (/mycareersfuture\.gov\.sg$/i.test(host) && /\/job\//i.test(path)) return true
     if (/jobstreet\./i.test(host) && /\/job\//i.test(path) && !/-jobs(?:\/|$)/i.test(path)) return true
     if (/internsg\.com$/i.test(host) && /\/job\//i.test(path)) return true

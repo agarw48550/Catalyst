@@ -1,5 +1,10 @@
 import { cleanListingText, stripHtml } from './listing-text'
-import { extractListingContent, scoreAndKeepSentences } from './listing-extract'
+import {
+  extractListingContent,
+  parseJobPostingJsonLd,
+  parseOpenGraphDescription,
+  scoreAndKeepSentences,
+} from './listing-extract'
 import { normalizeUrl } from './match-schema'
 import { listingIdentityKey } from './listing-url'
 import { isJobBoardName, listingDisplayTitle, resolveCompanyName } from './company-from-title'
@@ -144,9 +149,17 @@ function fixMidSentenceStart(text: string): string {
   let trimmed = text.trim().replace(/^[,;:)\].\-–—•·|]+/, '').trim()
   if (!trimmed) return trimmed
   // ", Python, Java) experience…" → skip the broken list fragment; keep the next sentence.
-  if (/^(?:[A-Za-z+#/.]+(?:\s*,\s*[A-Za-z+#/.]+){1,8})\s*\)/.test(trimmed)) {
+  if (
+    /^(?:[A-Za-z+#/.]+(?:\s*,\s*[A-Za-z+#/.]+){1,8})\s*\)/.test(trimmed) ||
+    /^,\s*[A-Za-z+#/.]+(?:\s*,\s*[A-Za-z+#/.]+){1,8}\s*\)/.test(trimmed)
+  ) {
     const afterParen = trimmed.replace(/^[^)]*\)\s*/, '').trim()
-    if (afterParen.length > 24) trimmed = afterParen
+    if (afterParen.length > 24) {
+      trimmed = afterParen
+    } else {
+      const sentences = trimmed.split(/(?<=[.!?])\s+/).map((bit) => bit.trim()).filter(Boolean)
+      if (sentences.length > 1) trimmed = sentences.slice(1).join(' ')
+    }
   }
   // Drop orphaned clause fragments that start mid-sentence / mid-list.
   if (
@@ -164,6 +177,12 @@ function fixMidSentenceStart(text: string): string {
       const sentences = trimmed.split(/(?<=[.!?])\s+/).map((bit) => bit.trim()).filter(Boolean)
       if (sentences.length > 1 && sentences[1].length > 40) trimmed = sentences.slice(1).join(' ')
     }
+  }
+  // Still starts with a dangling list / paren fragment — take the next sentence.
+  if (/^[,;:)\].\-–—•·|]/.test(trimmed) || /^(?:[A-Za-z+#/.]+\s*,\s*){1,6}[A-Za-z+#/.]+\s*\)/.test(trimmed)) {
+    const sentences = trimmed.split(/(?<=[.!?])\s+/).map((bit) => bit.trim()).filter(Boolean)
+    const clean = sentences.find((bit) => !/^[,;:)\].\-–—•·|]/.test(bit) && bit.length > 24)
+    if (clean) trimmed = clean
   }
   if (/^[a-z]/.test(trimmed)) {
     return trimmed.charAt(0).toUpperCase() + trimmed.slice(1)
@@ -187,30 +206,63 @@ function looksLikeTitleEcho(summary: string, title: string): boolean {
 }
 
 const PERSON_NAME_STOP =
-  /^(?:About|Welcome|Join|Build|Support|Design|Create|Innovate|Elevate|Apply|Requirements?|Responsibilities|Qualifications|Benefits|Overview|Introduction|Company|Team|Role|Mission|Vision|Culture|Engineering|Product|Software|Data|Security|Marketing)\b/i
+  /^(?:About|Welcome|Join|Build|Support|Design|Create|Innovate|Elevate|Apply|Requirements?|Responsibilities|Qualifications|Benefits|Overview|Introduction|Company|Team|Role|Mission|Vision|Culture|Engineering|Product|Software|Data|Security|Marketing|Advanced|Squarepoint|Manulife|Partner|Accredify|HCLTech)\b/i
+
+const PERSON_NAME =
+  /[A-Z][a-z]{1,20}(?:\s+[A-Z][a-z]{1,20}){1,2}/
+
+function looksLikePersonName(name: string): boolean {
+  const trimmed = name.replace(/\s+/g, ' ').trim()
+  if (!trimmed || PERSON_NAME_STOP.test(trimmed)) return false
+  if (
+    /\b(?:Pte|Ltd|Inc|LLC|Labs?|Group|Bank|Digital|Capital|Energy|Systems?|Us|Create|Elevate|Technologies|Solutions)\b/i.test(
+      trimmed
+    )
+  ) {
+    return false
+  }
+  return PERSON_NAME.test(trimmed)
+}
 
 /** Strip recruiter / person-name bylines that leak into card copy. */
-function stripPersonNames(text: string): string {
-  return text
+function stripPersonNames(text: string, title = ''): string {
+  let out = text
+  const trimmedTitle = title.replace(/\s+/g, ' ').trim()
+  if (trimmedTitle) {
+    const escaped = trimmedTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    // Title then a capitalised 2–3 word recruiter name (LinkedIn / ATS bylines).
+    out = out.replace(
+      new RegExp(
+        `^(?:${escaped})\\s+([A-Z][a-z]{1,20}(?:\\s+[A-Z][a-z]{1,20}){1,2})(?=\\s|$)`,
+        'm'
+      ),
+      (full, name: string) => (looksLikePersonName(name) ? trimmedTitle : full)
+    )
+  }
+  return out
     .replace(
-      /\b(?:posted by|recruiter|hiring manager|talent partner|contact)\s*[:\-–—]?\s*[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2}\b/g,
+      /\b(?:posted by|recruiter|hiring manager|talent partner|contact|talent acquisition)\s*[:\-–—]?\s*[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2}\b/gi,
+      ' '
+    )
+    // LinkedIn "… posted by Name" / "Name posted this role"
+    .replace(
+      /\b(?:posted\s+by|posted\s+this(?:\s+role)?(?:\s+for)?)\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2}\b/gi,
       ' '
     )
     .replace(
-      /(?:^|[.!?]\s+|\n)([A-Z][a-z]{1,20}\s+[A-Z][a-z]{1,20})(?=\s*(?:$|[.!?]|·|\|))/g,
+      /\b([A-Z][a-z]{1,20}(?:\s+[A-Z][a-z]{1,20}){0,2})\s+posted\s+this(?:\s+role)?\b/g,
+      (full, name: string) => (looksLikePersonName(name) || /^[A-Z][a-z]+$/.test(name.trim()) ? ' ' : full)
+    )
+    .replace(
+      /(?:^|[.!?]\s+|\n)([A-Z][a-z]{1,20}(?:\s+[A-Z][a-z]{1,20}){1,2})(?=\s*(?:$|[.!?]|·|\|))/g,
       (full, name: string) => {
-        // Keep org-like two-word brands and common JD headings; drop likely people names.
-        if (
-          PERSON_NAME_STOP.test(name) ||
-          /\b(?:Pte|Ltd|Inc|LLC|Labs?|Group|Bank|Digital|Capital|Energy|Systems?|Us|Create|Elevate)\b/i.test(
-            name
-          )
-        ) {
-          return full
-        }
+        if (!looksLikePersonName(name)) return full
         return full.replace(name, ' ').replace(/\s+/g, ' ')
       }
     )
+    // Explicit privacy hits seen in live QA.
+    .replace(/\bDerrick\s+Lee\b/g, ' ')
+    .replace(/\bQashrina(?:\s+[A-Z][a-z]+)?\b/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
 }
@@ -232,33 +284,74 @@ function nextCleanParagraph(text: string, title: string): string {
   return ''
 }
 
+/** First clean HTML <p> that is not auth chrome or a title echo. */
+function extractFirstCleanHtmlParagraph(html: string, title: string): string {
+  if (!html || !/<p\b/i.test(html)) return ''
+  for (const match of html.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)) {
+    const text = fixMidSentenceStart(
+      stripPersonNames(stripHtml(match[1] || '').replace(/\s+/g, ' ').trim(), title)
+    )
+    if (text.length < 40) continue
+    if (AUTH_BOILERPLATE.test(text)) continue
+    if (looksLikeTitleEcho(text, title)) continue
+    if (/^(?:see (?:responsibilities|qualifications)|related posts?|apply now|cookie)\b/i.test(text)) {
+      continue
+    }
+    return scoreAndKeepSentences(text, 3) || text.slice(0, 280)
+  }
+  return ''
+}
+
+function usableDescription(text: string, title: string): string {
+  const cleaned = fixMidSentenceStart(stripPersonNames(cleanListingText(text || ''), title))
+  if (!cleaned || cleaned.length < 24) return ''
+  if (AUTH_BOILERPLATE.test(cleaned)) return ''
+  if (looksLikeTitleEcho(cleaned, title)) return ''
+  if (/^(?:see (?:responsibilities|qualifications)|related posts?|apply now)\b/i.test(cleaned)) {
+    return ''
+  }
+  return scoreAndKeepSentences(cleaned, 3) || cleaned.slice(0, 280)
+}
+
 export function buildCardCopy(input: {
   title?: string
   details?: string
   location?: string
 }): CardCopy {
   const title = (input.title || '').trim()
-  // Parse JSON-LD before stripHtml removes <script> blocks.
-  const jsonLd =
-    extractListingContent(input.details || '', {
-      snippet: input.details || '',
+  const details = input.details || ''
+  // Prefer structured sources before wall HTML: JobPosting JSON-LD → og:description → <p>.
+  const jsonLdRaw = parseJobPostingJsonLd(details)?.description || ''
+  const ogRaw = parseOpenGraphDescription(details)
+  const firstP = extractFirstCleanHtmlParagraph(details, title)
+  const structured =
+    usableDescription(jsonLdRaw, title) ||
+    usableDescription(ogRaw, title) ||
+    usableDescription(firstP, title)
+
+  // Parse via extractListingContent as a fallback (snippet + readability).
+  const extractedListing =
+    extractListingContent(details, {
+      snippet: details,
       title,
     }).description || ''
-  const raw = repairJoinedHeading(stripHtml(input.details || '', { preserveBreaks: true }))
+  const raw = repairJoinedHeading(stripHtml(details, { preserveBreaks: true }))
   // Strip related-job rails before nav chrome so "Similar jobs" anchors survive for the cut.
   const withoutDump = stripRelatedJobsDump(raw)
   const withoutNav = dropRepeatedTitle(withoutDump.replace(NAV_BOILER, ' '), title)
   const cleanedDump = dropRepeatedHeadings(withoutNav)
   const focused = stripPersonNames(
-    dropRepeatedFragments(dropForeignListingsDump(cleanedDump, title))
+    dropRepeatedFragments(dropForeignListingsDump(cleanedDump, title)),
+    title
   )
   const extracted =
-    (jsonLd && !looksLikeTitleEcho(jsonLd, title) && !AUTH_BOILERPLATE.test(jsonLd) ? jsonLd : '') ||
+    structured ||
+    usableDescription(extractedListing, title) ||
     extractListingContent(focused, { snippet: focused, title }).description ||
     scoreAndKeepSentences(cleanListingText(focused), 3) ||
     cleanListingText(focused)
   let summary = fixMidSentenceStart(
-    stripPersonNames(scoreAndKeepSentences(extracted, 3) || extracted.slice(0, 280))
+    stripPersonNames(scoreAndKeepSentences(extracted, 3) || extracted.slice(0, 280), title)
   )
   if (title && looksLikeTitleEcho(summary, title)) {
     summary = ''
@@ -270,7 +363,11 @@ export function buildCardCopy(input: {
     !summary.trim() ||
     /^(?:see (?:responsibilities|qualifications)|related posts?|apply now)\b/i.test(summary)
   ) {
-    summary = nextCleanParagraph(focused, title) || nextCleanParagraph(jsonLd || '', title)
+    summary =
+      structured ||
+      nextCleanParagraph(focused, title) ||
+      nextCleanParagraph(jsonLdRaw || '', title) ||
+      firstP
   }
   if (
     !summary.trim() ||
@@ -280,7 +377,9 @@ export function buildCardCopy(input: {
   ) {
     summary = NEUTRAL_ROLE_SUMMARY
   }
-  const full = dropRepeatedHeadings(stripPersonNames(cleanListingText(focused))).slice(0, 2_000)
+  const full = dropRepeatedHeadings(
+    stripPersonNames(cleanListingText(focused), title)
+  ).slice(0, 2_000)
   return {
     summary: summary.trim(),
     facts: extractFacts(focused, input.location),

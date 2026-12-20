@@ -295,6 +295,49 @@ describe('listing URL validation', () => {
     ).toMatch(/^Posted /)
   })
 
+  it('keeps Squarepoint Posted when careers HTML redirects to the open-opportunities list', async () => {
+    const careers =
+      'https://www.squarepoint-capital.com/open-opportunities?id=6201998&gh_jid=6201998'
+    expect(parseGreenhouseJobUrl(careers)).toEqual({
+      company: 'squarepointcapital',
+      jobId: '6201998',
+    })
+
+    const fetchImpl = vi.fn(async (url: string) => {
+      if (String(url).includes('boards-api.greenhouse.io')) {
+        return response({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            id: 6201998,
+            title: 'Intern Software Developer',
+            updated_at: '2026-11-30T11:51:18-05:00',
+          }),
+        })
+      }
+      // Should not need HTML — API-first short-circuit for Squarepoint.
+      return response({
+        status: 200,
+        url: 'https://www.squarepoint-capital.com/open-opportunities',
+        body: '<html><body>Open opportunities</body></html>',
+      })
+    }) as unknown as typeof fetch
+
+    const kept = await validateListingUrls(
+      [{ url: careers, title: 'Intern Software Developer', company: 'Squarepoint Capital' }],
+      { fetchImpl }
+    )
+    expect(kept).toHaveLength(1)
+    expect(kept[0].datePosted).toMatch(/^2026-11-30/)
+    expect(kept[0].company).toMatch(/Squarepoint/i)
+    expect(
+      formatPostedAgo({
+        datePosted: kept[0].datePosted,
+        now: Date.parse('2026-12-19T00:00:00.000Z'),
+      })
+    ).toMatch(/^Posted /)
+  })
+
   it('drops an InternSG page whose closed badge splits the phrase across tags', () => {
     const html = readFileSync(resolve(__dirname, 'fixtures/internsg-closed.html'), 'utf8')
     expect(html).toMatch(/This position is <strong>already closed<\/strong>/)

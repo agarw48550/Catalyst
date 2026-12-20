@@ -977,13 +977,16 @@ export function extractListingContent(raw: string, options: ExtractListingOption
   const pageIsWall = page ? looksLikeAuthWall(page) : false
   const usablePage = page && !pageIsWall ? page : ''
 
-  if (usablePage) {
-    const fromJson = parseJobPostingJsonLd(usablePage)
+  // Prefer JobPosting JSON-LD / og:description even when the HTML shell is an auth wall
+  // (e.g. "Welcome back" chrome around a real schema.org description).
+  const structuredPage = page || usablePage
+  if (structuredPage) {
+    const fromJson = parseJobPostingJsonLd(structuredPage)
     if (fromJson?.description && !looksLikeAuthWall(fromJson.description)) {
-      return withHtmlPostedDate(fromJson, usablePage)
+      return withHtmlPostedDate(fromJson, structuredPage)
     }
-    const og = parseOpenGraphDescription(usablePage)
-    if (og && !looksLikeAuthWall(og)) {
+    const og = parseOpenGraphDescription(structuredPage)
+    if (og && !looksLikeAuthWall(og) && og.replace(/\s+/g, ' ').trim().length >= 40) {
       return withHtmlPostedDate(
         fromPlainDescription(og, 'og', {
           title: title || undefined,
@@ -993,7 +996,7 @@ export function extractListingContent(raw: string, options: ExtractListingOption
           location: fromJson?.location,
           remote: fromJson?.remote ?? null,
         }),
-        usablePage
+        structuredPage
       )
     }
   }

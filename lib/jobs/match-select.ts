@@ -47,7 +47,7 @@ export function mergeSparseMatches(
   const seen = new Set(primary.map((item) => normalizeUrl(item.url)))
   let out = [...primary]
 
-  // Swap Yipitdata/SIX/Snaphunt for Grab/HCLTech before padding, even when already at target.
+  // Prefer Grab / HCLTech / TELUS even when AI already returned a full set.
   const missingPreferred = rankedBackup.filter(
     (item) =>
       employerPadPriority(item.company || '', item.url) >= 30 && !seen.has(normalizeUrl(item.url))
@@ -57,14 +57,14 @@ export function mergeSparseMatches(
     let worstScore = Infinity
     for (let i = 0; i < out.length; i += 1) {
       const score = employerPadPriority(out[i].company || '', out[i].url)
-      // Only displace clearly low-priority cards (Yipitdata/SIX), not peers like OCBC.
-      if (score < 0 && score < worstScore) {
+      // Displace low-priority first (Yipitdata/SIX); else any non-preferred peer.
+      if (score < 30 && score < worstScore) {
         worstScore = score
         worstIdx = i
       }
     }
     if (worstIdx >= 0) {
-      // Keep the displaced low-priority URL in `seen` so pad does not re-add it.
+      // Keep the displaced URL in `seen` so pad does not re-add it.
       out[worstIdx] = pref
       seen.add(normalizeUrl(pref.url))
       continue

@@ -1242,30 +1242,44 @@ export async function gatherJobCandidates(
 
   let ranked = applyRemoteHonesty(rankCandidates(collected, poll, age), poll)
 
-  // Internship volume floor: ATS widen when gather or filtered set is under 6.
-  if (poll.kind === 'internship' && ranked.length < 6) {
+  const widenInternshipAts = async () => {
     const loc = poll.location || 'Singapore'
     const field = (poll.field || 'software engineer').trim() || 'software engineer'
     const lastChance = await Promise.all([
       webCandidates(
         poll,
         age,
-        `"${field} intern" ${loc} (site:jobs.lever.co OR site:boards.greenhouse.io OR site:mycareersfuture.gov.sg)`.trim()
+        `"${field} intern" ${loc} (site:jobs.lever.co OR site:boards.greenhouse.io OR site:job-boards.greenhouse.io OR site:mycareersfuture.gov.sg)`.trim()
       ),
       webCandidates(
         poll,
         age,
-        `"${field} internship" ${loc} (CSIT OR Grab OR Shopee OR GovTech OR DBS OR Squarepoint)`.trim()
+        `"${field} internship" ${loc} (CSIT OR Grab OR Shopee OR GovTech OR DBS OR Squarepoint OR Razer OR Sea)`.trim()
+      ),
+      webCandidates(
+        poll,
+        age,
+        `software engineer intern Singapore (site:jobs.lever.co/csit OR site:boards.greenhouse.io/squarepointcapital OR site:internsg.com)`.trim()
       ),
       boardCandidates(poll, age, {
         query: `${field} intern`,
         location: pollRemote || !poll.location.trim() ? '' : poll.location,
         workplace: pollRemote ? 'remote' : poll.workplace,
       }),
+      boardCandidates(poll, age, {
+        query: 'software engineer internship',
+        location: pollRemote || !poll.location.trim() ? '' : poll.location,
+        workplace: pollRemote ? 'remote' : poll.workplace,
+      }),
     ])
     collected = dedupeCandidates([...collected, ...lastChance.flat()])
     ranked = applyRemoteHonesty(rankCandidates(collected, poll, age), poll)
-    console.info('[jobs.match] after internship last-chance', { count: ranked.length })
+    console.info('[jobs.match] after internship ATS widen', { count: ranked.length })
+  }
+
+  // Always widen internship ATS queries — floor of 6 must not depend on a thin first pass.
+  if (poll.kind === 'internship') {
+    await widenInternshipAts()
   }
 
   if (!options.skipEnrich && ranked.length > 0) {
@@ -1289,6 +1303,13 @@ export async function gatherJobCandidates(
       ranked = applyRemoteHonesty(rankCandidates(collected, poll, age), poll).slice(0, 10)
     } else {
       ranked = applyRemoteHonesty(rankCandidates(ranked, poll, age), poll)
+    }
+    // Enrich/filter can drop below the internship floor — widen again and restore.
+    if (poll.kind === 'internship' && ranked.length < 6) {
+      await widenInternshipAts()
+      if (ranked.length < 6 && collected.length > ranked.length) {
+        ranked = applyRemoteHonesty(rankCandidates(collected, poll, age), poll).slice(0, 12)
+      }
     }
   }
 

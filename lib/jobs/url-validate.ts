@@ -82,19 +82,28 @@ export function parseGreenhouseJobUrl(
   try {
     const parsed = new URL(url)
     const host = parsed.hostname.replace(/^www\./i, '').toLowerCase()
+    const ghJid = parsed.searchParams.get('gh_jid') || parsed.searchParams.get('id')
     if (host === 'squarepoint-capital.com' || host.endsWith('.squarepoint-capital.com')) {
-      const token = parsed.searchParams.get('gh_jid') || parsed.searchParams.get('id')
-      if (token && /^\d+$/.test(token)) return { company: 'squarepointcapital', jobId: token }
+      if (ghJid && /^\d+$/.test(ghJid)) return { company: 'squarepointcapital', jobId: ghJid }
+    }
+    // Absolute Greenhouse job links sometimes sit behind a company careers host with gh_jid.
+    if (ghJid && /^\d+$/.test(ghJid) && /squarepoint/i.test(`${host}${parsed.pathname}${parsed.search}`)) {
+      return { company: 'squarepointcapital', jobId: ghJid }
     }
     if (host !== 'boards.greenhouse.io' && host !== 'job-boards.greenhouse.io') return null
     if (/\/embed\/job_app/i.test(parsed.pathname)) {
       const company = parsed.searchParams.get('for')
-      const token = parsed.searchParams.get('token')
+      const token = parsed.searchParams.get('token') || ghJid
       if (company && token && /^\d+$/.test(token)) return { company, jobId: token }
       return null
     }
     const path = parsed.pathname.match(/^\/([^/]+)\/jobs\/(\d+)/i)
     if (path) return { company: path[1], jobId: path[2] }
+    // /squarepointcapital/jobs?gh_jid=6201998 style list deep-links
+    if (ghJid && /^\d+$/.test(ghJid)) {
+      const board = parsed.pathname.match(/^\/([^/]+)/)?.[1]
+      if (board && !/^(?:embed|jobs?)$/i.test(board)) return { company: board, jobId: ghJid }
+    }
     return null
   } catch {
     return null
@@ -372,9 +381,22 @@ export async function validateListingUrl(
   }
 
   // Greenhouse / Squarepoint: seed date from boards-api so Posted survives HTML blocks.
+  // Prefer API-first for Squarepoint — careers HTML redirects to a generic list and drops the date.
   let greenhouseDatePosted: string | undefined
-  if (parseGreenhouseJobUrl(trimmed)) {
+  const greenhouseParsed = parseGreenhouseJobUrl(trimmed)
+  if (greenhouseParsed) {
     greenhouseDatePosted = await enrichGreenhouseDatePosted(trimmed, fetchImpl, timeoutMs)
+    if (
+      greenhouseDatePosted &&
+      /squarepoint/i.test(`${greenhouseParsed.company} ${trimmed}`)
+    ) {
+      return remember(trimmed, {
+        url: trimmed,
+        status: 'ok',
+        company: 'Squarepoint Capital',
+        datePosted: greenhouseDatePosted,
+      })
+    }
   }
 
   try {

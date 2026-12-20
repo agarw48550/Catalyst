@@ -56,4 +56,39 @@ describe('match result cache', () => {
     )
     expect(stabilized.map((item) => item.company)).not.toEqual(expect.arrayContaining(['Snaphunt']))
   })
+
+  it('seeds an internship cache from 5 cards so the next thin run can pad to 6', () => {
+    const key = matchResultCacheKey({
+      kind: 'internship',
+      field: 'software engineering',
+      location: 'Singapore',
+      workplace: 'any',
+    })
+    writeMatchResultCache(key, [
+      match({ url: 'https://jobs.lever.co/csit/1', title: 'Software Engineer Intern', company: 'CSIT' }),
+      match({ url: 'https://jobs.lever.co/grab/1', title: 'Software Engineer Intern', company: 'Grab' }),
+      match({ url: 'https://jobs.lever.co/govtech/1', title: 'Software Engineer Intern', company: 'GovTech' }),
+      match({ url: 'https://boards.greenhouse.io/sea/jobs/1', title: 'Backend Intern', company: 'Sea' }),
+      match({
+        url: 'https://job-boards.greenhouse.io/embed/job_app?for=squarepointcapital&token=1',
+        title: 'Software Intern',
+        company: 'Squarepoint Capital',
+      }),
+      match({ url: 'https://jobs.lever.co/dbs/1', title: 'Technology Intern', company: 'DBS' }),
+    ])
+    // 5 was enough to seed; a sixth preferred employer lets stabilize hit the floor.
+    const cached = readMatchResultCache(key)
+    expect(cached?.length).toBeGreaterThanOrEqual(5)
+
+    const live = [
+      match({ url: 'https://jobs.lever.co/csit/1', title: 'Software Engineer Intern', company: 'CSIT' }),
+      match({ url: 'https://jobs.lever.co/grab/1', title: 'Software Engineer Intern', company: 'Grab' }),
+      match({ url: 'https://jobs.example/snaphunt', title: 'Intern', company: 'Snaphunt' }),
+    ]
+    const stabilized = stabilizeMatchResults(live, cached, { target: 6, cap: 10, minQuality: 6 })
+    expect(stabilized.length).toBeGreaterThanOrEqual(6)
+    expect(stabilized.map((item) => item.company)).toEqual(
+      expect.arrayContaining(['CSIT', 'Grab', 'GovTech'])
+    )
+  })
 })

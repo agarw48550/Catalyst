@@ -96,6 +96,21 @@ describe('company from title', () => {
         url: 'https://boards.greenhouse.io/advancedenergy/jobs/123',
       })
     ).toBe('Advanced Energy')
+    // Live Round 36: scrape truncated to "Energy" with Advanced Energy careers host.
+    expect(
+      resolveCompanyName({
+        company: 'Energy',
+        title: 'Firmware Engineer',
+        url: 'https://careers.advancedenergy.com/jobs/456',
+      })
+    ).toBe('Advanced Energy')
+    expect(
+      resolveCompanyName({
+        company: 'Energy',
+        title: 'Advanced Energy Firmware Engineer',
+        url: 'https://www.linkedin.com/jobs/view/123',
+      })
+    ).toBe('Advanced Energy')
     expect(isJobBoardName('My Careers Future Singapore')).toBe(true)
     expect(isJobBoardName('MyCareersFuture')).toBe(true)
   })

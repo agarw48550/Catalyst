@@ -333,7 +333,7 @@ export function JobResearch() {
       </section>
 
       <section className="hm-wrap hm-jobs__results" aria-live="polite">
-        {busy && (
+        {busy && !(matches && matches.length > 0) && !(outreach && outreach.length > 0) && (
           <div className="hm-jobs__loading" role="status">
             <h2>{t('jobs.searching')}</h2>
             <p>{stageLabel}</p>

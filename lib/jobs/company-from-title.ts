@@ -237,6 +237,7 @@ const KNOWN_EMPLOYER_FIXES: Array<[RegExp, string]> = [
   [/^visa$/i, 'Visa'],
   [/^ocbc(?:\s+bank)?$/i, 'OCBC'],
   [/^six(?:\s+group)?$/i, 'SIX'],
+  [/^advanced\s+energy$/i, 'Advanced Energy'],
 ]
 
 /** Token → display form for known acronyms (never title-cased). */
@@ -442,6 +443,12 @@ export function employerFromAtsUrl(url: string | null | undefined): string | nul
   try {
     const parsed = new URL(url)
     const host = parsed.hostname.replace(/^www\./i, '').toLowerCase()
+    if (/advancedenergy\.com$/i.test(host) || /advanced-energy\.com$/i.test(host)) {
+      return 'Advanced Energy'
+    }
+    if (/squarepoint-capital\.com$/i.test(host)) {
+      return 'Squarepoint Capital'
+    }
     let slug = ''
     if (host === 'boards.greenhouse.io' || host === 'job-boards.greenhouse.io') {
       slug = parsed.searchParams.get('for') || parsed.pathname.match(/^\/([^/]+)\//)?.[1] || ''
@@ -483,6 +490,14 @@ export function resolveCompanyName(input: {
   const fromCompany = usableEmployer(input.company, title)
   const fromTitle = companyFromTitle(title) || ''
   const fromUrl = usableEmployer(employerFromAtsUrl(input.url), title)
+  const haystack = `${title} ${input.url || ''} ${input.extracted || ''} ${fromUrl || ''}`
+
+  // Truncated scrape ("Energy") vs ATS slug / careers host ("Advanced Energy").
+  if (/^energy$/i.test(fromCompany || fromExtracted || '')) {
+    if (/advanced\s*energy|advancedenergy/i.test(haystack) || /^advanced\s+energy$/i.test(fromUrl || '')) {
+      return 'Advanced Energy'
+    }
+  }
 
   // Truncated scrape ("Energy") vs ATS slug ("Advanced Energy") — trust the longer URL brand.
   if (fromUrl) {
