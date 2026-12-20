@@ -3,7 +3,9 @@
 import Link from 'next/link'
 import { useLanguage } from '@/lib/i18n/context'
 import { MarketingFooter, MarketingNav } from '@/components/marketing-chrome'
+import { GetStartedLink } from '@/components/get-started-link'
 import { ScrollReveal } from '@/components/scroll-reveal'
+import { BlueprintStage } from '@/components/blueprint-stage'
 import '@/app/marketing.css'
 
 export default function AboutPage() {
@@ -11,6 +13,7 @@ export default function AboutPage() {
 
   return (
     <div className="hm-site">
+      <BlueprintStage />
       <MarketingNav active="about" />
 
       <main id="main-content">
@@ -57,9 +60,7 @@ export default function AboutPage() {
                 <li>{t('about.includes.bullet5')}</li>
               </ul>
               <div style={{ marginTop: 'var(--space-lg)' }}>
-                <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary">
-                  {t('nav.getStarted')}
-                </Link>
+                <GetStartedLink />
               </div>
             </article>
 

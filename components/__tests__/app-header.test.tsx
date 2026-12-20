@@ -38,8 +38,10 @@ describe('AppHeader', () => {
     render(<AppHeader />)
 
     expect(screen.getAllByRole('link', { name: /dashboard/i }).length).toBeGreaterThan(0)
-    expect(screen.getAllByRole('link', { name: /^jobs$/i }).length).toBeGreaterThan(0)
-    expect(screen.getByRole('button', { name: /get started/i })).toBeInTheDocument()
+    const jobLinks = screen.getAllByRole('link', { name: /^jobs$/i })
+    expect(jobLinks.length).toBeGreaterThan(0)
+    expect(jobLinks[0]).toHaveAttribute('href', '/dashboard/find')
+    expect(screen.getByRole('link', { name: /get started/i })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /resume/i })).not.toBeInTheDocument()
   })
 

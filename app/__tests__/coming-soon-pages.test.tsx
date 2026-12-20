@@ -5,9 +5,31 @@ vi.mock('next/link', () => ({
   default: ({ href, children, ...props }: any) => <a href={href} {...props}>{children}</a>,
 }))
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+}))
+
+vi.mock('@clerk/nextjs', () => ({
+  Show: ({ when, children }: { when: 'signed-in' | 'signed-out'; children: React.ReactNode }) =>
+    when === 'signed-out' ? children : null,
+  useAuth: () => ({ isLoaded: true, isSignedIn: false }),
+  useUser: () => ({ isLoaded: true, user: null }),
+  ClerkLoaded: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  ClerkLoading: () => null,
+  UserProfile: () => <div>Clerk account</div>,
+}))
+
 vi.mock('@/components/marketing-chrome', () => ({
   MarketingNav: () => <div>Nav</div>,
   MarketingFooter: () => <div>Footer</div>,
+}))
+
+vi.mock('@/components/app-header', () => ({
+  AppHeader: () => <div>Header</div>,
+}))
+
+vi.mock('@/components/blueprint-stage', () => ({
+  BlueprintStage: () => <div>Blueprint</div>,
 }))
 
 vi.mock('@/lib/i18n/context', async () => {
@@ -21,25 +43,32 @@ vi.mock('@/lib/i18n/context', async () => {
   }
 })
 
+vi.mock('@/components/scroll-reveal', () => ({
+  ScrollReveal: ({ children, ...props }: any) => <div {...props}>{children}</div>,
+}))
+
 import InterviewPage from '../interview/page'
 import JobsPage from '../jobs/page'
 import ResearchPage from '../research/page'
-import SettingsPage from '../settings/page'
+import SettingsPage from '../settings/[[...settings]]/page'
 
 describe('coming soon product pages', () => {
-  it('renders the interview practice roadmap page', () => {
+  it('asks visitors to sign in before practicing an interview', () => {
     render(<InterviewPage />)
 
-    expect(screen.getByText(/interview practice is on the roadmap/i)).toBeInTheDocument()
-    expect(screen.getByText(/coming soon/i)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /ai interview coach/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /sign in to practice the interview/i })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /get started/i })).toHaveAttribute('href', '/auth/signup')
+    expect(screen.queryByText(/coming soon/i)).not.toBeInTheDocument()
   })
 
-  it('renders the live job search page', () => {
+  it('renders public job search before signup', () => {
     render(<JobsPage />)
 
     expect(screen.getByRole('heading', { name: /job search/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /search roles/i })).toBeInTheDocument()
-    expect(screen.queryByText(/job search is on the roadmap/i)).not.toBeInTheDocument()
+    expect(screen.getByLabelText(/role or keywords/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /find a job\/internship/i })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /sign in to find a job or internship/i })).not.toBeInTheDocument()
   })
 
   it('renders the career research roadmap page', () => {
@@ -48,10 +77,11 @@ describe('coming soon product pages', () => {
     expect(screen.getByRole('heading', { name: /career research is on the roadmap/i })).toBeInTheDocument()
   })
 
-  it('renders the settings roadmap page with the Clerk note', () => {
+  it('opens Clerk account management on settings', () => {
     render(<SettingsPage />)
 
-    expect(screen.getByText(/settings is on the roadmap/i)).toBeInTheDocument()
-    expect(screen.getByText(/managed by clerk/i)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /settings/i })).toBeInTheDocument()
+    expect(screen.getByText(/clerk account/i)).toBeInTheDocument()
+    expect(screen.queryByText(/on the roadmap/i)).not.toBeInTheDocument()
   })
 })

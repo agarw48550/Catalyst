@@ -4,12 +4,14 @@ import { useEffect, useState } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { VoiceInterview } from '@/components/voice-interview'
+import { TextInterview } from '@/components/text-interview'
 import { LANG_CYCLE, LANG_LABELS, useLanguage } from '@/lib/i18n/context'
 import { INTERVIEW_DURATION_MINUTES, INTERVIEW_QUESTION_COUNT } from '@/lib/interview/prompts'
 import type { InterviewPace } from '@/lib/interview/live-config'
 import type { InterviewDifficulty, ResumeOutputLanguage } from '@/lib/validations'
 import type { TranslationKey } from '@/lib/i18n/translations'
 import { Clock, MessageCircleQuestion } from 'lucide-react'
+import { isUnknownCompany } from '@/lib/jobs/company-from-title'
 
 interface LiveInterviewPanelProps {
   applicationId: string
@@ -42,7 +44,9 @@ export function LiveInterviewPanel({
   const [difficulty, setDifficulty] = useState<InterviewDifficulty>('normal')
   const [language, setLanguage] = useState<ResumeOutputLanguage>(defaultLanguage)
   const [selectedPace, setSelectedPace] = useState<InterviewPace>(pace)
+  const [mode, setMode] = useState<'voice' | 'text'>('text')
   const [started, setStarted] = useState(false)
+  const companyLabel = isUnknownCompany(company) ? t('jobs.employerUnknown') : company
 
   useEffect(() => {
     setLanguage(defaultLanguage)
@@ -51,16 +55,32 @@ export function LiveInterviewPanel({
   const duration = INTERVIEW_DURATION_MINUTES[difficulty]
   const questionCount = INTERVIEW_QUESTION_COUNT[difficulty]
 
+  if (started && mode === 'text') {
+    return (
+      <TextInterview
+        applicationId={applicationId}
+        jobRole={jobTitle}
+        company={companyLabel}
+        language={language}
+        onExit={() => setStarted(false)}
+      />
+    )
+  }
+
   if (started) {
     return (
       <VoiceInterview
         applicationId={applicationId}
         jobRole={jobTitle}
-        company={company}
+        company={companyLabel}
         difficulty={difficulty}
         language={language}
         pace={selectedPace}
         onComplete={() => setStarted(false)}
+        onSwitchToText={() => {
+          setMode('text')
+          setStarted(true)
+        }}
       />
     )
   }
@@ -177,14 +197,49 @@ export function LiveInterviewPanel({
           </div>
         </div>
 
-        <p className="text-sm text-muted-foreground">{t('apps.interviewStartHint')}</p>
+        <fieldset className="space-y-3">
+          <legend className="text-sm font-medium">{t('interview.modeLabel')}</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {(
+              [
+                { value: 'text' as const, label: t('interview.modeText') },
+                { value: 'voice' as const, label: t('interview.modeVoice') },
+              ] as const
+            ).map((option) => {
+              const selected = mode === option.value
+              return (
+                <label
+                  key={option.value}
+                  className={`cursor-pointer rounded-xl border px-3 py-2.5 text-center text-sm font-semibold transition-all ${
+                    selected
+                      ? 'border-primary bg-primary/5 text-primary shadow-harbor ring-1 ring-primary/25'
+                      : 'border-border/80 text-muted-foreground hover:border-secondary/40 hover:bg-muted/40'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="interviewMode"
+                    value={option.value}
+                    checked={selected}
+                    onChange={() => setMode(option.value)}
+                    className="sr-only"
+                  />
+                  {option.label}
+                </label>
+              )
+            })}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {mode === 'voice' ? t('apps.interviewStartHint') : t('interview.textHint')}
+          </p>
+        </fieldset>
 
         <button
           type="button"
           onClick={() => setStarted(true)}
           className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-primary px-6 font-bold text-primary-foreground shadow-harbor-md transition-all hover:bg-primary/90 hover:shadow-harbor-lg"
         >
-          {t('apps.startInterview')}
+          {mode === 'text' ? t('interview.startText') : t('apps.startInterview')}
         </button>
       </CardContent>
     </Card>

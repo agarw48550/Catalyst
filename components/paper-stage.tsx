@@ -1,9 +1,11 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { useLanguage } from '@/lib/i18n/context'
 
 /** Layered resume card — tilt deferred until after first paint / LCP. */
 export function PaperStage() {
+  const { t } = useLanguage()
   const stageRef = useRef<HTMLDivElement>(null)
   const [motionReady, setMotionReady] = useState(false)
 
@@ -78,14 +80,14 @@ export function PaperStage() {
         <div className="hm-sheet hm-sheet--mint" />
         <article className="hm-sheet hm-sheet--front">
           <div className="hm-sheet__mark" />
-          <p className="hm-sheet__kicker">Resume</p>
-          <p className="hm-sheet__name">Aanya Mehta</p>
-          <p className="hm-sheet__role">Product designer · Bengaluru</p>
+          <p className="hm-sheet__kicker">{t('home.paper.kicker')}</p>
+          <p className="hm-sheet__name">{t('home.paper.name')}</p>
+          <p className="hm-sheet__role">{t('home.paper.role')}</p>
           <div className="hm-sheet__rule" />
-          <p className="hm-sheet__section">Experience</p>
-          <p className="hm-sheet__line-text">Lead designer, Paperfold</p>
-          <p className="hm-sheet__section">Skills</p>
-          <p className="hm-sheet__line-text">Figma · Research · TS</p>
+          <p className="hm-sheet__section">{t('home.paper.sectionExperience')}</p>
+          <p className="hm-sheet__line-text">{t('home.paper.lineExperience')}</p>
+          <p className="hm-sheet__section">{t('home.paper.sectionSkills')}</p>
+          <p className="hm-sheet__line-text">{t('home.paper.lineSkills')}</p>
         </article>
       </div>
     </div>

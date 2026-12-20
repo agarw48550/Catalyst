@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+const push = vi.fn()
+
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push }),
 }))
 
 vi.mock('@/lib/i18n/context', async () => {
@@ -20,75 +22,65 @@ vi.mock('@/lib/i18n/context', async () => {
 
 import { JobApplicationForm } from '@/components/job-application-form'
 
-describe('JobApplicationForm resume path chooser', () => {
+describe('JobApplicationForm', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
+    push.mockReset()
   })
 
-  it('starts with a choice between having and building a resume', () => {
+  it('asks job questions without requiring a resume', () => {
     render(<JobApplicationForm />)
 
-    expect(screen.getByText('How would you like to start?')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'I have a resume' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'I want to build one' })).toBeInTheDocument()
-    expect(screen.queryByLabelText('Job Title *')).not.toBeInTheDocument()
+    expect(screen.getByText('Add a job or internship')).toBeInTheDocument()
+    expect(screen.getByLabelText('Job Title *')).toBeInTheDocument()
+    expect(screen.getByLabelText('Company *')).toBeInTheDocument()
+    expect(screen.getByLabelText('Job Description *')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Resume text *')).not.toBeInTheDocument()
   })
 
-  it('lets users paste and edit resume text on the have-resume path', () => {
-    render(<JobApplicationForm />)
-    fireEvent.click(screen.getByRole('button', { name: 'I have a resume' }))
-
-    const resumeText = screen.getByLabelText('Resume text *')
-    fireEvent.change(resumeText, { target: { value: 'Original resume' } })
-    fireEvent.change(resumeText, { target: { value: 'Edited resume' } })
-
-    expect(resumeText).toHaveValue('Edited resume')
-    expect(screen.getByText('Extracted text preview')).toBeInTheDocument()
-  })
-
-  it('extracts PDF text into the editable preview', async () => {
+  it('saves the job and opens the resume step', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ text: 'Extracted PDF resume' }),
+      json: async () => ({ application: { id: 'job-1' } }),
     })
     global.fetch = fetchMock as typeof fetch
 
     render(<JobApplicationForm />)
-    fireEvent.click(screen.getByRole('button', { name: 'I have a resume' }))
-    const pdf = new File(['pdf'], 'resume.pdf', { type: 'application/pdf' })
-    fireEvent.change(screen.getByLabelText('Upload PDF'), { target: { files: [pdf] } })
+    fireEvent.change(screen.getByLabelText('Job Title *'), { target: { value: 'Product intern' } })
+    fireEvent.change(screen.getByLabelText('Company *'), { target: { value: 'Paperfold' } })
+    fireEvent.change(screen.getByLabelText('Job Description *'), { target: { value: 'Help design the student app.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save this job' }))
 
     await waitFor(() => {
-      expect(screen.getByLabelText('Resume text *')).toHaveValue('Extracted PDF resume')
+      expect(push).toHaveBeenCalledWith('/applications/job-1')
     })
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/resume/parse-pdf',
+      '/api/applications',
       expect.objectContaining({ method: 'POST' }),
     )
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body)
+    expect(body.resumeText).toBe('')
+    expect(body.listingKind).toBe('internship')
   })
 
-  it('rejects PDFs larger than 5MB before upload', async () => {
-    const fetchMock = vi.fn()
-    global.fetch = fetchMock as typeof fetch
+  it('shows a calm DATA_UNAVAILABLE notice without an Error: prefix', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({
+        errorCode: 'DATA_UNAVAILABLE',
+        error: 'Saved jobs, resumes, and interviews are temporarily unavailable. Please try again later.',
+      }),
+    }) as typeof fetch
 
     render(<JobApplicationForm />)
-    fireEvent.click(screen.getByRole('button', { name: 'I have a resume' }))
-    const pdf = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'large.pdf', {
-      type: 'application/pdf',
-    })
-    fireEvent.change(screen.getByLabelText('Upload PDF'), { target: { files: [pdf] } })
+    fireEvent.change(screen.getByLabelText('Job Title *'), { target: { value: 'Product intern' } })
+    fireEvent.change(screen.getByLabelText('Company *'), { target: { value: 'Paperfold' } })
+    fireEvent.change(screen.getByLabelText('Job Description *'), { target: { value: 'Help design the student app.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save this job' }))
 
-    expect(await screen.findByText('PDF must be under 5MB.')).toBeInTheDocument()
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
-  it('opens the guided builder on the build-resume path', () => {
-    render(<JobApplicationForm />)
-    fireEvent.click(screen.getByRole('button', { name: 'I want to build one' }))
-
-    expect(screen.getByRole('heading', { name: 'Contact' })).toBeInTheDocument()
-    expect(screen.getByText('Step 1 of 6')).toBeInTheDocument()
-    expect(screen.getByText('Example: Ananya Rao · ananya@example.com · +91 98765 43210')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Use an existing resume instead' })).toBeInTheDocument()
+    const notice = await screen.findByRole('status')
+    expect(notice).toHaveTextContent(/paused in this preview|temporarily unavailable|cloud storage/i)
+    expect(notice.textContent).not.toMatch(/^Error:/)
+    expect(notice.className).toMatch(/notice/)
   })
 })

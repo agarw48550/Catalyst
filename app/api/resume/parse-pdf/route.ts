@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { extractText, getDocumentProxy } from 'unpdf'
 import { apiErrorBody } from '@/lib/api/error-codes'
 import { generateGeminiOnlyWithContents, RESUME_MODEL_CANDIDATES } from '@/lib/ai/gemini'
+import { joinPdfPageTexts } from '@/lib/resume/join-pdf-pages'
 
 // Below this many characters, a "text" extraction is treated as a scanned/image-only
 // PDF (no real text layer) and we fall back to the slower vision-LLM path.
@@ -19,10 +20,13 @@ function stripLeakedPreamble(text: string): string {
   return looksLikePreamble ? lines.slice(1).join('\n').trim() : text
 }
 
-async function extractViaLocalParser(arrayBuffer: ArrayBuffer): Promise<string> {
+async function extractViaLocalParser(arrayBuffer: ArrayBuffer): Promise<{ text: string; pageCount: number | null }> {
   const pdf = await getDocumentProxy(new Uint8Array(arrayBuffer))
-  const { text } = await extractText(pdf, { mergePages: true })
-  return text.trim()
+  // mergePages: false returns string[] per page and preserves line breaks inside each page.
+  const extracted = await extractText(pdf, { mergePages: false })
+  const pageCount = typeof extracted.totalPages === 'number' ? extracted.totalPages : null
+  const text = joinPdfPageTexts(extracted.text as string | string[])
+  return { text, pageCount }
 }
 
 async function extractViaVisionModel(arrayBuffer: ArrayBuffer): Promise<string> {
@@ -68,10 +72,13 @@ export async function POST(request: Request) {
     const arrayBuffer = await file.arrayBuffer()
 
     let text = ''
+    let pageCount: number | null = null
     let usedFallback = false
 
     try {
-      text = await extractViaLocalParser(arrayBuffer)
+      const local = await extractViaLocalParser(arrayBuffer)
+      text = local.text
+      pageCount = local.pageCount
     } catch (localError) {
       console.warn('Local PDF text extraction failed, falling back to vision model:', localError)
     }
@@ -89,7 +96,7 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json(
-      { text: text.trim() },
+      { text: text.trim(), pageCount },
       { headers: { 'X-Extraction-Method': usedFallback ? 'vision-model' : 'local' } }
     )
   } catch (error: any) {

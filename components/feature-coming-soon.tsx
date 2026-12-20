@@ -1,9 +1,9 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowRight, FileText, Rocket, Sparkles } from 'lucide-react'
+import { FileText, Rocket, Sparkles } from 'lucide-react'
+import { Show } from '@clerk/nextjs'
 import { MarketingFooter, MarketingNav } from '@/components/marketing-chrome'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { useLanguage } from '@/lib/i18n/context'
 import '@/app/marketing.css'
@@ -40,33 +40,54 @@ export function FeatureComingSoon({
             </div>
 
             <div className="mt-10 grid gap-6 lg:grid-cols-[1.35fr_0.95fr]">
-              <Card className="border-0 bg-[var(--color-ink)] text-[var(--color-paper)] shadow-sm">
+              <Card
+                className="border shadow-sm"
+                style={{
+                  background: 'var(--color-ink)',
+                  color: 'var(--color-paper)',
+                  borderColor: 'color-mix(in srgb, var(--color-paper) 18%, transparent)',
+                }}
+              >
                 <CardContent className="p-8">
                   <div className="flex items-center gap-3">
-                    <div className="rounded-2xl bg-white/10 p-3">
+                    <div
+                      className="rounded-2xl p-3"
+                      style={{ background: 'color-mix(in srgb, var(--color-paper) 12%, transparent)' }}
+                    >
                       <Rocket className="h-6 w-6 text-[var(--color-accent)]" />
                     </div>
                     <div>
-                      <p className="text-sm font-medium text-white/70">
+                      <p
+                        className="text-sm font-medium"
+                        style={{ color: 'color-mix(in srgb, var(--color-paper) 82%, transparent)' }}
+                      >
                         {t('home.live.label')}
                       </p>
                       <h2 className="text-2xl font-semibold">{t('dash.resumeBuilder')}</h2>
                     </div>
                   </div>
 
-                  <p className="mt-5 text-sm leading-6 text-white/75">
+                  <p
+                    className="mt-5 text-sm leading-6"
+                    style={{ color: 'color-mix(in srgb, var(--color-paper) 88%, transparent)' }}
+                  >
                     {t('featuresPage.resume.desc')}
                   </p>
 
                   <div className="mt-6 flex flex-wrap gap-3">
-                    <Button asChild size="lg" className="rounded-xl font-semibold">
-                      <Link href="/resume">
-                        {t('dash.openBuilder')} <ArrowRight className="ml-2 h-4 w-4" />
+                    <Show when="signed-out">
+                      <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary">
+                        {t('nav.getStarted')}
                       </Link>
-                    </Button>
-                    <Button asChild size="lg" variant="secondary" className="rounded-xl font-semibold">
-                      <Link href="/dashboard">{t('comingSoon.backToDashboard')}</Link>
-                    </Button>
+                    </Show>
+                    <Show when="signed-in">
+                      <Link href="/dashboard" className="hm-btn hm-btn--primary">
+                        {t('nav.dashboard')}
+                      </Link>
+                    </Show>
+                    <Link href="/" className="hm-btn">
+                      {t('comingSoon.backToHome')}
+                    </Link>
                   </div>
                 </CardContent>
               </Card>

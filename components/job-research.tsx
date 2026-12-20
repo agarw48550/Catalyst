@@ -1,470 +1,397 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import type { FormEvent } from 'react'
-import {
-  EXPERIENCE_LEVELS,
-  JOB_TYPES,
-  POSTED_WITHIN,
-  WORKPLACES,
-  type ExperienceLevel,
-  type JobListing,
-  type JobSearchNotice,
-  type JobType,
-  type PostedWithin,
-  type Workplace,
-} from '@/lib/jobs/filters'
-import { computeKeywordFit, fitBand } from '@/lib/jobs/fit'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
+import { useUser } from '@clerk/nextjs'
 import { useLanguage } from '@/lib/i18n/context'
-import type { TranslationKey } from '@/lib/i18n/translations'
-import { JobAdviceBlocks } from '@/components/job-advice-blocks'
-import { ScrollReveal } from '@/components/scroll-reveal'
+import { JobPollForm } from '@/components/job-poll'
+import { JobMatchCard } from '@/components/job-match-card'
+import { OutreachCompanyCard } from '@/components/outreach-company-card'
+import { applySuggestionToPoll } from '@/lib/jobs/aggregate'
+import type { JobPoll } from '@/lib/jobs/poll'
+import type { JobMatchItem } from '@/lib/jobs/match-schema'
+import type { OutreachCompany } from '@/lib/jobs/outreach-companies'
+import { ageFromMetadata } from '@/lib/jobs/eligibility'
+import { resolveApiError } from '@/lib/api/resolve-api-error'
+import { isApiErrorCode, type ApiErrorCode } from '@/lib/api/error-codes'
+import { pushRecentSearch } from '@/lib/dashboard/search-chips'
 
-const PREFS_KEY = 'catalyst-job-preferences'
-
-interface SearchResponse {
-  ok: boolean
-  jobs: JobListing[]
-  page: number
-  hasMore: boolean
-  notice: JobSearchNotice
-  adzunaConfigured: boolean
-}
-
-interface Filters {
-  query: string
-  location: string
-  workplace: Workplace
-  jobType: JobType
-  experience: ExperienceLevel
-  salaryMin: string
-  salaryMax: string
-  postedWithin: PostedWithin
-}
-
-const EMPTY_FILTERS: Filters = {
-  query: '',
+const EMPTY_POLL: JobPoll = {
+  kind: 'internship',
+  field: '',
   location: '',
   workplace: 'any',
-  jobType: 'any',
-  experience: 'any',
-  salaryMin: '',
-  salaryMax: '',
-  postedWithin: 'any',
+  skills: '',
+  language: 'en',
 }
 
-const NOTICE_KEYS: Record<Exclude<JobSearchNotice, null>, TranslationKey> = {
-  remote_only: 'jobs.notice.remote_only',
-  needs_adzuna: 'jobs.notice.needs_adzuna',
-  mixed: 'jobs.notice.mixed',
-  error: 'jobs.notice.error',
-}
+type SearchStage = 'sources' | 'refine' | 'rank' | null
 
-function readPrefs(): Filters {
-  if (typeof window === 'undefined') return EMPTY_FILTERS
-  try {
-    const saved = JSON.parse(window.localStorage.getItem(PREFS_KEY) || '')
-    return { ...EMPTY_FILTERS, ...saved, query: String(saved.query || ''), location: String(saved.location || '') }
-  } catch {
-    return EMPTY_FILTERS
+function pollFromSearchParams(params: URLSearchParams, language: JobPoll['language']): JobPoll {
+  const field = (params.get('field') || '').trim().slice(0, 120)
+  const location = (params.get('location') || '').trim().slice(0, 80)
+  const kind = params.get('kind') === 'job' ? 'job' : 'internship'
+  const workplace =
+    /\bremote\b/i.test(location) || params.get('workplace') === 'remote' ? 'remote' : 'any'
+  const resultMode =
+    params.get('mode') === 'listings'
+      ? 'listings'
+      : params.get('mode') === 'reach_out'
+        ? 'reach_out'
+        : undefined
+  return {
+    ...EMPTY_POLL,
+    kind,
+    field,
+    location,
+    workplace,
+    language,
+    resultMode,
   }
 }
 
-function workplaceLabel(job: JobListing, t: (key: TranslationKey) => string) {
-  const key = job.workplace === 'unspecified' ? 'any' : job.workplace
-  return t(`jobs.workplace.${key}` as TranslationKey)
+function preferLongerOutreach(
+  previous: OutreachCompany[] | null | undefined,
+  next: OutreachCompany[] | null | undefined
+): OutreachCompany[] {
+  const prevList = previous || []
+  const nextList = next || []
+  if (nextList.length >= prevList.length) return nextList
+  if (prevList.length > 0) return prevList
+  return nextList
 }
 
 export function JobResearch() {
   const { t, lang } = useLanguage()
-  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
-  const [ready, setReady] = useState(false)
-  const [page, setPage] = useState(1)
-  const [jobs, setJobs] = useState<JobListing[]>([])
-  const [hasMore, setHasMore] = useState(false)
-  const [notice, setNotice] = useState<JobSearchNotice>(null)
-  const [searchError, setSearchError] = useState<string | null>(null)
-  const [searching, setSearching] = useState(false)
-  const [searched, setSearched] = useState(false)
-  const [saved, setSaved] = useState(false)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [resumeText, setResumeText] = useState('')
-  const [resumeNote, setResumeNote] = useState<string | null>(null)
-  const [advice, setAdvice] = useState<string | null>(null)
-  const [adviceError, setAdviceError] = useState<string | null>(null)
-  const [advising, setAdvising] = useState(false)
+  const { user } = useUser()
+  const searchParams = useSearchParams()
+  const age = ageFromMetadata(user?.publicMetadata)
+  const [poll, setPoll] = useState<JobPoll>(() => pollFromSearchParams(searchParams, lang))
+  const [busy, setBusy] = useState(false)
+  const [stage, setStage] = useState<SearchStage>(null)
+  const [errorCode, setErrorCode] = useState<ApiErrorCode | null>(null)
+  const [errorText, setErrorText] = useState<string | null>(null)
+  const [matches, setMatches] = useState<JobMatchItem[] | null>(null)
+  const [outreach, setOutreach] = useState<OutreachCompany[] | null>(null)
+  const [suggestions, setSuggestions] = useState<string[]>([])
+  const abortRef = useRef<AbortController | null>(null)
+  const searchParamsKey = searchParams.toString()
 
   useEffect(() => {
-    setFilters(readPrefs())
-    setReady(true)
+    const next = pollFromSearchParams(searchParams, lang)
+    if (next.field) setPoll(next)
+    // Only hydrate from the URL when the query string changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParamsKey, lang])
+
+  useEffect(() => {
+    if (age != null && age < 18) {
+      setPoll((current) =>
+        current.resultMode == null ? { ...current, resultMode: 'reach_out' } : current
+      )
+    }
+  }, [age])
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort()
+    }
   }, [])
 
-  function update<K extends keyof Filters>(key: K, value: Filters[K]) {
-    setSaved(false)
-    setFilters((current) => ({ ...current, [key]: value }))
-  }
+  async function runMatch(nextPoll: JobPoll) {
+    const mode =
+      nextPoll.resultMode || (age != null && age < 18 ? 'reach_out' : 'listings')
+    const requestPoll = { ...nextPoll, language: lang, resultMode: mode }
 
-  function savePreferences() {
-    window.localStorage.setItem(PREFS_KEY, JSON.stringify(filters))
-    setSaved(true)
-  }
+    abortRef.current?.abort()
+    const controller = new AbortController()
+    abortRef.current = controller
 
-  function clearFilters() {
-    setFilters((current) => ({ ...EMPTY_FILTERS, query: current.query }))
-    setSaved(false)
-  }
-
-  async function runSearch(event: FormEvent | null, nextPage = 1) {
-    event?.preventDefault()
-    setSearchError(null)
-    setSearching(true)
-    setSearched(true)
-    setSelectedId(null)
-    setAdvice(null)
-    setAdviceError(null)
-    const params = new URLSearchParams({
-      query: filters.query,
-      location: filters.location,
-      workplace: filters.workplace,
-      jobType: filters.jobType,
-      experience: filters.experience,
-      postedWithin: filters.postedWithin,
-      page: String(nextPage),
-    })
-    if (filters.salaryMin) params.set('salaryMin', filters.salaryMin)
-    if (filters.salaryMax) params.set('salaryMax', filters.salaryMax)
-
+    setPoll(requestPoll)
+    setBusy(true)
+    setStage('sources')
+    setErrorCode(null)
+    setErrorText(null)
+    setSuggestions([])
+    setMatches(null)
+    setOutreach(null)
+    if (typeof window !== 'undefined' && requestPoll.field.trim().length >= 2) {
+      pushRecentSearch(
+        {
+          field: requestPoll.field,
+          location: requestPoll.location,
+          kind: requestPoll.kind,
+        },
+        window.localStorage
+      )
+    }
+    const refineTimer = window.setTimeout(() => {
+      if (!controller.signal.aborted) setStage('refine')
+    }, 4_000)
+    const rankTimer = window.setTimeout(() => {
+      if (!controller.signal.aborted) setStage('rank')
+    }, 10_000)
     try {
-      const response = await fetch(`/api/jobs/search?${params.toString()}`)
-      const payload = (await response.json()) as SearchResponse & { error?: string }
-      if (!response.ok && !payload.notice) {
-        throw new Error(payload.error || t('jobs.notice.error'))
-      }
-      setJobs(payload.jobs || [])
-      setHasMore(Boolean(payload.hasMore))
-      setNotice(payload.notice ?? (payload.ok ? null : 'error'))
-      setPage(nextPage)
-      if (!payload.ok) setSearchError(t('jobs.notice.error'))
-    } catch (error: unknown) {
-      setJobs([])
-      setHasMore(false)
-      setNotice('error')
-      setSearchError(error instanceof Error ? error.message : t('jobs.notice.error'))
-    } finally {
-      setSearching(false)
-    }
-  }
-
-  async function loadResume() {
-    setResumeNote(null)
-    const response = await fetch('/api/jobs/resume')
-    const payload = await response.json().catch(() => ({}))
-    if (response.status === 401) {
-      setResumeNote(t('jobs.resumeSignIn'))
-      return
-    }
-    if (!response.ok) {
-      setResumeNote(payload.error || t('jobs.resumeHint'))
-      return
-    }
-    setResumeText(payload.resumeText || '')
-  }
-
-  async function askAdvice(job: JobListing) {
-    setSelectedId(job.id)
-    setAdvice(null)
-    setAdviceError(null)
-    setAdvising(true)
-    try {
-      const response = await fetch('/api/jobs/advice', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          language: lang,
-          resumeText,
-          preferences: {
-            query: filters.query,
-            location: filters.location,
-            workplace: filters.workplace,
-            jobType: filters.jobType,
-            experience: filters.experience,
-            salaryMin: filters.salaryMin ? Number(filters.salaryMin) : null,
-            salaryMax: filters.salaryMax ? Number(filters.salaryMax) : null,
-            postedWithin: filters.postedWithin,
-            page,
+      if (mode === 'reach_out') {
+        const response = await fetch('/api/jobs/outreach', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/x-ndjson',
           },
-          job: {
-            title: job.title,
-            company: job.company,
-            location: job.location,
-            description: job.description,
-            salary: job.salary,
-          },
-        }),
-      })
-      const payload = await response.json()
-      if (!response.ok) throw new Error(payload.error || t('jobs.notice.advice_failed'))
-      setAdvice(payload.advice)
-    } catch (error: unknown) {
-      setAdviceError(error instanceof Error ? error.message : t('jobs.notice.advice_failed'))
-    } finally {
-      setAdvising(false)
-    }
-  }
-
-  const selected = jobs.find((job) => job.id === selectedId) || null
-  const scoredJobs = useMemo(
-    () =>
-      jobs.map((job) => {
-        const fit = computeKeywordFit({
-          job,
-          resumeText,
-          query: filters.query,
+          body: JSON.stringify(requestPoll),
+          signal: controller.signal,
         })
-        return { job, fit, band: fitBand(fit.score) }
-      }),
-    [jobs, resumeText, filters.query]
-  )
+        const contentType = response.headers.get('content-type') || ''
+        if (contentType.includes('ndjson') && response.body) {
+          const reader = response.body.getReader()
+          const decoder = new TextDecoder()
+          let buffer = ''
+          let donePayload: { companies?: OutreachCompany[]; error?: string } | null = null
+          let bestOutreach: OutreachCompany[] = []
+          while (true) {
+            const { value, done } = await reader.read()
+            if (done) break
+            buffer += decoder.decode(value, { stream: true })
+            const lines = buffer.split('\n')
+            buffer = lines.pop() || ''
+            for (const line of lines) {
+              if (!line.trim()) continue
+              let event: {
+                type?: string
+                companies?: OutreachCompany[]
+                error?: string
+              }
+              try {
+                event = JSON.parse(line) as {
+                  type?: string
+                  companies?: OutreachCompany[]
+                  error?: string
+                }
+              } catch {
+                continue
+              }
+              if (event.type === 'partial' && Array.isArray(event.companies)) {
+                bestOutreach = preferLongerOutreach(bestOutreach, event.companies)
+                setOutreach(bestOutreach)
+                setMatches(null)
+              }
+              if (event.type === 'done') donePayload = event
+              if (event.type === 'error') {
+                throw new Error(event.error || t('jobs.notice.error'))
+              }
+            }
+          }
+          if (!response.ok && !donePayload) {
+            setErrorText(t('apiError.JOB_MATCH_FAILED'))
+            setOutreach(bestOutreach.length > 0 ? bestOutreach : null)
+            return
+          }
+          const finalList = preferLongerOutreach(bestOutreach, donePayload?.companies || [])
+          setOutreach(finalList)
+          setMatches(null)
+          return
+        }
+
+        const payload = await response.json()
+        if (!response.ok) {
+          if (isApiErrorCode(payload?.errorCode)) setErrorCode(payload.errorCode)
+          else setErrorText(resolveApiError(payload, t, 'apiError.JOB_MATCH_FAILED'))
+          setOutreach(null)
+          return
+        }
+        setOutreach(Array.isArray(payload.companies) ? payload.companies : [])
+        setMatches(null)
+        return
+      }
+
+      const response = await fetch('/api/jobs/match', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/x-ndjson',
+        },
+        body: JSON.stringify(requestPoll),
+        signal: controller.signal,
+      })
+      const contentType = response.headers.get('content-type') || ''
+      if (contentType.includes('ndjson') && response.body) {
+        const reader = response.body.getReader()
+        const decoder = new TextDecoder()
+        let buffer = ''
+        let donePayload: { matches?: JobMatchItem[]; suggestions?: unknown; error?: string } | null =
+          null
+        while (true) {
+          const { value, done } = await reader.read()
+          if (done) break
+          buffer += decoder.decode(value, { stream: true })
+          const lines = buffer.split('\n')
+          buffer = lines.pop() || ''
+          for (const line of lines) {
+            if (!line.trim()) continue
+            let event: {
+              type?: string
+              matches?: JobMatchItem[]
+              suggestions?: unknown
+              error?: string
+            }
+            try {
+              event = JSON.parse(line) as {
+                type?: string
+                matches?: JobMatchItem[]
+                suggestions?: unknown
+                error?: string
+              }
+            } catch {
+              continue
+            }
+            if (event.type === 'partial' && Array.isArray(event.matches)) {
+              setMatches(event.matches)
+            }
+            if (event.type === 'done') donePayload = event
+            if (event.type === 'error') {
+              throw new Error(event.error || t('jobs.notice.error'))
+            }
+          }
+        }
+        if (!response.ok && !donePayload) {
+          setErrorText(t('apiError.JOB_MATCH_FAILED'))
+          setMatches(null)
+          return
+        }
+        setMatches(donePayload?.matches || [])
+        setSuggestions(
+          Array.isArray(donePayload?.suggestions) ? donePayload.suggestions.map(String) : []
+        )
+        return
+      }
+      const payload = await response.json()
+      if (!response.ok) {
+        if (isApiErrorCode(payload?.errorCode)) {
+          setErrorCode(payload.errorCode)
+        } else {
+          setErrorText(resolveApiError(payload, t, 'apiError.JOB_MATCH_FAILED'))
+        }
+        setMatches(null)
+        return
+      }
+      setMatches(payload.matches || [])
+      setSuggestions(Array.isArray(payload.suggestions) ? payload.suggestions.map(String) : [])
+    } catch (matchError: unknown) {
+      if (controller.signal.aborted) return
+      setMatches(null)
+      setOutreach(null)
+      setSuggestions([])
+      setErrorText(matchError instanceof Error ? matchError.message : t('jobs.notice.error'))
+    } finally {
+      window.clearTimeout(refineTimer)
+      window.clearTimeout(rankTimer)
+      if (!controller.signal.aborted) {
+        setStage(null)
+        setBusy(false)
+      }
+    }
+  }
+
+  function runSuggestion(suggestion: string) {
+    const next = applySuggestionToPoll({ ...poll, language: lang }, suggestion)
+    void runMatch(next)
+  }
+
+  const error = errorCode
+    ? t(`apiError.${errorCode}` as 'apiError.JOB_MATCH_FAILED')
+    : errorText
+
+  const stageLabel =
+    stage === 'sources'
+      ? t('jobs.searchStage.sources')
+      : stage === 'refine'
+        ? t('jobs.searchStage.refine')
+        : stage === 'rank'
+          ? t('jobs.searchStage.rank')
+          : t('jobs.searching')
+
+  const showingOutreach = outreach !== null
+  const empty =
+    !busy &&
+    !error &&
+    ((showingOutreach && outreach.length === 0) || (!showingOutreach && matches && matches.length === 0))
 
   return (
     <div className="hm-jobs">
-      <div className="hm-wrap hm-jobs__layout">
-        <header className="hm-jobs__header hm-reveal">
-          <h1 style={{ ['--i' as string]: 0 }}>{t('jobs.title')}</h1>
-          <p className="lead" style={{ ['--i' as string]: 1 }}>
-            {t('jobs.subtitle')}
+      <section className="hm-wrap">
+        <div className="hm-page-hero hm-reveal">
+          <h1>{t('jobs.title')}</h1>
+          <p className="lead">{t('jobs.chooseFilters')}</p>
+        </div>
+        <JobPollForm value={poll} onChange={setPoll} onSubmit={(next) => void runMatch(next)} busy={busy} />
+        {error && (
+          <p className="hm-jobs__error" role="alert">
+            {error}
           </p>
-        </header>
+        )}
+      </section>
 
-        <ScrollReveal className="hm-jobs__panel" delay={40}>
-          <div className="hm-jobs__panel-head">
-            <div>
-              <h2>{t('jobs.filtersTitle')}</h2>
-              <p>{t('jobs.filtersLead')}</p>
-            </div>
+      <section className="hm-wrap hm-jobs__results" aria-live="polite">
+        {busy && !(matches && matches.length > 0) && !(outreach && outreach.length > 0) && (
+          <div className="hm-jobs__loading" role="status">
+            <h2>{t('jobs.searching')}</h2>
+            <p>{stageLabel}</p>
           </div>
-          <form className="hm-jobs__form" onSubmit={(event) => runSearch(event, 1)}>
-            <div className="hm-jobs__search-row">
-              <div className="hm-jobs__primary">
-                <label htmlFor="job-query">{t('jobs.queryLabel')}</label>
-                <input
-                  id="job-query"
-                  name="query"
-                  value={filters.query}
-                  onChange={(event) => update('query', event.target.value)}
-                  autoComplete="off"
-                  required
-                  minLength={2}
-                />
-              </div>
-              <div className="hm-jobs__primary">
-                <label htmlFor="job-location">{t('jobs.locationLabel')}</label>
-                <input
-                  id="job-location"
-                  name="location"
-                  value={filters.location}
-                  onChange={(event) => update('location', event.target.value)}
-                  autoComplete="off"
-                />
-              </div>
-              <button type="submit" className="hm-btn hm-btn--primary" disabled={searching || !ready}>
-                {searching ? t('jobs.searching') : t('jobs.search')}
-              </button>
-            </div>
-
-            <div className="hm-jobs__filters" aria-label={t('jobs.filtersTitle')}>
-              <label>
-                {t('jobs.workplaceLabel')}
-                <select value={filters.workplace} onChange={(event) => update('workplace', event.target.value as Workplace)}>
-                  {WORKPLACES.map((value) => (
-                    <option key={value} value={value}>{t(`jobs.workplace.${value}` as TranslationKey)}</option>
+        )}
+        {empty && (
+          <div className="hm-jobs__empty">
+            <h2>{showingOutreach ? t('jobs.outreach.emptyTitle') : t('jobs.emptyTitle')}</h2>
+            <p>{showingOutreach ? t('jobs.outreach.empty') : t('jobs.empty')}</p>
+            {suggestions.length > 0 && (
+              <>
+                <p>{t('jobs.emptySuggestions')}</p>
+                <div
+                  className="hm-chip-row hm-jobs__suggestions"
+                  role="group"
+                  aria-label={t('jobs.emptySuggestions')}
+                >
+                  {suggestions.map((suggestion) => (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      className="hm-chip"
+                      disabled={busy}
+                      onClick={() => runSuggestion(suggestion)}
+                    >
+                      {suggestion}
+                    </button>
                   ))}
-                </select>
-              </label>
-              <label>
-                {t('jobs.typeLabel')}
-                <select value={filters.jobType} onChange={(event) => update('jobType', event.target.value as JobType)}>
-                  {JOB_TYPES.map((value) => (
-                    <option key={value} value={value}>{t(`jobs.type.${value}` as TranslationKey)}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                {t('jobs.experienceLabel')}
-                <select value={filters.experience} onChange={(event) => update('experience', event.target.value as ExperienceLevel)}>
-                  {EXPERIENCE_LEVELS.map((value) => (
-                    <option key={value} value={value}>{t(`jobs.experience.${value}` as TranslationKey)}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                {t('jobs.postedLabel')}
-                <select value={filters.postedWithin} onChange={(event) => update('postedWithin', event.target.value as PostedWithin)}>
-                  {POSTED_WITHIN.map((value) => (
-                    <option key={value} value={value}>{t(`jobs.posted.${value}` as TranslationKey)}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                {t('jobs.salaryMin')}
-                <input
-                  inputMode="numeric"
-                  value={filters.salaryMin}
-                  onChange={(event) => update('salaryMin', event.target.value.replace(/[^\d]/g, ''))}
-                />
-              </label>
-              <label>
-                {t('jobs.salaryMax')}
-                <input
-                  inputMode="numeric"
-                  value={filters.salaryMax}
-                  onChange={(event) => update('salaryMax', event.target.value.replace(/[^\d]/g, ''))}
-                />
-              </label>
-            </div>
-            <p className="hm-jobs__hint">{t('jobs.salaryHint')}</p>
-
-            <div className="hm-jobs__actions">
-              <button type="button" className="hm-btn" onClick={savePreferences}>
-                {t('jobs.save')}
-              </button>
-              <button type="button" className="hm-btn hm-btn--ghost" onClick={clearFilters}>
-                {t('jobs.clear')}
-              </button>
-            </div>
-            {saved ? <p className="hm-jobs__saved">{t('jobs.saved')}</p> : null}
-          </form>
-        </ScrollReveal>
-
-        {notice ? (
-          <p
-            className={`hm-jobs__notice${notice === 'error' ? ' hm-jobs__notice--error' : ''}`}
-            role={notice === 'error' ? 'alert' : 'status'}
-          >
-            {t(NOTICE_KEYS[notice])}
-          </p>
-        ) : null}
-        {searchError && notice !== 'error' ? (
-          <p className="hm-jobs__notice hm-jobs__notice--error" role="alert">
-            {searchError}
-          </p>
-        ) : null}
-
-        <section className="hm-jobs__results" aria-busy={searching} aria-live="polite">
-          <div className="hm-jobs__results-head">
-            <div>
-              <h2>{t('jobs.results')}</h2>
-              <p>{t('jobs.fitHint')}</p>
-            </div>
+                </div>
+              </>
+            )}
           </div>
-
-          {searching ? (
-            <div className="hm-jobs__state hm-jobs__state--loading" role="status">
-              <p>{t('jobs.searching')}</p>
-              <div className="hm-jobs__skeleton" />
-              <div className="hm-jobs__skeleton" />
-            </div>
-          ) : null}
-
-          {!searching && searched && jobs.length === 0 ? (
-            <div className="hm-jobs__state" role="status">
-              <h3>{t('jobs.emptyTitle')}</h3>
-              <p>{t('jobs.empty')}</p>
-              <button type="button" className="hm-btn" onClick={() => runSearch(null, 1)}>
-                {t('jobs.retry')}
-              </button>
-            </div>
-          ) : null}
-
-          {!searching && scoredJobs.length > 0 ? (
-            <ol>
-              {scoredJobs.map(({ job, fit, band }) => (
-                <li key={job.id} className="hm-jobs__result">
-                  <article className={`hm-jobs__card${selectedId === job.id ? ' is-selected' : ''}`}>
-                    <div className="hm-jobs__card-top">
-                      <div>
-                        <h3>{job.title}</h3>
-                        <p className="hm-jobs__company">{job.company}</p>
-                        <div className="hm-jobs__chips">
-                          <span className="hm-jobs__chip hm-jobs__chip--mint">{job.location}</span>
-                          <span className="hm-jobs__chip">{workplaceLabel(job, t)}</span>
-                          {job.salary ? <span className="hm-jobs__chip hm-jobs__chip--pear">{job.salary}</span> : null}
-                          {job.jobType ? <span className="hm-jobs__chip">{job.jobType}</span> : null}
-                        </div>
-                      </div>
-                      <div className={`hm-jobs__fit hm-jobs__fit--${band}`} title={t('jobs.fitHint')}>
-                        <strong>{fit.score || '—'}</strong>
-                        <span>{t('jobs.fitLabel')}</span>
-                      </div>
-                    </div>
-                    <div className="hm-jobs__card-body">
-                      <p>{job.description.slice(0, 280)}{job.description.length > 280 ? '…' : ''}</p>
-                      {selectedId === job.id ? (
-                        <div className="hm-jobs__inline-advice" aria-live="polite">
-                          {advising ? <p>{t('jobs.adviceLoading')}</p> : null}
-                          {adviceError ? <p role="alert">{adviceError}</p> : null}
-                          {advice ? <JobAdviceBlocks advice={advice} /> : null}
-                          {!advising && !advice && !adviceError ? <p>{t('jobs.adviceEmpty')}</p> : null}
-                        </div>
-                      ) : null}
-                    </div>
-                    <div className="hm-jobs__row-actions">
-                      <a className="hm-btn" href={job.url} target="_blank" rel="noreferrer">
-                        {t('jobs.apply')}
-                      </a>
-                      <button
-                        type="button"
-                        className="hm-btn hm-btn--primary"
-                        onClick={() => askAdvice(job)}
-                        disabled={advising && selectedId === job.id}
-                      >
-                        {advising && selectedId === job.id ? t('jobs.adviceLoading') : t('jobs.advice')}
-                      </button>
-                      <p className="hm-jobs__source">
-                        <a href={job.source === 'jobicy' ? 'https://jobicy.com' : job.url} target="_blank" rel="noreferrer">
-                          {t(`jobs.source.${job.source}` as TranslationKey)}
-                        </a>
-                      </p>
-                    </div>
-                  </article>
-                </li>
+        )}
+        {outreach && outreach.length > 0 && (
+          <>
+            <h2>{t('jobs.outreach.results')}</h2>
+            <p className="hm-dash__note">{t('jobs.outreach.resultsLead')}</p>
+            <div className="hm-jobs__list">
+              {outreach.map((company) => (
+                <OutreachCompanyCard
+                  key={`${company.company}-${company.evidence.url}`}
+                  company={company}
+                />
               ))}
-            </ol>
-          ) : null}
-
-          {!searching && jobs.length > 0 ? (
-            <div className="hm-jobs__pager">
-              <button type="button" className="hm-btn hm-btn--ghost" disabled={page <= 1 || searching} onClick={() => runSearch(null, page - 1)}>
-                {t('jobs.pagePrev')}
-              </button>
-              <button type="button" className="hm-btn hm-btn--ghost" disabled={!hasMore || searching} onClick={() => runSearch(null, page + 1)}>
-                {t('jobs.pageNext')}
-              </button>
             </div>
-          ) : null}
-        </section>
-
-        <ScrollReveal as="section" className="hm-jobs__advice" delay={80} aria-live="polite">
-          <h2>{t('jobs.advicePanel')}</h2>
-          <p>{t('jobs.adviceEmpty')}</p>
-          <label htmlFor="job-resume">{t('jobs.resumeLabel')}</label>
-          <textarea
-            id="job-resume"
-            value={resumeText}
-            onChange={(event) => setResumeText(event.target.value)}
-            rows={6}
-          />
-          <p className="hm-jobs__hint">{t('jobs.resumeHint')}</p>
-          <button type="button" className="hm-btn" onClick={loadResume}>
-            {t('jobs.loadResume')}
-          </button>
-          {resumeNote ? <p role="status">{resumeNote}</p> : null}
-          {selected ? <p className="hm-jobs__company">{selected.title}</p> : null}
-          {adviceError && selectedId ? null : adviceError ? <p role="alert">{adviceError}</p> : null}
-          {advice && !selectedId ? <JobAdviceBlocks advice={advice} /> : null}
-          <p className="hm-jobs__hint">{t('jobs.credit')}</p>
-        </ScrollReveal>
-      </div>
+          </>
+        )}
+        {matches && matches.length > 0 && (
+          <>
+            <h2>{t('jobs.results')}</h2>
+            <div className="hm-jobs__list">
+              {matches.map((match) => (
+                <JobMatchCard key={match.url} match={match} />
+              ))}
+            </div>
+          </>
+        )}
+      </section>
     </div>
   )
 }

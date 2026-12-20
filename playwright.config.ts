@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3000'
+const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:3010'
+const startLocalServer = !process.env.PLAYWRIGHT_BASE_URL
 
 export default defineConfig({
   testDir: './e2e',
@@ -14,6 +15,18 @@ export default defineConfig({
     baseURL,
     trace: 'on-first-retry',
   },
+  webServer: startLocalServer
+    ? {
+        command: 'npx next dev --hostname 127.0.0.1 --port 3010',
+        url: baseURL,
+        reuseExistingServer: true,
+        timeout: 180_000,
+        env: {
+          ...process.env,
+          E2E_AUTH_BYPASS: '1',
+        },
+      }
+    : undefined,
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
     {

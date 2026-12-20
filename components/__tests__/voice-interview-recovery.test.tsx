@@ -3,9 +3,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { VoiceInterview } from '../voice-interview'
 
-vi.mock('@/lib/i18n/context', () => ({
-  useLanguage: () => ({ t: (key: string) => key }),
-}))
+vi.mock('@/lib/i18n/context', async () => {
+  const { translations } = await import('@/lib/i18n/translations')
+  return {
+    useLanguage: () => ({
+      lang: 'en',
+      t: (key: string) => (translations.en as Record<string, string>)[key] || key,
+    }),
+  }
+})
 
 class MockWebSocket {
   static OPEN = 1
@@ -70,8 +76,8 @@ function sessionResponse() {
   return {
     ok: true,
     json: async () => ({
-      apiKey: 'key',
-      websocketUrl: 'wss://live.example.test',
+      authToken: 'auth_tokens/test-token',
+      websocketUrl: 'wss://live.example.test/ws',
       model: 'gemini-live',
       systemInstruction: 'Interview the candidate for this role.',
       sessionId: 'session-1',

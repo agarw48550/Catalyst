@@ -7,7 +7,14 @@ import {
   buildKeywordQuery,
   parseJobSearchFilters,
   parseSalaryAmount,
+  sortListings,
+  cleanListingText,
+  looksLikeJobListing,
+  listingLooksUnder18Blocked,
+  listingLooksUnder18Friendly,
+  shouldDropForYouthOrInternship,
   stripHtml,
+  under18ListingScore,
   type JobListing,
   type JobSearchEnv,
   type JobSearchFilters,
@@ -245,6 +252,184 @@ describe('applyListingFilters', () => {
     )
     expect(matched).toHaveLength(0)
   })
+
+  it('keeps Jobicy APAC roles when the search is in India', () => {
+    const matched = applyListingFilters(
+      [
+        listing({
+          id: 'apac',
+          title: 'Customer support associate',
+          location: 'APAC',
+          workplace: 'remote',
+        }),
+        listing({
+          id: 'usa',
+          title: 'Customer support associate',
+          location: 'USA',
+          workplace: 'remote',
+        }),
+      ],
+      filters({ query: 'customer support', location: 'India' }),
+      now
+    )
+    expect(matched.map((job) => job.id)).toEqual(['apac'])
+  })
+
+  it('keeps India-wide roles when the search city is in India', () => {
+    const matched = applyListingFilters(
+      [
+        listing({ id: 'india', title: 'Data entry executive', location: 'India', workplace: 'onsite' }),
+        listing({ id: 'us', title: 'Data entry executive', location: 'New York', workplace: 'onsite' }),
+      ],
+      filters({ query: 'data entry', location: 'Bhubaneswar' }),
+      now
+    )
+    expect(matched.map((job) => job.id)).toEqual(['india'])
+  })
+
+  it('lists non-senior India-relevant roles before senior titles', () => {
+    const matched = applyListingFilters(
+      [
+        listing({
+          id: 'senior',
+          title: 'Senior Cloud Engineer',
+          location: 'APAC',
+          postedDate: '2026-12-03T00:00:00.000Z',
+        }),
+        listing({
+          id: 'intern',
+          title: 'Cloud Engineer Intern',
+          location: 'APAC',
+          postedDate: '2026-12-01T00:00:00.000Z',
+          url: 'https://jobs.example/intern',
+        }),
+      ],
+      filters({ query: 'cloud engineer', location: 'India' }),
+      now
+    )
+    expect(sortListings(matched, filters({ query: 'cloud engineer', location: 'India' })).map((job) => job.id)).toEqual([
+      'intern',
+      'senior',
+    ])
+  })
+
+  it('drops distant senior remote roles for India entry searches', () => {
+    const matched = applyListingFilters(
+      [
+        listing({
+          id: 'vp',
+          title: 'Vice President of Commercialization',
+          location: 'United States',
+          workplace: 'remote',
+        }),
+        listing({
+          id: 'support',
+          title: 'Customer support associate',
+          location: 'India',
+          workplace: 'remote',
+        }),
+      ],
+      filters({ query: 'customer support', location: 'India', experience: 'any' }),
+      now
+    )
+    expect(matched.map((job) => job.id)).toEqual(['support'])
+  })
+})
+
+describe('listing text cleanup and youth filters', () => {
+  it('strips markdown markers from scraped descriptions', () => {
+    expect(cleanListingText('## Senior role\n\n- Apply now\n\n[link](https://x.test)')).toBe(
+      'Senior role Apply now link'
+    )
+    // mid-sentence dashes are kept; only list leaders after newlines are stripped
+    expect(cleanListingText('<p>## Hello</p> **world** [...]')).toBe('Hello world')
+    expect(stripHtml('<b>Hi</b> &amp; bye')).toBe('Hi & bye')
+  })
+
+  it('rejects guides, roundups, and video pages', () => {
+    expect(
+      looksLikeJobListing({
+        title: 'Top 10 internships guide',
+        url: 'https://blog.example.com/guides/internships',
+        description: 'A roundup of roles',
+      })
+    ).toBe(false)
+    expect(
+      looksLikeJobListing({
+        title: 'How to get hired',
+        url: 'https://www.youtube.com/watch?v=abc',
+        description: 'Video tips',
+      })
+    ).toBe(false)
+    expect(
+      looksLikeJobListing({
+        title: 'Design Intern',
+        url: 'https://jobs.example.com/design-intern',
+        description: 'Join our product team',
+      })
+    ).toBe(true)
+  })
+
+  it('drops senior and multi-year roles for under-18 and internship searches', () => {
+    expect(
+      shouldDropForYouthOrInternship(
+        { title: 'Senior Data Analyst', description: 'Lead analytics' },
+        { age: 16, kind: 'internship' }
+      )
+    ).toBe(true)
+    expect(
+      shouldDropForYouthOrInternship(
+        { title: 'Lead Data Analyst (6–10 yrs)', description: 'Requires 6 years' },
+        { age: 16, kind: 'job', experience: 'entry' }
+      )
+    ).toBe(true)
+    expect(
+      shouldDropForYouthOrInternship(
+        { title: 'Design Intern', description: 'Entry level' },
+        { age: 16, kind: 'internship' }
+      )
+    ).toBe(false)
+  })
+
+  it('drops degree-required and year-long roles for under-18 profiles', () => {
+    expect(
+      shouldDropForYouthOrInternship(
+        {
+          title: 'Software Engineering Intern',
+          description: 'Must be a university student pursuing a bachelor degree. Final-year preferred.',
+        },
+        { age: 16, kind: 'internship' }
+      )
+    ).toBe(true)
+    expect(
+      shouldDropForYouthOrInternship(
+        {
+          title: 'Design Intern',
+          description: 'Year-long full-time internship for undergraduates.',
+        },
+        { age: 16, kind: 'internship' }
+      )
+    ).toBe(true)
+    expect(
+      shouldDropForYouthOrInternship(
+        {
+          title: 'Holiday work attachment',
+          description: '2–4 week school holiday work shadowing for secondary students.',
+        },
+        { age: 16, kind: 'internship' }
+      )
+    ).toBe(false)
+  })
+
+  it('scores short school-friendly listings above degree/year-long ones', () => {
+    expect(
+      listingLooksUnder18Blocked('Bachelor degree required. Final-year university students only.')
+    ).toBe(true)
+    expect(listingLooksUnder18Friendly('2 week work shadowing for JC students in June')).toBe(true)
+    expect(under18ListingScore('2–6 week school holiday work attachment')).toBeGreaterThan(
+      under18ListingScore('12-month undergraduate internship, degree preferred')
+    )
+  })
 })
 
 describe('assembleJobPage', () => {
@@ -265,5 +450,24 @@ describe('assembleJobPage', () => {
     expect(second.jobs).toHaveLength(3)
     expect(second.hasMore).toBe(false)
     expect(first.jobs[0].id).toBe('0')
+  })
+
+  it('pages merged adzuna results locally by page offset', () => {
+    const jobs = Array.from({ length: 20 }, (_, index) =>
+      listing({
+        id: String(index),
+        url: `https://adzuna.example/${index}`,
+        source: 'adzuna',
+      })
+    )
+
+    const first = assembleJobPage(jobs, filters({ page: 1 }), { adzunaPaged: true, adzunaPageFull: true })
+    const second = assembleJobPage(jobs, filters({ page: 2 }), { adzunaPaged: true, adzunaPageFull: true })
+
+    expect(first.jobs).toHaveLength(12)
+    expect(first.jobs[0].id).toBe('0')
+    expect(second.jobs).toHaveLength(8)
+    expect(second.jobs[0].id).toBe('12')
+    expect(second.hasMore).toBe(false)
   })
 })

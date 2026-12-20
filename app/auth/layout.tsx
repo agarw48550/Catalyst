@@ -1,5 +1,9 @@
-import { AppClerkProvider } from '@/components/clerk-provider'
+import { auth } from '@clerk/nextjs/server'
+import { redirect } from 'next/navigation'
 
-export default function AuthLayout({ children }: { children: React.ReactNode }) {
-  return <AppClerkProvider>{children}</AppClerkProvider>
+export default async function AuthLayout({ children }: { children: React.ReactNode }) {
+  const { userId } = await auth()
+  if (userId) redirect('/dashboard')
+
+  return children
 }

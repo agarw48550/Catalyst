@@ -16,6 +16,7 @@ import {
   type InterviewReport,
 } from '@/lib/interview/prompts'
 import { buildLiveSetup, type InterviewPace } from '@/lib/interview/live-config'
+import { sanitizeLiveTranscriptChunk } from '@/lib/interview/strip-live-transcript'
 
 interface VoiceInterviewProps {
   applicationId: string
@@ -25,6 +26,7 @@ interface VoiceInterviewProps {
   language?: ResumeOutputLanguage
   pace?: InterviewPace
   onComplete: () => void
+  onSwitchToText?: () => void
 }
 
 interface InterviewProgressState {
@@ -38,13 +40,14 @@ interface InterviewProgressState {
 type ConnectionStatus = 'idle' | 'connecting' | 'reconnecting' | 'connected' | 'speaking' | 'listening' | 'thinking' | 'error' | 'ended'
 
 interface LiveConnectionArgs {
-  apiKey: string
+  authToken: string
   websocketUrl: string
   systemInstruction: string
   model: string
   language: ResumeOutputLanguage
   pace: InterviewPace
   customVocabulary: string[]
+  voiceName: string
   stream: MediaStream
   audioContext: AudioContext
   remainingModels: string[]
@@ -88,6 +91,7 @@ export function VoiceInterview({
   language = 'en',
   pace = 'normal',
   onComplete,
+  onSwitchToText,
 }: VoiceInterviewProps) {
   const { t } = useLanguage()
   const [status, setStatus] = useState<ConnectionStatus>('idle')
@@ -96,10 +100,10 @@ export function VoiceInterview({
   const [isMuted, setIsMuted] = useState(false)
   const [audioLevel, setAudioLevel] = useState(0)
   const [sessionId, setSessionId] = useState<string | null>(null)
-  const [activeModel, setActiveModel] = useState<string | null>(null)
   const [questionCount, setQuestionCount] = useState(INTERVIEW_QUESTION_COUNT[difficulty])
   const [durationRange, setDurationRange] = useState(INTERVIEW_DURATION_MINUTES[difficulty])
   const [report, setReport] = useState<InterviewReport | null>(null)
+  const [reportFallback, setReportFallback] = useState(false)
   const [reportLoading, setReportLoading] = useState(false)
   const [reportError, setReportError] = useState<string | null>(null)
   const [progress, setProgress] = useState<InterviewProgressState>({
@@ -287,7 +291,7 @@ export function VoiceInterview({
   async function generateReport(currentTranscript: typeof transcript) {
     const id = sessionIdRef.current
     if (!id || currentTranscript.length === 0) {
-      setReportError('Not enough conversation was captured to generate a report.')
+      setReportError(t('interview.notEnough'))
       return
     }
     setReportLoading(true)
@@ -311,6 +315,7 @@ export function VoiceInterview({
       }
       const data = await res.json()
       setReport(data.report as InterviewReport)
+      setReportFallback(Boolean(data.fallback))
     } catch (err: unknown) {
       setReportError(err instanceof Error ? err.message : t('apiError.REPORT_FAILED'))
     } finally {
@@ -448,7 +453,8 @@ export function VoiceInterview({
       }
 
       if (content.inputTranscription?.text) {
-        setTranscript((prev) => appendTranscript(prev, 'user', content.inputTranscription.text))
+        const chunk = sanitizeLiveTranscriptChunk(content.inputTranscription.text, language)
+        setTranscript((prev) => appendTranscript(prev, 'user', chunk))
       }
       if (content.inputTranscription?.finished) {
         setStatus('thinking')
@@ -458,14 +464,16 @@ export function VoiceInterview({
       // when both are present (that doubles transcript lines).
       const hasOutputTranscription = Boolean(content.outputTranscription?.text)
       if (hasOutputTranscription) {
-        setTranscript((prev) => appendTranscript(prev, 'model', content.outputTranscription.text))
+        const chunk = sanitizeLiveTranscriptChunk(content.outputTranscription.text, language)
+        setTranscript((prev) => appendTranscript(prev, 'model', chunk))
       }
 
       const parts = content.modelTurn?.parts || []
       let receivedAudio = false
       for (const part of parts) {
         if (part.text && !hasOutputTranscription) {
-          setTranscript((prev) => appendTranscript(prev, 'model', part.text))
+          const chunk = sanitizeLiveTranscriptChunk(part.text, language)
+          setTranscript((prev) => appendTranscript(prev, 'model', chunk))
         }
         if (part.functionCall) {
           handleToolCalls(ws, [part.functionCall])
@@ -495,27 +503,30 @@ export function VoiceInterview({
         }
       }
     }
-  }, [clearAudioPlayback, handleToolCalls, playAudioQueue, releaseMicIfIdle, startAudioCapture])
+  }, [clearAudioPlayback, handleToolCalls, language, playAudioQueue, releaseMicIfIdle, startAudioCapture])
 
   const connectWithModel = useCallback(async (args: LiveConnectionArgs) => {
     const {
-      apiKey,
+      authToken,
       websocketUrl,
       systemInstruction,
       model,
       language,
       pace,
       customVocabulary,
+      voiceName,
       stream,
       audioContext,
       remainingModels,
       reconnectAttempt = 0,
     } = args
     intentionalCloseRef.current = false
-    setActiveModel(model)
 
     await new Promise<void>((resolve, reject) => {
-      const ws = new WebSocket(`${websocketUrl}?key=${encodeURIComponent(apiKey)}`)
+      // Ephemeral Live tokens use access_token on the Constrained endpoint — never GEMINI_API_KEY.
+      const wsUrl = new URL(websocketUrl)
+      wsUrl.searchParams.set('access_token', authToken)
+      const ws = new WebSocket(wsUrl.toString())
       wsRef.current = ws
       let settled = false
       let suppressCloseRecovery = false
@@ -538,13 +549,14 @@ export function VoiceInterview({
         if (remainingModels.length > 0) {
           settleErr(`MODEL_RETRY:timeout:${model}`)
         } else {
-          settleErr(`Timed out connecting to ${model}. Check that GEMINI_API_KEY is a valid Google AI Studio key with Live API access.`)
+          settleErr(`Timed out connecting to ${model}. Refresh and start the interview again.`)
         }
         try { ws.close() } catch { /* ignore */ }
       }, 12000)
 
       ws.onopen = () => {
         // Live API supports ONLY one response modality. Use AUDIO + transcriptions + progress tools.
+        // voiceName is fixed for the session (chosen server-side); never switch mid-interview.
         ws.send(JSON.stringify({
           setup: buildLiveSetup({
             model,
@@ -555,6 +567,7 @@ export function VoiceInterview({
             company,
             skills: customVocabulary,
             tools: INTERVIEW_LIVE_TOOLS,
+            voiceName,
           }),
         }))
       }
@@ -608,7 +621,7 @@ export function VoiceInterview({
       }
 
       ws.onerror = () => {
-        settleErr('WebSocket connection failed. Check your Gemini API key and model access.')
+        settleErr(t('interview.error'))
       }
 
       ws.onclose = (event) => {
@@ -618,7 +631,7 @@ export function VoiceInterview({
             return
           }
           const detail = event.reason || `code ${event.code}`
-          settleErr(`Interview connection closed before start (${detail}). Check GEMINI_API_KEY and Live model access.`)
+          settleErr(`Interview connection closed before start (${detail}). Refresh and try again.`)
           return
         }
 
@@ -640,13 +653,14 @@ export function VoiceInterview({
       if (message.startsWith('MODEL_RETRY:') && remainingModels.length > 0) {
         const [next, ...rest] = remainingModels
         return connectWithModel({
-          apiKey,
+          authToken,
           websocketUrl,
           systemInstruction,
           model: next,
           language,
           pace,
           customVocabulary,
+          voiceName,
           stream,
           audioContext,
           remainingModels: rest,
@@ -703,76 +717,137 @@ export function VoiceInterview({
       statusNote: '',
     })
 
+    const CONNECT_TIMEOUT_MS = 15_000
+    const abort = new AbortController()
+    let connectTimer: number | undefined
+    const failOnOverallTimeout = new Promise<never>((_, reject) => {
+      connectTimer = window.setTimeout(() => {
+        abort.abort()
+        reject(new Error('CONNECT_TIMEOUT'))
+      }, CONNECT_TIMEOUT_MS)
+    })
+
     try {
-      const res = await fetch('/api/interview/voice-session', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ applicationId, difficulty, language, pace }),
-      })
-      if (!res.ok) {
-        const err = await res.json()
-        throw new Error(err.error || 'Failed to create session')
-      }
-      const data = await res.json()
-      const {
-        apiKey,
-        model,
-        systemInstruction,
-        websocketUrl,
-        sessionId: newSessionId,
-        language: sessionLanguage = language,
-        pace: sessionPace = pace,
-        customVocabulary = [],
-      } = data
-      setSessionId(newSessionId)
-      if (typeof data.questionCount === 'number') {
-        setQuestionCount(data.questionCount)
-        setProgress((prev) => ({ ...prev, totalQuestions: data.questionCount }))
-      }
-      if (data.durationMinutes?.min && data.durationMinutes?.max) {
-        setDurationRange({ min: data.durationMinutes.min, max: data.durationMinutes.max })
-        setProgress((prev) => ({ ...prev, estimatedMinutesRemaining: data.durationMinutes.max }))
-      }
+      await Promise.race([
+        (async () => {
+          const res = await fetch('/api/interview/voice-session', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ applicationId, difficulty, language, pace }),
+            signal: abort.signal,
+          })
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}))
+            throw new Error(resolveApiError(err, t, 'interview.connectFailed'))
+          }
+          const data = await res.json()
+          const {
+            authToken,
+            model,
+            systemInstruction,
+            websocketUrl,
+            sessionId: newSessionId,
+            language: sessionLanguage = language,
+            pace: sessionPace = pace,
+            customVocabulary = [],
+            voiceName: sessionVoiceName,
+          } = data
+          setSessionId(newSessionId)
+          const voiceName =
+            typeof sessionVoiceName === 'string' && sessionVoiceName.trim()
+              ? sessionVoiceName.trim()
+              : 'Aoede'
+          if (typeof data.questionCount === 'number') {
+            setQuestionCount(data.questionCount)
+            setProgress((prev) => ({ ...prev, totalQuestions: data.questionCount }))
+          }
+          if (data.durationMinutes?.min && data.durationMinutes?.max) {
+            setDurationRange({ min: data.durationMinutes.min, max: data.durationMinutes.max })
+            setProgress((prev) => ({ ...prev, estimatedMinutesRemaining: data.durationMinutes.max }))
+          }
 
-      if (!apiKey) throw new Error('Gemini API key was not returned by the server')
+          if (!authToken || typeof authToken !== 'string') throw new Error(t('interview.connectFailed'))
 
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-      })
-      mediaStreamRef.current = stream
+          if (!navigator.mediaDevices?.getUserMedia) {
+            throw new Error(t('interview.noMic'))
+          }
 
-      const audioContext = new AudioContext({ sampleRate: 16000 })
-      audioContextRef.current = audioContext
-      if (audioContext.state === 'suspended') await audioContext.resume()
+          let stream: MediaStream
+          try {
+            // Mic permission can hang without rejecting — race against the overall 15s budget.
+            stream = await Promise.race([
+              navigator.mediaDevices.getUserMedia({
+                audio: {
+                  channelCount: 1,
+                  echoCancellation: true,
+                  noiseSuppression: true,
+                  autoGainControl: true,
+                },
+              }),
+              failOnOverallTimeout,
+            ])
+          } catch (mediaError: unknown) {
+            if (mediaError instanceof Error && mediaError.message === 'CONNECT_TIMEOUT') {
+              throw mediaError
+            }
+            const name = mediaError instanceof DOMException ? mediaError.name : ''
+            if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+              throw new Error(t('interview.micDenied'))
+            }
+            if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+              throw new Error(t('interview.noMic'))
+            }
+            throw new Error(t('interview.noMic'))
+          }
+          mediaStreamRef.current = stream
 
-      const preferred = typeof model === 'string' && model ? model : LIVE_MODEL_FALLBACKS[0]
-      const candidates = [preferred, ...LIVE_MODEL_FALLBACKS.filter((m) => m !== preferred)]
+          const audioContext = new AudioContext({ sampleRate: 16000 })
+          audioContextRef.current = audioContext
+          if (audioContext.state === 'suspended') await audioContext.resume()
 
-      await connectWithModel({
-        apiKey,
-        websocketUrl,
-        systemInstruction,
-        model: candidates[0],
-        language: sessionLanguage,
-        pace: sessionPace,
-        customVocabulary,
-        stream,
-        audioContext,
-        remainingModels: candidates.slice(1),
-      })
+          const preferred = typeof model === 'string' && model ? model : LIVE_MODEL_FALLBACKS[0]
+          const candidates = [preferred, ...LIVE_MODEL_FALLBACKS.filter((m) => m !== preferred)]
+
+          await Promise.race([
+            connectWithModel({
+              authToken,
+              websocketUrl,
+              systemInstruction,
+              model: candidates[0],
+              language: sessionLanguage,
+              pace: sessionPace,
+              customVocabulary,
+              voiceName,
+              stream,
+              audioContext,
+              remainingModels: candidates.slice(1),
+            }),
+            failOnOverallTimeout,
+          ])
+        })(),
+        failOnOverallTimeout,
+      ])
     } catch (err: unknown) {
       intentionalCloseRef.current = true
       wsRef.current?.close()
-      setError(err instanceof Error ? err.message : 'Failed to start')
+      const timedOut =
+        err instanceof Error &&
+        (err.message === 'CONNECT_TIMEOUT' ||
+          /timed out|timeout|AbortError/i.test(err.name) ||
+          /timed out|timeout|CONNECT_TIMEOUT/i.test(err.message))
+      setError(
+        timedOut
+          ? t('interview.connectTimeout')
+          : err instanceof Error
+            ? err.message
+            : t('interview.connectFailed')
+      )
       setStatus('error')
       cleanup()
+    } finally {
+      if (connectTimer !== undefined) window.clearTimeout(connectTimer)
     }
-  }, [applicationId, clearAudioPlayback, connectWithModel, difficulty, language, pace])
+  }, [applicationId, clearAudioPlayback, connectWithModel, difficulty, language, pace, t])
 
   function endSession() {
     finishInterview()
@@ -808,15 +883,15 @@ export function VoiceInterview({
   }
 
   const statusConfig: Record<ConnectionStatus, { label: string; color: string; dot: string }> = {
-    idle: { label: 'Ready to start', color: 'text-muted-foreground', dot: 'bg-muted-foreground' },
-    connecting: { label: 'Connecting...', color: 'text-amber-600 dark:text-amber-400', dot: 'bg-amber-500 animate-pulse' },
-    reconnecting: { label: 'Reconnecting...', color: 'text-amber-600 dark:text-amber-400', dot: 'bg-amber-500 animate-pulse' },
-    connected: { label: 'Interview started', color: 'text-secondary', dot: 'bg-secondary' },
-    speaking: { label: 'Interviewer speaking...', color: 'text-secondary', dot: 'bg-secondary animate-pulse' },
-    listening: { label: 'Your turn — listening...', color: 'text-primary', dot: 'bg-primary animate-pulse' },
-    thinking: { label: t('apps.interviewThinking'), color: 'text-amber-600 dark:text-amber-400', dot: 'bg-amber-500 animate-pulse' },
-    error: { label: 'Error', color: 'text-destructive', dot: 'bg-destructive' },
-    ended: { label: 'Interview complete', color: 'text-muted-foreground', dot: 'bg-muted-foreground' },
+    idle: { label: t('interview.ready'), color: 'text-muted-foreground', dot: 'bg-muted-foreground' },
+    connecting: { label: t('interview.connecting'), color: 'text-[var(--color-kraft)]', dot: 'bg-[var(--color-sand)] animate-pulse' },
+    reconnecting: { label: t('interview.reconnecting'), color: 'text-[var(--color-kraft)]', dot: 'bg-[var(--color-sand)] animate-pulse' },
+    connected: { label: t('interview.started'), color: 'text-secondary', dot: 'bg-secondary' },
+    speaking: { label: t('interview.speaking'), color: 'text-secondary', dot: 'bg-secondary animate-pulse' },
+    listening: { label: t('interview.listening'), color: 'text-primary', dot: 'bg-primary animate-pulse' },
+    thinking: { label: t('apps.interviewThinking'), color: 'text-[var(--color-kraft)]', dot: 'bg-[var(--color-sand)] animate-pulse' },
+    error: { label: t('interview.error'), color: 'text-destructive', dot: 'bg-destructive' },
+    ended: { label: t('interview.complete'), color: 'text-muted-foreground', dot: 'bg-muted-foreground' },
   }
 
   const isLive = status === 'reconnecting' || status === 'connected' || status === 'speaking' || status === 'listening' || status === 'thinking'
@@ -827,35 +902,34 @@ export function VoiceInterview({
         <div className="h-1.5 w-full gradient-bg" />
         <CardHeader className="space-y-3">
           <CardTitle className="flex flex-wrap items-center justify-between gap-3 text-xl font-bold tracking-tight sm:text-2xl">
-            <span>Live Interview — {company}</span>
+            <span>{t('interview.liveTitle')} — {company}</span>
             <span className={`inline-flex items-center gap-2 rounded-full border border-border/80 bg-muted/50 px-3 py-1 text-xs font-semibold sm:text-sm ${statusConfig[status].color}`}>
               <span className={`h-2 w-2 rounded-full ${statusConfig[status].dot}`} />
               {statusConfig[status].label}
             </span>
           </CardTitle>
           <CardDescription className="text-sm sm:text-base">
-            {jobRole} · {difficulty} mode
-            {activeModel ? ` · ${activeModel}` : ''} — coaching after answers, with sincere compliments when earned
+            {jobRole} · {difficulty} {t('interview.mode')} — {t('interview.coachingHint')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="flex flex-wrap gap-2.5 text-sm">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-muted/40 px-3 py-1.5 font-medium text-muted-foreground">
               <Clock className="h-3.5 w-3.5 text-secondary" />
-              ~{durationRange.min}–{durationRange.max} min
+              ~{durationRange.min}–{durationRange.max} {t('apps.interviewMinutes')}
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-muted/40 px-3 py-1.5 font-medium text-muted-foreground">
-              {progress.totalQuestions || questionCount} scored questions
+              {progress.totalQuestions || questionCount} {t('apps.interviewQuestionsCount')}
             </span>
             {isLive && (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-secondary/25 bg-secondary/10 px-3 py-1.5 font-medium text-secondary">
-                In progress — {t('apps.interviewAdjusting')}
+                {t('interview.inProgress')} — {t('apps.interviewAdjusting')}
               </span>
             )}
             {status === 'ended' && (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/60 px-3 py-1.5 font-medium text-foreground">
                 <CheckCircle2 className="h-3.5 w-3.5 text-secondary" />
-                Session ended
+                {t('interview.sessionEnded')}
               </span>
             )}
           </div>
@@ -882,12 +956,23 @@ export function VoiceInterview({
                 <p className="text-xs text-muted-foreground">{progress.statusNote}</p>
               )}
               {status === 'connecting' && (
-                <LoadingBar active estimatedTime={5} label="Connecting to AI interviewer..." />
+                <LoadingBar active estimatedTime={5} label={t('interview.connectingLabel')} />
               )}
             </div>
           )}
 
-          {error && <div className="rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">{error}</div>}
+          {error && (
+            <div className="space-y-3 rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive" role="alert">
+              <p>
+                {t('interview.error')}: {error}
+              </p>
+              {onSwitchToText ? (
+                <button type="button" className="hm-btn" onClick={onSwitchToText}>
+                  {t('interview.switchToText')}
+                </button>
+              ) : null}
+            </div>
+          )}
 
           {(status === 'listening' || status === 'speaking') && (
             <div className={`flex items-center gap-4 rounded-xl border p-4 ${
@@ -905,7 +990,7 @@ export function VoiceInterview({
               </div>
               <div className="flex-1 space-y-2">
                 <p className="text-sm font-semibold">
-                  {status === 'listening' ? 'Listening to you' : 'Interviewer is speaking'}
+                  {status === 'listening' ? t('interview.listeningToYou') : t('interview.interviewerSpeaking')}
                 </p>
                 <div className="h-2.5 overflow-hidden rounded-full bg-muted">
                   <div
@@ -920,15 +1005,15 @@ export function VoiceInterview({
           <div className="flex flex-wrap justify-center gap-3">
             {(status === 'idle' || status === 'error') ? (
               <Button onClick={startSession} className="h-12 gap-2 rounded-xl px-7 font-bold shadow-harbor-md">
-                <Phone className="h-5 w-5" /> Start Interview
+                <Phone className="h-5 w-5" /> {t('interview.start')}
               </Button>
             ) : status === 'connecting' ? (
               <Button disabled className="h-12 gap-2 rounded-xl px-7 font-bold">
-                <Loader2 className="h-5 w-5 animate-spin" /> Connecting...
+                <Loader2 className="h-5 w-5 animate-spin" /> {t('interview.connecting')}
               </Button>
             ) : status === 'ended' ? (
               <Button onClick={onComplete} variant="outline" className="h-12 gap-2 rounded-xl px-7 font-semibold shadow-harbor">
-                Back to setup
+                {t('interview.backToSetup')}
               </Button>
             ) : (
               <>
@@ -938,7 +1023,7 @@ export function VoiceInterview({
                   className={`h-12 gap-2 rounded-xl px-6 font-semibold shadow-harbor ${isMuted ? 'border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/15' : ''}`}
                 >
                   {isMuted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
-                  {isMuted ? 'Unmute' : 'Mute'}
+                  {isMuted ? t('interview.unmute') : t('interview.mute')}
                 </Button>
                 <Button
                   onClick={repeatQuestion}
@@ -950,7 +1035,7 @@ export function VoiceInterview({
                   {t('apps.interviewRepeatQuestion')}
                 </Button>
                 <Button onClick={endSession} variant="destructive" className="h-12 gap-2 rounded-xl px-6 font-bold shadow-harbor-md">
-                  <PhoneOff className="h-5 w-5" /> End Interview
+                  <PhoneOff className="h-5 w-5" /> {t('interview.end')}
                 </Button>
               </>
             )}
@@ -958,12 +1043,25 @@ export function VoiceInterview({
 
           {status === 'ended' && (
             <div className="space-y-4 rounded-xl border border-border/80 bg-muted/30 p-5 shadow-harbor">
-              <h4 className="text-lg font-bold tracking-tight">Interview report</h4>
+              <h4 className="text-lg font-bold tracking-tight">{t('interview.reportTitle')}</h4>
               {reportLoading && (
-                <LoadingBar active estimatedTime={12} label="Generating your coaching report from the transcript..." />
+                <LoadingBar active estimatedTime={12} label={t('interview.generatingReport')} />
               )}
               {reportError && (
-                <div className="rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">{reportError}</div>
+                <div className="space-y-3 rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive" role="alert">
+                  <p>{t('interview.error')}: {reportError}</p>
+                  <button type="button" className="hm-btn" onClick={() => void generateReport(transcriptRef.current)}>
+                    {t('interview.retry')}
+                  </button>
+                </div>
+              )}
+              {report && reportFallback && (
+                <div className="space-y-3 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-sm" role="status">
+                  <p>{t('interview.reportFallback')}</p>
+                  <button type="button" className="hm-btn" onClick={() => void generateReport(transcriptRef.current)} disabled={reportLoading}>
+                    {t('interview.retry')}
+                  </button>
+                </div>
               )}
               {report && (
                 <div className="space-y-4 text-sm">
@@ -975,7 +1073,7 @@ export function VoiceInterview({
                   </div>
                   {report.topicsDiscussed.length > 0 && (
                     <div className="rounded-xl border border-border/70 bg-card p-4">
-                      <p className="mb-2 font-semibold text-secondary">What you talked about</p>
+                      <p className="mb-2 font-semibold text-secondary">{t('interview.topics')}</p>
                       <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
                         {report.topicsDiscussed.map((item) => <li key={item}>{item}</li>)}
                       </ul>
@@ -983,7 +1081,7 @@ export function VoiceInterview({
                   )}
                   {report.strengths.length > 0 && (
                     <div className="rounded-xl border border-secondary/20 bg-secondary/5 p-4">
-                      <p className="mb-2 font-semibold text-secondary">What went well</p>
+                      <p className="mb-2 font-semibold text-secondary">{t('interview.strengths')}</p>
                       <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
                         {report.strengths.map((item) => <li key={item}>{item}</li>)}
                       </ul>
@@ -991,7 +1089,7 @@ export function VoiceInterview({
                   )}
                   {report.gaps.length > 0 && (
                     <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4">
-                      <p className="mb-2 font-semibold text-amber-700 dark:text-amber-400">Gaps / holes</p>
+                      <p className="mb-2 font-semibold text-[var(--color-kraft)]">{t('interview.gaps')}</p>
                       <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
                         {report.gaps.map((item) => <li key={item}>{item}</li>)}
                       </ul>
@@ -999,7 +1097,7 @@ export function VoiceInterview({
                   )}
                   {report.improvements.length > 0 && (
                     <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
-                      <p className="mb-2 font-semibold text-primary">How to improve</p>
+                      <p className="mb-2 font-semibold text-primary">{t('interview.improvements')}</p>
                       <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
                         {report.improvements.map((item) => <li key={item}>{item}</li>)}
                       </ul>
@@ -1012,19 +1110,19 @@ export function VoiceInterview({
 
           {transcript.length > 0 && (
             <div className="mt-2">
-              <h4 className="mb-3 text-sm font-bold uppercase tracking-wider text-muted-foreground">Live Transcript</h4>
-              <div className="max-h-72 space-y-2.5 overflow-y-auto rounded-xl border border-border/80 bg-muted/40 p-3.5">
+              <h4 className="mb-3 text-sm font-bold uppercase tracking-wider text-muted-foreground">{t('interview.transcript')}</h4>
+              <div className="hm-transcript max-h-72 space-y-2.5 overflow-y-auto rounded-xl border border-border/80 bg-muted/40 p-3.5">
                 {transcript.map((entry, i) => (
                   <div
                     key={i}
                     className={`rounded-xl p-3 text-sm shadow-harbor ${entry.role === 'model'
                       ? 'border border-secondary/15 bg-secondary/10 text-foreground'
-                      : 'ml-6 border border-primary/15 bg-primary/10 text-foreground'}`}
+                      : 'ms-6 border border-primary/15 bg-primary/10 text-foreground'}`}
                   >
                     <span className={`text-[11px] font-bold uppercase tracking-wider ${
                       entry.role === 'model' ? 'text-secondary' : 'text-primary'
                     }`}>
-                      {entry.role === 'model' ? 'Interviewer' : 'You'}
+                      {entry.role === 'model' ? t('interview.interviewer') : t('interview.you')}
                     </span>
                     <p className="mt-1 leading-relaxed">{entry.text}</p>
                   </div>

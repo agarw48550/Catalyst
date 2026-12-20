@@ -10,6 +10,10 @@ vi.mock('@/components/voice-interview', () => ({
   },
 }))
 
+vi.mock('@/components/text-interview', () => ({
+  TextInterview: () => <div>Text interview</div>,
+}))
+
 vi.mock('@/lib/i18n/context', () => ({
   LANG_CYCLE: ['en', 'hi', 'mr', 'or'],
   LANG_LABELS: { en: 'English', hi: 'Hindi', mr: 'Marathi', or: 'Odia' },
@@ -36,6 +40,7 @@ describe('LiveInterviewPanel pace control', () => {
       <LiveInterviewPanel applicationId="app-1" jobTitle="Engineer" company="Catalyst" />,
     )
 
+    fireEvent.click(screen.getByRole('radio', { name: 'interview.modeVoice' }))
     fireEvent.click(screen.getByRole('radio', { name: 'apps.interviewPaceFast' }))
     fireEvent.click(screen.getByRole('button', { name: 'apps.startInterview' }))
 

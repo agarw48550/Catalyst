@@ -7,6 +7,13 @@ const LANGUAGE_NAMES: Record<ResumeOutputLanguage, string> = {
   hi: 'Hindi',
   mr: 'Marathi',
   or: 'Odia',
+  zh: 'Chinese',
+  ta: 'Tamil',
+  ms: 'Malay',
+  es: 'Spanish',
+  fr: 'French',
+  ar: 'Arabic',
+  sw: 'Swahili',
 }
 
 /** Planned scored questions (intro is separate). */
@@ -253,7 +260,7 @@ Return ONLY valid JSON with this shape:
 {
   "summary": "2-4 sentence overview of how the interview went",
   "topicsDiscussed": ["topic1", "topic2"],
-  "strengths": ["what the candidate did well"],
+  "strengths": ["what you did well"],
   "gaps": ["holes, missing depth, weak areas, unanswered themes"],
   "improvements": ["specific actionable advice for next time"],
   "overallScore": 78
@@ -261,6 +268,7 @@ Return ONLY valid JSON with this shape:
 
 Rules:
 - overallScore is 0-100.
+- Address the student as "you" (second person) in summary, strengths, gaps, and improvements. Never say "the candidate" or "they".
 - Be fair and constructive — recognize real strengths, not only problems.
 - If the transcript is too short, say so in summary and still give useful prep advice.
 - No markdown, JSON only.`

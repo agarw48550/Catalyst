@@ -4,6 +4,8 @@ export interface SearchResult {
   title: string
   url: string
   content: string
+  /** Full page HTML/text when Tavily returns it — used for JSON-LD JobPosting parse. */
+  rawContent?: string
 }
 
 export async function searchTavily(query: string, maxResults = 5): Promise<SearchResult[]> {
@@ -21,6 +23,7 @@ export async function searchTavily(query: string, maxResults = 5): Promise<Searc
       search_depth: 'basic',
       max_results: maxResults,
       include_answer: false,
+      // Snippets only — full-page raw_content was slow and often returned auth walls.
     }),
   })
 

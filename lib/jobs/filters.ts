@@ -1,3 +1,12 @@
+import { looksLikeUnsafeOrNonListing } from './listing-text'
+
+export {
+  cleanListingText,
+  looksLikeUnsafeOrNonListing,
+  redactContactDetails,
+  stripHtml,
+} from './listing-text'
+
 export const JOB_PAGE_SIZE = 12
 
 export const WORKPLACES = ['any', 'remote', 'hybrid', 'onsite'] as const
@@ -38,6 +47,7 @@ export interface JobListing {
   jobType: string | null
   level: string | null
   source: JobSource
+  linkUnverified?: boolean
 }
 
 export interface JobSearchEnv {
@@ -51,10 +61,47 @@ export interface JobSearchEnv {
 const SENIOR = /\b(senior|sr\.?|lead|principal|staff|director|head)\b/i
 const ENTRY = /\b(junior|jr\.?|entry|graduate|intern|internship|associate)\b/i
 const MID = /\b(mid[-\s]?level|intermediate)\b/i
+const YEARS_EXPERIENCE = /\b(\d+)\s*\+?\s*(?:years?|yrs?)\b/i
+
+/** University / degree gates that don't fit secondary-school students. */
+const UNDER18_DEGREE_OR_UNI =
+  /\b(?:bachelor'?s?|ba\/?bs|b\.?\s*sc|b\.?\s*eng|undergraduate|university student|enrolled in (?:a )?(?:university|college)|must be (?:a )?(?:university|college) student|pursuing (?:a )?(?:degree|bachelor)|degree (?:required|preferred)|final[-\s]?year|penultimate(?:[-\s]?year)?|graduating (?:class|year)|masters?\b|mba\b)/i
+
+/** Long paid placements that read as gap-year / full-time programmes. */
+const UNDER18_LONG_DURATION =
+  /\b(?:(?:6|7|8|9|10|11|12)\s*[-–]?\s*(?:12\s*)?(?:months?|mos?)|year[-\s]?long|12[-\s]?month|one[-\s]?year(?:\s+internship)?|full[-\s]?time intern(?:ship)?(?:\s+for)?\s+(?:6|7|8|9|10|11|12)\s*months?)/i
+
+/** Signals that a listing is actually school-friendly (prefer / keep). */
+const UNDER18_FRIENDLY =
+  /\b(?:high[-\s]?school|secondary school|jc\b|junior college|ib student|work[-\s]?shadow(?:ing)?|job[-\s]?shadow(?:ing)?|work attachment|school holiday|moe\s*ecg|1\s*[-–]\s*8\s*weeks?|(?:1|2|3|4|5|6|7|8)\s*[-–]?\s*weeks?|part[-\s]?time intern)/i
 
 export function countryCode(value: string | undefined): string {
   const code = (value || 'in').trim().toLowerCase()
   return /^[a-z]{2}$/.test(code) ? code : 'in'
+}
+
+/** Map a free-text poll location to an Adzuna country code when possible. */
+export function adzunaCountryFromLocation(location: string | undefined): string | null {
+  const value = (location || '').trim().toLowerCase()
+  if (!value || /\bremote\b/.test(value)) return null
+  if (/\bsingapore\b|\bsg\b/.test(value)) return 'sg'
+  if (
+    /\b(india|bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram|ahmedabad|jaipur|kochi|lucknow|indore|bhubaneswar|bhubaneshwar|cuttack)\b/.test(
+      value
+    )
+  ) {
+    return 'in'
+  }
+  if (/\b(uk|united kingdom|london|england|scotland|wales)\b/.test(value)) return 'gb'
+  if (/\b(usa|u\.s\.|united states|new york|san francisco|seattle|austin|chicago)\b/.test(value)) {
+    return 'us'
+  }
+  if (/\b(canada|toronto|vancouver)\b/.test(value)) return 'ca'
+  if (/\b(australia|sydney|melbourne)\b/.test(value)) return 'au'
+  if (/\b(germany|berlin)\b/.test(value)) return 'de'
+  if (/\b(france|paris)\b/.test(value)) return 'fr'
+  if (/\b(netherlands|amsterdam)\b/.test(value)) return 'nl'
+  return null
 }
 
 export function jobSearchEnvFromProcess(env: NodeJS.ProcessEnv = process.env): JobSearchEnv {
@@ -76,21 +123,56 @@ export function postedWithinDays(value: PostedWithin): number | null {
   return Number(value)
 }
 
-export function stripHtml(value: string): string {
-  return value
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, digits: string) => String.fromCodePoint(Number(digits)))
-    .replace(/\s+/g, ' ')
-    .trim()
+export function looksLikeJobListing(input: { title: string; url: string; description?: string }): boolean {
+  if (!input.url) return false
+  if (looksLikeUnsafeOrNonListing(input)) return false
+  if (/youtube\.com|youtu\.be|vimeo\.com|medium\.com|substack\.com/i.test(input.url)) return false
+  return true
+}
+
+export function isSeniorOrExperiencedRole(text: string): boolean {
+  if (SENIOR.test(text) || /\b(vp|vice president|head of)\b/i.test(text)) return true
+  const years = text.match(YEARS_EXPERIENCE)
+  if (years && Number(years[1]) >= 3) return true
+  return false
+}
+
+export function listingLooksUnder18Friendly(text: string): boolean {
+  return UNDER18_FRIENDLY.test(text)
+}
+
+export function listingLooksUnder18Blocked(text: string): boolean {
+  if (listingLooksUnder18Friendly(text)) {
+    // Friendly signals win over generic "degree preferred" noise in the same blurb.
+    if (!UNDER18_LONG_DURATION.test(text) && !/\bfinal[-\s]?year|penultimate/i.test(text)) {
+      return false
+    }
+  }
+  return UNDER18_DEGREE_OR_UNI.test(text) || UNDER18_LONG_DURATION.test(text)
+}
+
+/** Drop senior / multi-year / uni-gated roles for under-18 users and internship searches. */
+export function shouldDropForYouthOrInternship(
+  input: { title: string; description?: string; jobType?: string | null },
+  options: { age?: number | null; kind?: 'job' | 'internship'; experience?: ExperienceLevel }
+): boolean {
+  const text = `${input.title} ${input.description || ''} ${input.jobType || ''}`
+  const under18 = options.age != null && options.age < 18
+  const preferEntry =
+    options.kind === 'internship' || under18 || options.experience === 'entry'
+  if (!preferEntry) return false
+  if (isSeniorOrExperiencedRole(text)) return true
+  if (under18 && listingLooksUnder18Blocked(text)) return true
+  return false
+}
+
+/** Soft rank boost for short / shadowing / holiday placements (under-18 search). */
+export function under18ListingScore(text: string): number {
+  let score = 0
+  if (listingLooksUnder18Friendly(text)) score += 3
+  if (/\b(?:june|nov(?:ember)?|dec(?:ember)?|school holiday|june holiday)\b/i.test(text)) score += 1
+  if (listingLooksUnder18Blocked(text)) score -= 4
+  return score
 }
 
 export function parseSalaryAmount(value: string | null | undefined): number | null {
@@ -178,9 +260,14 @@ export function mapJobicyGeo(location: string): string | null {
   const value = location.trim().toLowerCase()
   if (!value) return null
   if (/\b(anywhere|worldwide|global|remote)\b/.test(value)) return 'anywhere'
-  if (/\b(india|bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram)\b/.test(value)) {
+  if (
+    /\b(india|bhubaneswar|bhubaneshwar|cuttack|bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram|ahmedabad|jaipur|kochi|lucknow|indore)\b/.test(
+      value
+    )
+  ) {
     return 'india'
   }
+  if (/\bsingapore\b|\bsg\b/.test(value)) return 'singapore'
   if (/\b(uk|united kingdom|london|england)\b/.test(value)) return 'uk'
   if (/\b(usa|u\.s\.|united states|new york|san francisco)\b/.test(value)) return 'usa'
   if (/\b(canada|toronto)\b/.test(value)) return 'canada'
@@ -194,7 +281,7 @@ export function buildAdzunaUrl(filters: JobSearchFilters, env: JobSearchEnv): st
   const url = new URL(`${root}/jobs/${countryCode(env.adzunaCountry)}/search/${filters.page}`)
   url.searchParams.set('app_id', env.adzunaAppId)
   url.searchParams.set('app_key', env.adzunaApiKey)
-  url.searchParams.set('results_per_page', '20')
+  url.searchParams.set('results_per_page', '50')
   url.searchParams.set('what', buildKeywordQuery(filters))
   url.searchParams.set('content-type', 'application/json')
   if (filters.location) url.searchParams.set('where', filters.location)
@@ -218,11 +305,22 @@ export function buildJobicyUrl(filters: JobSearchFilters, env: JobSearchEnv): st
   return url.toString()
 }
 
+const INDIAN_PLACE =
+  /\b(india|bhubaneswar|bhubaneshwar|cuttack|bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram|ahmedabad|jaipur|kochi|lucknow|indore)\b/i
+
+function isIndiaQuery(location: string): boolean {
+  const query = location.trim().toLowerCase()
+  return !query || INDIAN_PLACE.test(query)
+}
+
 function locationMatches(job: JobListing, filters: JobSearchFilters): boolean {
   const query = filters.location.trim().toLowerCase()
   if (!query) return true
   const loc = job.location.toLowerCase()
   if (loc.includes(query) || query.includes(loc)) return true
+  if (isIndiaQuery(query) && INDIAN_PLACE.test(loc)) return true
+  // Jobicy's India geo returns APAC listings, not only the word "India".
+  if (isIndiaQuery(query) && /\b(apac|asia|asia pacific)\b/.test(loc)) return true
   const broad = /\b(anywhere|worldwide|global|remote)\b/.test(loc)
   return broad && (filters.workplace === 'remote' || filters.workplace === 'any')
 }
@@ -293,6 +391,7 @@ export function applyListingFilters(
       workplaceMatches(job, filters.workplace) &&
       jobTypeMatches(job, filters.jobType) &&
       experienceDecision(job, filters.experience) === 'keep' &&
+      !distantSeniorListing(job, filters) &&
       withinPostedWindow(job, filters, now) &&
       withinSalary(job, filters)
   )
@@ -310,8 +409,40 @@ export function dedupeListings(jobs: JobListing[]): JobListing[] {
   return unique
 }
 
-export function sortListings(jobs: JobListing[]): JobListing[] {
+function prefersIndiaListings(filters: JobSearchFilters): boolean {
+  return isIndiaQuery(filters.location)
+}
+
+function indiaListingBoost(job: JobListing): number {
+  return INDIAN_PLACE.test(job.location) ? 1 : 0
+}
+
+function distantSeniorListing(job: JobListing, filters: JobSearchFilters): boolean {
+  if (!prefersIndiaListings(filters)) return false
+  if (filters.experience === 'senior' || filters.experience === 'mid') return false
+  const distant =
+    /\b(usa|u\.s\.|united states|uk|united kingdom|europe|eu|germany|canada|ireland|netherlands|france|spain|australia)\b/i.test(
+      job.location
+    ) || /\b(us|eu|emea)\b/i.test(job.location)
+  const senior = SENIOR.test(job.title) || /\b(vp|vice president|director|head of)\b/i.test(job.title)
+  return distant && senior
+}
+
+export function sortListings(jobs: JobListing[], filters?: JobSearchFilters): JobListing[] {
+  const indiaPreferred = filters ? prefersIndiaListings(filters) : false
   return [...jobs].sort((a, b) => {
+    if (indiaPreferred) {
+      const indiaDelta = indiaListingBoost(b) - indiaListingBoost(a)
+      if (indiaDelta !== 0) return indiaDelta
+    }
+    if (filters) {
+      const distantDelta = Number(distantSeniorListing(a, filters)) - Number(distantSeniorListing(b, filters))
+      if (distantDelta !== 0) return distantDelta
+      if (indiaPreferred && filters.experience !== 'senior' && filters.experience !== 'mid') {
+        const seniorDelta = Number(SENIOR.test(a.title)) - Number(SENIOR.test(b.title))
+        if (seniorDelta !== 0) return seniorDelta
+      }
+    }
     const aTime = a.postedDate ? Date.parse(a.postedDate) : 0
     const bTime = b.postedDate ? Date.parse(b.postedDate) : 0
     return (Number.isNaN(bTime) ? 0 : bTime) - (Number.isNaN(aTime) ? 0 : aTime)
@@ -321,18 +452,16 @@ export function sortListings(jobs: JobListing[]): JobListing[] {
 export function assembleJobPage(
   jobs: JobListing[],
   filters: JobSearchFilters,
-  options: { adzunaPaged: boolean; adzunaPageFull: boolean; now?: number }
+  options: { adzunaPaged?: boolean; adzunaPageFull?: boolean; now?: number } = {}
 ): { jobs: JobListing[]; hasMore: boolean } {
-  const filtered = sortListings(applyListingFilters(dedupeListings(jobs), filters, options.now))
-  if (options.adzunaPaged) {
-    return {
-      jobs: filtered.slice(0, JOB_PAGE_SIZE),
-      hasMore: options.adzunaPageFull || filtered.length > JOB_PAGE_SIZE,
-    }
-  }
+  const filtered = sortListings(
+    applyListingFilters(dedupeListings(jobs), filters, options.now),
+    filters
+  )
   const start = (filters.page - 1) * JOB_PAGE_SIZE
+  const pageJobs = filtered.slice(start, start + JOB_PAGE_SIZE)
   return {
-    jobs: filtered.slice(start, start + JOB_PAGE_SIZE),
+    jobs: pageJobs,
     hasMore: start + JOB_PAGE_SIZE < filtered.length,
   }
 }

@@ -1,11 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockGenerateWithFallback } = vi.hoisted(() => ({
-  mockGenerateWithFallback: vi.fn(),
+const { mockCallOpenRouter } = vi.hoisted(() => ({
+  mockCallOpenRouter: vi.fn(),
 }))
 
-vi.mock('@/lib/ai/gemini', () => ({
-  generateWithFallback: mockGenerateWithFallback,
+vi.mock('@/lib/ai/openrouter', () => ({
+  callOpenRouter: mockCallOpenRouter,
+  cleanAIResponse: (text: string) => text.replace(/```json|```/g, '').trim(),
+  RESUME_VL_MODEL: 'nvidia/nemotron-3.5-super-vl:free',
+}))
+
+vi.mock('@/lib/supabase-clerk', () => ({
+  requireClerkUserId: vi.fn().mockResolvedValue('user_test'),
+  createSupabaseServerClient: vi.fn(),
 }))
 
 import { POST } from '../tailor/route'
@@ -16,6 +23,14 @@ function makeRequest(body: unknown) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
+}
+
+function consented(body: Record<string, unknown>) {
+  return {
+    consentToAiRewrite: true,
+    acknowledgeAiMistakes: true,
+    ...body,
+  }
 }
 
 function buildLongText(prefix: string, count: number) {
@@ -60,8 +75,18 @@ describe('POST /api/resume/tailor', () => {
     vi.clearAllMocks()
   })
 
+  it('returns 400 when the user has not consented to an AI rewrite', async () => {
+    const response = await POST(makeRequest({ resumeText: 'Resume text', jobDescription: 'Backend engineer role' }))
+
+    expect(response.status).toBe(400)
+    await expect(response.json()).resolves.toMatchObject({
+      errorCode: 'REWRITE_CONSENT_REQUIRED',
+    })
+    expect(mockCallOpenRouter).not.toHaveBeenCalled()
+  })
+
   it('returns 400 when resume text is missing', async () => {
-    const response = await POST(makeRequest({ resumeText: '', jobDescription: 'Backend engineer role' }))
+    const response = await POST(makeRequest(consented({ resumeText: '', jobDescription: 'Backend engineer role' })))
 
     expect(response.status).toBe(400)
     await expect(response.json()).resolves.toEqual({
@@ -71,7 +96,7 @@ describe('POST /api/resume/tailor', () => {
   })
 
   it('returns 400 when job description is missing', async () => {
-    const response = await POST(makeRequest({ resumeText: 'Resume text', jobDescription: '' }))
+    const response = await POST(makeRequest(consented({ resumeText: 'Resume text', jobDescription: '' })))
 
     expect(response.status).toBe(400)
     await expect(response.json()).resolves.toEqual({
@@ -82,69 +107,64 @@ describe('POST /api/resume/tailor', () => {
 
   it('returns 400 when resume text exceeds the 20,000 character limit', async () => {
     const tooLong = buildLongText('x', 21_000)
-    const response = await POST(makeRequest({ resumeText: tooLong, jobDescription: 'Backend engineer role' }))
+    const response = await POST(makeRequest(consented({ resumeText: tooLong, jobDescription: 'Backend engineer role' })))
 
     expect(response.status).toBe(400)
   })
 
-  it('sends the full resume and job description to Gemini without truncating', async () => {
-    mockGenerateWithFallback.mockResolvedValue({
+  it('sends the full resume and job description to the VL model without truncating', async () => {
+    mockCallOpenRouter.mockResolvedValue({
       text: JSON.stringify(validCheckerResult({ tailoredResume: 'ok', atsScore: 90 })),
-      model: 'gemma-4-31b-it',
-      fallbackUsed: false,
-      keyUsed: 'primary',
+      model: 'nvidia/nemotron-3.5-super-vl:free',
     })
 
     const longResume = buildLongText('resume-entry', 500)
     const longJobDescription = buildLongText('job-line', 500)
 
     const response = await POST(
-      makeRequest({
+      makeRequest(consented({
         resumeText: longResume,
         jobTitle: 'Engineer',
         company: 'Catalyst',
         jobDescription: longJobDescription,
-      })
+      }))
     )
 
     expect(response.status).toBe(200)
-    expect(mockGenerateWithFallback).toHaveBeenCalledOnce()
+    expect(mockCallOpenRouter).toHaveBeenCalledOnce()
 
-    const requestArg = mockGenerateWithFallback.mock.calls[0][0]
+    const requestArg = mockCallOpenRouter.mock.calls[0][0]
     expect(requestArg.prompt).toContain(longResume)
     expect(requestArg.prompt).toContain(longJobDescription)
+    expect(requestArg.prompt).toContain('Keep the tailored resume body in English')
   })
 
-  it('instructs the model to write in the requested resume language', async () => {
-    mockGenerateWithFallback.mockResolvedValue({
+  it('instructs the model to write coaching notes in the requested language', async () => {
+    mockCallOpenRouter.mockResolvedValue({
       text: JSON.stringify(validCheckerResult({ tailoredResume: 'ok', atsScore: 90 })),
-      model: 'gemma-4-31b-it',
-      fallbackUsed: false,
-      keyUsed: 'primary',
+      model: 'nvidia/nemotron-3.5-super-vl:free',
     })
 
-    await POST(makeRequest({ resumeText: 'Resume', jobDescription: 'Job description', resumeLanguage: 'hi' }))
+    await POST(makeRequest(consented({ resumeText: 'Resume', jobDescription: 'Job description', resumeLanguage: 'hi' })))
 
-    const requestArg = mockGenerateWithFallback.mock.calls[0][0]
+    const requestArg = mockCallOpenRouter.mock.calls[0][0]
     expect(requestArg.prompt).toContain('Hindi')
   })
 
   it('defaults resumeLanguage to English when not provided', async () => {
-    mockGenerateWithFallback.mockResolvedValue({
+    mockCallOpenRouter.mockResolvedValue({
       text: JSON.stringify(validCheckerResult({ tailoredResume: 'ok', atsScore: 90 })),
-      model: 'gemma-4-31b-it',
-      fallbackUsed: false,
-      keyUsed: 'primary',
+      model: 'nvidia/nemotron-3.5-super-vl:free',
     })
 
-    await POST(makeRequest({ resumeText: 'Resume', jobDescription: 'Job description' }))
+    await POST(makeRequest(consented({ resumeText: 'Resume', jobDescription: 'Job description' })))
 
-    const requestArg = mockGenerateWithFallback.mock.calls[0][0]
+    const requestArg = mockCallOpenRouter.mock.calls[0][0]
     expect(requestArg.prompt).toContain('English')
   })
 
-  it('parses fenced JSON responses from Gemini', async () => {
-    mockGenerateWithFallback.mockResolvedValue({
+  it('parses fenced JSON responses from the VL model', async () => {
+    mockCallOpenRouter.mockResolvedValue({
       text: `\`\`\`json\n${JSON.stringify(validCheckerResult({
         tailoredResume: 'Tailored',
         atsScore: 88,
@@ -153,113 +173,32 @@ describe('POST /api/resume/tailor', () => {
         suggestions: ['Add metrics'],
         summary: 'Updated',
       }))}\n\`\`\``,
-      model: 'gemma-4-31b-it',
-      fallbackUsed: false,
-      keyUsed: 'primary',
+      model: 'nvidia/nemotron-3.5-super-vl:free',
     })
 
-    const response = await POST(makeRequest({ resumeText: 'Resume', jobDescription: 'Job description' }))
+    const response = await POST(makeRequest(consented({ resumeText: 'Resume', jobDescription: 'Job description' })))
     const payload = await response.json()
 
     expect(response.status).toBe(200)
     expect(payload.atsScore).toBe(88)
-    expect(response.headers.get('X-AI-Model')).toBe('gemma-4-31b-it')
-    expect(response.headers.get('X-AI-Fallback')).toBe('false')
-  })
-
-  it('strips think blocks before parsing JSON', async () => {
-    mockGenerateWithFallback.mockResolvedValue({
-      text: `<think>hidden reasoning</think>\n${JSON.stringify(validCheckerResult({
-        tailoredResume: 'Tailored',
-        atsScore: 77,
-        matchedSkills: [],
-        missingSkills: [],
-        suggestions: ['Tighten bullets'],
-        summary: 'Updated',
-      }))}`,
-      model: 'gemma-4-26b-a4b-it',
-      fallbackUsed: true,
-      keyUsed: 'secondary',
-    })
-
-    const response = await POST(makeRequest({ resumeText: 'Resume', jobDescription: 'Job description' }))
-    const payload = await response.json()
-
-    expect(response.status).toBe(200)
-    expect(payload.atsScore).toBe(77)
-    expect(response.headers.get('X-AI-Model')).toBe('gemma-4-26b-a4b-it')
-    expect(response.headers.get('X-AI-Fallback')).toBe('true')
-  })
-
-  it('extracts the JSON object when Gemini adds extra wrapper text', async () => {
-    mockGenerateWithFallback.mockResolvedValue({
-      text: `Here is the result:\n${JSON.stringify(validCheckerResult({
-        tailoredResume: 'Tailored',
-        atsScore: 82,
-        matchedSkills: ['React'],
-        missingSkills: [],
-        suggestions: [],
-        summary: 'Updated',
-      }))}\nThanks!`,
-      model: 'gemma-4-31b-it',
-      fallbackUsed: false,
-      keyUsed: 'primary',
-    })
-
-    const response = await POST(makeRequest({ resumeText: 'Resume', jobDescription: 'Job description' }))
-    const payload = await response.json()
-
-    expect(response.status).toBe(200)
-    expect(payload.matchedSkills).toEqual(['React'])
+    expect(response.headers.get('X-AI-Model')).toBe('nvidia/nemotron-3.5-super-vl:free')
   })
 
   it('rejects a checker result without scoreBreakdown', async () => {
     const result = validCheckerResult()
     delete (result as Partial<typeof result>).scoreBreakdown
-    mockGenerateWithFallback.mockResolvedValue({
+    mockCallOpenRouter.mockResolvedValue({
       text: JSON.stringify(result),
-      model: 'gemma-4-31b-it',
-      fallbackUsed: false,
-      keyUsed: 'primary',
+      model: 'nvidia/nemotron-3.5-super-vl:free',
     })
 
-    const response = await POST(makeRequest({ resumeText: 'Resume', jobDescription: 'Job description' }))
-
-    expect(response.status).toBe(500)
-  })
-
-  it('rejects a checker result without priorityFixes', async () => {
-    const result = validCheckerResult()
-    delete (result as Partial<typeof result>).priorityFixes
-    mockGenerateWithFallback.mockResolvedValue({
-      text: JSON.stringify(result),
-      model: 'gemma-4-31b-it',
-      fallbackUsed: false,
-      keyUsed: 'primary',
-    })
-
-    const response = await POST(makeRequest({ resumeText: 'Resume', jobDescription: 'Job description' }))
-
-    expect(response.status).toBe(500)
-  })
-
-  it('rejects a checker result without bulletRewrites', async () => {
-    const result = validCheckerResult()
-    delete (result as Partial<typeof result>).bulletRewrites
-    mockGenerateWithFallback.mockResolvedValue({
-      text: JSON.stringify(result),
-      model: 'gemma-4-31b-it',
-      fallbackUsed: false,
-      keyUsed: 'primary',
-    })
-
-    const response = await POST(makeRequest({ resumeText: 'Resume', jobDescription: 'Job description' }))
+    const response = await POST(makeRequest(consented({ resumeText: 'Resume', jobDescription: 'Job description' })))
 
     expect(response.status).toBe(500)
   })
 
   it('returns 422 when the model flags the content as off-topic', async () => {
-    mockGenerateWithFallback.mockResolvedValue({
+    mockCallOpenRouter.mockResolvedValue({
       text: JSON.stringify(validCheckerResult({
         offTopic: true,
         tailoredResume: '',
@@ -272,12 +211,10 @@ describe('POST /api/resume/tailor', () => {
         suggestions: [],
         summary: '',
       })),
-      model: 'gemma-4-31b-it',
-      fallbackUsed: false,
-      keyUsed: 'primary',
+      model: 'nvidia/nemotron-3.5-super-vl:free',
     })
 
-    const response = await POST(makeRequest({ resumeText: 'Tell me a joke about cats', jobDescription: 'lol' }))
+    const response = await POST(makeRequest(consented({ resumeText: 'Tell me a joke about cats', jobDescription: 'lol' })))
 
     expect(response.status).toBe(422)
     await expect(response.json()).resolves.toEqual({
@@ -286,32 +223,55 @@ describe('POST /api/resume/tailor', () => {
     })
   })
 
-  it('returns 500 when Gemini responds with invalid JSON', async () => {
-    mockGenerateWithFallback.mockResolvedValue({
+  it('returns 500 when the VL model responds with invalid JSON', async () => {
+    mockCallOpenRouter.mockResolvedValue({
       text: 'not valid json',
-      model: 'gemma-4-31b-it',
-      fallbackUsed: false,
-      keyUsed: 'primary',
+      model: 'nvidia/nemotron-3.5-super-vl:free',
     })
 
-    const response = await POST(makeRequest({ resumeText: 'Resume', jobDescription: 'Job description' }))
+    const response = await POST(makeRequest(consented({ resumeText: 'Resume', jobDescription: 'Job description' })))
 
     expect(response.status).toBe(500)
-    await expect(response.json()).resolves.toEqual({
-      errorCode: 'AI_INVALID_JSON',
-      error: 'AI response was not valid JSON. Please try again with a shorter resume or job description.',
+    await expect(response.json()).resolves.toMatchObject({
+      errorCode: 'TAILOR_FAILED',
     })
   })
 
-  it('returns 500 when the Gemini call fails', async () => {
-    mockGenerateWithFallback.mockRejectedValue(new Error('Gemma unavailable'))
+  it('returns 500 when the VL model call fails', async () => {
+    mockCallOpenRouter.mockRejectedValue(new Error('Nemotron unavailable'))
 
-    const response = await POST(makeRequest({ resumeText: 'Resume', jobDescription: 'Job description' }))
+    const response = await POST(makeRequest(consented({ resumeText: 'Resume', jobDescription: 'Job description' })))
 
     expect(response.status).toBe(500)
     await expect(response.json()).resolves.toEqual({
       errorCode: 'TAILOR_FAILED',
-      error: 'Gemma unavailable',
+      error: 'Nemotron unavailable',
+    })
+  })
+
+  it('returns DATA_UNAVAILABLE when loading a saved application fails on missing Supabase env', async () => {
+    vi.resetModules()
+    vi.doMock('@/lib/supabase-clerk', () => ({
+      requireClerkUserId: vi.fn().mockResolvedValue('user_test'),
+      createSupabaseServerClient: vi
+        .fn()
+        .mockRejectedValue(new Error('Missing Supabase environment variables')),
+    }))
+
+    const { POST: freshPost } = await import('../tailor/route')
+    const response = await freshPost(
+      makeRequest(
+        consented({
+          resumeText: 'Resume text',
+          jobDescription: 'Backend engineer role',
+          applicationId: '11111111-1111-4111-8111-111111111111',
+        })
+      )
+    )
+
+    expect(response.status).toBe(503)
+    await expect(response.json()).resolves.toMatchObject({
+      errorCode: 'DATA_UNAVAILABLE',
     })
   })
 })

@@ -1,5 +1,5 @@
-import { AppClerkProvider } from '@/components/clerk-provider'
+import { AgeGate } from '@/components/age-gate'
 
 export default function ApplicationsLayout({ children }: { children: React.ReactNode }) {
-  return <AppClerkProvider>{children}</AppClerkProvider>
+  return <AgeGate>{children}</AgeGate>
 }

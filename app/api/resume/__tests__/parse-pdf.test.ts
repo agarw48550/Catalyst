@@ -1,3 +1,4 @@
+/** @vitest-environment node */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockGenerateGeminiOnlyWithContents, mockExtractText, mockGetDocumentProxy } = vi.hoisted(() => ({
@@ -78,7 +79,7 @@ describe('POST /api/resume/parse-pdf', () => {
   })
 
   it('extracts text locally via unpdf without calling the vision model', async () => {
-    const extracted = '  Jane Doe\nSoftware Engineer\n5 years of experience building web applications.  '
+    const extracted = ['  Jane Doe\nSoftware Engineer\n5 years of experience building web applications.  ']
     mockExtractText.mockResolvedValue({ totalPages: 1, text: extracted })
 
     const file = new File(['pdf-bytes'], 'resume.pdf', { type: 'application/pdf' })
@@ -86,9 +87,27 @@ describe('POST /api/resume/parse-pdf', () => {
     const payload = await response.json()
 
     expect(response.status).toBe(200)
-    expect(payload).toEqual({ text: extracted.trim() })
+    expect(payload.text).toContain('Jane Doe\nSoftware Engineer')
+    expect(payload.pageCount).toBe(1)
     expect(response.headers.get('X-Extraction-Method')).toBe('local')
+    expect(mockExtractText).toHaveBeenCalledWith(expect.anything(), { mergePages: false })
     expect(mockGenerateGeminiOnlyWithContents).not.toHaveBeenCalled()
+  })
+
+  it('preserves line breaks across pages instead of collapsing whitespace', async () => {
+    mockExtractText.mockResolvedValue({
+      totalPages: 2,
+      text: ['Jane Doe\nEXPERIENCE\n- Intern at Acme', 'EDUCATION\n- Secondary 4'],
+    })
+
+    const file = new File(['pdf-bytes'], 'resume.pdf', { type: 'application/pdf' })
+    const response = await POST(makeRequest(file))
+    const payload = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(payload.text).toBe('Jane Doe\nEXPERIENCE\n- Intern at Acme\n\nEDUCATION\n- Secondary 4')
+    expect(payload.text.includes('\n')).toBe(true)
+    expect(payload.text).not.toMatch(/Jane Doe EXPERIENCE/)
   })
 
   it('falls back to the vision model when local extraction yields little/no text (scanned PDF)', async () => {
@@ -105,7 +124,7 @@ describe('POST /api/resume/parse-pdf', () => {
     const payload = await response.json()
 
     expect(response.status).toBe(200)
-    expect(payload).toEqual({ text: 'Jane Doe\nSoftware Engineer' })
+    expect(payload).toEqual({ text: 'Jane Doe\nSoftware Engineer', pageCount: 1 })
     expect(response.headers.get('X-Extraction-Method')).toBe('vision-model')
     expect(mockGenerateGeminiOnlyWithContents).toHaveBeenCalledTimes(1)
   })

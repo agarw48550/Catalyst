@@ -4,7 +4,9 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { useLanguage } from '@/lib/i18n/context'
 import { MarketingFooter, MarketingNav } from '@/components/marketing-chrome'
+import { GetStartedLink } from '@/components/get-started-link'
 import { PaperStage } from '@/components/paper-stage'
+import { BlueprintStage } from '@/components/blueprint-stage'
 import { ScrollReveal } from '@/components/scroll-reveal'
 import '@/app/marketing.css'
 
@@ -41,6 +43,7 @@ export default function HomePage() {
 
   return (
     <div className="hm-site">
+      <BlueprintStage />
       <MarketingNav active="home" />
 
       <main id="main-content">
@@ -53,9 +56,7 @@ export default function HomePage() {
                   {t('home.subtitle')}
                 </p>
                 <div className="hm-hero__actions" style={{ ['--i' as string]: 2 }}>
-                  <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary">
-                    {t('home.ctaPrimary')}
-                  </Link>
+                  <GetStartedLink />
                   <Link href="/jobs" className="hm-btn">
                     {t('jobs.search')}
                   </Link>
@@ -69,18 +70,13 @@ export default function HomePage() {
                 <span>01</span>
                 {t('home.path.upload')}
               </li>
-              <li className="hm-path__join" aria-hidden="true">or</li>
-              <li className="hm-tile hm-tile--mint">
-                <span>01</span>
-                {t('home.path.build')}
-              </li>
               <li className="hm-path__join hm-path__join--line" aria-hidden="true" />
-              <li className="hm-tile hm-tile--blue">
+              <li className="hm-tile hm-tile--mint">
                 <span>02</span>
                 {t('home.path.tailor')}
               </li>
               <li className="hm-path__join hm-path__join--line" aria-hidden="true" />
-              <li className="hm-tile">
+              <li className="hm-tile hm-tile--blue">
                 <span>03</span>
                 {t('home.path.interview')}
               </li>
@@ -107,9 +103,7 @@ export default function HomePage() {
                   <li>{t('home.live.bullet4')}</li>
                 </ul>
                 <div style={{ marginTop: 'var(--space-lg)' }}>
-                  <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary">
-                    {t('home.live.cta')}
-                  </Link>
+                  <GetStartedLink />
                 </div>
               </ScrollReveal>
 

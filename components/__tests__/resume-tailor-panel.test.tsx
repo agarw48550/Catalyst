@@ -15,6 +15,20 @@ vi.mock('@/lib/i18n/context', async () => {
 
 import { ResumeTailorPanel } from '@/components/resume-tailor-panel'
 
+const reviewResult = {
+  offTopic: false,
+  summary: 'Clear student resume with a few gaps.',
+  lookNotes: ['Add more space between sections'],
+  lengthNotes: ['Aim for one page'],
+  wordingNotes: ['Start bullets with verbs'],
+  missingFromJob: ['GraphQL'],
+  priorityFixes: [
+    { priority: 1, title: 'Add measurable outcomes', detail: 'Quantify the supported project results.' },
+  ],
+  suggestions: ['Use one column'],
+  metrics: { pageCount: 2, wordCount: 620, tooLong: true, lengthNote: 'This resume is 2 pages.' },
+}
+
 const checkerResult = {
   offTopic: false,
   tailoredResume: 'TAILORED RESUME',
@@ -57,15 +71,19 @@ describe('ResumeTailorPanel', () => {
     )
 
     expect(screen.getByText('Before you start')).toBeInTheDocument()
-    expect(screen.getByText('What is ATS?')).toBeInTheDocument()
-    expect(screen.getByText(/Applicant Tracking System/)).toBeInTheDocument()
   })
 
-  it('renders rich checker feedback and keeps the tailored draft actions', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-      ok: true,
-      json: async () => checkerResult,
-    } as Response)
+  it('reviews first, then offers resubmit or a consent-gated rewrite', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.includes('/api/resume/review')) {
+        return { ok: true, json: async () => reviewResult } as Response
+      }
+      if (url.includes('/api/resume/tailor')) {
+        return { ok: true, json: async () => checkerResult } as Response
+      }
+      return { ok: true, json: async () => ({}) } as Response
+    })
 
     render(
       <ResumeTailorPanel
@@ -76,20 +94,25 @@ describe('ResumeTailorPanel', () => {
       />,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Tailor My Resume' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Review my resume' }))
 
-    await waitFor(() => expect(screen.getByText('82%')).toBeInTheDocument())
-    expect(screen.getByText('Keywords')).toBeInTheDocument()
-    expect(screen.getByText('Impact')).toBeInTheDocument()
-    expect(screen.getByText('Structure')).toBeInTheDocument()
-    expect(screen.getByText('Relevance')).toBeInTheDocument()
-    expect(screen.getByText('Add measurable outcomes')).toBeInTheDocument()
-    expect(screen.getByText('Built a customer dashboard')).toBeInTheDocument()
-    expect(screen.getByText('Built a React dashboard used by 12 customer teams')).toBeInTheDocument()
-    expect(screen.getByText('React')).toBeInTheDocument()
-    expect(screen.getByText('GraphQL')).toBeInTheDocument()
-    expect(screen.getByText('TAILORED RESUME')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'PDF' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('How to improve this resume')).toBeInTheDocument())
+    expect(screen.getByText(/2 pages/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: "I'll work on it and resubmit" })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'I want the AI to improve it' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Improve my resume' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'I want the AI to improve it' }))
+    const improve = screen.getByRole('button', { name: 'Improve my resume' })
+    expect(improve).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('checkbox'))
+    expect(improve).not.toBeDisabled()
+    fireEvent.click(improve)
+
+    await waitFor(() => expect(screen.getByText('TAILORED RESUME')).toBeInTheDocument())
+    expect(fetchMock).toHaveBeenCalledWith('/api/resume/tailor', expect.objectContaining({
+      method: 'POST',
+    }))
   })
 })

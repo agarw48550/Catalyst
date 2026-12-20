@@ -8,7 +8,15 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { translations, type Language, type TranslationKey } from './translations'
+import { translations, type TranslationKey } from './translations'
+import {
+    LANGUAGES,
+    LANGUAGE_LABELS,
+    LANGUAGE_SHORT,
+    isLanguage,
+    languageDir,
+    type Language,
+} from './languages'
 
 interface LanguageContextType {
     lang: Language
@@ -16,19 +24,9 @@ interface LanguageContextType {
     t: (key: TranslationKey) => string
 }
 
-export const LANG_CYCLE: Language[] = ['en', 'hi', 'mr', 'or']
-export const LANG_LABELS: Record<Language, string> = {
-    en: 'English',
-    hi: 'हिंदी',
-    mr: 'मराठी',
-    or: 'ଓଡ଼ିଆ',
-}
-const LANG_SHORT: Record<Language, string> = {
-    en: 'EN',
-    hi: 'हि',
-    mr: 'मरा',
-    or: 'ଓଡ',
-}
+export const LANG_CYCLE: Language[] = [...LANGUAGES]
+export const LANG_LABELS = LANGUAGE_LABELS
+const LANG_SHORT = LANGUAGE_SHORT
 
 const LanguageContext = createContext<LanguageContextType>({
     lang: 'en',
@@ -36,21 +34,34 @@ const LanguageContext = createContext<LanguageContextType>({
     t: (key) => key,
 })
 
+function applyDocumentLanguage(lang: Language) {
+    document.documentElement.lang = lang
+    document.documentElement.dir = languageDir(lang)
+}
+
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
+    // Always start as English on server + first client paint to avoid hydration mismatches.
+    // Restore the saved locale after mount.
     const [lang, setLangState] = useState<Language>('en')
+    const [ready, setReady] = useState(false)
 
     useEffect(() => {
-        const saved = localStorage.getItem('catalyst-lang') as Language | null
-        if (saved && LANG_CYCLE.includes(saved)) {
-            setLangState(saved)
-            document.documentElement.lang = saved
-        }
+        const saved = localStorage.getItem('catalyst-lang')
+        const next = isLanguage(saved) ? saved : 'en'
+        setLangState(next)
+        applyDocumentLanguage(next)
+        setReady(true)
     }, [])
+
+    useEffect(() => {
+        if (!ready) return
+        applyDocumentLanguage(lang)
+    }, [lang, ready])
 
     const setLang = useCallback((newLang: Language) => {
         setLangState(newLang)
         localStorage.setItem('catalyst-lang', newLang)
-        document.documentElement.lang = newLang
+        applyDocumentLanguage(newLang)
     }, [])
 
     const t = useCallback((key: TranslationKey): string => {
@@ -71,12 +82,24 @@ export function useLanguage() {
 export function LanguageToggle() {
     const { lang, setLang, t } = useLanguage()
     const [mounted, setMounted] = useState(false)
+    const [open, setOpen] = useState(false)
+
     useEffect(() => setMounted(true), [])
+
+    useEffect(() => {
+        const close = () => setOpen(false)
+        window.addEventListener('resize', close)
+        window.addEventListener('orientationchange', close)
+        return () => {
+            window.removeEventListener('resize', close)
+            window.removeEventListener('orientationchange', close)
+        }
+    }, [])
 
     if (!mounted) {
         return (
             <button
-                className="flex items-center gap-1.5 rounded-full border border-border/50 px-3 py-1.5 text-xs font-medium text-muted-foreground"
+                className="hm-lang-toggle flex min-h-11 items-center gap-1.5 rounded-full border border-border/50 px-3 py-1.5 text-xs font-medium text-muted-foreground"
                 aria-label={`${LANG_SHORT.en} — ${t('tooltip.changeLanguage')}`}
             >
                 <Globe className="h-3.5 w-3.5" aria-hidden="true" />
@@ -86,20 +109,25 @@ export function LanguageToggle() {
     }
 
     return (
-        <DropdownMenu>
+        <DropdownMenu open={open} onOpenChange={setOpen}>
             <DropdownMenuTrigger asChild>
                 <button
-                    className="flex items-center gap-1.5 rounded-full border border-border/50 px-3 py-1.5 text-xs font-medium hover:bg-accent transition-colors"
+                    className="hm-lang-toggle flex min-h-11 items-center gap-1.5 rounded-full border border-border/50 px-3 py-1.5 text-xs font-medium hover:bg-accent transition-colors"
                     aria-label={`${LANG_SHORT[lang]} — ${t('tooltip.currentLanguage')}: ${LANG_LABELS[lang]}. ${t('tooltip.changeLanguage')}.`}
                 >
                     <Globe className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{LANG_SHORT[lang]}</span>
                 </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="hm-lang-menu overflow-y-auto">
                 {LANG_CYCLE.map((code) => (
-                    <DropdownMenuItem key={code} active={code === lang} onSelect={() => setLang(code)}>
-                        {LANG_LABELS[code]}
+                    <DropdownMenuItem
+                        key={code}
+                        active={code === lang}
+                        className="hm-lang-menu__item min-h-11"
+                        onSelect={() => setLang(code)}
+                    >
+                        {LANGUAGE_LABELS[code]}
                     </DropdownMenuItem>
                 ))}
             </DropdownMenuContent>

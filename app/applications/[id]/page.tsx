@@ -1,18 +1,23 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
-import { useParams } from 'next/navigation'
-import { ArrowLeft, Loader2 } from 'lucide-react'
-import { AppHeader } from '@/components/app-header'
+import { Suspense, useCallback, useEffect, useState } from 'react'
+import { useParams, useSearchParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
+import { ArrowLeft, Loader2, Trash2 } from 'lucide-react'
+import { AppShell } from '@/components/app-shell'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { ResumeTailorPanel } from '@/components/resume-tailor-panel'
+import { JobResumeStep } from '@/components/job-resume-step'
 import { LiveInterviewPanel } from '@/components/live-interview-panel'
 import { LANG_CYCLE, LANG_LABELS, useLanguage } from '@/lib/i18n/context'
-import type { Language } from '@/lib/i18n/translations'
 import type { JobApplicationLanguage } from '@/lib/validations'
+import { resolveApiError } from '@/lib/api/resolve-api-error'
+import { isUnknownCompany } from '@/lib/jobs/company-from-title'
+import { CompanyLogo } from '@/components/company-logo'
+import { useToast } from '@/hooks/use-toast'
+import { ToastAction } from '@/components/ui/toast'
+import '@/app/marketing.css'
 
 interface JobApplication {
   id: string
@@ -21,23 +26,24 @@ interface JobApplication {
   job_description: string
   resume_text: string
   language: string
-  research_status: string
-  company_research: {
-    summary?: string
-    hiringProcess?: string
-    interviewTips?: string[]
-    cultureNotes?: string
-  } | null
+  source_url?: string | null
 }
 
-export default function ApplicationPage() {
+function ApplicationPageInner() {
   const params = useParams()
+  const searchParams = useSearchParams()
+  const router = useRouter()
   const id = params.id as string
   const { t } = useLanguage()
+  const { toast } = useToast()
   const [application, setApplication] = useState<JobApplication | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [savingLanguage, setSavingLanguage] = useState(false)
+  const [removing, setRemoving] = useState(false)
+  const handleResumeSaved = useCallback((resumeText: string) => {
+    setApplication((current) => current ? { ...current, resume_text: resumeText } : current)
+  }, [])
 
   useEffect(() => {
     async function fetchApplication() {
@@ -45,19 +51,73 @@ export default function ApplicationPage() {
         const res = await fetch(`/api/applications/${id}`)
         if (!res.ok) {
           const payload = await res.json()
-          throw new Error(payload.error || 'Not found')
+          throw new Error(resolveApiError(payload, t, 'apps.notFound'))
         }
         const data = await res.json()
         setApplication(data.application)
       } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : 'Failed to load')
+        setError(err instanceof Error ? err.message : t('dash.loadError'))
       } finally {
         setLoading(false)
       }
     }
 
     fetchApplication()
-  }, [id])
+  }, [id, t])
+
+  useEffect(() => {
+    if (loading || !application) return
+    if (searchParams.get('step') !== 'interview') return
+    const target = document.getElementById('job-interview')
+    target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [application, loading, searchParams])
+
+  async function handleRemove() {
+    if (!application) return
+    const snapshot = application
+    setRemoving(true)
+    try {
+      const res = await fetch(`/api/applications/${application.id}`, { method: 'DELETE' })
+      if (!res.ok) {
+        const payload = await res.json().catch(() => ({}))
+        throw new Error(resolveApiError(payload, t, 'apps.removeError'))
+      }
+      toast({
+        title: t('apps.removedToast'),
+        action: (
+          <ToastAction
+            altText={t('apps.undoRemove')}
+            onClick={() => {
+              void (async () => {
+                const restore = await fetch('/api/applications', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    jobTitle: snapshot.job_title,
+                    company: snapshot.company,
+                    jobDescription: snapshot.job_description || snapshot.job_title,
+                    language: snapshot.language,
+                    sourceUrl: snapshot.source_url || undefined,
+                    resumeText: snapshot.resume_text || '',
+                  }),
+                })
+                if (!restore.ok) return
+                const payload = await restore.json().catch(() => ({}))
+                const restoredId = payload.application?.id as string | undefined
+                if (restoredId) router.push(`/applications/${restoredId}`)
+              })()
+            }}
+          >
+            {t('apps.undoRemove')}
+          </ToastAction>
+        ),
+      })
+      router.push('/dashboard')
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t('apps.removeError'))
+      setRemoving(false)
+    }
+  }
 
   async function handleLanguageChange(nextLanguage: JobApplicationLanguage) {
     if (!application || application.language === nextLanguage) return
@@ -70,12 +130,12 @@ export default function ApplicationPage() {
       })
       if (!res.ok) {
         const payload = await res.json()
-        throw new Error(payload.error || 'Failed to update language')
+        throw new Error(payload.error || t('apps.createError'))
       }
       const data = await res.json()
       setApplication(data.application)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to update language')
+      setError(err instanceof Error ? err.message : t('apps.createError'))
     } finally {
       setSavingLanguage(false)
     }
@@ -83,101 +143,141 @@ export default function ApplicationPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div className="hm-dash hm-dash--status" role="status">
+        <Loader2 className="h-8 w-8 animate-spin" aria-hidden="true" />
+        <p>{t('dash.loading')}</p>
       </div>
     )
   }
 
   if (error || !application) {
     return (
-      <div className="min-h-screen bg-background">
-        <AppHeader />
-        <main className="container mx-auto px-4 py-12 text-center">
-          <p className="text-destructive">{error || t('apps.notFound')}</p>
-          <Button asChild className="mt-4">
+      <AppShell mainClassName="hm-wrap hm-dash">
+        <section className="hm-dash__empty">
+          <p className="hm-dash__alert" role="alert">{error || t('apps.notFound')}</p>
+          <Button asChild className="mt-2">
             <Link href="/dashboard">{t('apps.backToDashboard')}</Link>
           </Button>
-        </main>
-      </div>
+        </section>
+      </AppShell>
     )
   }
 
-  const appLanguage = application.language as Language
+  const hasResume = Boolean(application.resume_text?.trim())
+  const companyLabel = isUnknownCompany(application.company)
+    ? t('jobs.employerUnknown')
+    : application.company
 
   return (
-    <div className="min-h-screen bg-background">
-      <AppHeader />
+    <AppShell>
+      <div className="hm-dash__actions" style={{ justifyContent: 'space-between' }}>
+        <Link href="/dashboard" className="hm-btn hm-btn--ghost">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          {t('apps.backToDashboard')}
+        </Link>
+        <button type="button" className="hm-btn hm-btn--ghost" disabled={removing} onClick={() => void handleRemove()}>
+          <Trash2 className="h-4 w-4" aria-hidden="true" />
+          {removing ? t('apps.removing') : t('apps.removeJob')}
+        </button>
+      </div>
 
-      <main id="main-content" className="container mx-auto px-4 py-8">
-        <Button asChild variant="ghost" className="mb-4 gap-2">
-          <Link href="/dashboard">
-            <ArrowLeft className="h-4 w-4" />
-            {t('apps.backToDashboard')}
-          </Link>
-        </Button>
-
-        <div className="mb-8">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-3xl font-black tracking-tight">{application.job_title}</h1>
-            <span className="rounded-full bg-muted px-3 py-1 text-sm font-medium">
-              {LANG_LABELS[appLanguage] || application.language}
-            </span>
-          </div>
-          <p className="mt-1 text-lg text-muted-foreground">{application.company}</p>
-
-          <div className="mt-4 max-w-sm space-y-2">
-            <Label htmlFor="applicationLanguage">{t('apps.applicationLanguage')}</Label>
-            <select
-              id="applicationLanguage"
-              className="h-10 w-full rounded-md border bg-background px-3 text-sm"
-              value={application.language}
-              disabled={savingLanguage}
-              onChange={(e) => handleLanguageChange(e.target.value as JobApplicationLanguage)}
-            >
-              {LANG_CYCLE.map((code) => (
-                <option key={code} value={code}>{LANG_LABELS[code]}</option>
-              ))}
-            </select>
-            <p className="text-xs text-muted-foreground">
-              {savingLanguage ? t('apps.savingLanguage') : t('apps.preferredLanguageHint')}
-            </p>
-          </div>
-
-          {application.company_research?.summary && (
-            <div className="mt-4 rounded-xl border bg-muted/50 p-4 text-sm">
-              <p className="font-semibold">{t('apps.companyResearch')}</p>
-              <p className="mt-1 text-muted-foreground">{application.company_research.summary}</p>
+      <section className="hm-dash__hero">
+        <div>
+          <div className="hm-jobs__identity">
+            <CompanyLogo company={companyLabel} url={application.source_url} />
+            <div>
+              <h1>{application.job_title}</h1>
+              <p className="hm-dash__lead">{companyLabel}</p>
             </div>
+          </div>
+          {application.source_url && (
+            <a
+              href={application.source_url}
+              target="_blank"
+              rel="noreferrer"
+              className="hm-dash__note"
+              style={{ display: 'inline-block', textDecoration: 'underline' }}
+            >
+              {t('jobs.apply')}
+            </a>
           )}
         </div>
+      </section>
 
-        <Tabs defaultValue="resume" className="space-y-6">
-          <TabsList>
-            <TabsTrigger value="resume">{t('apps.resumeTab')}</TabsTrigger>
-            <TabsTrigger value="interview">{t('apps.interviewTab')}</TabsTrigger>
-          </TabsList>
+      <div className="hm-dash__form-card" style={{ marginTop: 0 }}>
+        <Label htmlFor="applicationLanguage">{t('apps.applicationLanguage')}</Label>
+        <select
+          id="applicationLanguage"
+          className="min-h-11 h-11 w-full rounded-[var(--radius-input)] border px-3 text-sm"
+          style={{
+            marginTop: '0.5rem',
+            background: 'var(--color-card)',
+            color: 'var(--color-ink)',
+            borderColor: 'var(--color-edge)',
+          }}
+          value={application.language}
+          disabled={savingLanguage}
+          onChange={(e) => handleLanguageChange(e.target.value as JobApplicationLanguage)}
+        >
+          {LANG_CYCLE.map((code) => (
+            <option key={code} value={code}>{LANG_LABELS[code]}</option>
+          ))}
+        </select>
+        <p className="hm-dash__note">
+          {savingLanguage ? t('apps.savingLanguage') : t('apps.preferredLanguageHint')}
+        </p>
+      </div>
 
-          <TabsContent value="resume">
-            <ResumeTailorPanel
-              applicationId={application.id}
-              initialResumeText={application.resume_text}
-              jobTitle={application.job_title}
-              company={application.company}
-              defaultLanguage={application.language as JobApplicationLanguage}
-            />
-          </TabsContent>
+      <section id="job-resume" className="hm-dash__form-card" style={{ marginTop: 0, gap: 'var(--space-md)' }}>
+        <h2 className="text-lg font-semibold">{t('apps.stepResume')}</h2>
+        <JobResumeStep
+          applicationId={application.id}
+          initialResumeText={application.resume_text || ''}
+          jobTitle={application.job_title}
+          company={application.company}
+          language={application.language as JobApplicationLanguage}
+          onResumeSaved={handleResumeSaved}
+        />
+        {hasResume && (
+          <Button
+            type="button"
+            className="w-full sm:w-auto"
+            onClick={() => {
+              document.getElementById('job-interview')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }}
+          >
+            {t('apps.nextInterview')}
+          </Button>
+        )}
+      </section>
 
-          <TabsContent value="interview">
-            <LiveInterviewPanel
-              applicationId={application.id}
-              jobTitle={application.job_title}
-              company={application.company}
-              defaultLanguage={application.language as JobApplicationLanguage}
-            />
-          </TabsContent>
-        </Tabs>
-      </main>
-    </div>
+      <section id="job-interview" className="hm-dash__form-card" style={{ marginTop: 0, gap: 'var(--space-md)' }}>
+        <h2 className="text-lg font-semibold">{t('apps.stepInterview')}</h2>
+        {!hasResume ? (
+          <p className="hm-dash__note">{t('apps.needResumeToInterview')}</p>
+        ) : (
+          <LiveInterviewPanel
+            applicationId={application.id}
+            jobTitle={application.job_title}
+            company={companyLabel}
+            defaultLanguage={application.language as JobApplicationLanguage}
+          />
+        )}
+      </section>
+    </AppShell>
+  )
+}
+
+export default function ApplicationPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="hm-dash hm-dash--status" role="status">
+          <Loader2 className="h-8 w-8 animate-spin" aria-hidden="true" />
+        </div>
+      }
+    >
+      <ApplicationPageInner />
+    </Suspense>
   )
 }

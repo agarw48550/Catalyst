@@ -1,50 +1,88 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useUser } from '@clerk/nextjs'
-import { Plus, Briefcase, Loader2, ArrowRight } from 'lucide-react'
-import { AppHeader } from '@/components/app-header'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Briefcase,
+  Loader2,
+  ArrowRight,
+  Plus,
+  Search,
+  Info,
+  FileText,
+  Mic2,
+  Trash2,
+} from 'lucide-react'
+import { AppShell } from '@/components/app-shell'
+import { ColdEmailDraftsPanel } from '@/components/cold-email-drafts-panel'
+import { CompanyLogo } from '@/components/company-logo'
+import { resolveApiError } from '@/lib/api/resolve-api-error'
+import { isApiErrorCode, type ApiErrorCode } from '@/lib/api/error-codes'
+import { isUnknownCompany } from '@/lib/jobs/company-from-title'
+import { useToast } from '@/hooks/use-toast'
+import { ToastAction } from '@/components/ui/toast'
 import { LANG_LABELS, useLanguage } from '@/lib/i18n/context'
 import type { Language } from '@/lib/i18n/translations'
-import '@/app/marketing.css'
+import {
+  buildSuggestedSearches,
+  chipLabel,
+  findSearchHref,
+  readPreferredLocation,
+  readRecentSearches,
+  type DashboardSearchChip,
+} from '@/lib/dashboard/search-chips'
 
 interface ApplicationSummary {
   id: string
   job_title: string
   company: string
+  job_description?: string | null
   language: string
-  research_status: string
-  created_at: string
+  resume_text?: string | null
+  listing_kind?: string | null
+  source_url?: string | null
+  updated_at?: string
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  pending: 'apps.statusPending',
-  processing: 'apps.statusProcessing',
-  complete: 'apps.statusComplete',
-  failed: 'apps.statusFailed',
+function isPausedNotice(errorCode: ApiErrorCode | null, message: string | null): boolean {
+  if (errorCode === 'DATA_UNAVAILABLE') return true
+  return Boolean(message && /temporarily unavailable|paused in this preview|cloud storage/i.test(message))
 }
 
 export default function DashboardPage() {
   const { user, isLoaded } = useUser()
   const { t } = useLanguage()
+  const { toast } = useToast()
   const [applications, setApplications] = useState<ApplicationSummary[]>([])
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [errorCode, setErrorCode] = useState<ApiErrorCode | null>(null)
+  const [errorText, setErrorText] = useState<string | null>(null)
+  const [removingId, setRemovingId] = useState<string | null>(null)
+  const [recent, setRecent] = useState<DashboardSearchChip[]>([])
+  const [preferredLocation, setPreferredLocation] = useState('')
 
   useEffect(() => {
     async function fetchApplications() {
+      setLoading(true)
+      setErrorCode(null)
+      setErrorText(null)
       try {
         const res = await fetch('/api/applications')
+        const data = await res.json().catch(() => ({}))
         if (!res.ok) {
-          const payload = await res.json()
-          throw new Error(payload.error || 'Failed to load')
+          if (isApiErrorCode(data?.errorCode)) {
+            setErrorCode(data.errorCode)
+          } else {
+            setErrorText(resolveApiError(data, t, 'dash.loadError'))
+          }
+          setApplications([])
+          return
         }
-        const data = await res.json()
         setApplications(data.applications ?? [])
-      } catch (err: unknown) {
-        setError(err instanceof Error ? err.message : 'Failed to load applications')
+      } catch {
+        setErrorText(t('dash.dataUnavailable'))
+        setApplications([])
       } finally {
         setLoading(false)
       }
@@ -55,88 +93,277 @@ export default function DashboardPage() {
     } else if (isLoaded) {
       setLoading(false)
     }
-  }, [isLoaded, user])
+  }, [isLoaded, user, t])
 
-  const displayName = user?.firstName || user?.fullName || user?.primaryEmailAddress?.emailAddress?.split('@')[0] || 'there'
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    setRecent(readRecentSearches(window.localStorage))
+    setPreferredLocation(readPreferredLocation(window.localStorage))
+  }, [])
 
-  if (!isLoaded || loading) {
+  const first = user?.firstName?.trim()
+  const last = user?.lastName?.trim()
+  const composedName = [first, last].filter(Boolean).join(' ')
+  const displayName =
+    user?.fullName?.trim() ||
+    composedName ||
+    first ||
+    user?.primaryEmailAddress?.emailAddress?.split('@')[0] ||
+    'there'
+
+  const errorMessage = errorCode
+    ? t(`apiError.${errorCode}` as 'apiError.DATA_UNAVAILABLE')
+    : errorText
+  const paused = isPausedNotice(errorCode, errorMessage)
+
+  const resumeApp =
+    applications.find((app) => !app.resume_text?.trim()) || applications[0] || null
+  const interviewApp =
+    applications.find((app) => Boolean(app.resume_text?.trim())) || applications[0] || null
+
+  const resumeHref = resumeApp ? `/applications/${resumeApp.id}` : '/dashboard/new'
+  const interviewHref = interviewApp
+    ? `/applications/${interviewApp.id}?step=interview`
+    : '/dashboard/new'
+
+  async function removeApplication(id: string) {
+    const snapshot = applications.find((app) => app.id === id)
+    setRemovingId(id)
+    try {
+      const res = await fetch(`/api/applications/${id}`, { method: 'DELETE' })
+      if (!res.ok) {
+        const payload = await res.json().catch(() => ({}))
+        throw new Error(resolveApiError(payload, t, 'apps.removeError'))
+      }
+      setApplications((current) => current.filter((app) => app.id !== id))
+      toast({
+        title: t('apps.removedToast'),
+        action: snapshot ? (
+          <ToastAction
+            altText={t('apps.undoRemove')}
+            onClick={() => {
+              void (async () => {
+                const restore = await fetch('/api/applications', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    jobTitle: snapshot.job_title,
+                    company: snapshot.company,
+                    jobDescription: snapshot.job_description || snapshot.job_title,
+                    language: snapshot.language,
+                    listingKind: snapshot.listing_kind || 'internship',
+                    sourceUrl: snapshot.source_url || undefined,
+                    resumeText: snapshot.resume_text || '',
+                  }),
+                })
+                if (!restore.ok) return
+                const payload = await restore.json().catch(() => ({}))
+                if (payload.application) {
+                  setApplications((current) => [payload.application, ...current])
+                }
+              })()
+            }}
+          >
+            {t('apps.undoRemove')}
+          </ToastAction>
+        ) : undefined,
+      })
+    } catch (err: unknown) {
+      toast({
+        title: t('apps.removeError'),
+        description: err instanceof Error ? err.message : undefined,
+        variant: 'destructive',
+      })
+    } finally {
+      setRemovingId(null)
+    }
+  }
+
+  const suggested = useMemo(
+    () =>
+      buildSuggestedSearches({
+        preferredLocation,
+        recent,
+        jobTitles: applications.map((app) => app.job_title),
+      }),
+    [preferredLocation, recent, applications]
+  )
+
+  if (!isLoaded) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div className="hm-app-shell">
+        <div className="hm-dash hm-dash--status" role="status">
+          <Loader2 className="h-8 w-8 animate-spin" aria-hidden="true" />
+          <p>{t('dash.opening')}</p>
+        </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <AppHeader />
+    <AppShell>
+      <section className="hm-dash__hero">
+        <div className="hm-dash__hero-copy">
+          <p className="hm-dash__kicker">{t('apps.badge')}</p>
+          <h1>
+            {t('dash.welcome')}, {displayName}
+          </h1>
+          <p className="hm-dash__lead">{t('apps.dashboardDesc')}</p>
+          <p className="hm-dash__note">{t('dash.savedNote')}</p>
+        </div>
+        <div className="hm-dash__actions">
+          <Link href="/dashboard/find" className="hm-btn hm-btn--primary">
+            <Search className="h-5 w-5" aria-hidden="true" />
+            {t('dash.findJob')}
+          </Link>
+          <Link href="/dashboard/new" className="hm-btn">
+            <Plus className="h-5 w-5" aria-hidden="true" />
+            {t('dash.addJob')}
+          </Link>
+        </div>
+      </section>
 
-      <main id="main-content" className="container mx-auto px-4 py-8 sm:py-12">
-        <div className="mb-8 flex flex-col gap-5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-[var(--color-mint-deep)]">{t('apps.badge')}</p>
-            <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-              {t('dash.welcome')}, <span className="gradient-text">{displayName}</span>
-            </h1>
-            <p className="mt-3 max-w-2xl text-muted-foreground">{t('apps.dashboardDesc')}</p>
-          </div>
-          <div className="grid w-full grid-cols-1 gap-3 sm:flex sm:w-auto sm:flex-wrap">
-            <Link href="/jobs" className="hm-btn w-full sm:w-auto">
-              {t('jobs.search')}
-            </Link>
-            <Link href="/dashboard/new" className="hm-btn hm-btn--primary w-full sm:w-auto">
-              <Plus className="h-5 w-5" aria-hidden="true" />
-              {t('apps.addApplication')}
-            </Link>
-          </div>
+      <ol className="hm-dash__steps">
+        <li>
+          <Link href="/dashboard/find" className="hm-dash__step">
+            <span className="hm-dash__step-title">{t('dash.stepFind')}</span>
+            <span className="hm-dash__step-desc">{t('dash.stepFindDesc')}</span>
+          </Link>
+        </li>
+        <li>
+          <Link href={resumeHref} className="hm-dash__step">
+            <span className="hm-dash__step-title">{t('dash.stepResume')}</span>
+            <span className="hm-dash__step-desc">{t('dash.stepResumeDesc')}</span>
+          </Link>
+        </li>
+        <li>
+          <Link href={interviewHref} className="hm-dash__step">
+            <span className="hm-dash__step-title">{t('dash.stepInterview')}</span>
+            <span className="hm-dash__step-desc">{t('dash.stepInterviewDesc')}</span>
+          </Link>
+        </li>
+      </ol>
+
+      {errorMessage && (
+        <div
+          className={paused ? 'hm-dash__notice' : 'hm-dash__alert'}
+          role={paused ? 'status' : 'alert'}
+        >
+          {paused ? <Info className="hm-dash__notice-icon" aria-hidden="true" /> : null}
+          <p>{errorMessage}</p>
+        </div>
+      )}
+
+      <ColdEmailDraftsPanel />
+
+      <section className="hm-dash__panel" aria-labelledby="dash-saved-heading">
+        <div className="hm-dash__panel-head">
+          <h2 id="dash-saved-heading">{t('dash.savedHeading')}</h2>
         </div>
 
-        {error && (
-          <div className="mb-6 rounded-md bg-destructive/10 p-4 text-sm text-destructive">{error}</div>
-        )}
-
-        {applications.length === 0 ? (
-          <Card className="border-dashed border-2">
-            <CardContent className="flex flex-col items-center py-16 text-center">
-              <Briefcase className="h-12 w-12 text-muted-foreground mb-4" />
-              <h2 className="text-xl font-bold">{t('apps.emptyTitle')}</h2>
-              <p className="mt-2 max-w-md text-muted-foreground">{t('apps.emptyDesc')}</p>
-              <Link href="/dashboard/new" className="hm-btn hm-btn--primary mt-6">
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                {t('apps.addApplication')}
-              </Link>
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {applications.map((app) => (
-              <Link key={app.id} href={`/applications/${app.id}`}>
-                <Card className="h-full border border-[var(--color-rule)] bg-[var(--color-card)] shadow-[var(--shadow-card)]">
-                  <CardHeader>
-                    <div className="flex items-start justify-between gap-2">
-                      <CardTitle className="text-lg">{app.job_title}</CardTitle>
-                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium">
-                        {LANG_LABELS[app.language as Language] || app.language}
-                      </span>
+        {loading ? (
+          <div className="hm-dash__empty hm-dash__empty--inline" role="status">
+            <Loader2 className="h-8 w-8 animate-spin" aria-hidden="true" />
+            <p>{t('dash.loading')}</p>
+          </div>
+        ) : applications.length > 0 ? (
+          <div className="hm-dash__list">
+            {applications.map((app) => {
+              const hasResume = Boolean(app.resume_text?.trim())
+              const companyLabel = isUnknownCompany(app.company)
+                ? t('jobs.employerUnknown')
+                : app.company
+              return (
+                <div key={app.id} className="hm-dash__card-wrap">
+                  <Link href={`/applications/${app.id}`} className="hm-dash__card">
+                    <div className="hm-dash__card-main">
+                      <CompanyLogo company={companyLabel} url={app.source_url} />
+                      <div>
+                        <p className="hm-dash__kind">
+                          {app.listing_kind === 'job' ? t('jobs.poll.job') : t('jobs.poll.internship')}
+                        </p>
+                        <h3>{app.job_title}</h3>
+                        <p>{companyLabel}</p>
+                      </div>
                     </div>
-                    <CardDescription className="font-medium text-foreground/80">{app.company}</CardDescription>
-                  </CardHeader>
-                  <CardContent className="flex items-center justify-between">
-                    <span className={`text-xs font-medium ${
-                      app.research_status === 'complete' ? 'text-green-600' :
-                      app.research_status === 'failed' ? 'text-destructive' :
-                      'text-amber-600'
-                    }`}>
-                      {t((STATUS_LABELS[app.research_status] || 'apps.statusPending') as 'apps.statusPending')}
-                    </span>
-                    <ArrowRight className="h-4 w-4 text-muted-foreground" />
-                  </CardContent>
-                </Card>
+                    <div className="hm-dash__card-meta">
+                      <span>{LANG_LABELS[app.language as Language] || app.language}</span>
+                      <span>{hasResume ? t('dash.resumeReady') : t('dash.resumeNeeded')}</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </div>
+                  </Link>
+                  <div className="hm-dash__card-actions">
+                    <button
+                      type="button"
+                      className="hm-btn hm-btn--ghost"
+                      disabled={removingId === app.id}
+                      onClick={() => void removeApplication(app.id)}
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      {removingId === app.id ? t('apps.removing') : t('apps.removeJob')}
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        ) : (
+          <div className="hm-dash__empty">
+            <div className="hm-dash__empty-art" aria-hidden="true">
+              <Briefcase className="hm-dash__empty-icon" />
+              <FileText />
+              <Mic2 />
+            </div>
+            <h3>{t('apps.emptyTitle')}</h3>
+            <p>{paused ? t('dash.emptyPaused') : t('apps.emptyDesc')}</p>
+            <div className="hm-dash__actions">
+              <Link href="/dashboard/find" className="hm-btn hm-btn--primary">
+                <Search className="h-5 w-5" aria-hidden="true" />
+                {t('dash.findJob')}
               </Link>
-            ))}
+              <Link href="/dashboard/new" className="hm-btn">
+                <Plus className="h-5 w-5" aria-hidden="true" />
+                {t('dash.addJob')}
+              </Link>
+            </div>
           </div>
         )}
-      </main>
-    </div>
+      </section>
+
+      {recent.length > 0 ? (
+        <section className="hm-dash__panel" aria-labelledby="dash-recent-heading">
+          <div className="hm-dash__panel-head">
+            <h2 id="dash-recent-heading">{t('dash.recentSearches')}</h2>
+          </div>
+          <ul className="hm-dash__chips">
+            {recent.map((chip) => (
+              <li key={`recent-${chip.field}-${chip.location}`}>
+                <Link href={findSearchHref(chip)} className="hm-dash__chip">
+                  {chipLabel(chip)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {suggested.length > 0 ? (
+        <section className="hm-dash__panel" aria-labelledby="dash-suggested-heading">
+          <div className="hm-dash__panel-head">
+            <h2 id="dash-suggested-heading">{t('dash.suggestedSearches')}</h2>
+            <p>{t('dash.suggestedLead')}</p>
+          </div>
+          <ul className="hm-dash__chips">
+            {suggested.map((chip) => (
+              <li key={`suggested-${chip.field}-${chip.location}`}>
+                <Link href={findSearchHref(chip)} className="hm-dash__chip hm-dash__chip--suggest">
+                  {chipLabel(chip)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </AppShell>
   )
 }

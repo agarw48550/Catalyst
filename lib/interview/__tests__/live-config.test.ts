@@ -3,7 +3,9 @@ import {
   buildCustomVocabulary,
   buildLiveSetup,
   extractSkillKeywords,
+  INTERVIEW_VOICE_POOL,
   paceToVad,
+  pickInterviewVoice,
   toBcp47,
 } from '../live-config'
 
@@ -13,6 +15,13 @@ describe('toBcp47', () => {
     ['hi', 'hi-IN'],
     ['mr', 'mr-IN'],
     ['or', 'or-IN'],
+    ['zh', 'zh-Hans'],
+    ['ta', 'ta'],
+    ['ms', 'ms'],
+    ['es', 'es'],
+    ['fr', 'fr'],
+    ['ar', 'ar'],
+    ['sw', 'sw'],
   ] as const)('maps %s to %s', (language, expected) => {
     expect(toBcp47(language)).toBe(expected)
   })
@@ -68,6 +77,7 @@ describe('buildLiveSetup', () => {
       company: 'Acme',
       skills: ['TypeScript', 'React'],
       tools: [{ functionDeclarations: [] }],
+      voiceName: 'Charon',
     })
 
     expect(setup.realtimeInputConfig.automaticActivityDetection).toEqual({
@@ -76,11 +86,61 @@ describe('buildLiveSetup', () => {
     })
     expect(setup.generationConfig.speechConfig.languageCode).toBe(languageCode)
     expect(setup.generationConfig.speechConfig).not.toHaveProperty('language_code')
+    expect(setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe(
+      'Charon'
+    )
     expect(setup.inputAudioTranscription.customVocabulary).toEqual([
       'Software Engineer',
       'Acme',
       'TypeScript',
       'React',
     ])
+  })
+})
+
+describe('pickInterviewVoice', () => {
+  it('picks randomly across the interviewer voice pool', () => {
+    expect(INTERVIEW_VOICE_POOL.length).toBeGreaterThanOrEqual(6)
+    const seen = new Set<string>()
+    for (let i = 0; i < INTERVIEW_VOICE_POOL.length; i += 1) {
+      seen.add(pickInterviewVoice('en', () => (i + 0.01) / INTERVIEW_VOICE_POOL.length))
+    }
+    expect(seen.size).toBe(INTERVIEW_VOICE_POOL.length)
+    for (const voice of seen) {
+      expect(INTERVIEW_VOICE_POOL).toContain(voice)
+    }
+  })
+
+  it('is stable within a session when the same pick is reused', () => {
+    const sessionVoice = pickInterviewVoice('hi', () => 0.42)
+    expect(sessionVoice).toBe(pickInterviewVoice('hi', () => 0.42))
+    const setupA = buildLiveSetup({
+      model: 'gemini-live',
+      systemInstruction: 'x',
+      language: 'en',
+      pace: 'normal',
+      jobTitle: 'Intern',
+      company: 'Acme',
+      skills: [],
+      tools: [],
+      voiceName: sessionVoice,
+    })
+    const setupB = buildLiveSetup({
+      model: 'gemini-live',
+      systemInstruction: 'x',
+      language: 'en',
+      pace: 'normal',
+      jobTitle: 'Intern',
+      company: 'Acme',
+      skills: [],
+      tools: [],
+      voiceName: sessionVoice,
+    })
+    expect(setupA.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe(
+      sessionVoice
+    )
+    expect(setupB.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe(
+      sessionVoice
+    )
   })
 })

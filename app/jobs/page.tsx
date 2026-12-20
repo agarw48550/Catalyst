@@ -1,13 +1,17 @@
+'use client'
+
 import { MarketingFooter, MarketingNav } from '@/components/marketing-chrome'
-import { JobResearch } from '@/components/job-research'
+import { BlueprintStage } from '@/components/blueprint-stage'
+import { PublicJobBoard } from '@/components/public-job-board'
 import '@/app/marketing.css'
 
 export default function JobsPage() {
   return (
     <div className="hm-site">
+      <BlueprintStage />
       <MarketingNav active="jobs" />
       <main id="main-content">
-        <JobResearch />
+        <PublicJobBoard />
       </main>
       <MarketingFooter />
     </div>
