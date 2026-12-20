@@ -10,6 +10,11 @@ vi.mock('@/lib/ai/openrouter', () => ({
   RESUME_VL_MODEL: 'nvidia/nemotron-3.5-super-vl:free',
 }))
 
+vi.mock('@/lib/supabase-clerk', () => ({
+  requireClerkUserId: vi.fn().mockResolvedValue('user_test'),
+  createSupabaseServerClient: vi.fn(),
+}))
+
 import { POST } from '../review/route'
 
 function makeRequest(body: unknown) {

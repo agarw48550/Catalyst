@@ -50,6 +50,7 @@ export async function POST(request: Request) {
         .from('job_applications')
         .select('resume_text, job_title')
         .eq('id', parsed.data.applicationId)
+        .eq('user_id', userId)
         .maybeSingle()
       resumeExcerpt = String(data?.resume_text || '').slice(0, 1200)
     }

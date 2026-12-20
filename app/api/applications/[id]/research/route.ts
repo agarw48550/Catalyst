@@ -9,7 +9,7 @@ interface RouteParams {
 
 export async function POST(_request: Request, { params }: RouteParams) {
   try {
-    await requireClerkUserId()
+    const userId = await requireClerkUserId()
     const { id } = await params
     const supabase = await createSupabaseServerClient()
 
@@ -17,6 +17,7 @@ export async function POST(_request: Request, { params }: RouteParams) {
       .from('job_applications')
       .select('*')
       .eq('id', id)
+      .eq('user_id', userId)
       .single()
 
     if (fetchError || !app) {
@@ -27,6 +28,7 @@ export async function POST(_request: Request, { params }: RouteParams) {
       .from('job_applications')
       .update({ research_status: 'processing' })
       .eq('id', id)
+      .eq('user_id', userId)
 
     try {
       const research = await researchCompany(app.company, app.job_title, app.job_description)
@@ -37,6 +39,7 @@ export async function POST(_request: Request, { params }: RouteParams) {
           research_status: 'complete',
         })
         .eq('id', id)
+        .eq('user_id', userId)
         .select('*')
         .single()
 
@@ -50,6 +53,7 @@ export async function POST(_request: Request, { params }: RouteParams) {
         .from('job_applications')
         .update({ research_status: 'failed' })
         .eq('id', id)
+        .eq('user_id', userId)
 
       throw researchError
     }

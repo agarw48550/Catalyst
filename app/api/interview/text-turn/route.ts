@@ -116,7 +116,7 @@ async function generateInterviewReply(prompt: string): Promise<{ reply: string; 
 
 export async function POST(request: Request) {
   try {
-    await requireClerkUserId()
+    const userId = await requireClerkUserId()
     const parsed = bodySchema.safeParse(await request.json())
     if (!parsed.success) {
       return NextResponse.json(apiErrorBody('INVALID_INPUT', 'Invalid interview turn'), { status: 400 })
@@ -128,6 +128,7 @@ export async function POST(request: Request) {
       .from('job_applications')
       .select('job_title, company, job_description, resume_text, language')
       .eq('id', applicationId)
+      .eq('user_id', userId)
       .maybeSingle()
 
     if (error || !application) {

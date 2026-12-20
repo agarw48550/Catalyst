@@ -44,7 +44,7 @@ export async function GET(_request: Request, { params }: RouteParams) {
 
 export async function PATCH(request: Request, { params }: RouteParams) {
   try {
-    await requireClerkUserId()
+    const userId = await requireClerkUserId()
     const { id } = await params
     const body = await request.json()
     const parsed = jobApplicationUpdateSchema.safeParse(body)
@@ -64,6 +64,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
       .from('job_applications')
       .update(updates)
       .eq('id', id)
+      .eq('user_id', userId)
       .select('*')
       .single()
 

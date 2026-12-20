@@ -11,24 +11,27 @@ type JobContext =
   | { error: 'APPLICATION_NOT_FOUND' | 'JOB_DESCRIPTION_REQUIRED' }
   | { jobTitle: string; company: string; jobDescription: string }
 
-async function resolveJobContext(input: {
-  applicationId?: string
-  jobTitle: string
-  company: string
-  jobDescription?: string
-}): Promise<JobContext> {
+async function resolveJobContext(
+  input: {
+    applicationId?: string
+    jobTitle: string
+    company: string
+    jobDescription?: string
+  },
+  userId: string
+): Promise<JobContext> {
   let jobTitle = input.jobTitle
   let company = input.company
   let jobDescription = input.jobDescription || ''
 
   if (input.applicationId) {
-    const { createSupabaseServerClient, requireClerkUserId } = await import('@/lib/supabase-clerk')
-    await requireClerkUserId()
+    const { createSupabaseServerClient } = await import('@/lib/supabase-clerk')
     const supabase = await createSupabaseServerClient()
     const { data: app, error } = await supabase
       .from('job_applications')
       .select('job_title, company, job_description')
       .eq('id', input.applicationId)
+      .eq('user_id', userId)
       .single()
     if (error || !app) return { error: 'APPLICATION_NOT_FOUND' as const }
     jobTitle = app.job_title
@@ -42,6 +45,8 @@ async function resolveJobContext(input: {
 
 export async function POST(request: Request) {
   try {
+    const { requireClerkUserId } = await import('@/lib/supabase-clerk')
+    const userId = await requireClerkUserId()
     const parsed = resumeReviewSchema.safeParse(await request.json())
     if (!parsed.success) {
       return NextResponse.json(
@@ -51,7 +56,7 @@ export async function POST(request: Request) {
     }
 
     const { resumeText, resumeLanguage, applicationId, pageCount, pageImages } = parsed.data
-    const context = await resolveJobContext(parsed.data)
+    const context = await resolveJobContext(parsed.data, userId)
     if ('error' in context) {
       const code = context.error
       return NextResponse.json(
@@ -132,6 +137,10 @@ Return ONLY JSON:
       return dataUnavailableResponse()
     }
     const message = error instanceof Error ? error.message : 'Failed to review resume'
-    return NextResponse.json(apiErrorBody('REVIEW_FAILED', message), { status: 500 })
+    const status = message === 'Unauthorized' ? 401 : 500
+    return NextResponse.json(
+      apiErrorBody(status === 401 ? 'UNAUTHORIZED' : 'REVIEW_FAILED', message),
+      { status }
+    )
   }
 }

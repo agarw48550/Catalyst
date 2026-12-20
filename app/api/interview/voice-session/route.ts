@@ -41,6 +41,7 @@ export async function POST(request: Request) {
       .from('job_applications')
       .select('*')
       .eq('id', applicationId)
+      .eq('user_id', userId)
       .single()
 
     if (appError || !application) {

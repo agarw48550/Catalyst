@@ -8,6 +8,8 @@ import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabas
 
 export async function POST(request: Request) {
   try {
+    const { createSupabaseServerClient, requireClerkUserId } = await import('@/lib/supabase-clerk')
+    const userId = await requireClerkUserId()
     const parsed = resumeTailorSchema.safeParse(await request.json())
     if (!parsed.success) {
       const consentIssue = parsed.error.issues.find((issue) =>
@@ -32,13 +34,12 @@ export async function POST(request: Request) {
     let resolvedJobDescription = jobDescription || ''
 
     if (applicationId) {
-      const { createSupabaseServerClient, requireClerkUserId } = await import('@/lib/supabase-clerk')
-      await requireClerkUserId()
       const supabase = await createSupabaseServerClient()
       const { data: app, error: appError } = await supabase
         .from('job_applications')
         .select('job_title, company, job_description')
         .eq('id', applicationId)
+        .eq('user_id', userId)
         .single()
 
       if (appError || !app) {
@@ -119,6 +120,10 @@ Return ONLY this JSON object:
       return dataUnavailableResponse()
     }
     const message = error instanceof Error ? error.message : 'Failed to tailor resume'
-    return NextResponse.json(apiErrorBody('TAILOR_FAILED', message), { status: 500 })
+    const status = message === 'Unauthorized' ? 401 : 500
+    return NextResponse.json(
+      apiErrorBody(status === 401 ? 'UNAUTHORIZED' : 'TAILOR_FAILED', message),
+      { status }
+    )
   }
 }

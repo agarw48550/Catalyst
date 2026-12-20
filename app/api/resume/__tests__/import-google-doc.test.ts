@@ -15,6 +15,11 @@ vi.mock('@/lib/resume/google-docs', async () => {
   }
 })
 
+vi.mock('@/lib/supabase-clerk', () => ({
+  requireClerkUserId: vi.fn().mockResolvedValue('user_test'),
+  createSupabaseServerClient: vi.fn(),
+}))
+
 import { POST } from '../import-google-doc/route'
 
 describe('POST /api/resume/import-google-doc', () => {

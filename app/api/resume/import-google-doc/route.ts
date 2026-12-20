@@ -13,6 +13,8 @@ const bodySchema = z.object({
 
 export async function POST(request: Request) {
   try {
+    const { requireClerkUserId } = await import('@/lib/supabase-clerk')
+    await requireClerkUserId()
     const raw = await request.json().catch(() => null)
     const parsed = bodySchema.safeParse(raw)
     if (!parsed.success) {
@@ -44,6 +46,10 @@ export async function POST(request: Request) {
     })
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to import Google Doc'
-    return NextResponse.json(apiErrorBody('GOOGLE_DOC_IMPORT_FAILED', message), { status: 500 })
+    const status = message === 'Unauthorized' ? 401 : 500
+    return NextResponse.json(
+      apiErrorBody(status === 401 ? 'UNAUTHORIZED' : 'GOOGLE_DOC_IMPORT_FAILED', message),
+      { status }
+    )
   }
 }
