@@ -67,7 +67,7 @@ const BLOCKED_PATH =
 
 /** Search-results / index pages that are not a single job posting. */
 const SEARCH_INDEX_URL =
-  /indeed\.[^/]+\/q-[^/]*jobs\.html|\/jobs\?[^#]*\bq=|linkedin\.com\/jobs\/search|glassdoor\.[^/]+\/(?:Job\/)?(?:jobs-)?SRCH_|indeed\.[^/]+\/jobs\b|glassdoor\.[^/]+\/Job\/jobs\.htm|\/jobsearch\b|\/search\/?\?(?:[^#]*\b(?:q|query|keywords)=)/i
+  /indeed\.[^/]+\/q-[^/]*jobs\.html|\/jobs\?[^#]*\bq=|linkedin\.com\/jobs\/search|glassdoor\.[^/]+\/(?:Job\/)?(?:jobs-)?SRCH_|indeed\.[^/]+\/jobs\b|glassdoor\.[^/]+\/Job\/jobs\.htm|\/jobsearch\b|\/search\/?\?(?:[^#]*\b(?:q|query|keywords)=)|jobstreet\.[^/]+\/(?:[^/?#]+-)?jobs(?:\/|$)|jobstreet\.[^/]+\/(?:en\/)?job-search|\/jobs-in-[^/?#]+/i
 
 const SPAM_TITLE =
   /\bhiring\s+alert\b|[»>]\s*apply\s+today\b|\bapply\s+now!\s*$/i

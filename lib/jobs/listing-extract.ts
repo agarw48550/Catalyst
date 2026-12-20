@@ -596,13 +596,16 @@ export function extractPostedDateIso(
   return new Date(now - age).toISOString()
 }
 
-/** Greenhouse `updated_at`, LinkedIn listedAt, and meta datePublished. */
+/** Greenhouse `updated_at`, Lever `createdAt`, LinkedIn listedAt, and meta datePublished. */
 export function extractPostedDateFromHtml(html: string): string | undefined {
   if (!html) return undefined
   const patterns = [
     /"datePosted"\s*:\s*"([^"]+)"/i,
     /"updated_at"\s*:\s*"([^"]+)"/i,
     /"updatedAt"\s*:\s*"([^"]+)"/i,
+    /"createdAt"\s*:\s*(\d{10,13})/i,
+    /"createdAt"\s*:\s*"([^"]+)"/i,
+    /"created_at"\s*:\s*"([^"]+)"/i,
     /"listedAt"\s*:\s*(\d{10,13})/i,
     /"listedAt"\s*:\s*"([^"]+)"/i,
     /"datePublished"\s*:\s*"([^"]+)"/i,
@@ -1027,12 +1030,33 @@ export function isPreferredAtsHost(url: string): boolean {
   return ATS_HOST.test(hostOf(url)) || ATS_HOST.test(url)
 }
 
+/** Employer crumbs scraped from JobStreet search titles like "… - Dec 2026". */
+export function looksLikeDateEmployer(value: string | null | undefined): boolean {
+  const trimmed = (value || '').replace(/\s+/g, ' ').trim()
+  if (!trimmed) return false
+  if (/^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+20\d{2}$/i.test(trimmed)) {
+    return true
+  }
+  if (/^\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+20\d{2}$/i.test(trimmed)) {
+    return true
+  }
+  if (/^20\d{2}$/.test(trimmed)) return true
+  return false
+}
+
 /** Plural "Jobs" / "Internships" boards that list many postings. */
 export function isAggregatorListingTitle(title: string): boolean {
   const t = title.trim()
   if (!t) return false
   // "Remote Data Analyst Jobs — Work From Home (2026) | Jobfound"
   if (AGGREGATOR_TITLE.test(t)) return true
+  // JobStreet SERP: "Software Engineer Internship Full Time Jobs in Singapore - Dec 2026"
+  if (/\bjobs in\b/i.test(t)) return true
+  if (
+    /\s[-–—]\s*(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+20\d{2}\s*$/i.test(t)
+  ) {
+    return true
+  }
   // "Remote Data Analyst Jobs - NoDesk"
   if (/\bjobs\b\s*[-—|:]\s*[A-Za-z]/i.test(t)) return true
   // "Remote IT & Software Internships" style boards (plural + category, no employer)
@@ -1066,13 +1090,22 @@ export function looksLikeMultiPostingPage(text: string): boolean {
   return Boolean(roleLines && roleLines.length >= 3)
 }
 
-export function isAggregatorLanding(url: string, title = '', description = ''): boolean {
+export function isAggregatorLanding(
+  url: string,
+  title = '',
+  description = '',
+  company = ''
+): boolean {
   if (isSearchIndexUrl(url)) return true
   if (isAggregatorListingTitle(title)) return true
+  if (looksLikeDateEmployer(company)) return true
   if (looksLikeMultiPostingPage(description)) return true
   const host = hostOf(url)
   if (AGGREGATOR_HOST_EXTRA.test(host)) return true
   if (/jobnewspost\.com/i.test(host) || /apply\.jobnewspost\.com/i.test(url)) return true
+  if (/jobstreet\./i.test(host) && (/-jobs(?:\/|$)/i.test(url) || /\/jobs-in-/i.test(url) || /job-search/i.test(url))) {
+    return true
+  }
   if (AGGREGATOR_HOST.test(host) && /\/(?:job|jobs|view|apply)\b/i.test(url) === false) {
     return true
   }

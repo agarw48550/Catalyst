@@ -679,7 +679,14 @@ export function filterCandidatesWithStats(
       pushDrop(stats, 'notListing', candidate)
       continue
     }
-    if (isAggregatorLanding(candidate.url, candidate.title, candidate.description)) {
+    if (
+      isAggregatorLanding(
+        candidate.url,
+        candidate.title,
+        candidate.description,
+        candidate.company
+      )
+    ) {
       stats.aggregator += 1
       pushDrop(stats, 'aggregator', candidate)
       continue

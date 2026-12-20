@@ -26,6 +26,10 @@ export function isUnknownCompany(value: string | null | undefined): boolean {
   if (!trimmed) return true
   if (SEE_LISTING.test(trimmed) || PLACEHOLDER_COMPANY.test(trimmed)) return true
   if (REDACTED_OR_HIDDEN.test(trimmed)) return true
+  // JobStreet SERP crumbs: employer parsed as "Dec 2026"
+  if (/^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+20\d{2}$/i.test(trimmed)) {
+    return true
+  }
   return false
 }
 

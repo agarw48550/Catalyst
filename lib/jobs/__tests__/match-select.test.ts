@@ -39,6 +39,36 @@ describe('mergeSparseMatches', () => {
       expect.arrayContaining(['Grab', 'HCLTech', 'TELUS', 'Manulife', 'Tencent', 'DBS'])
     )
   })
+
+  it('swaps Yipitdata/SIX for Grab/HCLTech even when AI already returned 6', () => {
+    const ai = [
+      match({ url: 'https://jobs.example/manulife', title: 'Data Scientist', company: 'Manulife' }),
+      match({ url: 'https://jobs.example/tencent', title: 'Data Scientist', company: 'Tencent' }),
+      match({ url: 'https://jobs.example/dbs', title: 'Data Scientist', company: 'DBS' }),
+      match({ url: 'https://jobs.example/yipit', title: 'Data Scientist', company: 'Yipitdata' }),
+      match({ url: 'https://jobs.example/six', title: 'Data Scientist', company: 'SIX' }),
+      match({ url: 'https://jobs.example/ocbc', title: 'Data Analyst', company: 'OCBC' }),
+    ]
+    const heuristic = [
+      ...ai,
+      match({
+        url: 'https://jobs.lever.co/grab/ds-1',
+        title: 'Data Scientist',
+        company: 'Grab',
+      }),
+      match({
+        url: 'https://jobs.lever.co/hcltech/ds-1',
+        title: 'Data Scientist',
+        company: 'HCLTech',
+      }),
+    ]
+    const merged = mergeSparseMatches(ai, heuristic)
+    expect(merged.map((item) => item.company)).toEqual(
+      expect.arrayContaining(['Grab', 'HCLTech', 'Manulife', 'Tencent', 'DBS'])
+    )
+    expect(merged.map((item) => item.company)).not.toEqual(expect.arrayContaining(['Yipitdata']))
+    expect(merged.map((item) => item.company)).not.toEqual(expect.arrayContaining(['SIX']))
+  })
 })
 
 describe('data science candidate volume', () => {

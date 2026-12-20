@@ -47,8 +47,130 @@ const APPLY_HINT =
 const GENERIC_CAREERS_PATH =
   /\/(?:careers|career|jobs|job-openings|openings|vacancies|opportunities)\/?$/i
 
+/** ~6 months — evergreen Lever createdAt older than this stays undated (not stale-dropped). */
+const RECENT_POSTED_MS = 1000 * 60 * 60 * 24 * 183
+
 export function clearUrlValidationCache(): void {
   cache.clear()
+}
+
+/** jobs.lever.co/{company}/{uuid} → api.lever.co posting. */
+export function parseLeverPostingUrl(
+  url: string
+): { company: string; postingId: string; hostedUrl: string } | null {
+  try {
+    const parsed = new URL(url)
+    const host = parsed.hostname.replace(/^www\./i, '').toLowerCase()
+    if (host !== 'jobs.lever.co') return null
+    const parts = parsed.pathname.split('/').filter(Boolean)
+    if (parts.length < 2) return null
+    const company = parts[0]
+    const postingId = parts[1]
+    if (!/^[A-Za-z0-9_-]+$/.test(company)) return null
+    if (!/^[0-9a-f-]{36}$/i.test(postingId)) return null
+    return {
+      company,
+      postingId,
+      hostedUrl: `https://jobs.lever.co/${company}/${postingId}`,
+    }
+  } catch {
+    return null
+  }
+}
+
+/** Greenhouse board job id from boards / embed URLs. */
+export function parseGreenhouseJobUrl(
+  url: string
+): { company: string; jobId: string } | null {
+  try {
+    const parsed = new URL(url)
+    const host = parsed.hostname.replace(/^www\./i, '').toLowerCase()
+    if (host !== 'boards.greenhouse.io' && host !== 'job-boards.greenhouse.io') return null
+    if (/\/embed\/job_app/i.test(parsed.pathname)) {
+      const company = parsed.searchParams.get('for')
+      const token = parsed.searchParams.get('token')
+      if (company && token && /^\d+$/.test(token)) return { company, jobId: token }
+      return null
+    }
+    const path = parsed.pathname.match(/^\/([^/]+)\/jobs\/(\d+)/i)
+    if (path) return { company: path[1], jobId: path[2] }
+    return null
+  } catch {
+    return null
+  }
+}
+
+function recentIsoFromEpochMs(ms: number, now = Date.now()): string | undefined {
+  if (!Number.isFinite(ms) || ms <= 0) return undefined
+  // Leave ancient evergreen ATS undated so Round 30 stale rules keep them.
+  if (now - ms > RECENT_POSTED_MS) return undefined
+  if (ms > now + 2 * 24 * 60 * 60 * 1000) return undefined
+  return new Date(ms).toISOString()
+}
+
+async function validateViaLeverApi(
+  url: string,
+  fetchImpl: typeof fetch,
+  timeoutMs: number
+): Promise<LinkCheckResult | null> {
+  const parsed = parseLeverPostingUrl(url)
+  if (!parsed) return null
+  const apiUrl = `https://api.lever.co/v0/postings/${encodeURIComponent(parsed.company)}/${encodeURIComponent(parsed.postingId)}`
+  try {
+    const response = await fetchImpl(apiUrl, {
+      method: 'GET',
+      redirect: 'follow',
+      headers: { Accept: 'application/json', 'User-Agent': 'CatalystJobResearch/1.0' },
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+    if (DEAD_STATUS.has(response.status)) {
+      return { url: parsed.hostedUrl, status: 'dead', reason: String(response.status) }
+    }
+    if (!response.ok) return null
+    const data = (await response.json()) as {
+      text?: string
+      hostedUrl?: string
+      createdAt?: number
+      categories?: { team?: string }
+    }
+    if (!data?.text && !data?.hostedUrl) return null
+    const createdAt =
+      typeof data.createdAt === 'number' ? recentIsoFromEpochMs(data.createdAt) : undefined
+    return {
+      url: data.hostedUrl || parsed.hostedUrl,
+      status: 'ok',
+      company: parsed.company.toUpperCase() === 'CSIT' ? 'CSIT' : undefined,
+      datePosted: createdAt,
+    }
+  } catch {
+    return null
+  }
+}
+
+async function enrichGreenhouseDatePosted(
+  url: string,
+  fetchImpl: typeof fetch,
+  timeoutMs: number
+): Promise<string | undefined> {
+  const parsed = parseGreenhouseJobUrl(url)
+  if (!parsed) return undefined
+  const apiUrl = `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(parsed.company)}/jobs/${encodeURIComponent(parsed.jobId)}`
+  try {
+    const response = await fetchImpl(apiUrl, {
+      method: 'GET',
+      redirect: 'follow',
+      headers: { Accept: 'application/json', 'User-Agent': 'CatalystJobResearch/1.0' },
+      signal: AbortSignal.timeout(Math.min(timeoutMs, 2_000)),
+    })
+    if (!response.ok) return undefined
+    const data = (await response.json()) as { updated_at?: string }
+    if (!data?.updated_at) return undefined
+    const parsedDate = Date.parse(data.updated_at)
+    if (Number.isNaN(parsedDate)) return undefined
+    return new Date(parsedDate).toISOString()
+  } catch {
+    return undefined
+  }
 }
 
 function cached(url: string): LinkCheckResult | null {
@@ -224,6 +346,12 @@ export async function validateListingUrl(
     options.timeoutMs ??
     (/internsg\.com/i.test(trimmed) ? 5_000 : URL_VALIDATE_TIMEOUT_MS)
 
+  // Lever HTML pages are huge (~700KB) and often time out — prefer the public JSON API.
+  if (parseLeverPostingUrl(trimmed)) {
+    const viaApi = await validateViaLeverApi(trimmed, fetchImpl, timeoutMs)
+    if (viaApi) return remember(trimmed, viaApi)
+  }
+
   try {
     let response: Response | null = null
     let usedHead = false
@@ -294,8 +422,24 @@ export async function validateListingUrl(
       // Keep a dedicated job page when the board canonical is only a careers list.
       const jobUrl = isGenericCareersListUrl(resolved) ? trimmed : resolved
       const json = parseJobPostingJsonLd(html)
-      const datePosted =
+      let datePosted =
         extractPostedDateFromHtml(html) || json?.datePosted || undefined
+      if (!datePosted && parseGreenhouseJobUrl(jobUrl || trimmed)) {
+        datePosted = await enrichGreenhouseDatePosted(jobUrl || trimmed, fetchImpl, timeoutMs)
+      }
+      // Lever HTML fallback when API was skipped / failed earlier in this request.
+      if (!datePosted && parseLeverPostingUrl(trimmed)) {
+        const viaApi = await validateViaLeverApi(trimmed, fetchImpl, timeoutMs)
+        if (viaApi?.status === 'ok') {
+          return remember(trimmed, {
+            url: viaApi.url || jobUrl,
+            status: 'ok',
+            company: employer.company || viaApi.company,
+            companyDomain: employer.companyDomain,
+            datePosted: viaApi.datePosted,
+          })
+        }
+      }
       return remember(trimmed, {
         url: jobUrl,
         status: 'ok',
@@ -304,9 +448,18 @@ export async function validateListingUrl(
         datePosted,
       })
     } catch {
+      // Lever: last-chance API verify when the HTML body path throws / times out.
+      if (parseLeverPostingUrl(trimmed)) {
+        const viaApi = await validateViaLeverApi(trimmed, fetchImpl, timeoutMs)
+        if (viaApi) return remember(trimmed, viaApi)
+      }
       return remember(trimmed, { url: finalUrl, status: 'unverified', reason: 'body' })
     }
   } catch {
+    if (parseLeverPostingUrl(trimmed)) {
+      const viaApi = await validateViaLeverApi(trimmed, fetchImpl, timeoutMs)
+      if (viaApi) return remember(trimmed, viaApi)
+    }
     return remember(trimmed, { url: trimmed, status: 'unverified', reason: 'error' })
   }
 }

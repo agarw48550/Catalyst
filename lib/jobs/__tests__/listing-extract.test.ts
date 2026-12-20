@@ -8,6 +8,7 @@ import {
   inferLocationFromText,
   isAggregatorLanding,
   isAggregatorListingTitle,
+  looksLikeDateEmployer,
   isClosedOrStaleListing,
   isOlderThanSixMonths,
   isPlausibleLocation,
@@ -438,6 +439,24 @@ describe('search-index URLs and title relevance', () => {
       )
     ).toBe(true)
     expect(isAggregatorListingTitle('Remote Data Analyst at NTT DATA')).toBe(false)
+    expect(
+      isAggregatorListingTitle('Software Engineer Internship Full Time Jobs in Singapore - Dec 2026')
+    ).toBe(true)
+    expect(isAggregatorListingTitle('Software Engineering Intern Jobs in Singapore - Dec 2026')).toBe(
+      true
+    )
+    expect(looksLikeDateEmployer('Dec 2026')).toBe(true)
+    expect(looksLikeDateEmployer('Grab')).toBe(false)
+    expect(
+      isAggregatorLanding(
+        'https://sg.jobstreet.com/software-engineer-internship-jobs',
+        'Software Engineer Internship Full Time Jobs in Singapore - Dec 2026',
+        'Dump of several jobs',
+        'Dec 2026'
+      )
+    ).toBe(true)
+    expect(isSearchIndexUrl('https://sg.jobstreet.com/software-engineering-intern-jobs')).toBe(true)
+    expect(isSearchIndexUrl('https://www.jobstreet.com.sg/en/jobs-in-singapore')).toBe(true)
     expect(
       looksLikeMultiPostingPage(
         'Apply now Data Analyst. View job Designer. See listing Engineer. Open positions this week.'

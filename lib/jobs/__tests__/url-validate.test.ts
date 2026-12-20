@@ -5,9 +5,12 @@ import {
   clearUrlValidationCache,
   pageLooksDead,
   pageLooksLikeBlogOrArticle,
+  parseGreenhouseJobUrl,
+  parseLeverPostingUrl,
   validateListingUrl,
   validateListingUrls,
 } from '../url-validate'
+import { formatPostedAgo } from '../listing-extract'
 
 function response(init: {
   status: number
@@ -15,6 +18,7 @@ function response(init: {
   body?: string
   contentType?: string
 }): Response {
+  const body = init.body || ''
   return {
     ok: init.status >= 200 && init.status < 300,
     status: init.status,
@@ -24,7 +28,8 @@ function response(init: {
     },
     body: {},
     bodyUsed: false,
-    text: async () => init.body || '',
+    text: async () => body,
+    json: async () => JSON.parse(body || '{}'),
   } as unknown as Response
 }
 
@@ -138,6 +143,106 @@ describe('listing URL validation', () => {
     )
     expect(kept.length).toBeGreaterThan(0)
     expect(kept.every((row) => row.linkUnverified)).toBe(true)
+  })
+
+  it('verifies Lever postings through api.lever.co JSON and wires recent createdAt', async () => {
+    const postingId = '9c892188-178d-466d-aa7c-3476253bf42c'
+    const hosted = `https://jobs.lever.co/csit/${postingId}`
+    expect(parseLeverPostingUrl(hosted)?.postingId).toBe(postingId)
+
+    const recentCreatedAt = Date.parse('2026-08-13T13:18:35.183Z')
+    const fetchImpl = vi.fn(async (url: string) => {
+      if (String(url).includes('api.lever.co')) {
+        return response({
+          status: 200,
+          url: String(url),
+          contentType: 'application/json',
+          body: JSON.stringify({
+            text: 'Software Engineer Intern (Corporate Systems)',
+            hostedUrl: hosted,
+            createdAt: recentCreatedAt,
+          }),
+        })
+      }
+      return response({ status: 500, body: 'should not hit HTML' })
+    }) as unknown as typeof fetch
+
+    const result = await validateListingUrl(hosted, { fetchImpl })
+    expect(result.status).toBe('ok')
+    expect(result.datePosted).toMatch(/^2026-08-13/)
+    expect(
+      formatPostedAgo({
+        datePosted: result.datePosted,
+        now: Date.parse('2026-12-19T00:00:00.000Z'),
+      })
+    ).toMatch(/^Posted /)
+  })
+
+  it('keeps evergreen Lever postings verified without attaching ancient createdAt', async () => {
+    const postingId = '2b5aacac-69ac-4984-8d7f-f716dde8299e'
+    const hosted = `https://jobs.lever.co/csit/${postingId}`
+    const fetchImpl = vi.fn(async (url: string) => {
+      if (String(url).includes('api.lever.co')) {
+        return response({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            text: 'Software Engineer Intern (IT Applications)',
+            hostedUrl: hosted,
+            createdAt: Date.parse('2022-01-27T04:22:24.961Z'),
+          }),
+        })
+      }
+      return response({ status: 500, body: 'no html' })
+    }) as unknown as typeof fetch
+
+    const result = await validateListingUrl(hosted, { fetchImpl })
+    expect(result.status).toBe('ok')
+    expect(result.datePosted).toBeUndefined()
+  })
+
+  it('reads Squarepoint Greenhouse updated_at from boards-api when embed HTML has no date', async () => {
+    const embed =
+      'https://job-boards.greenhouse.io/embed/job_app?for=squarepointcapital&token=8119061'
+    expect(parseGreenhouseJobUrl(embed)).toEqual({
+      company: 'squarepointcapital',
+      jobId: '8119061',
+    })
+
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).includes('boards-api.greenhouse.io')) {
+        return response({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            id: 8119061,
+            title: 'Quantitative Researcher',
+            updated_at: '2026-11-20T10:00:00-05:00',
+          }),
+        })
+      }
+      if (init?.method === 'HEAD') {
+        return response({ status: 200, url: embed })
+      }
+      return response({
+        status: 200,
+        url: embed,
+        body: '<html><body><h1>Quantitative Researcher</h1><p>Apply now at Squarepoint.</p></body></html>',
+      })
+    }) as unknown as typeof fetch
+
+    const kept = await validateListingUrls(
+      [{ url: embed, title: 'Quantitative Researcher', company: 'Squarepoint Capital' }],
+      { fetchImpl }
+    )
+    expect(kept).toHaveLength(1)
+    expect(kept[0].datePosted).toMatch(/^2026-11-20/)
+    expect(
+      formatPostedAgo({
+        datePosted: kept[0].datePosted,
+        now: Date.parse('2026-12-19T00:00:00.000Z'),
+      })
+    ).toMatch(/^Posted /)
   })
 
   it('drops an InternSG page whose closed badge splits the phrase across tags', () => {
