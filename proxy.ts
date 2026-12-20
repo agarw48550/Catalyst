@@ -13,6 +13,7 @@ const isProtectedRoute = createRouteMatcher([
   '/api/jobs/resume(.*)',
   '/api/jobs/outreach(.*)',
   '/api/jobs/cold-email(.*)',
+  '/api/resume(.*)',
   '/api/profile(.*)',
 ])
 
