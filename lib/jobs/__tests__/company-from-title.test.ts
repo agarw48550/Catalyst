@@ -65,7 +65,7 @@ describe('company from title', () => {
       listingDisplayTitle(
         'Job Application for Intern Software Developer – Singapore – 2027 at Squarepoint Capital'
       )
-    ).toBe('Intern Software Developer – Singapore')
+    ).toBe('Intern Software Developer')
     expect(listingDisplayTitle('Product Designer — Singapore, Singapore')).toBe(
       'Product Designer'
     )
@@ -82,6 +82,31 @@ describe('company from title', () => {
         'Internship - AI Software Engineering at Infineon Technologies — Singapore'
       )
     ).toBe('Internship - AI Software Engineering')
+  })
+
+  it('strips leading employer dashes, intern duplicates, and region suffixes', () => {
+    expect(
+      listingDisplayTitle(
+        'Centre for Strategic Infocomm Technologies - Software Engineer Intern (IT Applications)'
+      )
+    ).toBe('Software Engineer Intern')
+    expect(
+      listingDisplayTitle('Activate Interactive Pte Ltd - Intern - Software Engineering Intern')
+    ).toBe('Software Engineering Intern')
+    expect(listingDisplayTitle('Corporate360 - Data Scientists')).toBe('Data Scientists')
+    expect(listingDisplayTitle('Backend Engineer in APAC')).toBe('Backend Engineer')
+  })
+
+  it('title-cases shouting employers and keeps known acronyms', () => {
+    expect(resolveCompanyName({ company: 'GRAB', title: 'Software Engineer' })).toBe('Grab')
+    expect(resolveCompanyName({ company: 'VISA', title: 'Software Engineer' })).toBe('Visa')
+    expect(resolveCompanyName({ company: 'DSO', title: 'Software Engineer' })).toBe(
+      'DSO National Laboratories'
+    )
+    expect(resolveCompanyName({ company: 'CSIT', title: 'Software Engineer' })).toBe('CSIT')
+    expect(resolveCompanyName({ company: 'Ez Link Pte Ltd', title: 'Software Engineer' })).toBe(
+      'EZ-Link'
+    )
   })
 
   it('rejects redacted phone strings and location/date employer fragments', () => {
@@ -111,7 +136,7 @@ describe('company from title', () => {
       )
     ).toBe('Software Engineer')
     expect(listingDisplayTitle('Software Engineer in Singapore, Singapore')).toBe(
-      'Software Engineer – Singapore'
+      'Software Engineer'
     )
     expect(
       resolveCompanyName({

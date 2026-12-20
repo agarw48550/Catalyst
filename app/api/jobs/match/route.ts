@@ -147,7 +147,14 @@ function sanitizeMatchItem(
       snippet: match.details || '',
       title: match.title,
     }).description || cleanListingText(match.details || '')
-  const location = cleanListingText(match.location || '')
+  let location = cleanListingText(match.location || '')
+  if (
+    poll &&
+    /\bsingapore\b|\bsg\b/i.test(poll.location || '') &&
+    (!location || /^see listing$/i.test(location))
+  ) {
+    location = 'Singapore'
+  }
   const company = cleanListingText(resolveMatchCompany(match))
   let whySuggested = cleanListingText(match.whySuggested || '')
   if (poll) {

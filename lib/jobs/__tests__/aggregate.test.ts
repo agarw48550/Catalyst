@@ -21,6 +21,7 @@ vi.mock('../search', () => ({
 import {
   applySuggestionToPoll,
   emptyMatchSuggestions,
+  fieldSearchVariants,
   filterCandidatesWithStats,
   gatherJobCandidates,
   inferListingJobType,
@@ -719,6 +720,16 @@ describe('gatherJobCandidates', () => {
         poll
       )
     ).toBe(false)
+  })
+
+  it('widens data science searches with scientist, analyst, and ML variants', () => {
+    const variants = fieldSearchVariants('data science', 'job')
+    expect(variants.some((item) => /data scientist/i.test(item))).toBe(true)
+    expect(variants.some((item) => /data analyst/i.test(item))).toBe(true)
+    expect(variants.some((item) => /machine learning|ml engineer/i.test(item))).toBe(true)
+    expect(fieldSearchVariants('data science', 'internship').some((item) => /intern/i.test(item))).toBe(
+      true
+    )
   })
 
   it('rejects Netherlands title cues from Singapore searches', () => {

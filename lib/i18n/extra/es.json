@@ -616,7 +616,7 @@
   "auth.legalConsent": "Acepto los términos y la política de privacidad.",
   "auth.signupNeedLegal": "Acepta los términos para terminar de crear la cuenta.",
   "auth.signupNeedPhone": "Escribe un número de teléfono para terminar de crear la cuenta.",
-  "jobs.linkUnverified": "Enlace no verificado",
+  "jobs.linkUnverified": "No se pudo verificar este enlace",
   "jobs.showMore": "Mostrar más",
   "jobs.showLess": "Mostrar menos",
   "jobs.retrySave": "Intentar guardar de nuevo",

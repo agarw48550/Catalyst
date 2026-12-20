@@ -616,7 +616,7 @@
   "auth.legalConsent": "Saya bersetuju dengan Terma dan Dasar Privasi.",
   "auth.signupNeedLegal": "Setujui terma untuk menyelesaikan akaun.",
   "auth.signupNeedPhone": "Masukkan nombor telefon untuk menyelesaikan akaun.",
-  "jobs.linkUnverified": "Pautan belum disahkan",
+  "jobs.linkUnverified": "Tidak dapat mengesahkan pautan ini",
   "jobs.showMore": "Tunjuk lagi",
   "jobs.showLess": "Tunjuk kurang",
   "jobs.retrySave": "Cuba simpan lagi",

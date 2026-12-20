@@ -309,6 +309,20 @@ describe('relative age down-rank', () => {
       })
     ).toBe(true)
     expect(
+      isClosedOrStaleListing({
+        title: 'Software Engineering Intern',
+        description: 'June 2025 · Activate Interactive · Singapore',
+        now: Date.parse('2026-12-19'),
+      })
+    ).toBe(true)
+    expect(
+      isClosedOrStaleListing({
+        title: 'Software Engineering Intern',
+        description: 'Posted: 10 November 2026. Join Activate Interactive in Singapore.',
+        now: Date.parse('2026-12-19'),
+      })
+    ).toBe(false)
+    expect(
       listingSourceScore({
         url: 'https://www.linkedin.com/jobs/view/1',
         title: 'Design Intern',

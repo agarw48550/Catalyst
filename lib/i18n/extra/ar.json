@@ -616,7 +616,7 @@
   "auth.legalConsent": "أوافق على الشروط وسياسة الخصوصية.",
   "auth.signupNeedLegal": "وافق على الشروط لإكمال إنشاء الحساب.",
   "auth.signupNeedPhone": "أدخل رقم هاتف لإكمال إنشاء الحساب.",
-  "jobs.linkUnverified": "الرابط غير مؤكد",
+  "jobs.linkUnverified": "تعذر التحقق من هذا الرابط",
   "jobs.showMore": "عرض المزيد",
   "jobs.showLess": "عرض أقل",
   "jobs.retrySave": "حاول الحفظ مرة أخرى",

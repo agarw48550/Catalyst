@@ -78,7 +78,8 @@ const ATS_HOST =
 const AGGREGATOR_HOST =
   /(?:^|\.)(?:jobnewspost|jobs2careers|jobisjob|careerjet|jooble|neuvoo|adzuna|indeed|glassdoor|ziprecruiter|jora|iagora|prosple|talent\.com|simplyhired)\.(?:com|com\.au|sg|in)\b/i
 
-const STALE_MS = 1000 * 60 * 60 * 24 * 90 // ~90 days
+/** Drop / down-rank listings older than about six months. */
+const STALE_MS = 1000 * 60 * 60 * 24 * 183
 
 /** Places we trust without JSON-LD (cities, countries, regions). */
 const KNOWN_PLACE =
@@ -547,6 +548,32 @@ export function parseRelativeAgeMs(text: string): number | null {
   return n * 24 * 60 * 60 * 1000
 }
 
+/** Absolute posted dates from InternSG / board copy, e.g. "Posted: 10 June 2025" or "June 2025". */
+export function extractPostedMs(text: string): number | null {
+  if (!text) return null
+  const patterns = [
+    /\b(?:posted|published|listed|updated)\s*(?:on|:)?\s*([^.!\n|]{4,40})/i,
+    /\b(?:date|posted date|listing date)\s*:?\s*([^.!\n|]{4,40})/i,
+  ]
+  for (const pattern of patterns) {
+    const match = text.match(pattern)
+    if (!match?.[1]) continue
+    const parsed = parseFlexibleDate(match[1].trim())
+    if (parsed != null) return parsed
+  }
+  // InternSG / board meta: "June 2025 · Singapore" (with or without a title prefix).
+  const monthYear = text.match(
+    /\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\.?\s+(\d{4})\b/i
+  )
+  if (monthYear) {
+    const month = MONTH_INDEX[monthYear[1].toLowerCase()]
+    if (month != null) {
+      return Date.UTC(Number(monthYear[2]), month + 1, 0, 23, 59, 59)
+    }
+  }
+  return null
+}
+
 export function listingAgeMs(input: {
   description?: string
   title?: string
@@ -555,13 +582,16 @@ export function listingAgeMs(input: {
 }): number | null {
   const now = input.now ?? Date.now()
   if (input.datePosted) {
-    const parsed = Date.parse(input.datePosted)
+    const parsed = parseFlexibleDate(input.datePosted) ?? Date.parse(input.datePosted)
     if (!Number.isNaN(parsed)) return Math.max(0, now - parsed)
   }
-  return parseRelativeAgeMs(`${input.title || ''} ${input.description || ''}`)
+  const hay = `${input.title || ''} ${input.description || ''}`
+  const absolute = extractPostedMs(hay)
+  if (absolute != null) return Math.max(0, now - absolute)
+  return parseRelativeAgeMs(hay)
 }
 
-/** True when listing is older than the stale window (~90 days; for down-ranking). */
+/** True when listing is older than ~6 months (for dropping / down-ranking). */
 export function isOlderThanSixMonths(input: {
   description?: string
   title?: string
@@ -596,6 +626,14 @@ export function parseFlexibleDate(raw: string): number | null {
     if (month != null) {
       const stamp = Date.UTC(Number(monthDayYear[3]), month, Number(monthDayYear[2]), 23, 59, 59)
       if (!Number.isNaN(stamp)) return stamp
+    }
+  }
+
+  const monthYear = text.match(/^\s*([A-Za-z]{3,9})\.?\s+(\d{4})\s*$/)
+  if (monthYear) {
+    const month = MONTH_INDEX[monthYear[1].toLowerCase()]
+    if (month != null) {
+      return Date.UTC(Number(monthYear[2]), month + 1, 0, 23, 59, 59)
     }
   }
   return null

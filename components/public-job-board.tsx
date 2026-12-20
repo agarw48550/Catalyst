@@ -438,7 +438,9 @@ export function PublicJobBoard() {
                         <div>
                           <h3>{job.title}</h3>
                           <p className="hm-jobs__company">{job.company}</p>
-                          {job.linkUnverified ? <p className="hm-jobs__hint">{t('jobs.linkUnverified')}</p> : null}
+                          {job.linkUnverified && !/linkedin\.com/i.test(job.url || '') ? (
+                            <p className="hm-jobs__hint">{t('jobs.linkUnverified')}</p>
+                          ) : null}
                           <div className="hm-jobs__chips">
                             <span className="hm-jobs__chip hm-jobs__chip--mint">{job.location}</span>
                             <span className="hm-jobs__chip">{workplaceLabel(job, t)}</span>

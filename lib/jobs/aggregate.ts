@@ -166,6 +166,29 @@ export function fieldSearchVariants(
     if (kind === 'internship') {
       out.push('SWE intern', 'software engineer intern', 'software engineering intern')
     }
+  } else if (/data\s+scien/i.test(base) || /^data\s+science$/i.test(base)) {
+    out.push(
+      'data scientist',
+      'data science',
+      'data analyst',
+      'machine learning engineer',
+      'ML engineer',
+      'MLOps engineer',
+      'applied scientist'
+    )
+    if (kind === 'internship') {
+      out.push('data science intern', 'data scientist intern', 'data analyst intern', 'ML intern')
+    }
+  } else if (/data\s+analy/i.test(base)) {
+    out.push('data analyst', 'business analyst', 'analytics', 'data scientist')
+    if (kind === 'internship') {
+      out.push('data analyst intern', 'analytics intern')
+    }
+  } else if (/machine\s+learning|\bml\s+engineer/i.test(base)) {
+    out.push('machine learning engineer', 'ML engineer', 'data scientist', 'MLOps')
+    if (kind === 'internship') {
+      out.push('ML intern', 'machine learning intern')
+    }
   }
   return [...new Set(out.map((item) => item.trim()).filter(Boolean))]
 }
@@ -377,10 +400,35 @@ function buildCandidateFromExtract(
     })
   )
 
+  let location = resolved.location || inferredPlace || ''
+  const sgWanted = /\bsingapore\b|\bsg\b/i.test(poll.location || '')
+  if (
+    sgWanted &&
+    (!location || /^see listing$/i.test(location) || /^remote$/i.test(location))
+  ) {
+    const provisional: JobCandidate = {
+      title,
+      company,
+      location: location || '',
+      description,
+      url: base.url,
+      jobType: base.jobType,
+      source: base.source,
+    }
+    if (
+      hasSingaporeSignal(provisional) ||
+      isPreferredAtsHost(base.url || '') ||
+      isLinkedInJobView(base.url || '') ||
+      isSingaporeBoardHost(base.url || '')
+    ) {
+      location = 'Singapore'
+    }
+  }
+
   return {
     title,
     company,
-    location: resolved.location || inferredPlace,
+    location,
     description,
     url: base.url,
     jobType: inferListingJobType({

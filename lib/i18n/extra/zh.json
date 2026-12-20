@@ -616,7 +616,7 @@
   "auth.legalConsent": "我同意条款和隐私政策。",
   "auth.signupNeedLegal": "请同意条款以完成账户创建。",
   "auth.signupNeedPhone": "请输入电话号码以完成账户创建。",
-  "jobs.linkUnverified": "链接未核实",
+  "jobs.linkUnverified": "无法核实此链接",
   "jobs.showMore": "展开更多",
   "jobs.showLess": "收起",
   "jobs.retrySave": "再试一次保存",

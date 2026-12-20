@@ -159,7 +159,9 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
             {sourceKey ? (
               <span>{source.host ? `${t('jobs.listedOn')} ${source.host}` : t(sourceKey)}</span>
             ) : null}
-            {match.linkUnverified ? <span>{t('jobs.linkUnverified')}</span> : null}
+            {match.linkUnverified && !/linkedin\.com/i.test(listingUrl) ? (
+              <span>{t('jobs.linkUnverified')}</span>
+            ) : null}
             {saved ? <span>{t('jobs.savedState')}</span> : null}
           </div>
         </div>

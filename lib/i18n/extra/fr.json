@@ -616,7 +616,7 @@
   "auth.legalConsent": "J’accepte les conditions et la politique de confidentialité.",
   "auth.signupNeedLegal": "Acceptez les conditions pour terminer la création du compte.",
   "auth.signupNeedPhone": "Saisissez un numéro de téléphone pour terminer la création du compte.",
-  "jobs.linkUnverified": "Lien non vérifié",
+  "jobs.linkUnverified": "Impossible de vérifier ce lien",
   "jobs.showMore": "Afficher plus",
   "jobs.showLess": "Afficher moins",
   "jobs.retrySave": "Réessayer d’enregistrer",
