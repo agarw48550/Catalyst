@@ -1,8 +1,14 @@
 import { generateWithFallback } from '@/lib/ai/gemini'
 import { searchDuckDuckGo } from '@/lib/search/duckduckgo'
 import { searchTavily } from '@/lib/search/tavily'
+import { repairGluedWords } from './listing-text'
 import type { JobPoll } from './poll'
 import { companyDomain, companyInitial } from './company-logo'
+import {
+  seedToOutreachCompany,
+  selectOutreachSeeds,
+  type OutreachSeed,
+} from './outreach-seeds'
 
 export interface OutreachEvidence {
   title: string
@@ -29,42 +35,51 @@ const PUBLIC_EMAIL =
   /\b([a-z0-9._%+-]+@(?:[a-z0-9-]+\.)+[a-z]{2,})\b/gi
 
 const CONTACT_PAGE =
-  /https?:\/\/[^\s"'<>]+(?:contact|careers?|jobs?|about|internship|work-with|join)[^\s"'<>]*/i
+  /https?:\/\/[^\s"'<>]+(?:contact|careers?|jobs?|about|internship|work-with|join|students?)[^\s"'<>]*/i
 
-const AGGREGATOR_HOST =
-  /(?:linkedin|internsg|glassdoor|indeed|reddit|jobstreet|mycareersfuture|prosple|jora|targetjobs|techgig|brightnetwork)\./i
+/** Aggregators and blog-mills must never be the primary evidence URL. */
+export const OUTREACH_AGGREGATOR_HOST =
+  /(?:linkedin|internsg|glassdoor|indeed|reddit|jobstreet|mycareersfuture|prosple|jora|targetjobs|techgig|brightnetwork|internshipglobal|efinancialcareers|university\.|gradconnection|gradsingapore|talent\.com|simplyhired|ziprecruiter|monster\.|careerjet|jooble|adzuna|jobicy|handshake|wayup|internships\.com|afterschool\.|youth\.gov)\./i
 
 const SCHOOL_HOST =
   /(?:edu\.sg|moe\.gov|schools?\.|sch\.|poly\.|juniorcollege|jc\.edu|nus\.edu|ntu\.edu|smu\.edu|sutd\.edu|sit\.edu|yale-nus|nie\.edu)/i
 
 const SCHOOL_OR_LETTER =
-  /\b(?:principal(?:'s)? (?:letter|message)|teacher(?:'s)? email|MOE ECG|ECG centre|school newsletter|students? and parents|dear parents|IBDP)\b/i
+  /\b(?:principal(?:'s)? (?:letter|message)|teacher(?:'s)? email|MOE ECG|ECG centre|school newsletter|students? and parents|dear parents)\b/i
+
+const YOUTH_HOSTING =
+  /\b(?:work[\s-]?attachment|job[\s-]?shadow(?:ing)?|high[\s-]?school intern(?:ship)?|secondary(?: school)? students?|JC students?|IB students?|pre[\s-]?university|school holiday (?:intern|attachment|programme)|youth (?:attachment|internship|programme|stem)|student attachment)\b/i
+
+const UNIVERSITY_ONLY =
+  /\b(?:undergraduate(?:s)? only|university students? only|degree (?:holders?|required)|final[\s-]?year|penultimate year|bachelor(?:'s)? (?:degree|student)|masters? (?:degree|student))\b/i
 
 const ORG_CONTACT_LOCAL =
   /^(?:careers?|jobs?|hr|hello|info|contact|internships?|recruit(?:ing|ment)?|talent|apply|opportunities|workexperience|attachments?)@/i
+
+const GENERIC_SCRAPE_NAME =
+  /^(?:national university|university|college|institute|the company|organisation|organization|employer|see listing)$/i
 
 function looksLikeUrlSlug(name: string): boolean {
   const compact = name.replace(/\s+/g, '').trim()
   if (!compact) return true
   if (
-    /^(?:see listing|unknown|company|linkedin|glassdoor|indeed|isomer|tracker|ecg|moe)$/i.test(
+    /^(?:see listing|unknown|company|linkedin|glassdoor|indeed|isomer|tracker|ecg|moe|blocktech)$/i.test(
       compact
     )
   ) {
     return true
   }
-  // School URL labels like christchurchsec / temasekjc
   if (/(?:sec|jc|poly|edu)$/i.test(compact) && !/\s/.test(name) && compact.length <= 28) {
     return true
   }
-  // Host-style lowercase slug with no brand capitals
   if (/^[a-z0-9-]{2,18}$/.test(name)) return true
   return false
 }
 
 export const OUTREACH_TIME_BUDGET_MS = 28_000
-export const OUTREACH_AI_TIMEOUT_MS = 12_000
-export const OUTREACH_SEARCH_TIMEOUT_MS = 8_000
+export const OUTREACH_AI_TIMEOUT_MS = 10_000
+export const OUTREACH_SEARCH_TIMEOUT_MS = 7_000
+export const OUTREACH_TARGET_COUNT = 8
 
 function cleanJson(text: string): string {
   let cleaned = text.trim()
@@ -110,7 +125,6 @@ export function isSchoolOrTeacherEmail(value: string): boolean {
   const [local, domain = ''] = email.split('@')
   if (ORG_CONTACT_LOCAL.test(email)) return false
   if (/(?:moe\.gov\.sg|edu\.sg|schools?\.|sch\.|nie\.edu)/i.test(domain)) {
-    // Org inboxes on edu/moe are ok; person-looking local parts are not.
     if (/^[a-z]+\.[a-z]+(?:\.[a-z]+)?$/.test(local) || /^[a-z]{2,}\d{0,3}$/.test(local)) {
       return true
     }
@@ -126,6 +140,14 @@ export function isStaleOutreachEvidence(text: string, now = new Date()): boolean
   return newest < now.getFullYear() - 2
 }
 
+export function hasYouthHostingEvidence(text: string): boolean {
+  return YOUTH_HOSTING.test(text)
+}
+
+export function isUniversityOnlyAd(text: string): boolean {
+  return UNIVERSITY_ONLY.test(text) && !YOUTH_HOSTING.test(text)
+}
+
 export function isExcludedOutreachSource(url: string, title: string, content: string): boolean {
   let host = ''
   try {
@@ -133,14 +155,19 @@ export function isExcludedOutreachSource(url: string, title: string, content: st
   } catch {
     return true
   }
-  if (AGGREGATOR_HOST.test(host) || SCHOOL_HOST.test(host)) return true
+  if (OUTREACH_AGGREGATOR_HOST.test(host) || SCHOOL_HOST.test(host)) return true
   if (/isomer|user[-_ ]?content|tracker\.sg|ecg\./i.test(host)) return true
   const hay = `${title}\n${content}`
-  if (SCHOOL_OR_LETTER.test(hay) && !/\b(?:company|pte\.?\s*ltd|corporation|technologies|bank|hospital|studio)\b/i.test(hay)) {
-    return true
-  }
+  if (SCHOOL_OR_LETTER.test(hay)) return true
   if (isStaleOutreachEvidence(hay)) return true
+  if (isUniversityOnlyAd(hay)) return true
+  // Web-discovered evidence must mention youth / work-attachment hosting.
+  if (!hasYouthHostingEvidence(hay)) return true
   return false
+}
+
+export function normalizeEvidenceSnippet(text: string): string {
+  return repairGluedWords(String(text || '').replace(/\s+/g, ' ')).trim()
 }
 
 export function resolveOutreachCompanyName(input: {
@@ -150,7 +177,13 @@ export function resolveOutreachCompanyName(input: {
   claimed?: string | null
 }): string {
   const claimed = String(input.claimed || '').replace(/\s+/g, ' ').trim()
-  if (claimed && claimed.length >= 2 && !looksLikeUrlSlug(claimed) && !SCHOOL_OR_LETTER.test(claimed)) {
+  if (
+    claimed &&
+    claimed.length >= 2 &&
+    !looksLikeUrlSlug(claimed) &&
+    !SCHOOL_OR_LETTER.test(claimed) &&
+    !GENERIC_SCRAPE_NAME.test(claimed)
+  ) {
     return claimed
   }
 
@@ -163,22 +196,23 @@ export function resolveOutreachCompanyName(input: {
   for (const pattern of patterns) {
     const match = hay.match(pattern)
     const name = match?.[1]?.trim()
-    if (!name || looksLikeUrlSlug(name) || SCHOOL_OR_LETTER.test(name)) continue
-    if (/^(?:the|our|this|singapore|secondary)$/i.test(name)) continue
+    if (!name || looksLikeUrlSlug(name) || SCHOOL_OR_LETTER.test(name) || GENERIC_SCRAPE_NAME.test(name)) {
+      continue
+    }
+    if (/^(?:the|our|this|singapore|secondary|national)$/i.test(name)) continue
     return name
   }
 
   try {
     const host = new URL(input.url || '').hostname.replace(/^www\./, '')
     const parts = host.split('.').filter(Boolean)
-    // Prefer brand.tld (dbs.com.sg → Dbs is weak; use second-level carefully)
     const brand =
       parts.length >= 3 && /^(sg|uk|au|com|co|org|net|gov)$/i.test(parts[parts.length - 1])
         ? parts[parts.length - 2]
         : parts[0]
-    if (!brand || AGGREGATOR_HOST.test(host) || SCHOOL_HOST.test(host)) return ''
-    if (/^(edu|gov|sch|moe|ecg|www|isomer|tracker)$/i.test(brand)) return ''
-    if (looksLikeUrlSlug(brand)) return ''
+    if (!brand || OUTREACH_AGGREGATOR_HOST.test(host) || SCHOOL_HOST.test(host)) return ''
+    if (/^(edu|gov|sch|moe|ecg|www|isomer|tracker|careers)$/i.test(brand)) return ''
+    if (looksLikeUrlSlug(brand) || GENERIC_SCRAPE_NAME.test(brand)) return ''
     return brand.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
   } catch {
     return ''
@@ -194,6 +228,16 @@ export function extractPublicContact(text: string, pageUrl?: string): OutreachCo
 
   const page = text.match(CONTACT_PAGE)?.[0] || pageUrl
   if (page && /^https?:\/\//i.test(page)) {
+    try {
+      const host = new URL(page).hostname.replace(/^www\./, '')
+      if (OUTREACH_AGGREGATOR_HOST.test(host)) {
+        return pageUrl && /^https?:\/\//i.test(pageUrl)
+          ? { kind: 'page', value: pageUrl }
+          : null
+      }
+    } catch {
+      // fall through
+    }
     return { kind: 'page', value: page.replace(/[),.;]+$/, '') }
   }
   return null
@@ -214,20 +258,74 @@ function singaporeHolidayHint(location: string): string {
   return 'Prefer short school-holiday or work-shadowing programmes when mentioned.'
 }
 
-function filterSources(
+function filterWebSources(
   gathered: Array<{ title: string; url: string; content: string }>
 ): Array<{ title: string; url: string; content: string }> {
   const unique = new Map<string, (typeof gathered)[0]>()
   for (const item of gathered) {
     if (isExcludedOutreachSource(item.url, item.title, item.content)) continue
     try {
-      const host = new URL(item.url).hostname.replace(/^www\./, '')
+      const host = new URL(item.url).hostname.replace(/^www\./, '').toLowerCase()
       if (!unique.has(host)) unique.set(host, item)
     } catch {
       // skip
     }
   }
-  return [...unique.values()].slice(0, 12)
+  return [...unique.values()].slice(0, 10)
+}
+
+function mergeCompanies(primary: OutreachCompany[], extra: OutreachCompany[], limit: number): OutreachCompany[] {
+  const seen = new Set<string>()
+  const out: OutreachCompany[] = []
+  for (const company of [...primary, ...extra]) {
+    const key = (company.companyDomain || company.company).toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push({
+      ...company,
+      evidence: {
+        ...company.evidence,
+        snippet: normalizeEvidenceSnippet(company.evidence.snippet),
+      },
+    })
+    if (out.length >= limit) break
+  }
+  return out
+}
+
+function companyFromWebSource(
+  source: { title: string; url: string; content: string },
+  interests: string
+): OutreachCompany | null {
+  if (isExcludedOutreachSource(source.url, source.title, source.content)) return null
+  const company = resolveOutreachCompanyName({
+    title: source.title,
+    url: source.url,
+    content: source.content,
+  })
+  if (!company || GENERIC_SCRAPE_NAME.test(company)) return null
+  const contact =
+    extractPublicContact(source.content, source.url) || ({ kind: 'page', value: source.url } as const)
+  if (contact.kind === 'email' && isFabricatedOrPersonalEmail(contact.value)) return null
+  let host = ''
+  try {
+    host = new URL(source.url).hostname.replace(/^www\./, '')
+  } catch {
+    host = ''
+  }
+  if (OUTREACH_AGGREGATOR_HOST.test(host)) return null
+  return {
+    company,
+    companyDomain: host.includes('.') ? host : undefined,
+    whyFits: `Public evidence that they host school / JC work attachments related to ${interests}.`,
+    evidence: {
+      title: source.title.slice(0, 120),
+      url: source.url,
+      snippet: normalizeEvidenceSnippet(source.content).slice(0, 220),
+    },
+    contact,
+    interests,
+  }
 }
 
 export async function findOutreachCompanies(
@@ -246,21 +344,31 @@ export async function findOutreachCompanies(
   const holiday = singaporeHolidayHint(location)
   const budgetMs = options.timeBudgetMs ?? OUTREACH_TIME_BUDGET_MS
   const deadline = Date.now() + budgetMs
+  const remaining = () => Math.max(400, deadline - Date.now())
 
-  const queries = [
-    `${location} company "high school" OR "secondary school" OR JC (internship OR "work attachment" OR "job shadowing") ${field}`,
-    `${location} "${field}" (Pte OR Ltd OR Technologies OR Bank OR Hospital) ("work attachment" OR "job shadowing" OR "student internship")`,
-    `${field} ${location} "hosts secondary" OR "high school interns" OR "school holiday attachment" company -MOE -ECG -newsletter`,
+  // (a) Seed immediately with curated SG hosts so the UI never waits on empty research.
+  const seeds = selectOutreachSeeds(field, interests, OUTREACH_TARGET_COUNT)
+  let companies = seeds.map((seed) => seedToOutreachCompany(seed, interests))
+  options.onPartial?.(companies)
+
+  if (options.signal?.aborted || Date.now() > deadline - 2_000) {
+    return companies.slice(0, OUTREACH_TARGET_COUNT)
+  }
+
+  // (b) Augment with web research on company domains + youth hosting phrases.
+  const siteQueries = seeds.slice(0, 4).map((seed: OutreachSeed) => {
+    const host = seed.companyDomain.replace(/^www\./, '')
+    return `site:${host} ("work attachment" OR "job shadowing" OR "high school" OR "secondary school" OR JC OR "student attachment") ${field}`
+  })
+  const openQueries = [
+    `"${location}" ("work attachment" OR "job shadowing" OR "high school intern") ${field} (Pte OR Ltd OR Technologies OR Bank OR Hospital) -site:linkedin.com -site:glassdoor. -site:indeed. -site:internshipglobal.com -site:efinancialcareers.com`,
   ]
 
-  const remaining = () => Math.max(500, deadline - Date.now())
-  if (options.signal?.aborted) return []
-
   const settled = await Promise.all(
-    queries.map((query) => searchWeb(query, 5, options.signal))
+    [...siteQueries, ...openQueries].map((query) => searchWeb(query, 4, options.signal))
   )
   const gathered = settled.flat().filter((result) => result.url && /^https?:\/\//i.test(result.url))
-  const sources = filterSources(
+  const webSources = filterWebSources(
     gathered.map((result) => ({
       title: result.title || 'Source',
       url: result.url,
@@ -268,171 +376,134 @@ export async function findOutreachCompanies(
     }))
   )
 
-  if (sources.length === 0) return []
+  const webCompanies = webSources
+    .map((source) => companyFromWebSource(source, interests))
+    .filter((row): row is OutreachCompany => Boolean(row))
 
-  const heuristic = heuristicOutreachFromSources(sources, interests)
-  options.onPartial?.(heuristic)
+  companies = mergeCompanies(companies, webCompanies, OUTREACH_TARGET_COUNT)
+  options.onPartial?.(companies)
 
-  if (Date.now() > deadline - 1_500 || options.signal?.aborted) {
-    return heuristic
+  if (
+    webSources.length === 0 ||
+    Date.now() > deadline - 1_500 ||
+    options.signal?.aborted ||
+    companies.length >= OUTREACH_TARGET_COUNT
+  ) {
+    return companies
   }
 
-  const prompt = `You help a ${options.age}-year-old secondary/JC/IB student find REPUTABLE COMPANIES or organisations to cold-email for short work attachments, job shadowing, or high-school internships.
+  const prompt = `You help a ${options.age}-year-old secondary/JC/IB student find REPUTABLE COMPANIES for short work attachments or job shadowing in ${location}.
 
 STUDENT INTERESTS: ${interests}
 FIELD: ${field}
-LOCATION: ${location}
 ${holiday}
 
-WEB EVIDENCE (only use these; do not invent companies or emails):
-${sources
-  .map((s, i) => `[${i + 1}] ${s.title}\nURL: ${s.url}\n${s.content.slice(0, 500)}`)
+Already shortlisted (do not duplicate):
+${companies.map((c) => `- ${c.company}`).join('\n')}
+
+WEB EVIDENCE (company domains only — never invent emails or aggregator pages):
+${webSources
+  .map((s, i) => `[${i + 1}] ${s.title}\nURL: ${s.url}\n${s.content.slice(0, 420)}`)
   .join('\n\n')}
 
 Return ONLY JSON:
 {
   "companies": [
     {
-      "company": "Legal or brand company name — never a URL slug, school nickname, or page title fragment",
-      "companyDomain": "example.com or null",
-      "whyFits": "One sentence tying the company to the student's interests",
-      "evidenceTitle": "Short label for the evidence page",
-      "evidenceUrl": "https://... must be one of the URLs above",
-      "evidenceSnippet": "One short line from that source about hosting school students",
+      "company": "Brand company name from the organisation's own site",
+      "companyDomain": "example.com",
+      "whyFits": "One sentence",
+      "evidenceTitle": "Short label",
+      "evidenceUrl": "https://... one of the URLs above",
+      "evidenceSnippet": "One short line about hosting school / JC students",
       "contactKind": "email" | "page",
-      "contactValue": "public careers/hr/hello email OR a public contact/careers URL — never invent; never a teacher's personal email"
+      "contactValue": "public careers email or careers/contact URL on the same org"
     }
   ]
 }
 
 Rules:
-- Max 6 companies.
-- Only real companies/orgs with evidence of hosting high-school / JC work attachments or shadowing.
-- Skip schools, MOE/ECG letters, teacher emails, newsletters, aggregators, and sources older than ~2 years.
-- Never invent emails. Prefer careers@ / hr@ / hello@ style inboxes.`
+- Add at most 4 extra companies.
+- Evidence URL must be on the company's own domain, never an aggregator.
+- Skip university-only summer ads and anything without youth / work-attachment wording.`
 
-  let parsed: {
-    companies?: Array<{
-      company?: string
-      companyDomain?: string | null
-      whyFits?: string
-      evidenceTitle?: string
-      evidenceUrl?: string
-      evidenceSnippet?: string
-      contactKind?: string
-      contactValue?: string
-    }>
-  }
   try {
     const ai = await withTimeout(
-      generateWithFallback({ prompt, maxTokens: 2200, temperature: 0.3 }),
+      generateWithFallback({ prompt, maxTokens: 1600, temperature: 0.25 }),
       Math.min(OUTREACH_AI_TIMEOUT_MS, remaining()),
       'outreach-ai'
     )
-    parsed = JSON.parse(cleanJson(ai.text))
-  } catch {
-    return heuristic
-  }
-
-  const allowedUrls = new Set(sources.map((s) => s.url))
-  const out: OutreachCompany[] = []
-  for (const raw of parsed.companies || []) {
-    const evidenceUrl = String(raw.evidenceUrl || '').trim()
-    if (!evidenceUrl || !allowedUrls.has(evidenceUrl)) continue
-    const source = sources.find((s) => s.url === evidenceUrl)!
-    if (isExcludedOutreachSource(evidenceUrl, source.title, source.content)) continue
-
-    const company = resolveOutreachCompanyName({
-      claimed: raw.company,
-      title: source.title,
-      url: evidenceUrl,
-      content: `${source.content}\n${raw.evidenceSnippet || ''}`,
-    })
-    if (!company) continue
-
-    let contact: OutreachCompany['contact'] | null = null
-    const claimed = String(raw.contactValue || '').trim()
-    const kind = raw.contactKind === 'email' ? 'email' : 'page'
-    if (kind === 'email' && claimed.includes('@') && !isFabricatedOrPersonalEmail(claimed)) {
-      if (source.content.toLowerCase().includes(claimed.toLowerCase())) {
-        contact = { kind: 'email', value: claimed.toLowerCase() }
-      }
+    const parsed = JSON.parse(cleanJson(ai.text)) as {
+      companies?: Array<{
+        company?: string
+        companyDomain?: string | null
+        whyFits?: string
+        evidenceTitle?: string
+        evidenceUrl?: string
+        evidenceSnippet?: string
+        contactKind?: string
+        contactValue?: string
+      }>
     }
-    if (!contact && kind === 'page' && /^https?:\/\//i.test(claimed) && allowedUrls.has(claimed)) {
-      contact = { kind: 'page', value: claimed }
-    }
-    if (!contact) {
-      contact = extractPublicContact(source.content, evidenceUrl) || {
-        kind: 'page',
-        value: evidenceUrl,
-      }
-    }
-    if (contact.kind === 'email' && isFabricatedOrPersonalEmail(contact.value)) {
-      contact = { kind: 'page', value: evidenceUrl }
-    }
-
-    const domain =
-      (raw.companyDomain && String(raw.companyDomain).replace(/^www\./, '')) ||
-      companyDomain({ company, companyDomain: raw.companyDomain, url: evidenceUrl }) ||
-      undefined
-
-    out.push({
-      company,
-      companyDomain: domain || undefined,
-      whyFits: String(raw.whyFits || `Fits your interest in ${interests}.`).slice(0, 280),
-      evidence: {
-        title: String(raw.evidenceTitle || source.title).slice(0, 120),
+    const allowedUrls = new Set(webSources.map((s) => s.url))
+    const fromAi: OutreachCompany[] = []
+    for (const raw of parsed.companies || []) {
+      const evidenceUrl = String(raw.evidenceUrl || '').trim()
+      if (!evidenceUrl || !allowedUrls.has(evidenceUrl)) continue
+      const source = webSources.find((s) => s.url === evidenceUrl)!
+      if (isExcludedOutreachSource(evidenceUrl, source.title, source.content)) continue
+      const company = resolveOutreachCompanyName({
+        claimed: raw.company,
+        title: source.title,
         url: evidenceUrl,
-        snippet: String(raw.evidenceSnippet || source.content).replace(/\s+/g, ' ').slice(0, 220),
-      },
-      contact,
-      interests,
-    })
-    if (out.length >= 6) break
-  }
-
-  const final = out.length > 0 ? out : heuristic
-  options.onPartial?.(final)
-  return final
-}
-
-function heuristicOutreachFromSources(
-  sources: Array<{ title: string; url: string; content: string }>,
-  interests: string
-): OutreachCompany[] {
-  const out: OutreachCompany[] = []
-  for (const source of sources) {
-    if (isExcludedOutreachSource(source.url, source.title, source.content)) continue
-    const company = resolveOutreachCompanyName({
-      title: source.title,
-      url: source.url,
-      content: source.content,
-    })
-    if (!company) continue
-    const contact =
-      extractPublicContact(source.content, source.url) || ({ kind: 'page', value: source.url } as const)
-    if (contact.kind === 'email' && isFabricatedOrPersonalEmail(contact.value)) continue
-    let host = ''
-    try {
-      host = new URL(source.url).hostname.replace(/^www\./, '')
-    } catch {
-      host = ''
+        content: `${source.content}\n${raw.evidenceSnippet || ''}`,
+      })
+      if (!company || GENERIC_SCRAPE_NAME.test(company)) continue
+      let contact: OutreachCompany['contact'] | null = null
+      const claimed = String(raw.contactValue || '').trim()
+      if (raw.contactKind === 'email' && claimed.includes('@') && !isFabricatedOrPersonalEmail(claimed)) {
+        if (source.content.toLowerCase().includes(claimed.toLowerCase())) {
+          contact = { kind: 'email', value: claimed.toLowerCase() }
+        }
+      }
+      if (!contact && /^https?:\/\//i.test(claimed)) {
+        try {
+          const host = new URL(claimed).hostname.replace(/^www\./, '')
+          if (!OUTREACH_AGGREGATOR_HOST.test(host)) contact = { kind: 'page', value: claimed }
+        } catch {
+          // ignore
+        }
+      }
+      if (!contact) {
+        contact = extractPublicContact(source.content, evidenceUrl) || {
+          kind: 'page',
+          value: evidenceUrl,
+        }
+      }
+      const domain =
+        (raw.companyDomain && String(raw.companyDomain).replace(/^www\./, '')) ||
+        companyDomain({ company, companyDomain: raw.companyDomain, url: evidenceUrl }) ||
+        undefined
+      fromAi.push({
+        company,
+        companyDomain: domain || undefined,
+        whyFits: String(raw.whyFits || `Fits your interest in ${interests}.`).slice(0, 280),
+        evidence: {
+          title: String(raw.evidenceTitle || source.title).slice(0, 120),
+          url: evidenceUrl,
+          snippet: normalizeEvidenceSnippet(raw.evidenceSnippet || source.content).slice(0, 220),
+        },
+        contact,
+        interests,
+      })
     }
-    out.push({
-      company,
-      companyDomain: host.includes('.') ? host : undefined,
-      whyFits: `Appears in company work-attachment or high-school internship coverage related to ${interests}.`,
-      evidence: {
-        title: source.title.slice(0, 120),
-        url: source.url,
-        snippet: source.content.replace(/\s+/g, ' ').slice(0, 220),
-      },
-      contact,
-      interests,
-    })
-    if (out.length >= 4) break
+    companies = mergeCompanies(companies, fromAi, OUTREACH_TARGET_COUNT)
+  } catch {
+    // Seeds + heuristic web results are enough.
   }
-  return out
+
+  options.onPartial?.(companies)
+  return companies
 }
 
 export function outreachInitial(company: string): string {

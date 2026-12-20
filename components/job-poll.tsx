@@ -178,7 +178,9 @@ export function JobPollForm({
 
       <fieldset className="hm-choice">
         <legend>{t('jobs.poll.resultMode')}</legend>
-        <p className="hm-choice__hint">{t('jobs.poll.resultModeHint')}</p>
+        {age != null && age < 18 ? (
+          <p className="hm-choice__hint">{t('jobs.poll.resultModeHint')}</p>
+        ) : null}
         <div className="hm-choice__grid">
           <label className={`hm-choice__card${resultMode === 'reach_out' ? ' is-selected' : ''}`}>
             <input

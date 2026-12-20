@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { apiErrorBody } from '@/lib/api/error-codes'
 import { callOpenRouter, cleanAIResponse, JOBS_LIGHTNING_MODEL } from '@/lib/ai/openrouter'
 import { emptyMatchSuggestions, gatherJobCandidates, type JobCandidate } from '@/lib/jobs/aggregate'
+import { listingDisplayTitle } from '@/lib/jobs/company-from-title'
 import { cleanListingText, shouldDropForYouthOrInternship } from '@/lib/jobs/filters'
 import {
   extractListingContent,
@@ -133,7 +134,7 @@ function sanitizeMatchItem(
   }
   return {
     ...match,
-    title: cleanListingText(match.title),
+    title: listingDisplayTitle(cleanListingText(match.title)),
     company,
     companyDomain: match.companyDomain,
     location,

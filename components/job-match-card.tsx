@@ -8,7 +8,13 @@ import { useLanguage } from '@/lib/i18n/context'
 import type { TranslationKey } from '@/lib/i18n/translations'
 import { buildCardCopy, listingSourceLabel } from '@/lib/jobs/card-copy'
 import { canonicalizeListingUrl } from '@/lib/jobs/listing-url'
-import { isJobBoardName, isUnknownCompany, resolveCompanyName } from '@/lib/jobs/company-from-title'
+import {
+  isJobBoardName,
+  isUnknownCompany,
+  listingDisplayTitle,
+  resolveCompanyName,
+} from '@/lib/jobs/company-from-title'
+import { inferListingJobType } from '@/lib/jobs/aggregate'
 import {
   employerFromGlassdoorUrl,
   employerFromInternSgUrl,
@@ -59,21 +65,28 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
   const [error, setError] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(false)
   const company = displayCompany(match)
+  const displayTitle = listingDisplayTitle(match.title)
   const listingUrl = canonicalizeListingUrl(match.url) || match.url
   const location =
     !match.location || /^see listing$/i.test(match.location.trim()) ? '' : match.location
-  const typeKey = match.jobType ? JOB_TYPE_KEYS[match.jobType.toLowerCase()] : undefined
+  const resolvedType =
+    inferListingJobType({
+      title: displayTitle,
+      description: match.details || '',
+      declared: match.jobType,
+    }) || match.jobType
+  const typeKey = resolvedType ? JOB_TYPE_KEYS[resolvedType.toLowerCase()] : undefined
   const copy = useMemo(
-    () => buildCardCopy({ title: match.title, details: match.details, location: match.location }),
-    [match.title, match.details, match.location]
+    () => buildCardCopy({ title: displayTitle, details: match.details, location: match.location }),
+    [displayTitle, match.details, match.location]
   )
   const source = listingSourceLabel({ source: match.source, url: listingUrl, company })
   const sourceKey = SOURCE_KEYS[source.kind]
-  const typeLabel = match.jobType
+  const typeLabel = resolvedType
     ? typeKey
       ? t(typeKey)
-      : match.jobType
-    : match.title.toLowerCase().includes('intern')
+      : resolvedType
+    : /\bintern(?:ship)?\b/i.test(displayTitle)
       ? t('jobs.poll.internship')
       : t('jobs.poll.job')
 
@@ -93,9 +106,9 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          jobTitle: match.title,
+          jobTitle: displayTitle,
           company: company || '',
-          jobDescription: description || match.title,
+          jobDescription: description || displayTitle,
           language: lang,
           listingKind:
             match.jobType?.toLowerCase().includes('intern') || match.title.toLowerCase().includes('intern')
@@ -114,7 +127,7 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
       setSavedId(id || null)
       toast({
         title: t('jobs.savedToast'),
-        description: company || match.title,
+        description: company || displayTitle,
       })
       if (id) router.push(`/applications/${id}`)
     } catch (saveError: unknown) {
@@ -132,7 +145,7 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
           companyDomain={match.companyDomain}
         />
         <div>
-          <h3>{match.title}</h3>
+          <h3>{displayTitle}</h3>
           <p>
             {company || t('jobs.employerUnknown')}
             {location ? ` · ${location}` : ''}

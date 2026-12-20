@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
   extractPublicContact,
+  hasYouthHostingEvidence,
   isExcludedOutreachSource,
   isFabricatedOrPersonalEmail,
   isSchoolOrTeacherEmail,
   isStaleOutreachEvidence,
+  isUniversityOnlyAd,
+  normalizeEvidenceSnippet,
   resolveOutreachCompanyName,
 } from '../outreach-companies'
+import { selectOutreachSeeds, seedToOutreachCompany } from '../outreach-seeds'
 
 describe('outreach contact safety', () => {
   it('keeps public careers emails and rejects personal inboxes', () => {
@@ -33,40 +37,39 @@ describe('outreach contact safety', () => {
     expect(
       extractPublicContact('Write to alex@gmail.com about shadowing', 'https://firm.sg/careers')
     ).toEqual({ kind: 'page', value: 'https://firm.sg/careers' })
-
-    expect(extractPublicContact('No contact listed', 'https://firm.sg/high-school-internship')).toEqual({
-      kind: 'page',
-      value: 'https://firm.sg/high-school-internship',
-    })
   })
 
-  it('excludes schools, MOE letters, aggregators, and stale sources', () => {
+  it('rejects aggregators and university-only ads from fixture-like results', () => {
     expect(
       isExcludedOutreachSource(
-        'https://christchurchsec.moe.edu.sg/newsletter.pdf',
-        'Principal letter',
-        'Dear parents, teacher email tan.wei@moe.gov.sg'
+        'https://internshipglobal.com/national-university-design-internship',
+        'National University design internship',
+        'Top universities offering summer internships for undergraduates only.'
       )
     ).toBe(true)
+
     expect(
       isExcludedOutreachSource(
-        'https://www.linkedin.com/jobs/view/1',
-        'Internship',
-        'Apply on LinkedIn'
+        'https://www.efinancialcareers.com/jobs/blocktech-summer-internship',
+        'BlockTech university summer internship',
+        'Penultimate year undergraduate software internship. Degree required.'
       )
     ).toBe(true)
+
+    expect(isUniversityOnlyAd('Penultimate year undergraduate internship. Degree required.')).toBe(
+      true
+    )
     expect(
-      isExcludedOutreachSource(
-        'https://tracker.sg/nuhs',
-        'NUHS shadowing',
-        'Shadowing tracker for students'
+      hasYouthHostingEvidence(
+        'We host secondary school work attachments and JC job shadowing each June.'
       )
     ).toBe(true)
+
     expect(
       isExcludedOutreachSource(
-        'https://designco.sg/students',
-        'Work attachment',
-        'We host secondary school work attachments each June 2025.'
+        'https://www.tech.gov.sg/careers/students-and-graduates/',
+        'GovTech students',
+        'GovTech welcomes secondary school and JC students for work attachment programmes.'
       )
     ).toBe(false)
   })
@@ -80,21 +83,13 @@ describe('outreach contact safety', () => {
     )
   })
 
-  it('resolves real company names and never URL slugs', () => {
+  it('resolves real company names and never URL slugs or generic scrapes', () => {
     expect(
       resolveOutreachCompanyName({
-        claimed: 'Christchurchsec',
-        title: 'Christ Church Secondary School newsletter',
-        url: 'https://christchurchsec.moe.edu.sg/q.pdf',
-        content: 'Dear parents',
-      })
-    ).toBe('')
-    expect(
-      resolveOutreachCompanyName({
-        claimed: 'Ecg',
-        title: 'Temasek JC ECG',
-        url: 'https://www.temasekjc.moe.edu.sg/ecg',
-        content: 'ECG centre',
+        claimed: 'National University',
+        title: 'National University design internship',
+        url: 'https://internshipglobal.com/x',
+        content: 'Aggregator blog of university internships',
       })
     ).toBe('')
     expect(
@@ -105,28 +100,30 @@ describe('outreach contact safety', () => {
         content: 'DesignCo hosts secondary school work attachments each June.',
       })
     ).toBe('DesignCo')
-    expect(
-      resolveOutreachCompanyName({
-        title: 'Join Riverlane for a high school internship',
-        url: 'https://www.riverlane.com/careers/students',
-        content: 'Riverlane hosts JC work attachments.',
-      })
-    ).toBe('Riverlane')
   })
 
-  it('requires evidence URLs to be present on outreach cards (contract)', () => {
-    const card = {
-      company: 'DesignCo',
-      whyFits: 'Runs school holiday design attachments.',
-      evidence: {
-        title: 'Work attachment page',
-        url: 'https://designco.sg/students',
-        snippet: 'We host secondary school work attachments each June.',
-      },
-      contact: { kind: 'page' as const, value: 'https://designco.sg/contact' },
-      interests: 'design',
-    }
-    expect(card.evidence.url).toMatch(/^https?:\/\//)
-    expect(isFabricatedOrPersonalEmail(card.contact.value)).toBe(false)
+  it('repairs glued evidence snippets such as ourlow latency', () => {
+    expect(normalizeEvidenceSnippet('ourlow latency systems for students')).toBe(
+      'our low latency systems for students'
+    )
+  })
+
+  it('seeds 6–10 reputable SG orgs for design and software searches', () => {
+    const design = selectOutreachSeeds('design', 'product design', 8)
+    expect(design.length).toBeGreaterThanOrEqual(6)
+    expect(design.length).toBeLessThanOrEqual(10)
+    expect(design.every((seed) => !/internshipglobal|efinancialcareers|glassdoor|linkedin/i.test(seed.evidence.url))).toBe(
+      true
+    )
+    expect(design.some((seed) => /frog|accenture|govtech|grab|sea/i.test(seed.company))).toBe(true)
+
+    const swe = selectOutreachSeeds('software engineering', null, 8)
+    expect(swe.length).toBeGreaterThanOrEqual(6)
+    const cards = swe.map((seed) => seedToOutreachCompany(seed, 'software engineering'))
+    expect(cards.every((card) => card.evidence.url.startsWith('https://'))).toBe(true)
+    expect(cards.every((card) => card.company.length > 2)).toBe(true)
+    expect(cards.some((card) => /A\*STAR|GovTech|DSO|Grab|Google|Microsoft/i.test(card.company))).toBe(
+      true
+    )
   })
 })

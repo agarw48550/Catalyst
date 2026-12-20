@@ -99,8 +99,22 @@ export function cleanListingText(value: string): string {
   }
   text = redactContactDetails(text)
   // Repair glued InternSG headings such as "About UsInnovate".
-  text = text.replace(/([a-z])([A-Z])/g, '$1 $2')
+  text = repairGluedWords(text)
   return text.replace(/\s+/g, ' ').trim()
+}
+
+/** Fix camelCase joins and common lowercase glue such as "ourlow latency". */
+export function repairGluedWords(value: string): string {
+  let text = value.replace(/([a-z])([A-Z])/g, '$1 $2')
+  text = text.replace(
+    /\b(our|the|a|an|to|for|with|from|and|or|in|on|of|its|their)(low|high|new|next|best|first|last|own|full|real)\b/gi,
+    '$1 $2'
+  )
+  text = text.replace(
+    /\b([a-z]{2,})(latency|throughput|internship|attachment|shadowing|bandwidth|availability)\b/gi,
+    '$1 $2'
+  )
+  return text
 }
 
 export function redactContactDetails(value: string): string {

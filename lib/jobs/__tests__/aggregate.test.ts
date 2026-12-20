@@ -23,6 +23,8 @@ import {
   emptyMatchSuggestions,
   filterCandidatesWithStats,
   gatherJobCandidates,
+  inferListingJobType,
+  locationFitsPoll,
 } from '../aggregate'
 
 describe('gatherJobCandidates', () => {
@@ -421,6 +423,80 @@ describe('gatherJobCandidates', () => {
       'remote-city'
     )
     expect(kept.map((item) => item.company)).toEqual(['CSIT'])
+  })
+
+  it('infers full-time when a role is tagged internship but reads permanent', () => {
+    expect(
+      inferListingJobType({
+        title: 'Information Systems Engineer — DSO National Laboratories',
+        description: 'This is a full-time permanent engineering role for experienced hires.',
+        declared: 'internship',
+        pollKind: 'internship',
+      })
+    ).toBe('full_time')
+  })
+
+  it('rejects Job in Islamabad text even when the structured location looks empty', () => {
+    expect(
+      locationFitsPoll(
+        {
+          title: 'Micro Agility Services Software Engineer Job in Islamabad',
+          company: 'Micro Agility Services',
+          location: '',
+          description: 'Join our Islamabad delivery centre.',
+          url: 'https://www.glassdoor.sg/job-listing/x',
+          jobType: 'full_time',
+          source: 'web',
+        },
+        {
+          kind: 'job',
+          field: 'software engineering',
+          location: 'Singapore',
+          workplace: 'any',
+          skills: '',
+          language: 'en',
+        }
+      )
+    ).toBe(false)
+  })
+
+  it('drops Islamabad title leaks even on glassdoor.sg URLs from a Singapore search', () => {
+    const singapore = {
+      kind: 'job' as const,
+      field: 'software engineering',
+      location: 'Singapore',
+      workplace: 'any' as const,
+      experience: 'entry' as const,
+      skills: '',
+      startTiming: 'flexible' as const,
+      language: 'en' as const,
+    }
+    const { kept } = filterCandidatesWithStats(
+      [
+        {
+          title: 'Software Engineer Intern',
+          company: 'LocalCo',
+          location: 'Singapore',
+          description: 'Build tools in Singapore.',
+          url: 'https://jobs.lever.co/localco/1',
+          jobType: 'internship',
+          source: 'web',
+        },
+        {
+          title: 'Micro Agility Services Software Engineer Job in Islamabad',
+          company: 'Microagility Services',
+          location: '',
+          description: 'Full-time software role based in Islamabad, Pakistan.',
+          url: 'https://www.glassdoor.sg/job-listing/micro-agility-islamabad',
+          jobType: 'full_time',
+          source: 'web',
+        },
+      ],
+      singapore,
+      22,
+      'islamabad-leak'
+    )
+    expect(kept.map((item) => item.company)).toEqual(['LocalCo'])
   })
 
   it('drops Cape Town and empty-place foreign cards from a Singapore search', () => {

@@ -30,14 +30,20 @@ export function isJobBoardName(value: string | null | undefined): boolean {
   return /^(?:linked\s*in|glassdoor|indeed)\b/i.test(trimmed)
 }
 
-function stripBoardSuffix(title: string): string {
+/** Strip job-board suffixes from listing titles for display and parsing. */
+export function stripBoardSuffix(title: string): string {
   return title
     .replace(
-      /\s*[|\-–—·]\s*(?:Linked\s*In(?:\s+Jobs?)?|Glassdoor|Indeed|InternSG|JobStreet|MyCareersFuture).*$/i,
+      /\s*[|\-–—·]\s*(?:Linked\s*In(?:\s+Jobs?)?|Glassdoor(?:\s+Jobs?)?|Indeed(?:\s+Jobs?)?|InternSG|JobStreet|MyCareersFuture|eFinancialCareers).*$/i,
       ''
     )
+    .replace(/\s+[|\-–—·]\s*$/g, '')
     .replace(/\s+/g, ' ')
     .trim()
+}
+
+export function listingDisplayTitle(title: string): string {
+  return stripBoardSuffix(String(title || '').replace(/\s+/g, ' ').trim())
 }
 
 function parentheticalTeam(title: string): string | null {
@@ -61,7 +67,7 @@ function looksLikeRole(value: string): boolean {
   return ROLE_PHRASE.test(value)
 }
 
-/** Drop trailing job-title fragments stuck onto an employer name. */
+/** Drop trailing or leading job-title fragments stuck onto an employer name. */
 export function stripRoleFromCompany(value: string): string {
   let name = value.replace(/\s+/g, ' ').trim()
   if (!name) return ''
@@ -72,7 +78,37 @@ export function stripRoleFromCompany(value: string): string {
       ''
     )
     .trim()
-  return name
+  // "Information Dso National Laboratories" → drop leading role word(s).
+  name = name
+    .replace(
+      /^(?:(?:senior|junior|entry[\s-]?level|information|systems?|software|data|digital|cyber|security|research|product|marketing|business)\s+)+(?=[A-Z])/i,
+      ''
+    )
+    .trim()
+  return normalizeKnownEmployer(name)
+}
+
+const KNOWN_EMPLOYER_FIXES: Array<[RegExp, string]> = [
+  [/^dso(?:\s+national(?:\s+laborator(?:y|ies))?)?$/i, 'DSO National Laboratories'],
+  [/^micro\s*agility(?:\s+services?)?$/i, 'Micro Agility Services'],
+  [/^a\s*\*?\s*star$/i, 'A*STAR'],
+  [/^gov\s*tech$/i, 'GovTech'],
+]
+
+export function normalizeKnownEmployer(value: string): string {
+  const trimmed = value.replace(/\s+/g, ' ').trim()
+  if (!trimmed) return ''
+  for (const [pattern, label] of KNOWN_EMPLOYER_FIXES) {
+    if (pattern.test(trimmed)) return label
+  }
+  // MicroagilityServices / Microagility Services
+  if (/^microagility\b/i.test(trimmed)) {
+    return trimmed.replace(/^microagility/i, 'Micro Agility')
+  }
+  if (/^dso\b/i.test(trimmed) && /lab/i.test(trimmed)) {
+    return 'DSO National Laboratories'
+  }
+  return trimmed
 }
 
 export function companyFromTitle(title: string): string | null {

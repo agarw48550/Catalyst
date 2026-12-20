@@ -26,7 +26,7 @@ import {
   type ExtractedListing,
 } from './listing-extract'
 import { enrichTopListings } from './page-enrich'
-import { resolveCompanyName } from './company-from-title'
+import { listingDisplayTitle, resolveCompanyName } from './company-from-title'
 import { canonicalizeListingUrl, listingIdentityKey } from './listing-url'
 import {
   employerFromGlassdoorUrl,
@@ -90,37 +90,61 @@ export interface FilterStageStats {
   verifiedRemote: number
 }
 
-/** Non-Singapore places that must not survive an empty/unknown location for SG searches. */
+/** Non-Singapore places that must not survive Singapore searches (title/description included). */
 const FOREIGN_TO_SINGAPORE =
-  /taguig|manila|philippines|jakarta|kuala lumpur|bangkok|ho chi minh|mumbai|bengaluru|bangalore|delhi|hyderabad|chennai|pune|cape town|johannesburg|pretoria|durban|south africa|\bsa\b|nairobi|lagos|cairo|london|manchester|berlin|munich|paris|amsterdam|dublin|toronto|vancouver|montreal|sydney|melbourne|auckland|new york|san francisco|los angeles|chicago|seattle|austin|boston|miami|texas|california|united states|\busa\b|\buk\b|united kingdom|hong kong|tokyo|seoul|taipei|dubai|abu dhabi/i
+  /taguig|manila|philippines|jakarta|kuala lumpur|bangkok|ho chi minh|mumbai|bengaluru|bangalore|delhi|hyderabad|chennai|pune|islamabad|karachi|lahore|rawalpindi|pakistan|cape town|johannesburg|pretoria|durban|south africa|\bsa\b|nairobi|lagos|cairo|london|manchester|berlin|munich|paris|amsterdam|dublin|toronto|vancouver|montreal|sydney|melbourne|auckland|new york|san francisco|los angeles|chicago|seattle|austin|boston|miami|texas|california|united states|\busa\b|\buk\b|united kingdom|hong kong|tokyo|seoul|taipei|dubai|abu dhabi/i
+
+/** Location cues from title/description such as "Job in Islamabad". */
+export function locationHintFromText(title: string, description = ''): string {
+  const hay = `${title}\n${description}`
+  const patterns = [
+    /\b(?:job|role|internship|position|vacancy)\s+in\s+([A-Z][A-Za-z .'-]{2,40})/i,
+    /\bbased in\s+([A-Z][A-Za-z .'-]{2,40})/i,
+    /\blocation\s*[:\-–]\s*([A-Z][A-Za-z .'-]{2,40})/i,
+  ]
+  for (const pattern of patterns) {
+    const match = hay.match(pattern)
+    const place = match?.[1]?.replace(/\s+/g, ' ').trim()
+    if (place && place.length >= 2 && place.length <= 48) return place
+  }
+  return ''
+}
+
+function locationTextEvidence(candidate: JobCandidate): string {
+  // Exclude URL hosts so glassdoor.sg does not count as a Singapore signal.
+  return `${candidate.location || ''} ${candidate.title || ''} ${candidate.description || ''}`
+}
 
 export function locationFitsPoll(candidate: JobCandidate, poll: JobPoll): boolean {
   const wanted = (poll.location || '').trim()
   if (!wanted || wantsRemoteSearch(poll)) return true
-  const place = (candidate.location || '').replace(/^Not remote:\s*/i, '').trim()
-  const evidence = `${place} ${candidate.title} ${candidate.description} ${candidate.url}`
+  const inferred = locationHintFromText(candidate.title, candidate.description)
+  const place = (candidate.location || inferred || '').replace(/^Not remote:\s*/i, '').trim()
+  const textEvidence = locationTextEvidence({ ...candidate, location: place })
   if (/^remote$/i.test(place) || candidate.verifiedRemote) {
     // A city search such as Singapore should not keep Remote-only Glassdoor cards.
     return false
   }
   const sgWanted = /\bsingapore\b|\bsg\b/i.test(wanted)
+  if (sgWanted && FOREIGN_TO_SINGAPORE.test(textEvidence)) return false
   if (!place || /^see listing$/i.test(place)) {
-    // Unknown structured place: drop when title/snippet/URL names another country/city.
-    if (sgWanted && FOREIGN_TO_SINGAPORE.test(evidence)) return false
     if (/\bremote\b/i.test(`${candidate.title} ${candidate.location}`)) return false
-    // For Singapore city searches, require a positive SG signal when place is missing.
-    if (sgWanted) return /\bsingapore\b|\bsg\b/i.test(evidence)
+    // For Singapore city searches, require a positive SG signal in title/location/description.
+    if (sgWanted) return /\bsingapore\b/i.test(textEvidence)
     return true
   }
   const wantedBits = wanted
     .toLowerCase()
     .split(/[^a-z0-9]+/i)
-    .filter((bit) => bit.length >= 2)
+    .filter((bit) => bit.length >= 2 && bit !== 'sg')
   const hay = place.toLowerCase()
-  if (wantedBits.some((bit) => hay.includes(bit))) return true
+  if (wantedBits.some((bit) => hay.includes(bit))) {
+    // Still reject when title/description clearly name a foreign city.
+    return !(sgWanted && FOREIGN_TO_SINGAPORE.test(textEvidence))
+  }
   // Parsed job location must match the searched city. Singapore searches drop Cape Town/etc.
   if (sgWanted) {
-    return /\bsingapore\b|\bsg\b/i.test(hay)
+    return /\bsingapore\b/i.test(hay) && !FOREIGN_TO_SINGAPORE.test(textEvidence)
   }
   return false
 }
@@ -163,9 +187,10 @@ function buildCandidateFromExtract(
   }
 
   const pollRemote = wantsRemoteSearch(poll)
-  const title = cleanListingText(extracted.title || base.title)
+  const title = listingDisplayTitle(cleanListingText(extracted.title || base.title))
+  const inferredPlace = locationHintFromText(title, description)
   const resolved = resolveCandidateLocation({
-    location: extracted.location || base.location || '',
+    location: extracted.location || base.location || inferredPlace || '',
     description,
     title,
     jsonLdRemote: extracted.remote === true,
@@ -184,10 +209,15 @@ function buildCandidateFromExtract(
   return {
     title,
     company,
-    location: resolved.location,
+    location: resolved.location || inferredPlace,
     description,
     url: base.url,
-    jobType: base.jobType,
+    jobType: inferListingJobType({
+      title,
+      description,
+      declared: base.jobType,
+      pollKind: poll.kind,
+    }),
     source: base.source,
     verifiedRemote: resolved.verifiedRemote,
     datePosted: extracted.datePosted || base.datePosted,
@@ -195,6 +225,34 @@ function buildCandidateFromExtract(
     companyDomain: extracted.companyDomain || base.companyDomain,
     salary: extracted.salary || base.salary,
   }
+}
+
+/** Prefer body/title employment cues over a stale "internship" poll default. */
+export function inferListingJobType(input: {
+  title: string
+  description?: string
+  declared?: string | null
+  pollKind?: string | null
+}): string | null {
+  const hay = `${input.title} ${input.description || ''}`
+  const declared = (input.declared || '').toLowerCase()
+  const fullTime =
+    /\b(?:full[\s-]?time|permanent|experienced hire|mid[\s-]?senior|senior (?:engineer|developer|analyst|manager))\b/i.test(
+      hay
+    ) && !/\b(?:intern(?:ship)?|trainee|attachment|shadowing)\b/i.test(hay)
+  if (fullTime) return 'full_time'
+  if (/\b(?:intern(?:ship)?|trainee|attachment|shadowing)\b/i.test(hay)) return 'internship'
+  if (declared.includes('intern')) {
+    // Declared internship but body reads like a full-time role.
+    if (/\b(?:full[\s-]?time|permanent)\b/i.test(hay)) return 'full_time'
+    return 'internship'
+  }
+  if (declared.includes('full')) return 'full_time'
+  if (declared.includes('part')) return 'part_time'
+  if (declared.includes('contract')) return 'contract'
+  if (input.pollKind === 'internship') return 'internship'
+  if (input.pollKind === 'job') return 'full_time'
+  return input.declared || null
 }
 
 function listingToCandidate(job: JobListing, poll: JobPoll): JobCandidate {

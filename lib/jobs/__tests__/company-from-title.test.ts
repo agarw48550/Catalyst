@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { companyFromTitle, resolveCompanyName } from '../company-from-title'
+import {
+  companyFromTitle,
+  listingDisplayTitle,
+  normalizeKnownEmployer,
+  resolveCompanyName,
+  stripRoleFromCompany,
+} from '../company-from-title'
 
 describe('company from title', () => {
   it('extracts employer suffixes from common title patterns', () => {
@@ -41,5 +47,16 @@ describe('company from title', () => {
         title: 'Infineon Technologies hiring Software Engineering Intern in Singapore',
       })
     ).toBe('Infineon Technologies')
+  })
+
+  it('strips board suffixes and repairs merged employer names', () => {
+    expect(listingDisplayTitle('Software Engineering Intern | Linked In Jobs')).toBe(
+      'Software Engineering Intern'
+    )
+    expect(listingDisplayTitle('Marketing Intern - Glassdoor')).toBe('Marketing Intern')
+    expect(stripRoleFromCompany('Information Dso National Laboratories')).toBe(
+      'DSO National Laboratories'
+    )
+    expect(normalizeKnownEmployer('Microagility Services')).toBe('Micro Agility Services')
   })
 })

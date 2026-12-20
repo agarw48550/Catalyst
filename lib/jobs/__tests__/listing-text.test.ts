@@ -3,6 +3,7 @@ import {
   cleanListingText,
   looksLikeUnsafeOrNonListing,
   redactContactDetails,
+  repairGluedWords,
 } from '../listing-text'
 
 describe('cleanListingText', () => {
@@ -100,5 +101,10 @@ describe('looksLikeUnsafeOrNonListing', () => {
         description: 'Join our product team in Bengaluru',
       })
     ).toBe(false)
+  })
+
+  it('repairs glued lowercase phrases such as ourlow latency', () => {
+    expect(repairGluedWords('ourlow latency systems')).toBe('our low latency systems')
+    expect(cleanListingText('Build ourlow latency APIs')).toContain('our low latency')
   })
 })
