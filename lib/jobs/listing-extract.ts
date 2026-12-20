@@ -548,9 +548,10 @@ export function parseRelativeAgeMs(text: string): number | null {
 /** Absolute posted dates from InternSG / board copy, e.g. "Posted: 10 June 2025". */
 export function extractPostedMs(text: string): number | null {
   if (!text) return null
+  // Require an explicit posted/listed cue — bare "updated resume" / "listed requirements" do not count.
   const patterns = [
-    /\b(?:posted|published|listed|updated)\s*(?:on|:)?\s*([^.!\n|]{4,40})/i,
-    /\b(?:date|posted date|listing date)\s*:?\s*([^.!\n|]{4,40})/i,
+    /\b(?:posted|published|date posted|listing date|listed on|listed date)\s*(?:on|:)?\s*([^.!\n|]{4,40})/i,
+    /\b(?:last\s+updated|updated on|date updated)\s*:?\s*([^.!\n|]{4,40})/i,
   ]
   for (const pattern of patterns) {
     const match = text.match(pattern)
@@ -570,6 +571,68 @@ export function extractPostedMs(text: string): number | null {
     }
   }
   return null
+}
+
+/** ISO posted timestamp when a real posted age/date is known. */
+export function extractPostedDateIso(
+  input: { description?: string; title?: string; datePosted?: string; html?: string; now?: number }
+): string | undefined {
+  if (input.datePosted) {
+    const parsed = parseFlexibleDate(input.datePosted) ?? Date.parse(input.datePosted)
+    if (!Number.isNaN(parsed)) return new Date(parsed).toISOString()
+  }
+  if (input.html) {
+    const fromHtml = extractPostedDateFromHtml(input.html)
+    if (fromHtml) return fromHtml
+  }
+  const now = input.now ?? Date.now()
+  const age = listingAgeMs({
+    description: input.description,
+    title: input.title,
+    datePosted: input.datePosted,
+    now,
+  })
+  if (age == null) return undefined
+  return new Date(now - age).toISOString()
+}
+
+/** Greenhouse `updated_at`, LinkedIn listedAt, and meta datePublished. */
+export function extractPostedDateFromHtml(html: string): string | undefined {
+  if (!html) return undefined
+  const patterns = [
+    /"datePosted"\s*:\s*"([^"]+)"/i,
+    /"updated_at"\s*:\s*"([^"]+)"/i,
+    /"updatedAt"\s*:\s*"([^"]+)"/i,
+    /"listedAt"\s*:\s*(\d{10,13})/i,
+    /"listedAt"\s*:\s*"([^"]+)"/i,
+    /"datePublished"\s*:\s*"([^"]+)"/i,
+    /<meta[^>]+property=["']article:published_time["'][^>]+content=["']([^"']+)["']/i,
+    /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']article:published_time["']/i,
+  ]
+  for (const pattern of patterns) {
+    const match = html.match(pattern)
+    if (!match?.[1]) continue
+    const raw = match[1].trim()
+    if (/^\d{10,13}$/.test(raw)) {
+      const ms = raw.length >= 13 ? Number(raw) : Number(raw) * 1000
+      if (!Number.isNaN(ms)) return new Date(ms).toISOString()
+      continue
+    }
+    const parsed = parseFlexibleDate(raw) ?? Date.parse(raw)
+    if (!Number.isNaN(parsed)) return new Date(parsed).toISOString()
+  }
+  // LinkedIn often only exposes relative age in the visible chrome.
+  const relative = parseRelativeAgeMs(stripHtmlLite(html.slice(0, 40_000)))
+  if (relative != null) return new Date(Date.now() - relative).toISOString()
+  return undefined
+}
+
+function stripHtmlLite(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
 }
 
 export function listingAgeMs(input: {
@@ -832,6 +895,11 @@ function fromPlainDescription(
   source: ExtractSource,
   extras: Partial<ExtractedListing> = {}
 ): ExtractedListing {
+  // Capture posted age from the raw snippet before chrome strips "3d ago" / "Posted …".
+  const datePosted =
+    extras.datePosted ||
+    extractPostedDateIso({ description, title: extras.title }) ||
+    undefined
   const text =
     scoreAndKeepSentences(cleanListingText(description), 3) || cleanListingText(extras.title || '')
   const validThrough =
@@ -839,6 +907,7 @@ function fromPlainDescription(
   return {
     ...extras,
     description: text,
+    datePosted,
     validThrough,
     remote:
       extras.remote ??
@@ -855,10 +924,16 @@ function fromPlainDescription(
       isClosedOrStaleListing({
         description: `${description} ${text}`,
         title: extras.title,
-        datePosted: extras.datePosted,
+        datePosted,
         validThrough,
       }),
   }
+}
+
+function withHtmlPostedDate(listing: ExtractedListing, html: string): ExtractedListing {
+  if (listing.datePosted || !html) return listing
+  const fromHtml = extractPostedDateFromHtml(html)
+  return fromHtml ? { ...listing, datePosted: fromHtml } : listing
 }
 
 /**
@@ -877,48 +952,57 @@ export function extractListingContent(raw: string, options: ExtractListingOption
   if (usablePage) {
     const fromJson = parseJobPostingJsonLd(usablePage)
     if (fromJson?.description && !looksLikeAuthWall(fromJson.description)) {
-      return fromJson
+      return withHtmlPostedDate(fromJson, usablePage)
     }
     const og = parseOpenGraphDescription(usablePage)
     if (og && !looksLikeAuthWall(og)) {
-      return fromPlainDescription(og, 'og', {
-        title: title || undefined,
-        datePosted: fromJson?.datePosted,
-        validThrough: fromJson?.validThrough,
-        company: fromJson?.company,
-        location: fromJson?.location,
-        remote: fromJson?.remote ?? null,
-      })
+      return withHtmlPostedDate(
+        fromPlainDescription(og, 'og', {
+          title: title || undefined,
+          datePosted: fromJson?.datePosted,
+          validThrough: fromJson?.validThrough,
+          company: fromJson?.company,
+          location: fromJson?.location,
+          remote: fromJson?.remote ?? null,
+        }),
+        usablePage
+      )
     }
   }
 
   // JSON-LD sometimes appears inside the provider snippet itself
   const snippetJson = snippet ? parseJobPostingJsonLd(snippet) : null
   if (snippetJson?.description && !looksLikeAuthWall(snippetJson.description)) {
-    return snippetJson
+    return withHtmlPostedDate(snippetJson, usablePage || snippet)
   }
 
   if (snippet && !looksLikeAuthWall(snippet)) {
-    const text = scoreAndKeepSentences(cleanListingText(snippet), 3)
-    if (text) {
-      return fromPlainDescription(text, 'snippet', { title: title || undefined })
-    }
+    return withHtmlPostedDate(
+      fromPlainDescription(snippet, 'snippet', { title: title || undefined }),
+      usablePage
+    )
   }
 
   if (usablePage) {
     const readability = extractMainListingText(usablePage, 3)
     if (readability && !looksLikeAuthWall(readability)) {
-      return fromPlainDescription(readability, 'readability', { title: title || undefined })
+      return withHtmlPostedDate(
+        fromPlainDescription(readability, 'readability', { title: title || undefined }),
+        usablePage
+      )
     }
   }
 
   // Last resort: title only (never wall text)
-  return {
-    description: cleanListingText(title),
-    remote: null,
-    source: 'title',
-    title: title || undefined,
-  }
+  return withHtmlPostedDate(
+    {
+      description: cleanListingText(title),
+      remote: null,
+      source: 'title',
+      title: title || undefined,
+    },
+    usablePage
+  )
 }
 
 export function hostOf(url: string): string {

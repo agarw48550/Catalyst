@@ -7,6 +7,7 @@ import { cleanListingText, shouldDropForYouthOrInternship } from '@/lib/jobs/fil
 import {
   extractKnownPlace,
   extractListingContent,
+  extractPostedDateIso,
   isClosedOrStaleListing,
   isPlausibleLocation,
   looksLikeAuthWall,
@@ -79,11 +80,25 @@ async function callOpenRouterWithTimeout(
   }
 }
 
+function isMatchClosedOrStale(match: JobMatchItem): boolean {
+  return isClosedOrStaleListing({
+    title: match.title,
+    description: `${match.details || ''} ${match.whySuggested || ''}`,
+    datePosted: match.datePosted,
+  })
+}
+
 async function finalizeMatches(matches: JobMatchItem[]): Promise<JobMatchItem[]> {
   const normalized = dedupeMatchCards(
     matches.map((match) => ({
       ...match,
       url: canonicalizeListingUrl(match.url) || match.url,
+      datePosted:
+        match.datePosted ||
+        extractPostedDateIso({
+          description: match.details,
+          title: match.title,
+        }),
     }))
   )
   const validated = await validateListingUrls(normalized, {
@@ -98,11 +113,7 @@ async function finalizeMatches(matches: JobMatchItem[]): Promise<JobMatchItem[]>
       url: canonicalizeListingUrl(match.url) || match.url,
     }))
     .filter((match) => {
-      const closed = isClosedOrStaleListing({
-        title: match.title,
-        description: `${match.details || ''} ${match.whySuggested || ''}`,
-      })
-      if (closed) {
+      if (isMatchClosedOrStale(match)) {
         closedDropped.push({ title: match.title, url: match.url })
         return false
       }
@@ -110,22 +121,27 @@ async function finalizeMatches(matches: JobMatchItem[]): Promise<JobMatchItem[]>
     })
 
   // Never wipe a non-empty candidate set to zero — adults searching common roles must see cards.
+  // Do not salvage listings that are already known closed/stale (e.g. InternSG June 2025).
   if (open.length === 0 && validated.length > 0) {
+    const salvage = validated.filter((match) => !isMatchClosedOrStale(match))
     console.warn('[jobs.match] finalize closed/stale wiped set; salvaging validated', {
       validated: validated.length,
+      salvage: salvage.length,
       sample: closedDropped.slice(0, 6),
     })
-    open = validated.map((match) => ({
+    open = salvage.map((match) => ({
       ...match,
       url: canonicalizeListingUrl(match.url) || match.url,
       linkUnverified: true,
     }))
   }
   if (open.length === 0 && normalized.length > 0) {
+    const salvage = normalized.filter((match) => !isMatchClosedOrStale(match))
     console.warn('[jobs.match] finalize empty after validate; salvaging input as unverified', {
       input: normalized.length,
+      salvage: salvage.length,
     })
-    open = normalized.map((match) => ({ ...match, linkUnverified: true }))
+    open = salvage.map((match) => ({ ...match, linkUnverified: true }))
   }
 
   console.info('[jobs.match] finalize', {
@@ -150,6 +166,7 @@ function sanitizeMatchItem(
       title: match.title,
     }).description || cleanListingText(match.details || '')
   let location = cleanListingText(match.location || '')
+  // Repair bad locations — never drop the card for a prose location crumb.
   if (location && !isPlausibleLocation(location)) {
     location = extractKnownPlace(location) || ''
   }
@@ -179,6 +196,9 @@ function sanitizeMatchItem(
     facts.title = match.title || facts.title
     whySuggested = fallbackWhySuggested(poll, facts)
   }
+  const datePosted =
+    match.datePosted ||
+    extractPostedDateIso({ description: `${match.details || ''} ${details}`, title: match.title })
   return {
     ...match,
     title: listingDisplayTitle(cleanListingText(match.title)),
@@ -187,9 +207,39 @@ function sanitizeMatchItem(
     location,
     details,
     whySuggested,
-    datePosted: match.datePosted,
+    datePosted,
     steps: (match.steps || []).map((step) => cleanListingText(step)).filter(Boolean),
   }
+}
+
+function mergeCandidateMeta(matches: JobMatchItem[], candidates: JobCandidate[]): JobMatchItem[] {
+  const byUrl = new Map(
+    candidates.map((candidate) => [normalizeUrl(candidate.url), candidate] as const)
+  )
+  return matches.map((match) => {
+    const candidate = byUrl.get(normalizeUrl(match.url))
+    if (!candidate) return match
+    const datePosted =
+      match.datePosted ||
+      candidate.datePosted ||
+      extractPostedDateIso({
+        description: candidate.description || match.details,
+        title: candidate.title || match.title,
+      })
+    let location = match.location || candidate.location || ''
+    if (location && !isPlausibleLocation(location)) {
+      location = extractKnownPlace(location) || ''
+    }
+    return {
+      ...match,
+      company: match.company || candidate.company || '',
+      companyDomain: match.companyDomain || candidate.companyDomain,
+      location,
+      datePosted,
+      jobType: match.jobType || candidate.jobType || '',
+      source: match.source || candidate.source || '',
+    }
+  })
 }
 
 function fallbackMatchesFromCandidates(
@@ -268,7 +318,8 @@ ${JSON.stringify(candidates.slice(0, 12))}
 
 Write whySuggested, details, and steps in ${languageName}.
 Return ONLY JSON:
-{ "matches": [{ "url": "https://...", "title": "", "company": "", "location": "", "jobType": "", "source": "", "details": "", "whySuggested": "", "steps": ["step"] }] }`
+{ "matches": [{ "url": "https://...", "title": "", "company": "", "location": "", "jobType": "", "source": "", "details": "", "datePosted": "", "whySuggested": "", "steps": ["step"] }] }
+Copy datePosted from the candidate when present (ISO or board date). Leave it empty when unknown.`
 
   try {
     const result = await callOpenRouterWithTimeout({
@@ -288,12 +339,16 @@ Return ONLY JSON:
     if (!validation.success) return null
 
     const allowed = new Set(candidates.map((candidate) => normalizeUrl(candidate.url)))
-    const matches = keepKnownMatches(validation.data.matches, allowed)
+    const matches = mergeCandidateMeta(keepKnownMatches(validation.data.matches, allowed), candidates)
       .map((match) => sanitizeMatchItem(match, poll, { age }))
       .filter(
         (match) =>
           !looksLikeAuthWall(match.details || '') &&
-          !isClosedOrStaleListing({ title: match.title, description: match.details }) &&
+          !isClosedOrStaleListing({
+            title: match.title,
+            description: match.details,
+            datePosted: match.datePosted,
+          }) &&
           !shouldDropForYouthOrInternship(match, {
             age,
             kind: poll.kind,

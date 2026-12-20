@@ -179,10 +179,14 @@ const KNOWN_EMPLOYER_FIXES: Array<[RegExp, string]> = [
   [/^ez[\s-]?link(?:\s+pte\.?\s*ltd\.?)?$/i, 'EZ-Link'],
   [/^hcl\s*tech(?:nolog(?:y|ies))?$/i, 'HCLTech'],
   [/^dbs(?:\s+bank)?$/i, 'DBS Bank'],
+  [/^telus$/i, 'TELUS'],
+  [/^telus\s+digital$/i, 'TELUS Digital'],
   [/^csit$/i, 'CSIT'],
   [/^ncs$/i, 'NCS'],
   [/^grab$/i, 'Grab'],
   [/^visa$/i, 'Visa'],
+  [/^ocbc(?:\s+bank)?$/i, 'OCBC'],
+  [/^six(?:\s+group)?$/i, 'SIX'],
 ]
 
 /** Token → display form for known acronyms (never title-cased). */
@@ -216,6 +220,7 @@ const EMPLOYER_TOKEN_ACRONYMS: Record<string, string> = {
   hcl: 'HCL',
   hcltech: 'HCLTech',
   ntt: 'NTT',
+  telus: 'TELUS',
 }
 
 /** Short all-caps brands that should stay uppercase. */

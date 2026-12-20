@@ -144,6 +144,7 @@ export const SG_SWE_INTERNSHIP_FIXTURES: JobCandidate[] = [
     url: 'https://jobs.lever.co/csit/swe-intern-it',
     jobType: 'internship',
     source: 'web',
+    // Undated ATS — must not invent stale from cohort wording.
   },
   {
     title: 'Software Engineer Intern (Cyber Systems)',

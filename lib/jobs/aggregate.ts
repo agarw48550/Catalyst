@@ -17,6 +17,7 @@ import {
 import {
   extractKnownPlace,
   extractListingContent,
+  extractPostedDateIso,
   isAggregatorLanding,
   isClosedOrStaleListing,
   isPlausibleLocation,
@@ -438,6 +439,12 @@ function buildCandidateFromExtract(
     }
   }
 
+  const datePosted =
+    extracted.datePosted ||
+    base.datePosted ||
+    extractPostedDateIso({ description, title, datePosted: base.datePosted }) ||
+    undefined
+
   return {
     title,
     company,
@@ -452,7 +459,7 @@ function buildCandidateFromExtract(
     }),
     source: base.source,
     verifiedRemote: resolved.verifiedRemote,
-    datePosted: extracted.datePosted || base.datePosted,
+    datePosted,
     validThrough: extracted.validThrough || base.validThrough,
     companyDomain: extracted.companyDomain || base.companyDomain,
     salary: extracted.salary || base.salary,

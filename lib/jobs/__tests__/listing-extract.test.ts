@@ -3,6 +3,7 @@ import {
   extractListingContent,
   extractMainListingText,
   formatNotRemoteLabel,
+  extractPostedDateFromHtml,
   formatPostedAgo,
   inferLocationFromText,
   isAggregatorLanding,
@@ -168,12 +169,13 @@ describe('closed and stale listings', () => {
         now: Date.parse('2026-12-19'),
       })
     ).toBe(false)
+    // Internship start dates alone are not "posted" ages — undated ATS must stay.
     expect(
       isClosedOrStaleListing({
         description: 'Start date: 3 Nov 2025. Marketing internship in Singapore.',
         now: Date.parse('2026-12-19'),
       })
-    ).toBe(true)
+    ).toBe(false)
   })
 })
 
@@ -346,6 +348,19 @@ describe('relative age down-rank', () => {
         now: Date.parse('2026-12-19'),
       })
     ).toMatch(/Posted .* ago/)
+    expect(
+      extractPostedDateFromHtml(
+        '<html><body><script>window.__GR = {"updated_at":"2026-12-10T08:00:00.000Z"}</script>Posted 3 days ago</body></html>'
+      )
+    ).toMatch(/^2026-12-10/)
+    expect(
+      isClosedOrStaleListing({
+        title: 'Software Engineering Intern',
+        description: 'Join Activate Interactive for a software internship in Singapore.',
+        datePosted: '2025-06-30',
+        now: Date.parse('2026-12-19'),
+      })
+    ).toBe(true)
     expect(
       listingSourceScore({
         url: 'https://www.linkedin.com/jobs/view/1',

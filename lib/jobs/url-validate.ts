@@ -111,26 +111,30 @@ export function pageLooksDead(html: string): boolean {
     return true
   }
   // Check raw markup first — some boards put "Expired" / "Applications closed" in badges.
+  // Avoid bare \bExpired\b (matches cookie/session scripts); prefer job-badge phrasing.
   if (
     /\bApplications?\s+closed\b/i.test(html) ||
-    /\bExpired\b/i.test(html) ||
+    /\b(?:listing|job|posting|position)\s+is\s+expired\b/i.test(html) ||
+    /\b(?:listing|job|posting|position)\s+expired\b/i.test(html) ||
+    /\bexpired\s+(?:listing|job|posting|position)\b/i.test(html) ||
+    /\bexpired\s+and\s+no\s+longer\b/i.test(html) ||
     /\bno longer accepting\b/i.test(html)
   ) {
     return true
   }
   if (SOFT_DEAD.test(text)) return true
-  if (isClosedOrStaleListing({ title: '', description: text })) return true
   const json = parseJobPostingJsonLd(html)
   if (json?.closed) return true
-  if (json?.validThrough && isClosedOrStaleListing({ validThrough: json.validThrough, description: text })) {
+  if (json?.validThrough && isClosedOrStaleListing({ validThrough: json.validThrough })) {
     return true
   }
-  // Drop very old postings / start dates (~90 days).
+  // Only structured JobPosting.datePosted — never full-page body stale scans.
+  // Related-jobs rails ("Posted 8 months ago") on live Greenhouse/LinkedIn pages
+  // must not kill the primary listing.
   if (
+    json?.datePosted &&
     isClosedOrStaleListing({
-      title: '',
-      description: text,
-      datePosted: json?.datePosted,
+      datePosted: json.datePosted,
     })
   ) {
     return true

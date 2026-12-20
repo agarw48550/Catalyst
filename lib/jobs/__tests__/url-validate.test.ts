@@ -62,6 +62,16 @@ describe('listing URL validation', () => {
     expect(pageLooksDead('<html><body><p>This listing is Expired and no longer open.</p></body></html>')).toBe(true)
   })
 
+  it('does not kill live ATS pages because a related-jobs rail says Posted 8 months ago', () => {
+    const html = `<html><body>
+      <script type="application/ld+json">{"@type":"JobPosting","title":"Data Scientist","datePosted":"2026-11-01","description":"Build models at Grab."}</script>
+      <h1>Data Scientist</h1>
+      <p>Build forecasting models for Grab in Singapore.</p>
+      <aside>Similar jobs Software Engineer Posted 8 months ago Backend Engineer Posted 1 year ago</aside>
+    </body></html>`
+    expect(pageLooksDead(html)).toBe(false)
+  })
+
   it('rejects blog or article pages without JobPosting schema', () => {
     const html =
       '<html><body><article><p>5 min read</p><p>Written by Alex</p><p>Meta software engineering internship tips</p></article></body></html>'
