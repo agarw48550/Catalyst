@@ -8,7 +8,7 @@ import {
   wordCount,
   writeLocalDraft,
 } from '../cold-email'
-import { heuristicColdEmailSuggestions } from '../cold-email-check'
+import { heuristicColdEmailSuggestions } from '../cold-email-heuristics'
 
 function memoryStorage(): Storage {
   const map = new Map<string, string>()

@@ -25,6 +25,7 @@ import {
   type ColdEmailDraft,
   type ColdEmailSuggestion,
 } from '@/lib/jobs/cold-email'
+import { heuristicColdEmailSuggestions } from '@/lib/jobs/cold-email-heuristics'
 import { useLanguage } from '@/lib/i18n/context'
 import { useToast } from '@/hooks/use-toast'
 
@@ -248,10 +249,16 @@ export function ColdEmailCompose(props: ColdEmailComposeProps) {
         throw new Error(resolveApiError(payload, t, 'apiError.JOB_ADVICE_FAILED'))
       }
       setSuggestions(Array.isArray(payload.suggestions) ? payload.suggestions : [])
-    } catch (error: unknown) {
-      toast({
-        title: error instanceof Error ? error.message : t('apiError.JOB_ADVICE_FAILED'),
-      })
+    } catch {
+      // Keep the student writing: checklist hints still work if AI/auth is unavailable.
+      setSuggestions(
+        heuristicColdEmailSuggestions({
+          company: props.company,
+          subject,
+          body,
+          resumeAttached,
+        })
+      )
     } finally {
       setChecking(false)
     }

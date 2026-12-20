@@ -2661,6 +2661,7 @@ html.dark .hm-jobs__logo {
 /* —— Cold email compose —— */
 .hm-cold {
   padding-block: var(--space-lg) var(--space-2xl);
+  color: var(--color-ink);
 }
 
 .hm-cold__layout {
@@ -2676,12 +2677,13 @@ html.dark .hm-jobs__logo {
 }
 
 .hm-cold__infographic {
-  border: 1px solid color-mix(in srgb, var(--hm-ink) 12%, transparent);
+  border: 1px solid var(--color-edge);
   border-radius: var(--radius-card, 16px);
   background:
-    linear-gradient(160deg, color-mix(in srgb, var(--hm-accent, #0f766e) 8%, transparent), transparent 55%),
-    color-mix(in srgb, var(--hm-surface, #fff) 92%, var(--hm-ink) 8%);
+    linear-gradient(160deg, color-mix(in srgb, var(--color-leaf) 12%, transparent), transparent 55%),
+    var(--color-card);
   padding: var(--space-lg);
+  color: var(--color-ink);
 }
 
 .hm-cold__infographic-head h2 {
@@ -2691,7 +2693,7 @@ html.dark .hm-jobs__logo {
 
 .hm-cold__infographic-head p {
   margin: 0 0 var(--space-md);
-  color: color-mix(in srgb, var(--hm-ink) 72%, transparent);
+  color: color-mix(in srgb, var(--color-ink) 72%, transparent);
   font-size: 0.95rem;
 }
 
@@ -2710,8 +2712,8 @@ html.dark .hm-jobs__logo {
   align-items: start;
   padding: var(--space-sm) var(--space-md);
   border-radius: 12px;
-  background: color-mix(in srgb, var(--hm-surface, #fff) 80%, transparent);
-  border: 1px solid color-mix(in srgb, var(--hm-ink) 8%, transparent);
+  background: color-mix(in srgb, var(--color-paper) 70%, var(--color-card));
+  border: 1px solid var(--color-edge);
 }
 
 .hm-cold__step-num {
@@ -2722,8 +2724,8 @@ html.dark .hm-jobs__logo {
   place-items: center;
   font-size: 0.75rem;
   font-weight: 600;
-  background: color-mix(in srgb, var(--hm-accent, #0f766e) 18%, transparent);
-  color: var(--hm-ink);
+  background: color-mix(in srgb, var(--color-leaf) 22%, transparent);
+  color: var(--color-ink);
 }
 
 .hm-cold__step-icon {
@@ -2731,28 +2733,30 @@ html.dark .hm-jobs__logo {
   height: 1.75rem;
   display: grid;
   place-items: center;
-  color: var(--hm-accent, #0f766e);
+  color: var(--color-leaf);
 }
 
 .hm-cold__step-title {
   margin: 0;
   font-weight: 600;
   font-size: 0.95rem;
+  color: var(--color-ink);
 }
 
 .hm-cold__step-detail {
   margin: 0.15rem 0 0;
   font-size: 0.85rem;
-  color: color-mix(in srgb, var(--hm-ink) 68%, transparent);
+  color: color-mix(in srgb, var(--color-ink) 72%, transparent);
 }
 
 .hm-cold__compose {
-  border: 1px solid color-mix(in srgb, var(--hm-ink) 14%, transparent);
+  border: 1px solid var(--color-edge);
   border-radius: 12px;
-  background: color-mix(in srgb, var(--hm-surface, #fff) 96%, var(--hm-ink) 4%);
-  box-shadow: 0 10px 30px color-mix(in srgb, var(--hm-ink) 6%, transparent);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
   overflow: hidden;
   position: relative;
+  color: var(--color-ink);
 }
 
 .hm-cold__compose-bar {
@@ -2761,8 +2765,8 @@ html.dark .hm-jobs__logo {
   gap: var(--space-md);
   align-items: flex-start;
   padding: var(--space-md) var(--space-lg);
-  border-bottom: 1px solid color-mix(in srgb, var(--hm-ink) 10%, transparent);
-  background: color-mix(in srgb, var(--hm-ink) 3%, transparent);
+  border-bottom: 1px solid var(--color-edge);
+  background: color-mix(in srgb, var(--color-ink) 4%, transparent);
 }
 
 .hm-cold__compose-bar h1 {
@@ -2775,7 +2779,7 @@ html.dark .hm-jobs__logo {
   font-size: 0.75rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--hm-ink) 60%, transparent);
+  color: color-mix(in srgb, var(--color-ink) 62%, transparent);
 }
 
 .hm-cold__save {
@@ -2784,7 +2788,7 @@ html.dark .hm-jobs__logo {
   align-items: center;
   gap: 0.35rem;
   font-size: 0.8rem;
-  color: color-mix(in srgb, var(--hm-ink) 65%, transparent);
+  color: color-mix(in srgb, var(--color-ink) 68%, transparent);
   white-space: nowrap;
 }
 
@@ -2798,7 +2802,7 @@ html.dark .hm-jobs__logo {
   grid-template-columns: 5.5rem 1fr;
   gap: var(--space-sm);
   align-items: center;
-  border-bottom: 1px solid color-mix(in srgb, var(--hm-ink) 10%, transparent);
+  border-bottom: 1px solid var(--color-edge);
   padding-block: 0.65rem;
 }
 
@@ -2810,7 +2814,7 @@ html.dark .hm-jobs__logo {
 .hm-cold__row span,
 .hm-cold__body-label > span {
   font-size: 0.85rem;
-  color: color-mix(in srgb, var(--hm-ink) 62%, transparent);
+  color: color-mix(in srgb, var(--color-ink) 68%, transparent);
 }
 
 .hm-cold__row input,
@@ -2819,7 +2823,7 @@ html.dark .hm-jobs__logo {
   width: 100%;
   border: 0;
   background: transparent;
-  color: var(--hm-ink);
+  color: var(--color-ink);
   font: inherit;
   outline: none;
 }
@@ -2834,7 +2838,7 @@ html.dark .hm-jobs__logo {
 .hm-cold__hint {
   margin: 0.35rem 0 0;
   font-size: 0.8rem;
-  color: color-mix(in srgb, var(--hm-ink) 65%, transparent);
+  color: color-mix(in srgb, var(--color-ink) 68%, transparent);
 }
 
 .hm-cold__meta {
@@ -2851,6 +2855,10 @@ html.dark .hm-jobs__logo {
   color: #b45309;
 }
 
+.dark .hm-cold__meta .is-warn {
+  color: #fbbf24;
+}
+
 .hm-cold__attach {
   display: inline-flex;
   align-items: center;
@@ -2859,10 +2867,10 @@ html.dark .hm-jobs__logo {
 
 .hm-cold__attach select {
   max-width: 14rem;
-  border: 1px solid color-mix(in srgb, var(--hm-ink) 14%, transparent);
+  border: 1px solid var(--color-edge);
   border-radius: 8px;
   padding: 0.25rem 0.4rem;
-  background: color-mix(in srgb, var(--hm-surface, #fff) 90%, transparent);
+  background: var(--color-card);
 }
 
 .hm-cold__suggestions {
@@ -2874,10 +2882,11 @@ html.dark .hm-jobs__logo {
 }
 
 .hm-cold__suggestions li {
-  border: 1px solid color-mix(in srgb, var(--hm-ink) 12%, transparent);
+  border: 1px solid var(--color-edge);
   border-radius: 10px;
   padding: var(--space-sm) var(--space-md);
-  background: color-mix(in srgb, var(--hm-accent, #0f766e) 6%, transparent);
+  background: color-mix(in srgb, var(--color-leaf) 10%, var(--color-card));
+  color: var(--color-ink);
 }
 
 .hm-cold__suggestions li[data-severity='warn'] {
@@ -2902,13 +2911,13 @@ html.dark .hm-jobs__logo {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  border: 1px solid color-mix(in srgb, var(--hm-ink) 14%, transparent);
-  background: color-mix(in srgb, var(--hm-surface, #fff) 90%, transparent);
+  border: 1px solid var(--color-edge);
+  background: var(--color-card);
   border-radius: 999px;
   padding: 0.2rem 0.7rem;
   font-size: 0.8rem;
   cursor: pointer;
-  color: var(--hm-ink);
+  color: var(--color-ink);
 }
 
 .hm-cold__actions {
@@ -2922,17 +2931,18 @@ html.dark .hm-jobs__logo {
   margin: 0;
   padding: 0 var(--space-lg) var(--space-md);
   font-size: 0.8rem;
-  color: color-mix(in srgb, var(--hm-ink) 62%, transparent);
+  color: color-mix(in srgb, var(--color-ink) 68%, transparent);
 }
 
 .hm-cold__confirm {
   position: absolute;
   inset: auto var(--space-lg) var(--space-lg);
-  border: 1px solid color-mix(in srgb, var(--hm-ink) 16%, transparent);
+  border: 1px solid var(--color-edge);
   border-radius: 12px;
-  background: var(--hm-surface, #fff);
+  background: var(--color-card);
   padding: var(--space-md);
-  box-shadow: 0 16px 40px color-mix(in srgb, var(--hm-ink) 18%, transparent);
+  box-shadow: var(--shadow-card);
+  color: var(--color-ink);
 }
 
 .hm-cold__confirm h3 {
