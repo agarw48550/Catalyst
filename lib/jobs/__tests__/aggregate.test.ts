@@ -85,7 +85,7 @@ describe('gatherJobCandidates', () => {
         content: 'A roundup of roles',
       },
       {
-        title: 'Product Design Intern',
+        title: 'Product Design Intern at Paperfold',
         url: 'https://jobs.example.com/design-intern',
         content: '## About the role\n\nWork with designers.',
       },
@@ -106,7 +106,7 @@ describe('gatherJobCandidates', () => {
     )
 
     expect(candidates).toHaveLength(1)
-    expect(candidates[0].title).toBe('Product Design Intern')
+    expect(candidates[0].title).toMatch(/Product Design Intern/)
     expect(candidates[0].description).not.toMatch(/#/)
   })
 
@@ -124,7 +124,7 @@ describe('gatherJobCandidates', () => {
         content: 'Apply Online',
       },
       {
-        title: 'Product Design Intern',
+        title: 'Product Design Intern at Paperfold',
         url: 'https://jobs.example.com/design-intern',
         content: 'Join our product team',
       },

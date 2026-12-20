@@ -58,9 +58,10 @@ export function stabilizeMatchResults(
   if (!cached || cached.length === 0) {
     return live.slice(0, cap)
   }
-  if (live.length >= minQuality) {
-    // Still prefer known employers from cache over low-priority live recruiters.
-    return mergeSparseMatches(live, cached, { target, cap })
+  // Always merge cache for Jobs and Internships — pad when live is thin, and
+  // swap in reputable employers when live already cleared the quality floor.
+  if (live.length < minQuality || countQualityMatches(live) < minQuality) {
+    return mergeSparseMatches(live, cached, { target: Math.max(target, minQuality), cap })
   }
   return mergeSparseMatches(live, cached, { target, cap })
 }

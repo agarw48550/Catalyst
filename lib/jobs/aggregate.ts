@@ -19,6 +19,7 @@ import {
   extractListingContent,
   extractPostedDateIso,
   isAggregatorLanding,
+  isAggregatorListingTitle,
   isClosedOrStaleListing,
   isPlausibleLocation,
   isPreferredAtsHost,
@@ -29,8 +30,14 @@ import {
   wantsRemoteSearch,
   type ExtractedListing,
 } from './listing-extract'
+import { isBoardHomepageUrl, isDedicatedJobPostingUrl } from './listing-text'
 import { enrichTopListings } from './page-enrich'
-import { listingDisplayTitle, resolveCompanyName } from './company-from-title'
+import {
+  isJobBoardName,
+  isUnknownCompany,
+  listingDisplayTitle,
+  resolveCompanyName,
+} from './company-from-title'
 import { sameRoleKey } from './card-copy'
 import { canonicalizeListingUrl, listingIdentityKey } from './listing-url'
 import {
@@ -679,6 +686,34 @@ export function filterCandidatesWithStats(
       pushDrop(stats, 'notListing', candidate)
       continue
     }
+    const resolvedEmployer = resolveCompanyName({
+      company: candidate.company,
+      title: candidate.title,
+      url: candidate.url,
+    })
+    // Empty / board employers on SERP or homepage chrome — never keep them as cards.
+    // Real postings with a missing scrape can still resolve from title/URL.
+    if (!resolvedEmployer || isJobBoardName(resolvedEmployer) || isUnknownCompany(resolvedEmployer)) {
+      if (
+        isAggregatorListingTitle(candidate.title) ||
+        isBoardHomepageUrl(candidate.url) ||
+        isJobBoardName(candidate.company) ||
+        (!String(candidate.company || '').trim() &&
+          (isAggregatorListingTitle(candidate.title) ||
+            /jobs?\s+singapore|\|\s*[A-Za-z]/i.test(candidate.title)))
+      ) {
+        stats.notListing += 1
+        pushDrop(stats, 'notListing', candidate)
+        continue
+      }
+    }
+    // Reject cards that still have no usable employer after title/URL resolve.
+    // Keep dedicated ATS URLs — LinkedIn/Lever/Greenhouse often omit the scrape name.
+    if (!resolvedEmployer && !isPreferredAtsHost(candidate.url) && !isDedicatedJobPostingUrl(candidate.url)) {
+      stats.notListing += 1
+      pushDrop(stats, 'notListing', candidate)
+      continue
+    }
     if (
       isAggregatorLanding(
         candidate.url,
@@ -1205,31 +1240,33 @@ export async function gatherJobCandidates(
     collected = dedupeCandidates([...collected, ...widen.flat()])
   }
 
-  // Internship volume floor: one more ATS-focused pass when still under 6.
-  if (poll.kind === 'internship' && collected.length < 6) {
+  let ranked = applyRemoteHonesty(rankCandidates(collected, poll, age), poll)
+
+  // Internship volume floor: ATS widen when gather or filtered set is under 6.
+  if (poll.kind === 'internship' && ranked.length < 6) {
     const loc = poll.location || 'Singapore'
+    const field = (poll.field || 'software engineer').trim() || 'software engineer'
     const lastChance = await Promise.all([
       webCandidates(
         poll,
         age,
-        `"software engineer intern" ${loc} (site:jobs.lever.co OR site:boards.greenhouse.io)`.trim()
+        `"${field} intern" ${loc} (site:jobs.lever.co OR site:boards.greenhouse.io OR site:mycareersfuture.gov.sg)`.trim()
       ),
       webCandidates(
         poll,
         age,
-        `"software engineering intern" ${loc} (CSIT OR Grab OR Shopee OR GovTech OR DBS)`.trim()
+        `"${field} internship" ${loc} (CSIT OR Grab OR Shopee OR GovTech OR DBS OR Squarepoint)`.trim()
       ),
       boardCandidates(poll, age, {
-        query: 'software engineer intern',
+        query: `${field} intern`,
         location: pollRemote || !poll.location.trim() ? '' : poll.location,
         workplace: pollRemote ? 'remote' : poll.workplace,
       }),
     ])
     collected = dedupeCandidates([...collected, ...lastChance.flat()])
-    console.info('[jobs.match] after internship last-chance', { count: collected.length })
+    ranked = applyRemoteHonesty(rankCandidates(collected, poll, age), poll)
+    console.info('[jobs.match] after internship last-chance', { count: ranked.length })
   }
-
-  let ranked = applyRemoteHonesty(rankCandidates(collected, poll, age), poll)
 
   if (!options.skipEnrich && ranked.length > 0) {
     const enrichBudgetMs = 1_500

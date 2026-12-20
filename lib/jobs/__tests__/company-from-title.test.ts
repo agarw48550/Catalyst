@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   companyFromTitle,
+  isJobBoardName,
   listingDisplayTitle,
   normalizeKnownEmployer,
   resolveCompanyName,
@@ -82,6 +83,21 @@ describe('company from title', () => {
         'Internship - AI Software Engineering at Infineon Technologies — Singapore'
       )
     ).toBe('Internship - AI Software Engineering')
+    expect(
+      listingDisplayTitle('Online Data Analyst (English Language) at TELUS Digital ...')
+    ).toBe('Online Data Analyst (English Language)')
+  })
+
+  it('prefers ATS URL slugs over truncated scrape employers', () => {
+    expect(
+      resolveCompanyName({
+        company: 'Energy',
+        title: 'Firmware Engineer',
+        url: 'https://boards.greenhouse.io/advancedenergy/jobs/123',
+      })
+    ).toBe('Advanced Energy')
+    expect(isJobBoardName('My Careers Future Singapore')).toBe(true)
+    expect(isJobBoardName('MyCareersFuture')).toBe(true)
   })
 
   it('strips leading employer dashes, intern duplicates, and region suffixes', () => {

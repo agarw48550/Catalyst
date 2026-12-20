@@ -208,7 +208,8 @@ describe('SG jobs fixture pipeline', () => {
     const csitCorporate = matches.find((item) => item.url.includes(CSIT_UUID))
     expect(csitCorporate?.datePosted).toMatch(/^2026-08-13/)
     const csitIt = matches.find((item) => item.url.includes(CSIT_IT_UUID))
-    expect(csitIt?.datePosted).toMatch(/^2022-01-27/)
+    // Evergreen Lever createdAt (2022) must not surface as a Posted date.
+    expect(csitIt?.datePosted).toBeFalsy()
   })
 })
 

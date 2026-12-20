@@ -481,6 +481,20 @@ describe('search-index URLs and title relevance', () => {
         'My Careers Future Singapore'
       )
     ).toBe(true)
+    expect(
+      isAggregatorLanding(
+        'https://www.mycareersfuture.gov.sg/home',
+        'Full Stack Software Engineer (Multiple vacancies, Islandwide locations) Engineering Jobs Singapore | MyCareersFuture Singapore',
+        'A national job portal by the Singapore Government.',
+        ''
+      )
+    ).toBe(true)
+    expect(
+      formatPostedAgo({
+        datePosted: '2022-01-27T04:22:24.961Z',
+        now: Date.parse('2026-12-19T00:00:00.000Z'),
+      })
+    ).toBeNull()
     expect(isSearchIndexUrl('https://www.mycareersfuture.gov.sg/')).toBe(true)
     expect(
       looksLikeMultiPostingPage(

@@ -59,9 +59,12 @@ describe('collectInertTargets', () => {
 })
 
 describe('useNavSheet', () => {
-  it('sets inert on sheet siblings and cycles Tab inside the sheet', () => {
+  it('sets inert on sheet siblings, locks body scroll, and cycles Tab inside the sheet', () => {
     render(<Fixture />)
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    expect(document.documentElement.style.overflow).toBe('hidden')
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(document.documentElement.style.scrollbarGutter).toBe('stable')
     expect(document.getElementById('main-content')).toHaveAttribute('inert')
     expect(screen.getByText('Skip').closest('a')).toHaveAttribute('inert')
     expect(screen.getByRole('link', { name: 'Catalyst' })).toHaveAttribute('inert')
@@ -80,5 +83,9 @@ describe('useNavSheet', () => {
     expect(about).toHaveFocus()
     fireEvent.keyDown(window, { key: 'Tab', shiftKey: true })
     expect(menuBtn).toHaveFocus()
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(document.documentElement.style.overflow).toBe('')
+    expect(document.body.style.overflow).toBe('')
   })
 })

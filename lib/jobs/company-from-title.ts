@@ -33,10 +33,49 @@ export function isUnknownCompany(value: string | null | undefined): boolean {
   return false
 }
 
+/** Lowercase + strip spaces so "My Careers Future" / "MyCareersFuture" match alike. */
+export function normalizeBoardNameKey(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, '')
+}
+
+const JOB_BOARD_NAME_KEYS = new Set(
+  [
+    'linkedin',
+    'linkedinjobs',
+    'glassdoor',
+    'glassdoorjobs',
+    'indeed',
+    'indeedjobs',
+    'jobstreet',
+    'jobstreetsingapore',
+    'naukri',
+    'internsg',
+    'mycareersfuture',
+    'mycareersfuturesingapore',
+    'jobicy',
+    'adzuna',
+    'jooble',
+    'seek',
+    'seeksingapore',
+  ].map((key) => key)
+)
+
 export function isJobBoardName(value: string | null | undefined): boolean {
   const trimmed = (value || '').replace(/\s+/g, ' ').trim()
   if (!trimmed) return false
   if (JOB_BOARD_NAME.test(trimmed)) return true
+  const key = normalizeBoardNameKey(trimmed)
+  if (JOB_BOARD_NAME_KEYS.has(key)) return true
+  if (
+    key.startsWith('mycareersfuture') ||
+    key.startsWith('linkedin') ||
+    key.startsWith('jobstreet') ||
+    key.startsWith('indeed') ||
+    key.startsWith('glassdoor') ||
+    key.startsWith('internsg')
+  ) {
+    return true
+  }
   if (/^(?:linked\s*in|glassdoor|indeed|jobstreet|internsg|my\s*careers?\s*future)\b/i.test(trimmed)) {
     return true
   }
@@ -66,6 +105,8 @@ export function listingDisplayTitle(title: string): string {
   )
   cleaned = cleaned.replace(/\[(?:SG|Singapore|Remote|HYBRID|On[\s-]?site|Full[\s-]?time)\]\s*/gi, '')
   cleaned = cleaned.replace(/\s+Job\s+in\s+[A-Z][A-Za-z .'-]{1,48}\s*$/i, '')
+  // "Online Data Analyst … at TELUS Digital ..." → drop trailing ellipsis before employer strip.
+  cleaned = cleaned.replace(/\s*(?:\.{2,}|…)\s*$/u, '')
 
   // "Centre for Strategic Infocomm Technologies - Software Engineer Intern (…)"
   // "Activate Interactive Pte Ltd - Intern - Software Engineering Intern"
@@ -88,11 +129,12 @@ export function listingDisplayTitle(title: string): string {
   cleaned = cleaned.replace(/^(?:intern(?:ship)?\s*[-–—·|:]\s*)+(?=.*\bintern)/i, '')
   cleaned = cleaned.replace(/\b(intern(?:ship)?)\s*[-–—·|:]\s+\1\b/gi, '$1')
 
-  // "Internship - AI … at Infineon Technologies — Singapore"
+  // "Online Data Analyst (English Language) at TELUS Digital"
   cleaned = cleaned.replace(
     /\s+at\s+[A-Z][\w&.'’\-]+(?:\s+[A-Z][\w&.'’\-]+){0,6}(?:\s*[|\-–—·]\s*[A-Za-z][A-Za-z ,.'-]{0,40})?\s*$/u,
     ''
   )
+  cleaned = cleaned.replace(/\s*(?:\.{2,}|…)\s*$/u, '')
   cleaned = cleaned.replace(/\s*[|\-–—·]\s*20\d{2}\s*$/i, '')
   cleaned = cleaned.replace(
     /\s*[|\-–—·]\s*(?:Internship|Full[\s-]?time|Part[\s-]?time|Contract)(?:\s*[|\-–—·]\s*Summer\s*'?\d{2,4})?\s*$/i,
@@ -283,6 +325,10 @@ export function formatEmployerCasing(value: string): string {
   if (letters.length >= 3 && letters === letters.toUpperCase()) {
     return rewriteEmployerTokens(trimmed, true)
   }
+  // All-lowercase multi-word brands from ATS slugs (advanced energy → Advanced Energy).
+  if (letters.length >= 3 && letters === letters.toLowerCase() && /\s/.test(trimmed)) {
+    return rewriteEmployerTokens(trimmed, true)
+  }
   return rewriteEmployerTokens(trimmed, false)
 }
 
@@ -390,6 +436,42 @@ function usableEmployer(value: string | null | undefined, title?: string | null)
   return normalizeKnownEmployer(trimmed)
 }
 
+/** Prefer Greenhouse / Lever / Workday board slugs when the scrape truncated the brand. */
+export function employerFromAtsUrl(url: string | null | undefined): string | null {
+  if (!url) return null
+  try {
+    const parsed = new URL(url)
+    const host = parsed.hostname.replace(/^www\./i, '').toLowerCase()
+    let slug = ''
+    if (host === 'boards.greenhouse.io' || host === 'job-boards.greenhouse.io') {
+      slug = parsed.searchParams.get('for') || parsed.pathname.match(/^\/([^/]+)\//)?.[1] || ''
+    } else if (/lever\.co$/i.test(host)) {
+      slug = parsed.pathname.match(/^\/([^/]+)\//)?.[1] || ''
+    } else if (/myworkdayjobs\.com$/i.test(host)) {
+      slug = parsed.pathname.match(/^\/([^/]+)\//)?.[1] || ''
+    }
+    slug = slug.trim()
+    if (!slug || /^(?:embed|jobs?|postings?|v0)$/i.test(slug)) return null
+    if (isJobBoardName(slug)) return null
+    // squarepointcapital → Squarepoint Capital; advancedenergy → Advanced Energy
+    let spaced = slug
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .replace(/[-_]+/g, ' ')
+      .replace(/([a-z])(\d)/gi, '$1 $2')
+    if (!/\s/.test(spaced)) {
+      spaced = spaced.replace(
+        /^(advanced|squarepoint|byte|meta|open|general|pacific|global|united|digital|national|sea|grab|razor?)(energy|capital|systems?|technologies|technology|solutions|dynamics|networks?|labs?|group|corp|company|point)$/i,
+        '$1 $2'
+      )
+    }
+    spaced = spaced.replace(/\s+/g, ' ').trim()
+    if (!spaced || spaced.length < 2) return null
+    return normalizeKnownEmployer(spaced)
+  } catch {
+    return null
+  }
+}
+
 export function resolveCompanyName(input: {
   company?: string | null
   title?: string | null
@@ -397,10 +479,22 @@ export function resolveCompanyName(input: {
   url?: string | null
 }): string {
   const title = input.title || ''
-  return (
-    usableEmployer(input.extracted, title) ||
-    usableEmployer(input.company, title) ||
-    companyFromTitle(title) ||
-    ''
-  )
+  const fromExtracted = usableEmployer(input.extracted, title)
+  const fromCompany = usableEmployer(input.company, title)
+  const fromTitle = companyFromTitle(title) || ''
+  const fromUrl = usableEmployer(employerFromAtsUrl(input.url), title)
+
+  // Truncated scrape ("Energy") vs ATS slug ("Advanced Energy") — trust the longer URL brand.
+  if (fromUrl) {
+    const companyKey = normalizeBoardNameKey(fromCompany || fromExtracted || '')
+    const urlKey = normalizeBoardNameKey(fromUrl)
+    if (
+      !companyKey ||
+      (companyKey.length <= 8 && urlKey.includes(companyKey) && urlKey.length > companyKey.length + 2)
+    ) {
+      return fromUrl
+    }
+  }
+
+  return fromExtracted || fromCompany || fromTitle || fromUrl || ''
 }

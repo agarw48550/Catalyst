@@ -445,7 +445,7 @@ export function PublicJobBoard() {
                         <div>
                           <h3>{job.title}</h3>
                           <p className="hm-jobs__company">{job.company}</p>
-                          {job.linkUnverified && !/linkedin\.com/i.test(job.url || '') ? (
+                          {job.linkUnverified && !/linkedin\.com\/jobs\/view\//i.test(job.url || '') ? (
                             <p className="hm-jobs__hint">{t('jobs.linkUnverified')}</p>
                           ) : null}
                           <div className="hm-jobs__chips">

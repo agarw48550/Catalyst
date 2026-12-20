@@ -453,6 +453,7 @@ export function scoreAndKeepSentences(text: string, maxSentences = 3): string {
   // Split checkmark perk lists into their own units so they can be dropped.
   const normalized = cleaned.replace(/\s*[✔✓☑✅]\s*/g, '. ')
   const parts = normalized.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [normalized]
+  const seen = new Set<string>()
   return parts
     .map((part) => part.replace(/^:+\s*/, '').trim())
     .filter((part) => part.length > 12)
@@ -460,6 +461,12 @@ export function scoreAndKeepSentences(text: string, maxSentences = 3): string {
     .filter((part) => !/^(?:seniority level|employment type)\b/i.test(part))
     .filter((part) => !isSlugLikeSentence(part))
     .filter((part) => !CHECKMARK_LIST.test(part))
+    .filter((part) => {
+      const key = part.toLowerCase().replace(/\s+/g, ' ')
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
     .map((part) => ({ part, score: scoreSentence(part) }))
     .filter((row) => row.score > 0)
     .sort((a, b) => b.score - a.score)
@@ -678,7 +685,10 @@ export function isOlderThanSixMonths(input: {
   return age != null && age > STALE_MS
 }
 
-/** Human "Posted X ago" label when a real posted date/age is known. */
+/** Hide Posted labels older than ~12 months (evergreen ATS createdAt noise). */
+export const POSTED_AGO_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000
+
+/** Human "Posted X ago" label when a real posted date/age is known and recent. */
 export function formatPostedAgo(input: {
   description?: string
   title?: string
@@ -687,12 +697,13 @@ export function formatPostedAgo(input: {
 }): string | null {
   const age = listingAgeMs(input)
   if (age == null) return null
+  // Evergreen Lever/Greenhouse createdAt (years old) should not render as Posted.
+  if (age > POSTED_AGO_MAX_AGE_MS) return null
   const minute = 60 * 1000
   const hour = 60 * minute
   const day = 24 * hour
   const week = 7 * day
   const month = 30.5 * day
-  const year = 365.25 * day
   let label: string
   if (age < hour) {
     const n = Math.max(1, Math.round(age / minute))
@@ -706,12 +717,9 @@ export function formatPostedAgo(input: {
   } else if (age < month) {
     const n = Math.max(1, Math.round(age / week))
     label = n === 1 ? '1 week' : `${n} weeks`
-  } else if (age < year) {
+  } else {
     const n = Math.max(1, Math.round(age / month))
     label = n === 1 ? '1 month' : `${n} months`
-  } else {
-    const n = Math.max(1, Math.round(age / year))
-    label = n === 1 ? '1 year' : `${n} years`
   }
   return `Posted ${label} ago`
 }
@@ -1058,14 +1066,19 @@ export function isAggregatorListingTitle(title: string): boolean {
   // "Remote Data Analyst Jobs — Work From Home (2026) | Jobfound"
   if (AGGREGATOR_TITLE.test(t)) return true
   // MyCareersFuture / board chrome: "… Engineering Jobs Singapore | My Careers Future Singapore"
+  // Normalise spaces so "MyCareersFuture" / "My Careers Future" both match.
+  const compactTitle = t.toLowerCase().replace(/\s+/g, '')
   if (
     /\|\s*(?:my\s*careers?\s*future|jobstreet|linked\s*in|indeed|internsg|glassdoor|nodesk|jobfound)(?:\s+singapore)?\s*$/i.test(
       t
-    )
+    ) ||
+    /\|(?:mycareersfuture|jobstreet|linkedin|indeed|internsg|glassdoor)(?:singapore)?$/i.test(compactTitle)
   ) {
     return true
   }
-  if (/\b(?:engineering\s+)?jobs\s+singapore\b/i.test(t)) return true
+  if (/\b(?:engineering\s+)?jobs\s+singapore\b/i.test(t) || /(?:engineering)?jobssingapore/.test(compactTitle)) {
+    return true
+  }
   // JobStreet SERP: "Software Engineer Internship Full Time Jobs in Singapore - Dec 2026"
   // Require plural "jobs in" plus a place or month-year tail so real postings survive.
   if (
@@ -1123,16 +1136,19 @@ export function isAggregatorLanding(
   description = '',
   company = ''
 ): boolean {
+  const employer = (company || '').replace(/\s+/g, ' ').trim()
   // Dedicated postings (LinkedIn /jobs/view/, Lever, Greenhouse, MCF /job/) are never SERPs.
   // Scraped titles such as "Data Scientist Jobs in Singapore" still point at one job page.
   // Still reject when the employer itself is the job board (home / SERP scrape).
   if (isDedicatedJobPostingUrl(url)) {
-    if (isJobBoardName(company) || looksLikeDateEmployer(company)) return true
+    if (isJobBoardName(employer) || looksLikeDateEmployer(employer)) return true
     return false
   }
   if (isBoardHomepageUrl(url) || isSearchIndexUrl(url)) return true
   if (isAggregatorListingTitle(title)) return true
-  if (isJobBoardName(company) || looksLikeDateEmployer(company)) return true
+  // Empty employer on a board-style title is almost always a SERP / home card.
+  if (!employer && isAggregatorListingTitle(title)) return true
+  if (isJobBoardName(employer) || looksLikeDateEmployer(employer)) return true
   if (looksLikeMultiPostingPage(description)) return true
   const host = hostOf(url)
   if (AGGREGATOR_HOST_EXTRA.test(host)) return true

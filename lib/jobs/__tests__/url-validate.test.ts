@@ -203,7 +203,7 @@ describe('listing URL validation', () => {
     expect(kept).toHaveLength(1)
   })
 
-  it('keeps a LinkedIn /jobs/view/ URL unverified when bots are redirected to search', async () => {
+  it('keeps a LinkedIn /jobs/view/ URL without a verify warning when bots are redirected', async () => {
     const view = 'https://www.linkedin.com/jobs/view/software-engineer-at-grab-4011001001'
     const fetchImpl = vi.fn(async () =>
       response({
@@ -219,10 +219,10 @@ describe('listing URL validation', () => {
       fetchImpl,
     })
     expect(kept).toHaveLength(1)
-    expect(kept[0].linkUnverified).toBe(true)
+    expect(kept[0].linkUnverified).toBe(false)
   })
 
-  it('attaches evergreen Lever createdAt for Posted while keeping the card verified', async () => {
+  it('hides evergreen Lever createdAt (>365d) from Posted while keeping the card verified', async () => {
     const postingId = '2b5aacac-69ac-4984-8d7f-f716dde8299e'
     const hosted = `https://jobs.lever.co/csit/${postingId}`
     const fetchImpl = vi.fn(async (url: string) => {
@@ -242,13 +242,13 @@ describe('listing URL validation', () => {
 
     const result = await validateListingUrl(hosted, { fetchImpl })
     expect(result.status).toBe('ok')
-    expect(result.datePosted).toMatch(/^2022-01-27/)
+    expect(result.datePosted).toBeUndefined()
     expect(
       formatPostedAgo({
-        datePosted: result.datePosted,
+        datePosted: '2022-01-27T04:22:24.961Z',
         now: Date.parse('2026-12-19T00:00:00.000Z'),
       })
-    ).toMatch(/^Posted /)
+    ).toBeNull()
   })
 
   it('reads Squarepoint Greenhouse updated_at from boards-api when embed HTML has no date', async () => {

@@ -143,6 +143,11 @@ function dropRepeatedFragments(text: string): string {
 function fixMidSentenceStart(text: string): string {
   let trimmed = text.trim().replace(/^[,;:)\].\-–—•·|]+/, '').trim()
   if (!trimmed) return trimmed
+  // ", Python, Java) experience…" → skip the broken list fragment; keep the next sentence.
+  if (/^(?:[A-Za-z+#/.]+(?:\s*,\s*[A-Za-z+#/.]+){1,8})\s*\)/.test(trimmed)) {
+    const afterParen = trimmed.replace(/^[^)]*\)\s*/, '').trim()
+    if (afterParen.length > 24) trimmed = afterParen
+  }
   // Drop orphaned clause fragments that start mid-sentence / mid-list.
   if (
     /^(?:and|or|but|with|for|to|of|in|on|as|including|python|java|sql|javascript|typescript|react|aws)\b/i.test(
@@ -154,6 +159,10 @@ function fixMidSentenceStart(text: string): string {
     else if (/^(?:and|or|but|with|for|to|of|in|on|as|including)\b/i.test(trimmed)) {
       const conj = trimmed.replace(/^[a-z]+(?:\s+[a-z]+)?\s+/i, '').trim()
       if (conj.length > 40) trimmed = conj
+    } else {
+      // Fall through to the next sentence when the fragment is still junk.
+      const sentences = trimmed.split(/(?<=[.!?])\s+/).map((bit) => bit.trim()).filter(Boolean)
+      if (sentences.length > 1 && sentences[1].length > 40) trimmed = sentences.slice(1).join(' ')
     }
   }
   if (/^[a-z]/.test(trimmed)) {
@@ -165,6 +174,9 @@ function fixMidSentenceStart(text: string): string {
 const NEUTRAL_ROLE_SUMMARY =
   'Open role — see the listing for responsibilities and requirements.'
 
+const AUTH_BOILERPLATE =
+  /^(?:welcome back|sign in|log in|create an? account|cookie(?:s)? (?:policy|settings)|we use cookies)\b/i
+
 function looksLikeTitleEcho(summary: string, title: string): boolean {
   const a = summary.replace(/\s+/g, ' ').trim().toLowerCase()
   const b = title.replace(/\s+/g, ' ').trim().toLowerCase()
@@ -174,33 +186,101 @@ function looksLikeTitleEcho(summary: string, title: string): boolean {
   return false
 }
 
+const PERSON_NAME_STOP =
+  /^(?:About|Welcome|Join|Build|Support|Design|Create|Innovate|Elevate|Apply|Requirements?|Responsibilities|Qualifications|Benefits|Overview|Introduction|Company|Team|Role|Mission|Vision|Culture|Engineering|Product|Software|Data|Security|Marketing)\b/i
+
+/** Strip recruiter / person-name bylines that leak into card copy. */
+function stripPersonNames(text: string): string {
+  return text
+    .replace(
+      /\b(?:posted by|recruiter|hiring manager|talent partner|contact)\s*[:\-–—]?\s*[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2}\b/g,
+      ' '
+    )
+    .replace(
+      /(?:^|[.!?]\s+|\n)([A-Z][a-z]{1,20}\s+[A-Z][a-z]{1,20})(?=\s*(?:$|[.!?]|·|\|))/g,
+      (full, name: string) => {
+        // Keep org-like two-word brands and common JD headings; drop likely people names.
+        if (
+          PERSON_NAME_STOP.test(name) ||
+          /\b(?:Pte|Ltd|Inc|LLC|Labs?|Group|Bank|Digital|Capital|Energy|Systems?|Us|Create|Elevate)\b/i.test(
+            name
+          )
+        ) {
+          return full
+        }
+        return full.replace(name, ' ').replace(/\s+/g, ' ')
+      }
+    )
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function nextCleanParagraph(text: string, title: string): string {
+  const paragraphs = text
+    .split(/\n{2,}|(?<=[.!?])\s+(?=[A-Z])/)
+    .map((bit) => fixMidSentenceStart(bit.replace(/\s+/g, ' ').trim()))
+    .filter(Boolean)
+  for (const paragraph of paragraphs) {
+    if (paragraph.length < 40) continue
+    if (AUTH_BOILERPLATE.test(paragraph)) continue
+    if (looksLikeTitleEcho(paragraph, title)) continue
+    if (/^(?:see (?:responsibilities|qualifications)|related posts?|apply now)\b/i.test(paragraph)) {
+      continue
+    }
+    return scoreAndKeepSentences(paragraph, 3) || paragraph.slice(0, 280)
+  }
+  return ''
+}
+
 export function buildCardCopy(input: {
   title?: string
   details?: string
   location?: string
 }): CardCopy {
+  const title = (input.title || '').trim()
+  // Parse JSON-LD before stripHtml removes <script> blocks.
+  const jsonLd =
+    extractListingContent(input.details || '', {
+      snippet: input.details || '',
+      title,
+    }).description || ''
   const raw = repairJoinedHeading(stripHtml(input.details || '', { preserveBreaks: true }))
   // Strip related-job rails before nav chrome so "Similar jobs" anchors survive for the cut.
   const withoutDump = stripRelatedJobsDump(raw)
-  const withoutNav = dropRepeatedTitle(withoutDump.replace(NAV_BOILER, ' '), input.title || '')
+  const withoutNav = dropRepeatedTitle(withoutDump.replace(NAV_BOILER, ' '), title)
   const cleanedDump = dropRepeatedHeadings(withoutNav)
-  const focused = dropRepeatedFragments(dropForeignListingsDump(cleanedDump, input.title))
+  const focused = stripPersonNames(
+    dropRepeatedFragments(dropForeignListingsDump(cleanedDump, title))
+  )
   const extracted =
-    extractListingContent(focused, { snippet: focused, title: input.title }).description ||
+    (jsonLd && !looksLikeTitleEcho(jsonLd, title) && !AUTH_BOILERPLATE.test(jsonLd) ? jsonLd : '') ||
+    extractListingContent(focused, { snippet: focused, title }).description ||
     scoreAndKeepSentences(cleanListingText(focused), 3) ||
     cleanListingText(focused)
-  let summary = fixMidSentenceStart(scoreAndKeepSentences(extracted, 3) || extracted.slice(0, 280))
-  const title = (input.title || '').trim()
+  let summary = fixMidSentenceStart(
+    stripPersonNames(scoreAndKeepSentences(extracted, 3) || extracted.slice(0, 280))
+  )
   if (title && looksLikeTitleEcho(summary, title)) {
+    summary = ''
+  }
+  if (AUTH_BOILERPLATE.test(summary)) {
     summary = ''
   }
   if (
     !summary.trim() ||
     /^(?:see (?:responsibilities|qualifications)|related posts?|apply now)\b/i.test(summary)
   ) {
+    summary = nextCleanParagraph(focused, title) || nextCleanParagraph(jsonLd || '', title)
+  }
+  if (
+    !summary.trim() ||
+    looksLikeTitleEcho(summary, title) ||
+    AUTH_BOILERPLATE.test(summary) ||
+    /^(?:see (?:responsibilities|qualifications)|related posts?|apply now)\b/i.test(summary)
+  ) {
     summary = NEUTRAL_ROLE_SUMMARY
   }
-  const full = dropRepeatedHeadings(cleanListingText(focused)).slice(0, 2_000)
+  const full = dropRepeatedHeadings(stripPersonNames(cleanListingText(focused))).slice(0, 2_000)
   return {
     summary: summary.trim(),
     facts: extractFacts(focused, input.location),

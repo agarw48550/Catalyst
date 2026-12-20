@@ -8,6 +8,7 @@ import {
   extractKnownPlace,
   extractListingContent,
   extractPostedDateIso,
+  formatPostedAgo,
   isClosedOrStaleListing,
   isPlausibleLocation,
   looksLikeAuthWall,
@@ -224,9 +225,14 @@ function sanitizeMatchItem(
     facts.title = match.title || facts.title
     whySuggested = fallbackWhySuggested(poll, facts)
   }
-  const datePosted =
+  let datePosted =
     match.datePosted ||
     extractPostedDateIso({ description: `${match.details || ''} ${details}`, title: match.title })
+  // Never keep evergreen dates that would render as "Posted N years ago".
+  if (datePosted && !formatPostedAgo({ datePosted })) {
+    datePosted = undefined
+  }
+  const linkedInView = /linkedin\.com\/jobs\/view\//i.test(match.url)
   return {
     ...match,
     title: listingDisplayTitle(cleanListingText(match.title)),
@@ -236,6 +242,7 @@ function sanitizeMatchItem(
     details,
     whySuggested,
     datePosted,
+    linkUnverified: linkedInView ? false : match.linkUnverified,
     steps: (match.steps || []).map((step) => cleanListingText(step)).filter(Boolean),
   }
 }
@@ -431,8 +438,10 @@ async function runMatch(poll: JobPoll, age: number | null, onPartial?: (matches:
   const heuristicUrls = new Set(validatedHeuristic.map((item) => normalizeUrl(item.url)))
 
   const finish = (live: JobMatchItem[], model?: string): MatchPayload => {
+    // Jobs aim for 8; Internships use the same ≥6 quality floor + cache merge.
+    const target = poll.kind === 'job' ? 8 : 6
     const matches = stabilizeMatchResults(live, cached, {
-      target: poll.kind === 'job' ? 8 : 6,
+      target,
       cap: 10,
       minQuality: 6,
     })

@@ -94,7 +94,8 @@ describe('job card copy', () => {
         'About UsInnovate Create Elevate. Support the development team. Support the development team. Build APIs with Node.',
       location: 'Singapore',
     })
-    expect(copy.summary).toMatch(/About Us Innovate/)
+    expect(copy.full).toMatch(/About Us Innovate/)
+    expect(copy.summary).toMatch(/Support the development team|Build APIs/i)
     expect(copy.summary.match(/Support the development team/gi)?.length || 0).toBeLessThan(2)
   })
 
@@ -136,13 +137,41 @@ describe('job card copy', () => {
       details: ', Python, Java) experience preferred. Build risk models for Manulife in Singapore.',
     })
     expect(mid.summary).toMatch(/Build risk models|Manulife/i)
-    expect(mid.summary).not.toMatch(/^,\s*Python/)
+    expect(mid.summary).not.toMatch(/^,?\s*Python/)
 
     const echo = buildCardCopy({
       title: 'Software Engineer',
       details: 'Software Engineer',
     })
     expect(echo.summary).toMatch(/Open role|see the listing/i)
+
+    const suse = buildCardCopy({
+      title: 'Software Engineer Intern',
+      details: 'Software Engineer Intern',
+    })
+    expect(suse.summary).toMatch(/Open role|see the listing/i)
+
+    const welcome = buildCardCopy({
+      title: 'Game Programmer Intern',
+      details: 'Welcome back. Sign in to continue to HoYoverse careers.',
+    })
+    expect(welcome.summary).toMatch(/Open role|see the listing/i)
+
+    const jsonLd = buildCardCopy({
+      title: 'Software Engineer',
+      details:
+        'Welcome back<script type="application/ld+json">{"@type":"JobPosting","title":"Software Engineer","description":"Build low-latency trading tools with Razer in Singapore."}</script>',
+    })
+    expect(jsonLd.summary).toMatch(/Build low-latency|Razer/i)
+    expect(jsonLd.summary).not.toMatch(/Welcome back|Open role/i)
+
+    const privacy = buildCardCopy({
+      title: 'Security Engineer',
+      details:
+        'Accredify is hiring security engineers in Singapore. Recruiter: Derrick Lee. Qashrina Quzaima posted this role for HCLTech partners.',
+    })
+    expect(privacy.summary).toMatch(/Accredify|security engineers/i)
+    expect(privacy.summary).not.toMatch(/Derrick Lee|Qashrina Quzaima/i)
 
     const boilerplate = buildCardCopy({
       title: 'Actuarial Analyst',

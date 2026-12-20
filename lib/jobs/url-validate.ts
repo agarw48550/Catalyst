@@ -104,9 +104,28 @@ export function parseGreenhouseJobUrl(
 function isoFromEpochMs(ms: number, now = Date.now()): string | undefined {
   if (!Number.isFinite(ms) || ms <= 0) return undefined
   if (ms > now + 2 * 24 * 60 * 60 * 1000) return undefined
-  // Always attach Lever createdAt for Posted labels. Finalize skips age-stale drops
-  // for verified live ATS so evergreen CSIT cards stay.
   return new Date(ms).toISOString()
+}
+
+/** Prefer Lever updatedAt; fall back to createdAt only when it is still recent (<365d). */
+function leverDatePosted(
+  data: { createdAt?: number; updatedAt?: number },
+  now = Date.now()
+): string | undefined {
+  const yearMs = 365 * 24 * 60 * 60 * 1000
+  if (typeof data.updatedAt === 'number') {
+    const iso = isoFromEpochMs(data.updatedAt, now)
+    if (iso) {
+      const age = now - data.updatedAt
+      if (age <= yearMs) return iso
+    }
+  }
+  if (typeof data.createdAt === 'number') {
+    const age = now - data.createdAt
+    if (age > yearMs) return undefined
+    return isoFromEpochMs(data.createdAt, now)
+  }
+  return undefined
 }
 
 async function validateViaLeverApi(
@@ -131,16 +150,15 @@ async function validateViaLeverApi(
       text?: string
       hostedUrl?: string
       createdAt?: number
+      updatedAt?: number
       categories?: { team?: string }
     }
     if (!data?.text && !data?.hostedUrl) return null
-    const createdAt =
-      typeof data.createdAt === 'number' ? isoFromEpochMs(data.createdAt) : undefined
     return {
       url: data.hostedUrl || parsed.hostedUrl,
       status: 'ok',
       company: parsed.company.toUpperCase() === 'CSIT' ? 'CSIT' : undefined,
-      datePosted: createdAt,
+      datePosted: leverDatePosted(data),
     }
   } catch {
     return null
@@ -540,10 +558,23 @@ export async function validateListingUrls<
   const minKeep = options.minKeep ?? Math.min(5, items.length)
   const started = Date.now()
 
+  const fetchImpl = options.fetchImpl ?? fetch
+  const timeoutMs = options.timeoutMs ?? URL_VALIDATE_TIMEOUT_MS
+
   const checks = await Promise.all(
     items.map(async (item) => {
       if (Date.now() - started > budgetMs) {
-        return { url: item.url, status: 'unverified' as const, reason: 'budget' }
+        // Still try Greenhouse boards-api for Posted dates when the full verify budget is spent.
+        let datePosted: string | undefined
+        if (parseGreenhouseJobUrl(item.url)) {
+          datePosted = await enrichGreenhouseDatePosted(item.url, fetchImpl, Math.min(timeoutMs, 2_000))
+        }
+        return {
+          url: item.url,
+          status: 'unverified' as const,
+          reason: 'budget',
+          datePosted,
+        }
       }
       return validateListingUrl(item.url, options)
     })
@@ -575,13 +606,24 @@ export async function validateListingUrls<
     }
     if (check.status === 'ok') ok += 1
     else unverified += 1
+    const resolvedUrl = check.url || items[i].url
+    // LinkedIn blocks bots on /jobs/view/ — never surface a scary verify warning.
+    const linkedInView = /linkedin\.com\/jobs\/view\//i.test(resolvedUrl || items[i].url)
+    let datePosted = check.datePosted || items[i].datePosted
+    if (!datePosted && parseGreenhouseJobUrl(resolvedUrl || items[i].url)) {
+      datePosted = await enrichGreenhouseDatePosted(
+        resolvedUrl || items[i].url,
+        fetchImpl,
+        Math.min(timeoutMs, 2_000)
+      )
+    }
     kept.push({
       ...items[i],
-      url: check.url || items[i].url,
-      linkUnverified: check.status === 'unverified',
+      url: resolvedUrl,
+      linkUnverified: linkedInView ? false : check.status === 'unverified',
       company: check.company || items[i].company,
       companyDomain: check.companyDomain || (items[i] as { companyDomain?: string }).companyDomain,
-      datePosted: check.datePosted || items[i].datePosted,
+      datePosted,
     })
   }
 

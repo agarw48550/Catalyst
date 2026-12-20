@@ -74,6 +74,16 @@ export function useNavSheet({ menuId }: UseNavSheetOptions) {
       el.setAttribute('inert', '')
     }
 
+    // Lock background scroll while the sheet is open (wheel + touch).
+    const html = document.documentElement
+    const body = document.body
+    const prevHtmlOverflow = html.style.overflow
+    const prevBodyOverflow = body.style.overflow
+    const prevHtmlGutter = html.style.scrollbarGutter
+    html.style.overflow = 'hidden'
+    body.style.overflow = 'hidden'
+    html.style.scrollbarGutter = 'stable'
+
     const frame = requestAnimationFrame(() => {
       const sheet = sheetRef.current
       if (!sheet) return
@@ -147,6 +157,9 @@ export function useNavSheet({ menuId }: UseNavSheetOptions) {
       for (const el of inerted) {
         el.removeAttribute('inert')
       }
+      html.style.overflow = prevHtmlOverflow
+      body.style.overflow = prevBodyOverflow
+      html.style.scrollbarGutter = prevHtmlGutter
     }
   }, [menuOpen])
 

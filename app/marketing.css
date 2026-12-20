@@ -366,6 +366,12 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
   align-items: start;
 }
 
+.hm-hero__layout > *,
+.hm-hero__inner,
+.hm-hero__inner > * {
+  min-width: 0;
+}
+
 .hm-hero__inner {
   max-width: 36rem;
   margin-inline: auto;
@@ -410,6 +416,8 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
   font-size: clamp(2.35rem, 9vw + 0.35rem, 5rem);
   line-height: 0.98;
   overflow-wrap: anywhere;
+  word-break: break-word;
+  hyphens: auto;
 }
 
 .hm-hero .lead {
