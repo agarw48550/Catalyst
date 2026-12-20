@@ -454,6 +454,10 @@ describe('search-index URLs and title relevance', () => {
     expect(titleMatchesPollField('Full Stack Developer', 'software engineering')).toBe(true)
     expect(titleMatchesPollField('Full Stack Intern', 'software engineering')).toBe(true)
     expect(titleMatchesPollField('Software Engineer', 'software engineering')).toBe(true)
+    expect(titleMatchesPollField('Data Scientist', 'data science')).toBe(true)
+    expect(titleMatchesPollField('Machine Learning Engineer', 'data science')).toBe(true)
+    expect(titleMatchesPollField('MLOps Engineer', 'data science')).toBe(true)
+    expect(titleMatchesPollField('Applied Scientist', 'data science')).toBe(true)
   })
 })
 

@@ -107,8 +107,9 @@ export function listingDisplayTitle(title: string): string {
     /\s+in\s+(?:APAC|EMEA|ASEAN|Asia[\s-]?Pacific|SEA|Southeast Asia|Asia)\s*$/i,
     ''
   )
-  // Trailing parenthetical noise that is not the role: "(IT Applications)" already handled via company
-  cleaned = cleaned.replace(/\s*\((?:IT Applications|Remote|Singapore|SG|Full[\s-]?time)\)\s*$/i, '')
+  // Keep team suffixes like "(IT Applications)" — they distinguish CSIT tracks.
+  // Only strip location / employment-type parens.
+  cleaned = cleaned.replace(/\s*\((?:Remote|Singapore|SG|Full[\s-]?time|Part[\s-]?time|Hybrid)\)\s*$/i, '')
   return cleaned.replace(/\s+/g, ' ').trim()
 }
 

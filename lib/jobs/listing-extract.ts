@@ -826,6 +826,16 @@ export function titleMatchesPollField(title: string, field: string): boolean {
       /\b(?:engineer|engineering|developer|programmer|swe|devops|sre|intern(?:ship)?)\b/i.test(hay)
     if (sweRole && sweVerb) return true
   }
+  // Data science boards often say scientist / analyst / ML instead of "data science".
+  if (/data/.test(role) && /scien/.test(role)) {
+    if (
+      /\b(?:data\s+scientists?|data\s+science|data\s+analysts?|machine\s+learning|ml\s+engineer|mlops|applied\s+scientists?|analytics)\b/i.test(
+        hay
+      )
+    ) {
+      return true
+    }
+  }
   return false
 }
 

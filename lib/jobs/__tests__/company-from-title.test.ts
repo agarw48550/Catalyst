@@ -89,7 +89,7 @@ describe('company from title', () => {
       listingDisplayTitle(
         'Centre for Strategic Infocomm Technologies - Software Engineer Intern (IT Applications)'
       )
-    ).toBe('Software Engineer Intern')
+    ).toBe('Software Engineer Intern (IT Applications)')
     expect(
       listingDisplayTitle('Activate Interactive Pte Ltd - Intern - Software Engineering Intern')
     ).toBe('Software Engineering Intern')

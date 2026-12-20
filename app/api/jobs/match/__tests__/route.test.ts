@@ -120,6 +120,120 @@ describe('POST /api/jobs/match', () => {
     expect(payload.model).toContain('openrouter')
   })
 
+  it('pads sparse AI matches with heuristic candidates for data science volume', async () => {
+    const dsCandidates = [
+      {
+        title: 'Data Scientist',
+        company: 'Manulife',
+        location: 'Singapore',
+        description: 'Risk models in Singapore.',
+        url: 'https://jobs.lever.co/manulife/ds-1',
+        jobType: 'full_time',
+        source: 'web',
+        datePosted: '2026-12-01T00:00:00.000Z',
+      },
+      {
+        title: 'Data Scientist',
+        company: 'Tencent',
+        location: 'Singapore',
+        description: 'Ads models in Singapore.',
+        url: 'https://careers.tencent.com/ds-1',
+        jobType: 'full_time',
+        source: 'web',
+        datePosted: '2026-12-02T00:00:00.000Z',
+      },
+      {
+        title: 'Data Scientist',
+        company: 'DBS',
+        location: 'Singapore',
+        description: 'Banking analytics in Singapore.',
+        url: 'https://www.mycareersfuture.gov.sg/job/dbs-ds-1',
+        jobType: 'full_time',
+        source: 'web',
+        datePosted: '2026-12-03T00:00:00.000Z',
+      },
+      {
+        title: 'Data Scientist',
+        company: 'Grab',
+        location: 'Singapore',
+        description: 'Marketplace forecasting at Grab.',
+        url: 'https://jobs.lever.co/grab/ds-1',
+        jobType: 'full_time',
+        source: 'web',
+        datePosted: '2026-12-04T00:00:00.000Z',
+      },
+      {
+        title: 'Data Scientist',
+        company: 'HCLTech',
+        location: 'Singapore',
+        description: 'Enterprise ML in Singapore.',
+        url: 'https://jobs.lever.co/hcltech/ds-1',
+        jobType: 'full_time',
+        source: 'web',
+        datePosted: '2026-12-05T00:00:00.000Z',
+      },
+      {
+        title: 'Data Scientist',
+        company: 'TELUS',
+        location: 'Singapore',
+        description: 'Applied ML in Singapore.',
+        url: 'https://jobs.lever.co/telus/ds-1',
+        jobType: 'full_time',
+        source: 'web',
+        datePosted: '2026-12-06T00:00:00.000Z',
+      },
+      {
+        title: 'Machine Learning Engineer',
+        company: 'Sea',
+        location: 'Singapore',
+        description: 'Ranking models in Singapore.',
+        url: 'https://boards.greenhouse.io/sea/jobs/ml-1',
+        jobType: 'full_time',
+        source: 'web',
+        datePosted: '2026-12-07T00:00:00.000Z',
+      },
+    ]
+    mockGatherJobCandidates.mockResolvedValue(dsCandidates)
+    mockCallOpenRouter.mockResolvedValue({
+      text: JSON.stringify({
+        matches: dsCandidates.slice(0, 3).map((candidate) => ({
+          url: candidate.url,
+          title: candidate.title,
+          company: candidate.company,
+          location: candidate.location,
+          jobType: candidate.jobType,
+          source: candidate.source,
+          details: candidate.description,
+          datePosted: candidate.datePosted,
+          whySuggested: 'Matches your data science search.',
+          steps: ['Open the listing', 'Apply online'],
+        })),
+      }),
+      model: 'openrouter/nvidia/nemotron-3.5-lightning:free',
+    })
+
+    const response = await POST(
+      makeRequest({
+        kind: 'job',
+        field: 'data science',
+        location: 'Singapore',
+        workplace: 'any',
+        experience: 'any',
+        skills: '',
+        startTiming: 'flexible',
+        language: 'en',
+      })
+    )
+    const payload = await response.json()
+    expect(response.status).toBe(200)
+    expect(payload.candidates).toBe(7)
+    expect(payload.matches.length).toBeGreaterThanOrEqual(6)
+    expect(payload.matches.map((item: { company: string }) => item.company)).toEqual(
+      expect.arrayContaining(['Grab', 'HCLTech', 'TELUS'])
+    )
+    expect(payload.matches.some((item: { datePosted?: string }) => Boolean(item.datePosted))).toBe(true)
+  })
+
   it('falls back to candidate listings when OpenRouter fails', async () => {
     mockCallOpenRouter.mockRejectedValue(new Error('OpenRouter error (502): upstream'))
 

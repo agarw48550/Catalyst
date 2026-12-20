@@ -27,6 +27,7 @@ import { resolveCompanyName } from '@/lib/jobs/company-from-title'
 import { employerFromGlassdoorUrl, employerFromInternSgUrl } from '@/lib/jobs/employer-extract'
 import { canonicalizeListingUrl } from '@/lib/jobs/listing-url'
 import { capGlassdoorCandidates } from '@/lib/jobs/aggregate'
+import { explainCandidateFates, mergeSparseMatches } from '@/lib/jobs/match-select'
 
 function resolveMatchCompany(match: { company?: string; title?: string; url?: string }): string {
   const structured = resolveCompanyName({
@@ -247,6 +248,7 @@ function fallbackMatchesFromCandidates(
   poll: JobPoll,
   age: number | null
 ): JobMatchItem[] {
+  // Keep up to 12 through finalize so sparse AI sets can be padded past 6.
   return candidates
     .filter(
       (candidate) =>
@@ -256,7 +258,7 @@ function fallbackMatchesFromCandidates(
           experience: poll.experience,
         })
     )
-    .slice(0, 8)
+    .slice(0, 12)
     .map((candidate) =>
       sanitizeMatchItem(
         {
@@ -392,8 +394,10 @@ async function runMatch(poll: JobPoll, age: number | null, onPartial?: (matches:
   ])
   if (validatedHeuristic.length > 0) onPartial?.(validatedHeuristic)
 
+  const heuristicUrls = new Set(validatedHeuristic.map((item) => normalizeUrl(item.url)))
+
   if (ai) {
-    const matches = await finalizeMatches(
+    const aiFinal = await finalizeMatches(
       ai.matches.filter(
         (match) =>
           !shouldDropForYouthOrInternship(match, {
@@ -403,7 +407,19 @@ async function runMatch(poll: JobPoll, age: number | null, onPartial?: (matches:
           })
       )
     )
-    if (matches.length > 0) {
+    if (aiFinal.length > 0) {
+      const matches = mergeSparseMatches(aiFinal, validatedHeuristic)
+      const aiUrls = new Set(aiFinal.map((item) => normalizeUrl(item.url)))
+      const fates = explainCandidateFates(candidates, matches, { heuristicUrls, aiUrls })
+      const dropped = fates.filter((row) => row.reason !== 'kept')
+      console.info('[jobs.match] candidate fates', {
+        candidates: candidates.length,
+        ai: aiFinal.length,
+        heuristic: validatedHeuristic.length,
+        final: matches.length,
+        dropped: dropped.length,
+        sample: dropped.slice(0, 16),
+      })
       return { matches, candidates: candidates.length, model: ai.model }
     }
   }
@@ -415,6 +431,13 @@ async function runMatch(poll: JobPoll, age: number | null, onPartial?: (matches:
       suggestions: emptyMatchSuggestions(poll),
     }
   }
+  const fates = explainCandidateFates(candidates, validatedHeuristic, { heuristicUrls })
+  console.info('[jobs.match] candidate fates', {
+    candidates: candidates.length,
+    heuristic: validatedHeuristic.length,
+    final: validatedHeuristic.length,
+    sample: fates.filter((row) => row.reason !== 'kept').slice(0, 16),
+  })
   return { matches: validatedHeuristic, candidates: candidates.length }
 }
 

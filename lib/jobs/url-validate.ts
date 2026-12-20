@@ -1,7 +1,11 @@
 /** Server-side listing URL checks before jobs are returned to the UI. */
 
 import { isSearchIndexUrl } from './listing-text'
-import { isClosedOrStaleListing, parseJobPostingJsonLd } from './listing-extract'
+import {
+  extractPostedDateFromHtml,
+  isClosedOrStaleListing,
+  parseJobPostingJsonLd,
+} from './listing-extract'
 import { extractEmployerFromHtml } from './employer-extract'
 import { isGenericCareersListUrl } from './listing-url'
 
@@ -19,6 +23,8 @@ export interface LinkCheckResult {
   reason?: string
   company?: string
   companyDomain?: string
+  /** ISO posted/updated timestamp extracted from the live page when available. */
+  datePosted?: string
 }
 
 const cache = new Map<string, { at: number; result: LinkCheckResult }>()
@@ -287,11 +293,15 @@ export async function validateListingUrl(
       const resolved = canonical || getFinal
       // Keep a dedicated job page when the board canonical is only a careers list.
       const jobUrl = isGenericCareersListUrl(resolved) ? trimmed : resolved
+      const json = parseJobPostingJsonLd(html)
+      const datePosted =
+        extractPostedDateFromHtml(html) || json?.datePosted || undefined
       return remember(trimmed, {
         url: jobUrl,
         status: 'ok',
         company: employer.company,
         companyDomain: employer.companyDomain,
+        datePosted,
       })
     } catch {
       return remember(trimmed, { url: finalUrl, status: 'unverified', reason: 'body' })
@@ -301,7 +311,9 @@ export async function validateListingUrl(
   }
 }
 
-export async function validateListingUrls<T extends { url: string; company?: string; title?: string }>(
+export async function validateListingUrls<
+  T extends { url: string; company?: string; title?: string; datePosted?: string },
+>(
   items: T[],
   options: {
     fetchImpl?: typeof fetch
@@ -309,7 +321,17 @@ export async function validateListingUrls<T extends { url: string; company?: str
     budgetMs?: number
     minKeep?: number
   } = {}
-): Promise<Array<T & { url: string; linkUnverified?: boolean; company?: string; companyDomain?: string }>> {
+): Promise<
+  Array<
+    T & {
+      url: string
+      linkUnverified?: boolean
+      company?: string
+      companyDomain?: string
+      datePosted?: string
+    }
+  >
+> {
   const budgetMs = options.budgetMs ?? URL_VALIDATE_BUDGET_MS
   const minKeep = options.minKeep ?? Math.min(5, items.length)
   const started = Date.now()
@@ -323,7 +345,15 @@ export async function validateListingUrls<T extends { url: string; company?: str
     })
   )
 
-  const kept: Array<T & { url: string; linkUnverified?: boolean; company?: string; companyDomain?: string }> = []
+  const kept: Array<
+    T & {
+      url: string
+      linkUnverified?: boolean
+      company?: string
+      companyDomain?: string
+      datePosted?: string
+    }
+  > = []
   const dropLog: Array<{ url: string; reason?: string }> = []
   let ok = 0
   let unverified = 0
@@ -347,6 +377,7 @@ export async function validateListingUrls<T extends { url: string; company?: str
       linkUnverified: check.status === 'unverified',
       company: check.company || items[i].company,
       companyDomain: check.companyDomain || (items[i] as { companyDomain?: string }).companyDomain,
+      datePosted: check.datePosted || items[i].datePosted,
     })
   }
 

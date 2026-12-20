@@ -1198,6 +1198,30 @@ export async function gatherJobCandidates(
     collected = dedupeCandidates([...collected, ...widen.flat()])
   }
 
+  // Internship volume floor: one more ATS-focused pass when still under 6.
+  if (poll.kind === 'internship' && collected.length < 6) {
+    const loc = poll.location || 'Singapore'
+    const lastChance = await Promise.all([
+      webCandidates(
+        poll,
+        age,
+        `"software engineer intern" ${loc} (site:jobs.lever.co OR site:boards.greenhouse.io)`.trim()
+      ),
+      webCandidates(
+        poll,
+        age,
+        `"software engineering intern" ${loc} (CSIT OR Grab OR Shopee OR GovTech OR DBS)`.trim()
+      ),
+      boardCandidates(poll, age, {
+        query: 'software engineer intern',
+        location: pollRemote || !poll.location.trim() ? '' : poll.location,
+        workplace: pollRemote ? 'remote' : poll.workplace,
+      }),
+    ])
+    collected = dedupeCandidates([...collected, ...lastChance.flat()])
+    console.info('[jobs.match] after internship last-chance', { count: collected.length })
+  }
+
   let ranked = applyRemoteHonesty(rankCandidates(collected, poll, age), poll)
 
   if (!options.skipEnrich && ranked.length > 0) {
@@ -1207,7 +1231,7 @@ export async function gatherJobCandidates(
       enrichTopListings(ranked, {
         fetchImpl: options.fetchImpl,
         timeoutMs: 1_200,
-        topN: Math.min(4, ranked.length),
+        topN: Math.min(8, ranked.length),
         apply: (candidate, extracted) => applyEnrichment(candidate, extracted, poll),
       }),
       new Promise<typeof ranked>((resolve) => {
