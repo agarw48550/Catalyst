@@ -557,6 +557,14 @@
   "auth.ageSave": "Simpan umur dan teruskan",
   "auth.ageSaving": "Menyimpan umur anda",
   "auth.ageSaveFailed": "Umur tidak dapat disimpan. Cuba lagi.",
+  "settings.ageHeading": "Umur dan tarikh lahir",
+  "settings.ageLead": "Kemas kini umur anda supaya carian menunjukkan penempatan mesra sekolah atau senarai dewasa.",
+  "settings.dobLabel": "Tarikh lahir",
+  "settings.ageHint": "Utamakan tarikh lahir jika boleh. Umur sahaja juga berfungsi.",
+  "settings.ageSave": "Simpan umur",
+  "settings.ageSaved": "Umur disimpan.",
+  "settings.ageDobInvalid": "Masukkan tarikh lahir yang sah.",
+  "settings.agePrivacy": "Kami hanya menggunakan umur anda untuk menyesuaikan hasil carian — contohnya penempatan mesra sekolah jika di bawah 18. Ia tidak pernah ditunjukkan kepada majikan.",
   "dash.dataUnavailable": "Kerja yang disimpan tidak dapat dimuatkan sekarang. Cuba lagi sebentar lagi.",
   "dash.stepFind": "Cari atau tambah satu peranan",
   "dash.stepResume": "Draf resume untuk peranan itu",
@@ -742,5 +750,11 @@
   "coldEmail.draftsHeading": "Draf e-mel dingin",
   "coldEmail.newDraft": "Draf baharu",
   "coldEmail.draftsEmpty": "Belum ada draf. Cari syarikat, lalu mula draf.",
-  "coldEmail.openDraft": "Teruskan draf"
+  "coldEmail.openDraft": "Teruskan draf",
+  "coldEmail.loadingDraft": "Memuatkan draf…",
+  "coldEmail.delete": "Padam draf",
+  "coldEmail.deleting": "Memadam…",
+  "coldEmail.deleteConfirm": "Padam draf ini? Tindakan ini tidak boleh dibuat asal.",
+  "coldEmail.deleted": "Draf dipadam",
+  "coldEmail.deleteFailed": "Tidak dapat memadam draf ini. Cuba lagi."
 }

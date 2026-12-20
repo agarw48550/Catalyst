@@ -45,7 +45,44 @@ export function canUseListingKind(value: unknown, kind: ListingKind): boolean {
   return kind === 'job' ? eligibility.canJob : eligibility.canInternship
 }
 
+/** Compute whole years from an ISO `YYYY-MM-DD` date of birth. */
+export function ageFromDateOfBirth(value: unknown, now = new Date()): number | null {
+  if (typeof value !== 'string') return null
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim())
+  if (!match) return null
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return null
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null
+  const birth = new Date(year, month - 1, day)
+  if (birth.getFullYear() !== year || birth.getMonth() !== month - 1 || birth.getDate() !== day) {
+    return null
+  }
+  if (birth.getTime() > now.getTime()) return null
+  let age = now.getFullYear() - year
+  const beforeBirthday =
+    now.getMonth() < month - 1 || (now.getMonth() === month - 1 && now.getDate() < day)
+  if (beforeBirthday) age -= 1
+  return parseAge(age)
+}
+
+export function dateOfBirthFromMetadata(metadata: unknown): string | null {
+  if (!metadata || typeof metadata !== 'object') return null
+  const value = (metadata as { dateOfBirth?: unknown }).dateOfBirth
+  if (typeof value !== 'string') return null
+  return ageFromDateOfBirth(value) != null ? value.trim() : null
+}
+
+/** Prefer DOB-derived age when present; fall back to self-reported integer age. */
 export function ageFromMetadata(metadata: unknown): number | null {
   if (!metadata || typeof metadata !== 'object') return null
-  return parseAge((metadata as { age?: unknown }).age)
+  const meta = metadata as { age?: unknown; dateOfBirth?: unknown }
+  const fromDob = ageFromDateOfBirth(meta.dateOfBirth)
+  if (fromDob != null) return fromDob
+  return parseAge(meta.age)
+}
+
+export function isAdultAge(age: number | null | undefined): boolean {
+  return typeof age === 'number' && age >= 18
 }

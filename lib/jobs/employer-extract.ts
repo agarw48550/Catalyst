@@ -12,8 +12,10 @@ export function extractOgSiteName(html: string): string | null {
   if (
     !value ||
     isJobBoardName(value) ||
-    /^(?:targetjobs|indeed|linkedin|glassdoor|techgig|prosple|jora|internsg|mycareersfuture)$/i.test(value) ||
-    /targetjobs|indeed|linkedin|glassdoor|techgig|prosple|jora|internsg/i.test(value)
+    /^(?:targetjobs|indeed|linkedin|linked\s*in|glassdoor|techgig|prosple|jora|internsg|mycareersfuture)$/i.test(
+      value
+    ) ||
+    /targetjobs|indeed|linked\s*in|linkedin|glassdoor|techgig|prosple|jora|internsg/i.test(value)
   ) {
     return null
   }
@@ -105,6 +107,52 @@ function formatInternSgCompany(tokens: string[]): string {
     .replace(/\bLtd\b\.?/gi, 'Ltd.')
 }
 
+/** Parse employer from LinkedIn job view slugs / query when the board name leaked into company. */
+export function employerFromLinkedInUrl(url: string): string | null {
+  try {
+    const parsed = new URL(url)
+    const host = parsed.hostname.replace(/^www\./i, '').toLowerCase()
+    if (!/(?:^|\.)linkedin\.com$/i.test(host)) return null
+
+    const currentCompany = parsed.searchParams.get('currentCompany') || parsed.searchParams.get('f_C')
+    if (currentCompany && !/^\d+$/.test(currentCompany) && !isJobBoardName(currentCompany)) {
+      const named = titleCaseSlug(currentCompany)
+      if (named.length >= 2 && !ROLE_WORDS.test(named)) return named
+    }
+
+    const parts = parsed.pathname.split('/').filter(Boolean)
+    const viewIdx = parts.findIndex((part) => /^view$/i.test(part))
+    const slug = viewIdx >= 0 ? parts[viewIdx + 1] : null
+    if (!slug) return null
+
+    const withoutId = slug.replace(/-\d{5,}(?:\?.*)?$/i, '')
+    const atMatch = withoutId.match(/^(?:.+?)-at-([a-z0-9-]+)$/i)
+    if (atMatch?.[1]) {
+      const name = titleCaseSlug(atMatch[1])
+      if (name.length >= 2 && !ROLE_WORDS.test(name) && !isJobBoardName(name)) return name
+    }
+
+    // Fallback: trailing brand tokens before a numeric id, skipping role words.
+    const tokens = withoutId.split(/[-_]+/).filter(Boolean)
+    const companyTokens: string[] = []
+    for (let i = tokens.length - 1; i >= 0; i -= 1) {
+      const token = tokens[i]
+      if (GLASSDOOR_ROLE_TOKEN.test(token) || /^(?:at|and|the|for|in|of)$/i.test(token)) {
+        if (companyTokens.length > 0) break
+        continue
+      }
+      companyTokens.unshift(token)
+      if (companyTokens.length >= 4) break
+    }
+    if (companyTokens.length === 0) return null
+    const name = titleCaseSlug(companyTokens.join('-'))
+    if (name.length < 2 || ROLE_WORDS.test(name) || isJobBoardName(name)) return null
+    return name
+  } catch {
+    return null
+  }
+}
+
 /** Parse employer from Glassdoor job-listing slugs such as marketing-intern-ncs-JV_…. */
 export function employerFromGlassdoorUrl(url: string): string | null {
   try {
@@ -192,6 +240,8 @@ export function extractEmployerFromHtml(
     if (fromGlassdoor) return { company: fromGlassdoor }
     const fromIntern = employerFromInternSgUrl(options.url)
     if (fromIntern) return { company: fromIntern }
+    const fromLinkedIn = employerFromLinkedInUrl(options.url)
+    if (fromLinkedIn) return { company: fromLinkedIn }
   }
 
   if (

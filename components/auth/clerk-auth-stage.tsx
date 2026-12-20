@@ -605,6 +605,7 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
                     <p id="auth-age-hint" className="hm-auth__hint">
                       {t('auth.ageHint')}
                     </p>
+                    <p className="hm-auth__hint">{t('settings.agePrivacy')}</p>
                   </div>
                 </>
               )}

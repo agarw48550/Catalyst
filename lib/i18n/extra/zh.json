@@ -557,6 +557,14 @@
   "auth.ageSave": "保存年龄并继续",
   "auth.ageSaving": "正在保存你的年龄",
   "auth.ageSaveFailed": "无法保存年龄。请再试一次。",
+  "settings.ageHeading": "年龄与出生日期",
+  "settings.ageLead": "更新年龄后，搜索会显示适合在校生的机会或成人职位列表。",
+  "settings.dobLabel": "出生日期",
+  "settings.ageHint": "尽量填写出生日期。只填年龄也可以。",
+  "settings.ageSave": "保存年龄",
+  "settings.ageSaved": "年龄已保存。",
+  "settings.ageDobInvalid": "请输入有效的出生日期。",
+  "settings.agePrivacy": "我们只用年龄来调整搜索结果——例如未满 18 岁时显示适合在校生的机会。绝不会展示给雇主。",
   "dash.dataUnavailable": "现在无法加载已保存的职位。请稍后再试。",
   "dash.stepFind": "查找或添加一个职位",
   "dash.stepResume": "为该职位起草简历",
@@ -742,5 +750,11 @@
   "coldEmail.draftsHeading": "冷邮件草稿",
   "coldEmail.newDraft": "新建草稿",
   "coldEmail.draftsEmpty": "暂无草稿。先找可联系的公司，再开始起草。",
-  "coldEmail.openDraft": "继续草稿"
+  "coldEmail.openDraft": "继续草稿",
+  "coldEmail.loadingDraft": "正在加载草稿…",
+  "coldEmail.delete": "删除草稿",
+  "coldEmail.deleting": "正在删除…",
+  "coldEmail.deleteConfirm": "删除这份草稿？此操作无法撤销。",
+  "coldEmail.deleted": "草稿已删除",
+  "coldEmail.deleteFailed": "无法删除草稿。请重试。"
 }

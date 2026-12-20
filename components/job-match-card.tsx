@@ -8,8 +8,12 @@ import { useLanguage } from '@/lib/i18n/context'
 import type { TranslationKey } from '@/lib/i18n/translations'
 import { buildCardCopy, listingSourceLabel } from '@/lib/jobs/card-copy'
 import { canonicalizeListingUrl } from '@/lib/jobs/listing-url'
-import { isUnknownCompany, resolveCompanyName } from '@/lib/jobs/company-from-title'
-import { employerFromGlassdoorUrl, employerFromInternSgUrl } from '@/lib/jobs/employer-extract'
+import { isJobBoardName, isUnknownCompany, resolveCompanyName } from '@/lib/jobs/company-from-title'
+import {
+  employerFromGlassdoorUrl,
+  employerFromInternSgUrl,
+  employerFromLinkedInUrl,
+} from '@/lib/jobs/employer-extract'
 import { CompanyLogo } from '@/components/company-logo'
 import { useToast } from '@/hooks/use-toast'
 
@@ -31,7 +35,7 @@ const SOURCE_KEYS: Record<string, TranslationKey> = {
 }
 
 function displayCompany(match: JobMatchItem): string {
-  return (
+  const resolved =
     resolveCompanyName({
       company: match.company,
       title: match.title,
@@ -39,8 +43,10 @@ function displayCompany(match: JobMatchItem): string {
     }) ||
     employerFromGlassdoorUrl(match.url) ||
     employerFromInternSgUrl(match.url) ||
+    employerFromLinkedInUrl(match.url) ||
     ''
-  )
+  if (!resolved || isJobBoardName(resolved) || isUnknownCompany(resolved)) return ''
+  return resolved
 }
 
 export function JobMatchCard({ match }: { match: JobMatchItem }) {

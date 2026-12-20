@@ -112,6 +112,13 @@ export function companyFromTitle(title: string): string | null {
     return stripRoleFromCompany(leading[1])
   }
 
+  const hiring = cleaned.match(
+    /^([A-Z][\w&.\'\-]+(?:\s+[A-Z][\w&.\'\-]+){0,5})\s+hiring\b/i
+  )
+  if (hiring?.[1] && !looksLikeRole(hiring[1]) && !isJobBoardName(hiring[1])) {
+    return stripRoleFromCompany(hiring[1])
+  }
+
   const patterns = [
     /\bat\s+([A-Z][\w&.\'\-]+(?:\s+[A-Z][\w&.\'\-]+){0,4})\s*$/,
     /\s[-–—|·]\s+([A-Z][\w&.\'\-]+(?:\s+[A-Z][\w&.\'\-]+){0,4})\s*$/,

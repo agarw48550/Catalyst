@@ -557,6 +557,14 @@
   "auth.ageSave": "احفظ العمر وتابع",
   "auth.ageSaving": "جارٍ حفظ عمرك",
   "auth.ageSaveFailed": "تعذر حفظ عمرك. حاول مرة أخرى.",
+  "settings.ageHeading": "العمر وتاريخ الميلاد",
+  "settings.ageLead": "حدّث عمرك ليعرض البحث فرصًا مناسبة للمدارس أو قوائم البالغين.",
+  "settings.dobLabel": "تاريخ الميلاد",
+  "settings.ageHint": "فضّل تاريخ الميلاد إن أمكن. العمر وحده يعمل أيضًا.",
+  "settings.ageSave": "حفظ العمر",
+  "settings.ageSaved": "تم حفظ العمر.",
+  "settings.ageDobInvalid": "أدخل تاريخ ميلاد صالحًا.",
+  "settings.agePrivacy": "نستخدم عمرك فقط لتخصيص نتائج البحث — مثل إظهار فرص مناسبة للمدارس إن كنت دون 18. ولا يُعرض أبدًا على أصحاب العمل.",
   "dash.dataUnavailable": "تعذر تحميل الوظائف المحفوظة الآن. حاول مرة أخرى بعد قليل.",
   "dash.stepFind": "ابحث عن دور أو أضفه",
   "dash.stepResume": "اكتب سيرة ذاتية لهذا الدور",
@@ -742,5 +750,11 @@
   "coldEmail.draftsHeading": "مسودات البريد البارد",
   "coldEmail.newDraft": "مسودة جديدة",
   "coldEmail.draftsEmpty": "لا مسودات بعد. ابحث عن شركات ثم ابدأ مسودة.",
-  "coldEmail.openDraft": "متابعة المسودة"
+  "coldEmail.openDraft": "متابعة المسودة",
+  "coldEmail.loadingDraft": "جارٍ تحميل المسودة…",
+  "coldEmail.delete": "حذف المسودة",
+  "coldEmail.deleting": "جارٍ الحذف…",
+  "coldEmail.deleteConfirm": "حذف هذه المسودة؟ لا يمكن التراجع.",
+  "coldEmail.deleted": "تم حذف المسودة",
+  "coldEmail.deleteFailed": "تعذر حذف المسودة. حاول مجددًا."
 }

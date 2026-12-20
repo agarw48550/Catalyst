@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   companyKeyFromName,
+  deleteLocalDraft,
   gmailComposeUrl,
   isGmailSendEnabled,
   mailtoComposeUrl,
@@ -69,6 +70,25 @@ describe('cold email helpers', () => {
       storage
     )
     expect(readLocalDraft('new-draft', storage)?.body).toContain('blank compose')
+  })
+
+  it('deletes local drafts by company key', () => {
+    const storage = memoryStorage()
+    const key = companyKeyFromName('DesignCo')
+    writeLocalDraft(
+      {
+        companyKey: key,
+        company: 'DesignCo',
+        toAddress: '',
+        subject: 'Hi',
+        body: 'Body',
+        resumeAttached: false,
+        updatedAt: '2026-12-20T00:00:00.000Z',
+      },
+      storage
+    )
+    deleteLocalDraft(key, storage)
+    expect(readLocalDraft(key, storage)).toBeNull()
   })
 
   it('builds Gmail and mailto compose URLs without inventing recipients', () => {

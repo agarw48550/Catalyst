@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { employerFromInternSgUrl, extractEmployerFromHtml, extractEmployerFromText } from '../employer-extract'
+import {
+  employerFromInternSgUrl,
+  employerFromLinkedInUrl,
+  extractEmployerFromHtml,
+  extractEmployerFromText,
+} from '../employer-extract'
 import { pageLooksDead, pageLooksLikeBlogOrArticle } from '../url-validate'
 
 describe('employer extraction', () => {
@@ -41,6 +46,24 @@ describe('employer extraction', () => {
         '<html><head><meta property="og:site_name" content="Linked In Jobs" /></head><body>Job</body></html>'
       ).company
     ).toBe('')
+  })
+
+  it('reads Infineon from LinkedIn job-view slugs instead of Linked In Jobs', () => {
+    expect(
+      employerFromLinkedInUrl(
+        'https://www.linkedin.com/jobs/view/software-engineering-intern-at-infineon-technologies-4295123456'
+      )
+    ).toBe('Infineon Technologies')
+    expect(
+      extractEmployerFromHtml(
+        '<html><head><meta property="og:site_name" content="Linked In Jobs" /></head><body>Apply now</body></html>',
+        {
+          title: 'Software Engineering Intern',
+          fallbackCompany: 'Linked In Jobs',
+          url: 'https://www.linkedin.com/jobs/view/software-engineering-intern-at-infineon-technologies-4295123456',
+        }
+      ).company
+    ).toBe('Infineon Technologies')
   })
 })
 

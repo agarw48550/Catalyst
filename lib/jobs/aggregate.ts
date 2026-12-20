@@ -28,7 +28,11 @@ import {
 import { enrichTopListings } from './page-enrich'
 import { resolveCompanyName } from './company-from-title'
 import { canonicalizeListingUrl, listingIdentityKey } from './listing-url'
-import { employerFromGlassdoorUrl, employerFromInternSgUrl } from './employer-extract'
+import {
+  employerFromGlassdoorUrl,
+  employerFromInternSgUrl,
+  employerFromLinkedInUrl,
+} from './employer-extract'
 
 function resolveCandidateCompany(input: {
   company?: string | null
@@ -40,6 +44,7 @@ function resolveCandidateCompany(input: {
     resolveCompanyName(input) ||
     employerFromGlassdoorUrl(input.url || '') ||
     employerFromInternSgUrl(input.url || '') ||
+    employerFromLinkedInUrl(input.url || '') ||
     ''
   )
 }
@@ -238,7 +243,10 @@ function webToCandidate(
     resolveCandidateCompany({
       extracted: extracted.company,
       title: item.title,
-      company: employerFromInternSgUrl(url) || employerFromGlassdoorUrl(url),
+      company:
+        employerFromInternSgUrl(url) ||
+        employerFromGlassdoorUrl(url) ||
+        employerFromLinkedInUrl(url),
       url,
     }) || ''
   return buildCandidateFromExtract(

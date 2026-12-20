@@ -59,6 +59,15 @@ export function writeLocalDraft(draft: ColdEmailDraft, storage?: Storage | null)
   }
 }
 
+export function deleteLocalDraft(companyKey: string, storage?: Storage | null): void {
+  if (!storage) return
+  try {
+    storage.removeItem(localDraftKey(companyKey))
+  } catch {
+    // private mode
+  }
+}
+
 export function listLocalDraftKeys(storage?: Storage | null): string[] {
   if (!storage) return []
   const keys: string[] = []

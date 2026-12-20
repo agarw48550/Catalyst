@@ -557,6 +557,14 @@
   "auth.ageSave": "Hifadhi umri na uendelee",
   "auth.ageSaving": "Inahifadhi umri wako",
   "auth.ageSaveFailed": "Imeshindikana kuhifadhi umri wako. Jaribu tena.",
+  "settings.ageHeading": "Umri na tarehe ya kuzaliwa",
+  "settings.ageLead": "Sasisha umri wako ili utafutaji uonyeshe nafasi rafiki kwa shule au orodha za watu wazima.",
+  "settings.dobLabel": "Tarehe ya kuzaliwa",
+  "settings.ageHint": "Tumia tarehe ya kuzaliwa ukiweza. Umri pekee pia unafanya kazi.",
+  "settings.ageSave": "Hifadhi umri",
+  "settings.ageSaved": "Umri umehifadhiwa.",
+  "settings.ageDobInvalid": "Weka tarehe sahihi ya kuzaliwa.",
+  "settings.agePrivacy": "Tunatumia umri wako tu kubinafsisha matokeo ya utafutaji — kama nafasi rafiki kwa shule ukiwa chini ya 18. Hauonyeshwi waajiri kamwe.",
   "dash.dataUnavailable": "Kazi zilizohifadhiwa hazikuweza kupakiwa sasa. Jaribu tena baada ya muda mfupi.",
   "dash.stepFind": "Tafuta au ongeza nafasi",
   "dash.stepResume": "Andika wasifu kwa nafasi hiyo",
@@ -742,5 +750,11 @@
   "coldEmail.draftsHeading": "Rasimu za barua pepe baridi",
   "coldEmail.newDraft": "Rasimu mpya",
   "coldEmail.draftsEmpty": "Bado hakuna rasimu. Tafuta kampuni, kisha anza rasimu.",
-  "coldEmail.openDraft": "Endelea na rasimu"
+  "coldEmail.openDraft": "Endelea na rasimu",
+  "coldEmail.loadingDraft": "Inapakia rasimu…",
+  "coldEmail.delete": "Futa rasimu",
+  "coldEmail.deleting": "Inafuta…",
+  "coldEmail.deleteConfirm": "Futa rasimu hii? Haiwezi kutenduliwa.",
+  "coldEmail.deleted": "Rasimu imefutwa",
+  "coldEmail.deleteFailed": "Imeshindwa kufuta rasimu. Jaribu tena."
 }

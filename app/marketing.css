@@ -2544,6 +2544,42 @@ html.dark .hm-jobs__logo {
   font-weight: 600;
 }
 
+.hm-dash__card--row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.hm-dash__card--row .hm-dash__card-main {
+  text-decoration: none;
+  color: inherit;
+  min-width: 0;
+}
+
+.hm-dash__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 999px;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+}
+
+.hm-dash__icon-btn:hover {
+  color: hsl(var(--destructive, 0 72% 45%));
+  border-color: currentColor;
+}
+
+.hm-dash__icon-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .hm-dash__chips {
   display: flex;
   flex-wrap: wrap;
@@ -2861,6 +2897,44 @@ html.dark .hm-jobs__logo {
   margin: 0.35rem 0 0;
   font-size: 0.8rem;
   color: color-mix(in srgb, var(--color-ink) 68%, transparent);
+}
+
+.hm-cold__skeleton {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.25rem 0;
+}
+
+.hm-cold__skeleton-line,
+.hm-cold__skeleton-block {
+  display: block;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-ink) 8%, var(--color-card));
+  animation: hm-cold-pulse 1.2s ease-in-out infinite;
+}
+
+.hm-cold__skeleton-line {
+  height: 1.1rem;
+  width: 55%;
+}
+
+.hm-cold__skeleton-line.is-wide {
+  width: 85%;
+}
+
+.hm-cold__skeleton-block {
+  height: 9rem;
+  width: 100%;
+}
+
+@keyframes hm-cold-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 .hm-cold__meta {

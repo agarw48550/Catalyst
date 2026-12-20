@@ -99,9 +99,51 @@ export function JobResearch() {
       if (mode === 'reach_out') {
         const response = await fetch('/api/jobs/outreach', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/x-ndjson',
+          },
           body: JSON.stringify(requestPoll),
         })
+        const contentType = response.headers.get('content-type') || ''
+        if (contentType.includes('ndjson') && response.body) {
+          const reader = response.body.getReader()
+          const decoder = new TextDecoder()
+          let buffer = ''
+          let donePayload: { companies?: OutreachCompany[]; error?: string } | null = null
+          while (true) {
+            const { value, done } = await reader.read()
+            if (done) break
+            buffer += decoder.decode(value, { stream: true })
+            const lines = buffer.split('\n')
+            buffer = lines.pop() || ''
+            for (const line of lines) {
+              if (!line.trim()) continue
+              const event = JSON.parse(line) as {
+                type?: string
+                companies?: OutreachCompany[]
+                error?: string
+              }
+              if (event.type === 'partial' && Array.isArray(event.companies)) {
+                setOutreach(event.companies)
+                setMatches(null)
+              }
+              if (event.type === 'done') donePayload = event
+              if (event.type === 'error') {
+                throw new Error(event.error || t('jobs.notice.error'))
+              }
+            }
+          }
+          if (!response.ok && !donePayload) {
+            setErrorText(t('apiError.JOB_MATCH_FAILED'))
+            setOutreach(null)
+            return
+          }
+          setOutreach(donePayload?.companies || [])
+          setMatches(null)
+          return
+        }
+
         const payload = await response.json()
         if (!response.ok) {
           if (isApiErrorCode(payload?.errorCode)) setErrorCode(payload.errorCode)

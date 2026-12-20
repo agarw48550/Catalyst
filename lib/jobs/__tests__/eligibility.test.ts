@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { canUseListingKind, eligibilityForAge, parseAge } from '../eligibility'
+import {
+  ageFromDateOfBirth,
+  ageFromMetadata,
+  canUseListingKind,
+  eligibilityForAge,
+  isAdultAge,
+  parseAge,
+} from '../eligibility'
 
 describe('job eligibility', () => {
   it('accepts whole ages in range', () => {
@@ -33,5 +40,19 @@ describe('job eligibility', () => {
 
   it('requires a saved age', () => {
     expect(eligibilityForAge(undefined)).toMatchObject({ ok: false, reason: 'missing' })
+  })
+
+  it('derives age from date of birth and prefers DOB over stored age', () => {
+    const now = new Date('2026-12-20T00:00:00.000Z')
+    expect(ageFromDateOfBirth('2010-06-15', now)).toBe(16)
+    expect(ageFromDateOfBirth('2008-12-21', now)).toBe(17)
+    expect(ageFromDateOfBirth('2008-12-20', now)).toBe(18)
+    expect(ageFromDateOfBirth('not-a-date', now)).toBeNull()
+    expect(ageFromMetadata({ age: 22, dateOfBirth: '2010-01-01' })).toBe(
+      ageFromDateOfBirth('2010-01-01')
+    )
+    expect(ageFromMetadata({ age: 22 })).toBe(22)
+    expect(isAdultAge(18)).toBe(true)
+    expect(isAdultAge(17)).toBe(false)
   })
 })

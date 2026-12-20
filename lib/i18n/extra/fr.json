@@ -557,6 +557,14 @@
   "auth.ageSave": "Enregistrer l’âge et continuer",
   "auth.ageSaving": "Enregistrement de votre âge",
   "auth.ageSaveFailed": "Impossible d’enregistrer votre âge. Réessayez.",
+  "settings.ageHeading": "Âge et date de naissance",
+  "settings.ageLead": "Mettez à jour votre âge pour afficher des stages adaptés à l’école ou les offres adultes.",
+  "settings.dobLabel": "Date de naissance",
+  "settings.ageHint": "Préférez la date de naissance si possible. L’âge seul fonctionne aussi.",
+  "settings.ageSave": "Enregistrer l’âge",
+  "settings.ageSaved": "Âge enregistré.",
+  "settings.ageDobInvalid": "Entrez une date de naissance valide.",
+  "settings.agePrivacy": "Nous utilisons votre âge uniquement pour adapter les résultats de recherche — par ex. des stages adaptés à l’école si vous avez moins de 18 ans. Il n’est jamais montré aux employeurs.",
   "dash.dataUnavailable": "Les emplois enregistrés n’ont pas pu être chargés. Réessayez dans un instant.",
   "dash.stepFind": "Trouver ou ajouter un poste",
   "dash.stepResume": "Rédiger un CV pour ce poste",
@@ -742,5 +750,11 @@
   "coldEmail.draftsHeading": "Brouillons d’e-mail à froid",
   "coldEmail.newDraft": "Nouveau brouillon",
   "coldEmail.draftsEmpty": "Pas encore de brouillons. Trouvez des entreprises, puis commencez un brouillon.",
-  "coldEmail.openDraft": "Continuer le brouillon"
+  "coldEmail.openDraft": "Continuer le brouillon",
+  "coldEmail.loadingDraft": "Chargement du brouillon…",
+  "coldEmail.delete": "Supprimer le brouillon",
+  "coldEmail.deleting": "Suppression…",
+  "coldEmail.deleteConfirm": "Supprimer ce brouillon ? Action irréversible.",
+  "coldEmail.deleted": "Brouillon supprimé",
+  "coldEmail.deleteFailed": "Impossible de supprimer ce brouillon. Réessayez."
 }

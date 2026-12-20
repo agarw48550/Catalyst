@@ -35,5 +35,11 @@ describe('company from title', () => {
       })
     ).toBe('NCS')
     expect(resolveCompanyName({ company: 'Glassdoor', title: 'NCS Marketing Intern | Glassdoor' })).toBe('')
+    expect(
+      resolveCompanyName({
+        company: 'Linked In Jobs',
+        title: 'Infineon Technologies hiring Software Engineering Intern in Singapore',
+      })
+    ).toBe('Infineon Technologies')
   })
 })

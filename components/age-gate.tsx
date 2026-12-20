@@ -106,6 +106,9 @@ export function AgeGate({ children }: { children: React.ReactNode }) {
             />
           </label>
           <p className="hm-auth__lead">{t('auth.ageHint')}</p>
+          <p className="hm-auth__lead" style={{ fontSize: '0.85rem', opacity: 0.85 }}>
+            {t('settings.agePrivacy')}
+          </p>
           {error && (
             <p className="hm-auth__error" role="alert">
               {error}
