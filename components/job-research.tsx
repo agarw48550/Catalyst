@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useUser } from '@clerk/nextjs'
 import { useLanguage } from '@/lib/i18n/context'
@@ -33,7 +33,12 @@ function pollFromSearchParams(params: URLSearchParams, language: JobPoll['langua
   const kind = params.get('kind') === 'job' ? 'job' : 'internship'
   const workplace =
     /\bremote\b/i.test(location) || params.get('workplace') === 'remote' ? 'remote' : 'any'
-  const resultMode = params.get('mode') === 'listings' ? 'listings' : params.get('mode') === 'reach_out' ? 'reach_out' : undefined
+  const resultMode =
+    params.get('mode') === 'listings'
+      ? 'listings'
+      : params.get('mode') === 'reach_out'
+        ? 'reach_out'
+        : undefined
   return {
     ...EMPTY_POLL,
     kind,
@@ -43,6 +48,17 @@ function pollFromSearchParams(params: URLSearchParams, language: JobPoll['langua
     language,
     resultMode,
   }
+}
+
+function preferLongerOutreach(
+  previous: OutreachCompany[] | null | undefined,
+  next: OutreachCompany[] | null | undefined
+): OutreachCompany[] {
+  const prevList = previous || []
+  const nextList = next || []
+  if (nextList.length >= prevList.length) return nextList
+  if (prevList.length > 0) return prevList
+  return nextList
 }
 
 export function JobResearch() {
@@ -58,23 +74,39 @@ export function JobResearch() {
   const [matches, setMatches] = useState<JobMatchItem[] | null>(null)
   const [outreach, setOutreach] = useState<OutreachCompany[] | null>(null)
   const [suggestions, setSuggestions] = useState<string[]>([])
+  const abortRef = useRef<AbortController | null>(null)
+  const searchParamsKey = searchParams.toString()
 
   useEffect(() => {
     const next = pollFromSearchParams(searchParams, lang)
     if (next.field) setPoll(next)
-  }, [searchParams, lang])
+    // Only hydrate from the URL when the query string changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParamsKey, lang])
 
   useEffect(() => {
-    if (age != null && age < 18 && poll.resultMode == null && !poll.field) {
-      setPoll((current) => ({ ...current, resultMode: 'reach_out' }))
+    if (age != null && age < 18) {
+      setPoll((current) =>
+        current.resultMode == null ? { ...current, resultMode: 'reach_out' } : current
+      )
     }
-  }, [age, poll.field, poll.resultMode])
+  }, [age])
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort()
+    }
+  }, [])
 
   async function runMatch(nextPoll: JobPoll) {
     const mode =
-      nextPoll.resultMode ||
-      (age != null && age < 18 ? 'reach_out' : 'listings')
+      nextPoll.resultMode || (age != null && age < 18 ? 'reach_out' : 'listings')
     const requestPoll = { ...nextPoll, language: lang, resultMode: mode }
+
+    abortRef.current?.abort()
+    const controller = new AbortController()
+    abortRef.current = controller
+
     setPoll(requestPoll)
     setBusy(true)
     setStage('sources')
@@ -93,8 +125,12 @@ export function JobResearch() {
         window.localStorage
       )
     }
-    const refineTimer = window.setTimeout(() => setStage('refine'), 4_000)
-    const rankTimer = window.setTimeout(() => setStage('rank'), 10_000)
+    const refineTimer = window.setTimeout(() => {
+      if (!controller.signal.aborted) setStage('refine')
+    }, 4_000)
+    const rankTimer = window.setTimeout(() => {
+      if (!controller.signal.aborted) setStage('rank')
+    }, 10_000)
     try {
       if (mode === 'reach_out') {
         const response = await fetch('/api/jobs/outreach', {
@@ -104,6 +140,7 @@ export function JobResearch() {
             Accept: 'application/x-ndjson',
           },
           body: JSON.stringify(requestPoll),
+          signal: controller.signal,
         })
         const contentType = response.headers.get('content-type') || ''
         if (contentType.includes('ndjson') && response.body) {
@@ -111,6 +148,7 @@ export function JobResearch() {
           const decoder = new TextDecoder()
           let buffer = ''
           let donePayload: { companies?: OutreachCompany[]; error?: string } | null = null
+          let bestOutreach: OutreachCompany[] = []
           while (true) {
             const { value, done } = await reader.read()
             if (done) break
@@ -119,13 +157,23 @@ export function JobResearch() {
             buffer = lines.pop() || ''
             for (const line of lines) {
               if (!line.trim()) continue
-              const event = JSON.parse(line) as {
+              let event: {
                 type?: string
                 companies?: OutreachCompany[]
                 error?: string
               }
+              try {
+                event = JSON.parse(line) as {
+                  type?: string
+                  companies?: OutreachCompany[]
+                  error?: string
+                }
+              } catch {
+                continue
+              }
               if (event.type === 'partial' && Array.isArray(event.companies)) {
-                setOutreach(event.companies)
+                bestOutreach = preferLongerOutreach(bestOutreach, event.companies)
+                setOutreach(bestOutreach)
                 setMatches(null)
               }
               if (event.type === 'done') donePayload = event
@@ -136,10 +184,11 @@ export function JobResearch() {
           }
           if (!response.ok && !donePayload) {
             setErrorText(t('apiError.JOB_MATCH_FAILED'))
-            setOutreach(null)
+            setOutreach(bestOutreach.length > 0 ? bestOutreach : null)
             return
           }
-          setOutreach(donePayload?.companies || [])
+          const finalList = preferLongerOutreach(bestOutreach, donePayload?.companies || [])
+          setOutreach(finalList)
           setMatches(null)
           return
         }
@@ -163,13 +212,15 @@ export function JobResearch() {
           Accept: 'application/x-ndjson',
         },
         body: JSON.stringify(requestPoll),
+        signal: controller.signal,
       })
       const contentType = response.headers.get('content-type') || ''
       if (contentType.includes('ndjson') && response.body) {
         const reader = response.body.getReader()
         const decoder = new TextDecoder()
         let buffer = ''
-        let donePayload: { matches?: JobMatchItem[]; suggestions?: unknown; error?: string } | null = null
+        let donePayload: { matches?: JobMatchItem[]; suggestions?: unknown; error?: string } | null =
+          null
         while (true) {
           const { value, done } = await reader.read()
           if (done) break
@@ -178,11 +229,21 @@ export function JobResearch() {
           buffer = lines.pop() || ''
           for (const line of lines) {
             if (!line.trim()) continue
-            const event = JSON.parse(line) as {
+            let event: {
               type?: string
               matches?: JobMatchItem[]
               suggestions?: unknown
               error?: string
+            }
+            try {
+              event = JSON.parse(line) as {
+                type?: string
+                matches?: JobMatchItem[]
+                suggestions?: unknown
+                error?: string
+              }
+            } catch {
+              continue
             }
             if (event.type === 'partial' && Array.isArray(event.matches)) {
               setMatches(event.matches)
@@ -199,7 +260,9 @@ export function JobResearch() {
           return
         }
         setMatches(donePayload?.matches || [])
-        setSuggestions(Array.isArray(donePayload?.suggestions) ? donePayload.suggestions.map(String) : [])
+        setSuggestions(
+          Array.isArray(donePayload?.suggestions) ? donePayload.suggestions.map(String) : []
+        )
         return
       }
       const payload = await response.json()
@@ -215,6 +278,7 @@ export function JobResearch() {
       setMatches(payload.matches || [])
       setSuggestions(Array.isArray(payload.suggestions) ? payload.suggestions.map(String) : [])
     } catch (matchError: unknown) {
+      if (controller.signal.aborted) return
       setMatches(null)
       setOutreach(null)
       setSuggestions([])
@@ -222,8 +286,10 @@ export function JobResearch() {
     } finally {
       window.clearTimeout(refineTimer)
       window.clearTimeout(rankTimer)
-      setStage(null)
-      setBusy(false)
+      if (!controller.signal.aborted) {
+        setStage(null)
+        setBusy(false)
+      }
     }
   }
 
@@ -258,7 +324,7 @@ export function JobResearch() {
           <h1>{t('jobs.title')}</h1>
           <p className="lead">{t('jobs.chooseFilters')}</p>
         </div>
-        <JobPollForm value={poll} onChange={setPoll} onSubmit={runMatch} busy={busy} />
+        <JobPollForm value={poll} onChange={setPoll} onSubmit={(next) => void runMatch(next)} busy={busy} />
         {error && (
           <p className="hm-jobs__error" role="alert">
             {error}
@@ -280,7 +346,11 @@ export function JobResearch() {
             {suggestions.length > 0 && (
               <>
                 <p>{t('jobs.emptySuggestions')}</p>
-                <div className="hm-chip-row hm-jobs__suggestions" role="group" aria-label={t('jobs.emptySuggestions')}>
+                <div
+                  className="hm-chip-row hm-jobs__suggestions"
+                  role="group"
+                  aria-label={t('jobs.emptySuggestions')}
+                >
                   {suggestions.map((suggestion) => (
                     <button
                       key={suggestion}
@@ -303,7 +373,10 @@ export function JobResearch() {
             <p className="hm-dash__note">{t('jobs.outreach.resultsLead')}</p>
             <div className="hm-jobs__list">
               {outreach.map((company) => (
-                <OutreachCompanyCard key={`${company.company}-${company.evidence.url}`} company={company} />
+                <OutreachCompanyCard
+                  key={`${company.company}-${company.evidence.url}`}
+                  company={company}
+                />
               ))}
             </div>
           </>

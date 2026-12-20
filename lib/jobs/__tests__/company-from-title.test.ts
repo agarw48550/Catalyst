@@ -59,4 +59,15 @@ describe('company from title', () => {
     )
     expect(normalizeKnownEmployer('Microagility Services')).toBe('Micro Agility Services')
   })
+
+  it('strips Greenhouse Job Application chrome and repeated locations', () => {
+    expect(
+      listingDisplayTitle(
+        'Job Application for Intern Software Developer – Singapore – 2027 at Squarepoint Capital'
+      )
+    ).toBe('Intern Software Developer – Singapore – 2027')
+    expect(listingDisplayTitle('Product Designer — Singapore, Singapore')).toBe(
+      'Product Designer – Singapore'
+    )
+  })
 })

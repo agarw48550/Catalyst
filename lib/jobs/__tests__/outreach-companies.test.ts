@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ensureOutreachVolume,
   extractPublicContact,
   hasYouthHostingEvidence,
   isExcludedOutreachSource,
@@ -125,5 +126,19 @@ describe('outreach contact safety', () => {
     expect(cards.some((card) => /A\*STAR|GovTech|DSO|Grab|Google|Microsoft/i.test(card.company))).toBe(
       true
     )
+    // Prefer a published org email when we have one mapped for the domain.
+    expect(cards.some((card) => card.contact.kind === 'email')).toBe(true)
+  })
+
+  it('pads sparse live results up to the curated floor and keeps stable seed names', () => {
+    const sparse = [
+      seedToOutreachCompany(selectOutreachSeeds('SWE', null, 1)[0], 'SWE'),
+    ]
+    const padded = ensureOutreachVolume(sparse, 'SWE', 'SWE', 8)
+    expect(padded.length).toBeGreaterThanOrEqual(6)
+    expect(padded.length).toBeLessThanOrEqual(10)
+    expect(padded[0]?.company).toBe(sparse[0]?.company)
+    const again = ensureOutreachVolume(sparse, 'SWE', 'SWE', 8)
+    expect(again.map((card) => card.company)).toEqual(padded.map((card) => card.company))
   })
 })

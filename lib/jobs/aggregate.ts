@@ -112,7 +112,15 @@ export function locationHintFromText(title: string, description = ''): string {
 
 function locationTextEvidence(candidate: JobCandidate): string {
   // Exclude URL hosts so glassdoor.sg does not count as a Singapore signal.
-  return `${candidate.location || ''} ${candidate.title || ''} ${candidate.description || ''}`
+  // Include company + URL path so "… Job in Islamabad" / /islamabad/ still hard-fail.
+  let urlPath = ''
+  try {
+    const parsed = new URL(candidate.url || '')
+    urlPath = `${parsed.pathname} ${parsed.search}`
+  } catch {
+    urlPath = candidate.url || ''
+  }
+  return `${candidate.location || ''} ${candidate.title || ''} ${candidate.company || ''} ${candidate.description || ''} ${urlPath}`
 }
 
 export function locationFitsPoll(candidate: JobCandidate, poll: JobPoll): boolean {
@@ -121,12 +129,15 @@ export function locationFitsPoll(candidate: JobCandidate, poll: JobPoll): boolea
   const inferred = locationHintFromText(candidate.title, candidate.description)
   const place = (candidate.location || inferred || '').replace(/^Not remote:\s*/i, '').trim()
   const textEvidence = locationTextEvidence({ ...candidate, location: place })
+  const sgWanted = /\bsingapore\b|\bsg\b/i.test(wanted)
+
+  // Hard reject: any foreign city/country cue in title, company, description, place, or URL path.
+  if (sgWanted && FOREIGN_TO_SINGAPORE.test(textEvidence)) return false
+
   if (/^remote$/i.test(place) || candidate.verifiedRemote) {
     // A city search such as Singapore should not keep Remote-only Glassdoor cards.
     return false
   }
-  const sgWanted = /\bsingapore\b|\bsg\b/i.test(wanted)
-  if (sgWanted && FOREIGN_TO_SINGAPORE.test(textEvidence)) return false
   if (!place || /^see listing$/i.test(place)) {
     if (/\bremote\b/i.test(`${candidate.title} ${candidate.location}`)) return false
     // For Singapore city searches, require a positive SG signal in title/location/description.
@@ -139,7 +150,6 @@ export function locationFitsPoll(candidate: JobCandidate, poll: JobPoll): boolea
     .filter((bit) => bit.length >= 2 && bit !== 'sg')
   const hay = place.toLowerCase()
   if (wantedBits.some((bit) => hay.includes(bit))) {
-    // Still reject when title/description clearly name a foreign city.
     return !(sgWanted && FOREIGN_TO_SINGAPORE.test(textEvidence))
   }
   // Parsed job location must match the searched city. Singapore searches drop Cape Town/etc.
@@ -147,6 +157,43 @@ export function locationFitsPoll(candidate: JobCandidate, poll: JobPoll): boolea
     return /\bsingapore\b/i.test(hay) && !FOREIGN_TO_SINGAPORE.test(textEvidence)
   }
   return false
+}
+
+/** Keep listings that match the requested internship vs job kind. */
+export function listingKindFitsPoll(candidate: JobCandidate, poll: JobPoll): boolean {
+  const inferred =
+    inferListingJobType({
+      title: candidate.title,
+      description: candidate.description,
+      declared: candidate.jobType,
+      pollKind: poll.kind,
+    }) || candidate.jobType || ''
+  const normalized = String(inferred).toLowerCase().replace(/[\s-]+/g, '_')
+  const title = candidate.title || ''
+  const clearlyIntern = /\b(?:intern(?:ship)?|trainee|attachment|shadowing)\b/i.test(
+    `${title} ${candidate.description || ''}`
+  )
+  const clearlyFullTime =
+    /\b(?:full[\s-]?time|permanent|experienced hire)\b/i.test(
+      `${title} ${candidate.description || ''}`
+    ) && !clearlyIntern
+
+  if (poll.kind === 'internship') {
+    if (clearlyFullTime && !clearlyIntern) return false
+    if (normalized.includes('full_time') && !clearlyIntern) return false
+    return (
+      clearlyIntern ||
+      normalized.includes('intern') ||
+      normalized === 'internship' ||
+      // Soft keep when boards omit type but the poll asked for internship and title is junior-friendly.
+      (/\b(?:junior|graduate|entry)\b/i.test(title) && !clearlyFullTime)
+    )
+  }
+
+  // Job / full-time search: drop obvious internship-only cards.
+  if (clearlyIntern && !clearlyFullTime) return false
+  if (normalized.includes('intern')) return false
+  return true
 }
 
 function isGlassdoorUrl(url: string): boolean {
@@ -234,17 +281,33 @@ export function inferListingJobType(input: {
   declared?: string | null
   pollKind?: string | null
 }): string | null {
-  const hay = `${input.title} ${input.description || ''}`
+  const title = input.title || ''
+  const hay = `${title} ${input.description || ''}`
   const declared = (input.declared || '').toLowerCase()
+  const titleLooksIntern = /\b(?:intern(?:ship)?|trainee|attachment|shadowing)\b/i.test(title)
+  const bodyLooksIntern = /\b(?:intern(?:ship)?|trainee|attachment|shadowing)\b/i.test(
+    input.description || ''
+  )
+  const titleLooksFullRole =
+    /\b(?:engineer|developer|scientist|analyst|manager|specialist|designer)\b/i.test(title) &&
+    !titleLooksIntern
   const fullTime =
-    /\b(?:full[\s-]?time|permanent|experienced hire|mid[\s-]?senior|senior (?:engineer|developer|analyst|manager))\b/i.test(
+    (/\b(?:full[\s-]?time|permanent|experienced hire|mid[\s-]?senior|senior (?:engineer|developer|analyst|manager))\b/i.test(
       hay
-    ) && !/\b(?:intern(?:ship)?|trainee|attachment|shadowing)\b/i.test(hay)
-  if (fullTime) return 'full_time'
-  if (/\b(?:intern(?:ship)?|trainee|attachment|shadowing)\b/i.test(hay)) return 'internship'
+    ) ||
+      (titleLooksFullRole && !bodyLooksIntern && !titleLooksIntern)) &&
+    !titleLooksIntern &&
+    !(bodyLooksIntern && !/\b(?:full[\s-]?time|permanent)\b/i.test(hay))
+  if (fullTime && (/\b(?:full[\s-]?time|permanent|experienced)\b/i.test(hay) || titleLooksFullRole)) {
+    // Title is a regular role (e.g. DSO Information Systems Engineer) — not an internship.
+    if (!titleLooksIntern) return 'full_time'
+  }
+  if (titleLooksIntern || bodyLooksIntern) return 'internship'
   if (declared.includes('intern')) {
-    // Declared internship but body reads like a full-time role.
-    if (/\b(?:full[\s-]?time|permanent)\b/i.test(hay)) return 'full_time'
+    // Declared internship from a board/poll default but the copy reads permanent.
+    if (/\b(?:full[\s-]?time|permanent)\b/i.test(hay) || (titleLooksFullRole && !titleLooksIntern)) {
+      return 'full_time'
+    }
     return 'internship'
   }
   if (declared.includes('full')) return 'full_time'
@@ -432,6 +495,10 @@ export function filterCandidatesWithStats(
       stats.location += 1
       continue
     }
+    if (!listingKindFitsPoll(candidate, poll)) {
+      stats.irrelevant += 1
+      continue
+    }
     if (
       shouldDropForYouthOrInternship(candidate, {
         age,
@@ -442,7 +509,13 @@ export function filterCandidatesWithStats(
       stats.youthSenior += 1
       continue
     }
-    kept.push(candidate)
+    const inferredType = inferListingJobType({
+      title: candidate.title,
+      description: candidate.description,
+      declared: candidate.jobType,
+      pollKind: poll.kind,
+    })
+    kept.push(inferredType ? { ...candidate, jobType: inferredType } : candidate)
     if (candidate.verifiedRemote) stats.verifiedRemote += 1
   }
   stats.kept = kept.length

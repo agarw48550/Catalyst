@@ -436,6 +436,82 @@ describe('gatherJobCandidates', () => {
     ).toBe('full_time')
   })
 
+  it('infers full-time for regular engineer titles even when the poll kind is internship', () => {
+    expect(
+      inferListingJobType({
+        title: 'Information Systems Engineer — DSO National Laboratories',
+        description: 'Join our defence science teams in Singapore.',
+        declared: 'internship',
+        pollKind: 'internship',
+      })
+    ).toBe('full_time')
+  })
+
+  it('filters internship searches away from full-time cards and the reverse', () => {
+    const internshipPoll = {
+      kind: 'internship' as const,
+      field: 'software engineering',
+      location: 'Singapore',
+      workplace: 'any' as const,
+      skills: '',
+      language: 'en' as const,
+    }
+    const { kept: internKept } = filterCandidatesWithStats(
+      [
+        {
+          title: 'Software Engineering Intern',
+          company: 'LocalCo',
+          location: 'Singapore',
+          description: '3-month internship in Singapore.',
+          url: 'https://jobs.lever.co/localco/intern',
+          jobType: 'internship',
+          source: 'web',
+        },
+        {
+          title: 'Software Engineer — Razer',
+          company: 'Razer',
+          location: 'Singapore',
+          description: 'Full-time permanent software engineer role in Singapore.',
+          url: 'https://jobs.lever.co/razer/ft',
+          jobType: 'full_time',
+          source: 'web',
+        },
+      ],
+      internshipPoll,
+      22,
+      'kind-internship'
+    )
+    expect(internKept.map((item) => item.company)).toEqual(['LocalCo'])
+
+    const jobPoll = { ...internshipPoll, kind: 'job' as const }
+    const { kept: jobKept } = filterCandidatesWithStats(
+      [
+        {
+          title: 'Software Engineering Intern',
+          company: 'LocalCo',
+          location: 'Singapore',
+          description: '3-month internship in Singapore.',
+          url: 'https://jobs.lever.co/localco/intern',
+          jobType: 'internship',
+          source: 'web',
+        },
+        {
+          title: 'Software Engineer — Razer',
+          company: 'Razer',
+          location: 'Singapore',
+          description: 'Full-time permanent software engineer role in Singapore.',
+          url: 'https://jobs.lever.co/razer/ft',
+          jobType: 'full_time',
+          source: 'web',
+        },
+      ],
+      jobPoll,
+      22,
+      'kind-job'
+    )
+    expect(jobKept.map((item) => item.company)).toEqual(['Razer'])
+  })
+
   it('rejects Job in Islamabad text even when the structured location looks empty', () => {
     expect(
       locationFitsPoll(
@@ -474,12 +550,12 @@ describe('gatherJobCandidates', () => {
     const { kept } = filterCandidatesWithStats(
       [
         {
-          title: 'Software Engineer Intern',
+          title: 'Software Engineer',
           company: 'LocalCo',
           location: 'Singapore',
-          description: 'Build tools in Singapore.',
+          description: 'Build tools in Singapore. Full-time permanent role.',
           url: 'https://jobs.lever.co/localco/1',
-          jobType: 'internship',
+          jobType: 'full_time',
           source: 'web',
         },
         {
@@ -488,6 +564,15 @@ describe('gatherJobCandidates', () => {
           location: '',
           description: 'Full-time software role based in Islamabad, Pakistan.',
           url: 'https://www.glassdoor.sg/job-listing/micro-agility-islamabad',
+          jobType: 'full_time',
+          source: 'web',
+        },
+        {
+          title: 'Software Engineer',
+          company: 'Micro Agility Services',
+          location: 'Singapore',
+          description: 'Delivery centre hiring for Islamabad squad.',
+          url: 'https://www.glassdoor.sg/job-listing/js_joblisting.htm',
           jobType: 'full_time',
           source: 'web',
         },

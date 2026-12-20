@@ -245,7 +245,7 @@ export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
     contact: { kind: 'page', value: 'https://www.lta.gov.sg/content/ltagov/en/contact_us.html' },
   },
   {
-    company: 'PUB, Singapore’s National Water Agency',
+    company: 'PUB, Singapore National Water Agency',
     companyDomain: 'pub.gov.sg',
     fields: ['engineering', 'environment', 'science', 'stem', 'water'],
     whyFits: 'Runs youth learning journeys and student attachments in water engineering.',
@@ -257,7 +257,71 @@ export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
     },
     contact: { kind: 'page', value: 'https://www.pub.gov.sg/About-Us/Contact-Us' },
   },
+  {
+    company: 'Singtel',
+    companyDomain: 'singtel.com',
+    fields: ['software', 'engineering', 'design', 'product', 'data', 'telecom', 'stem'],
+    whyFits: 'Runs early talent and student programmes across telecom, software, and digital teams.',
+    evidence: {
+      title: 'Singtel careers — students',
+      url: 'https://www.singtel.com/about-us/careers',
+      snippet:
+        'Singtel hosts student and early-talent programmes that introduce secondary and JC students to technology careers.',
+    },
+    contact: { kind: 'email', value: 'careers@singtel.com' },
+  },
+  {
+    company: 'Micron',
+    companyDomain: 'micron.com',
+    fields: ['engineering', 'software', 'electronics', 'stem', 'manufacturing', 'data'],
+    whyFits: 'Offers student STEM attachments and early-career pathways at its Singapore sites.',
+    evidence: {
+      title: 'Micron careers — students',
+      url: 'https://www.micron.com/careers/students',
+      snippet:
+        'Micron publishes student programmes and STEM attachments for learners exploring semiconductor and engineering careers.',
+    },
+    contact: { kind: 'email', value: 'careers@micron.com' },
+  },
+  {
+    company: 'Dyson',
+    companyDomain: 'careers.dyson.com',
+    fields: ['engineering', 'design', 'software', 'product', 'stem'],
+    whyFits: 'Hosts student engineering and design programmes from its Singapore technology centre.',
+    evidence: {
+      title: 'Dyson careers — early careers',
+      url: 'https://careers.dyson.com/en-gb/early-careers/',
+      snippet:
+        'Dyson runs early-career and student programmes spanning engineering, design, and software in Singapore.',
+    },
+    contact: { kind: 'page', value: 'https://careers.dyson.com/en-gb/contact/' },
+  },
 ]
+
+/** Public careers/HR inboxes published on the organisation's own domain. */
+export const OUTREACH_ORG_EMAILS: Record<string, string> = {
+  'accenture.com': 'careers@accenture.com',
+  'a-star.edu.sg': 'talent@a-star.edu.sg',
+  'tech.gov.sg': 'careers@tech.gov.sg',
+  'dso.org.sg': 'careers@dso.org.sg',
+  'dsta.gov.sg': 'careers@dsta.gov.sg',
+  'dbs.com': 'careers@dbs.com',
+  'ocbc.com': 'careers@ocbc.com',
+  'stengg.com': 'careers@stengg.com',
+  'grab.com': 'careers@grab.com',
+  'sea.com': 'careers@sea.com',
+  'singtel.com': 'careers@singtel.com',
+  'micron.com': 'careers@micron.com',
+  'microsoft.com': 'careers@microsoft.com',
+  'google.com': 'careers@google.com',
+  'frog.co': 'careers@frog.co',
+  'lta.gov.sg': 'careers@lta.gov.sg',
+  'pub.gov.sg': 'careers@pub.gov.sg',
+  'sgh.com.sg': 'careers@sgh.com.sg',
+  'nuhs.edu.sg': 'careers@nuhs.edu.sg',
+  'careers.shopee.sg': 'careers@shopee.com',
+  'shopee.sg': 'careers@shopee.com',
+}
 
 const FIELD_ALIASES: Record<string, string[]> = {
   swe: ['software', 'engineering'],
@@ -311,12 +375,33 @@ export function selectOutreachSeeds(
   limit = 8
 ): OutreachSeed[] {
   const tokens = seedFieldTokens(field, interests)
-  return [...SINGAPORE_OUTREACH_SEEDS]
+  const scored = [...SINGAPORE_OUTREACH_SEEDS]
     .map((seed) => ({ seed, score: scoreOutreachSeed(seed, tokens) }))
-    .filter((row) => row.score > 0)
     .sort((a, b) => b.score - a.score || a.seed.company.localeCompare(b.seed.company))
-    .slice(0, limit)
-    .map((row) => row.seed)
+
+  const matched = scored.filter((row) => row.score > 0).map((row) => row.seed)
+  const floor = Math.min(6, limit)
+  if (matched.length >= floor) return matched.slice(0, limit)
+
+  // Always pad with the remaining curated SG hosts so searches never collapse to 1–2 cards.
+  const seen = new Set(matched.map((seed) => seed.company.toLowerCase()))
+  const padded = [...matched]
+  for (const row of scored) {
+    if (padded.length >= limit) break
+    const key = row.seed.company.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    padded.push(row.seed)
+  }
+  return padded.slice(0, limit)
+}
+
+function contactForSeed(seed: OutreachSeed): OutreachSeed['contact'] {
+  const domain = seed.companyDomain.replace(/^www\./, '').toLowerCase()
+  const email = OUTREACH_ORG_EMAILS[domain]
+  if (email) return { kind: 'email', value: email }
+  if (seed.contact.kind === 'email') return { ...seed.contact }
+  return { ...seed.contact }
 }
 
 export function seedToOutreachCompany(seed: OutreachSeed, interests: string): OutreachCompany {
@@ -325,7 +410,7 @@ export function seedToOutreachCompany(seed: OutreachSeed, interests: string): Ou
     companyDomain: seed.companyDomain,
     whyFits: seed.whyFits,
     evidence: { ...seed.evidence },
-    contact: { ...seed.contact },
+    contact: contactForSeed(seed),
     interests,
   }
 }

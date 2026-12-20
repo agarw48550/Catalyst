@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, type KeyboardEvent } from 'react'
 import { useUser } from '@clerk/nextjs'
 import { EXPERIENCE_LEVELS, WORKPLACES } from '@/lib/jobs/filters'
 import type { JobPoll } from '@/lib/jobs/poll'
@@ -26,6 +26,9 @@ export function JobPollForm({
   const age = ageFromMetadata(user?.publicMetadata)
   const eligibility = eligibilityForAge(age)
   const poll = value
+  const pollRef = useRef(poll)
+  pollRef.current = poll
+  const formRef = useRef<HTMLFormElement>(null)
 
   const kindBlocked = useMemo(() => {
     if (!eligibility.ok) return true
@@ -35,19 +38,38 @@ export function JobPollForm({
   const didSetYouthDefault = useRef(false)
   useEffect(() => {
     if (didSetYouthDefault.current) return
-    if (age != null && age < 18 && poll.resultMode == null) {
+    if (age != null && age < 18 && pollRef.current.resultMode == null) {
       didSetYouthDefault.current = true
-      onChange({ ...poll, resultMode: 'reach_out', language: lang })
+      onChange({ ...pollRef.current, resultMode: 'reach_out', language: lang })
     }
     // Only seed once when age becomes known; do not re-run on every poll edit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [age])
+  }, [age, lang])
 
   const resultMode =
     poll.resultMode || (age != null && age < 18 ? 'reach_out' : 'listings')
 
   function update<K extends keyof JobPoll>(key: K, next: JobPoll[K]) {
-    onChange({ ...poll, [key]: next, language: lang })
+    const merged = { ...pollRef.current, [key]: next, language: lang }
+    pollRef.current = merged
+    onChange(merged)
+  }
+
+  function submitCurrent(event?: { preventDefault(): void }) {
+    event?.preventDefault()
+    if (kindBlocked || busy) return
+    const next = { ...pollRef.current, language: lang, resultMode }
+    pollRef.current = next
+    onChange(next)
+    onSubmit(next)
+  }
+
+  function onFieldKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    if (kindBlocked || busy) return
+    // Prefer native submit so required/minLength still apply.
+    formRef.current?.requestSubmit()
   }
 
   if (!eligibility.ok) {
@@ -61,12 +83,9 @@ export function JobPollForm({
 
   return (
     <form
+      ref={formRef}
       className="hm-jobs__form hm-jobs__panel"
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (kindBlocked) return
-        onSubmit({ ...poll, language: lang })
-      }}
+      onSubmit={(event) => submitCurrent(event)}
     >
       <fieldset className="hm-choice">
         <legend>{t('jobs.poll.kind')}</legend>
@@ -101,9 +120,11 @@ export function JobPollForm({
           id="jobs-field"
           value={poll.field}
           onChange={(event) => update('field', event.target.value)}
+          onKeyDown={onFieldKeyDown}
           placeholder={t('jobs.poll.fieldPlaceholder')}
           required
           minLength={2}
+          autoComplete="off"
         />
       </label>
       <label htmlFor="jobs-location">
@@ -112,7 +133,9 @@ export function JobPollForm({
           id="jobs-location"
           value={poll.location}
           onChange={(event) => update('location', event.target.value)}
+          onKeyDown={onFieldKeyDown}
           placeholder={t('jobs.poll.locationPlaceholder')}
+          autoComplete="off"
         />
       </label>
       <label htmlFor="jobs-skills">
@@ -121,7 +144,9 @@ export function JobPollForm({
           id="jobs-skills"
           value={poll.skills}
           onChange={(event) => update('skills', event.target.value)}
+          onKeyDown={onFieldKeyDown}
           placeholder={t('jobs.poll.skillsPlaceholder')}
+          autoComplete="off"
         />
       </label>
 

@@ -79,12 +79,12 @@ export function ProfileAgeSettings() {
       <p className="hm-dash__note mt-2 rounded-[var(--radius-input)] border border-border/60 bg-muted/30 px-3 py-2 text-xs leading-relaxed">
         {t('settings.agePrivacy')}
       </p>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <label className="grid gap-1.5 text-sm">
+      <div className="mt-4 grid min-w-0 gap-4 sm:grid-cols-2">
+        <label className="grid min-w-0 gap-1.5 text-sm">
           <span className="font-medium">{t('settings.dobLabel')}</span>
           <input
             type="date"
-            className="h-11 rounded-[var(--radius-input)] border border-border bg-background px-3"
+            className="h-11 w-full min-w-0 max-w-full rounded-[var(--radius-input)] border border-border bg-background px-3"
             value={dateOfBirth}
             onChange={(event) => {
               setDateOfBirth(event.target.value)
@@ -94,14 +94,14 @@ export function ProfileAgeSettings() {
             max={new Date().toISOString().slice(0, 10)}
           />
         </label>
-        <label className="grid gap-1.5 text-sm">
+        <label className="grid min-w-0 gap-1.5 text-sm">
           <span className="font-medium">{t('auth.ageLabel')}</span>
           <input
             type="number"
             inputMode="numeric"
             min={10}
             max={100}
-            className="h-11 rounded-[var(--radius-input)] border border-border bg-background px-3"
+            className="h-11 w-full min-w-0 max-w-full rounded-[var(--radius-input)] border border-border bg-background px-3"
             value={age}
             onChange={(event) => {
               setAge(event.target.value)
@@ -121,7 +121,7 @@ export function ProfileAgeSettings() {
           {t('settings.ageSaved')}
         </p>
       )}
-      <Button type="button" className="mt-4" disabled={busy} onClick={() => void save()}>
+      <Button type="button" className="mt-4 w-full min-w-0 sm:w-auto" disabled={busy} onClick={() => void save()}>
         {busy ? t('auth.ageSaving') : t('settings.ageSave')}
       </Button>
     </section>

@@ -2379,6 +2379,51 @@
   justify-items: stretch;
   text-align: left;
   margin-top: 0;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+  box-sizing: border-box;
+}
+
+.hm-dash__form-card input,
+.hm-dash__form-card button,
+.hm-dash__form-card .hm-btn {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.hm-settings-stack {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+}
+
+.hm-jobs__list {
+  display: grid;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
+@media (max-width: 30rem) {
+  .app-chrome-nav .hm-nav__pill {
+    flex-wrap: nowrap;
+    gap: var(--space-2xs);
+  }
+
+  .app-chrome-nav .hm-nav__actions {
+    gap: 0.15rem;
+    flex-shrink: 0;
+  }
+
+  .app-chrome-nav .hm-nav__actions button {
+    padding-inline: 0.45rem;
+    min-width: 2.5rem;
+  }
+
+  .hm-dash__form-card {
+    padding-inline: var(--space-sm);
+  }
 }
 
 /* Nested shadcn Card inside the shell form surface must not paint a second cream frame */

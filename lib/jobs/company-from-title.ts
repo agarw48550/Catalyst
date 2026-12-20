@@ -42,8 +42,19 @@ export function stripBoardSuffix(title: string): string {
     .trim()
 }
 
+/** Strip Greenhouse/ATS chrome and repeated location suffixes from card titles. */
 export function listingDisplayTitle(title: string): string {
-  return stripBoardSuffix(String(title || '').replace(/\s+/g, ' ').trim())
+  let cleaned = stripBoardSuffix(String(title || '').replace(/\s+/g, ' ').trim())
+  cleaned = cleaned.replace(/^Job Application for\s+/i, '')
+  // "Intern Software Developer – Singapore – 2027 at Squarepoint Capital"
+  cleaned = cleaned.replace(/\s+at\s+[A-Z][\w&.'’\-]+(?:\s+[A-Z][\w&.'’\-]+){0,6}\s*$/u, '')
+  // "Role — Singapore, Singapore" / "Role - Singapore - Singapore"
+  cleaned = cleaned.replace(
+    /\s*[|\-–—·,]\s*([A-Za-z][A-Za-z .']{1,40})\s*[|\-–—·,]\s*\1\s*$/i,
+    ' – $1'
+  )
+  cleaned = cleaned.replace(/\s*[|\-–—·]\s*Singapore\s*,\s*Singapore\s*$/i, ' – Singapore')
+  return cleaned.replace(/\s+/g, ' ').trim()
 }
 
 function parentheticalTeam(title: string): string | null {

@@ -5,6 +5,7 @@ import { repairGluedWords } from './listing-text'
 import type { JobPoll } from './poll'
 import { companyDomain, companyInitial } from './company-logo'
 import {
+  OUTREACH_ORG_EMAILS,
   seedToOutreachCompany,
   selectOutreachSeeds,
   type OutreachSeed,
@@ -219,12 +220,31 @@ export function resolveOutreachCompanyName(input: {
   }
 }
 
+export function orgEmailForDomain(domainOrUrl: string): string | null {
+  const raw = String(domainOrUrl || '').trim().toLowerCase()
+  if (!raw) return null
+  let host = raw.replace(/^www\./, '')
+  if (raw.includes('://') || raw.includes('/')) {
+    try {
+      host = new URL(raw.includes('://') ? raw : `https://${raw}`).hostname.replace(/^www\./, '')
+    } catch {
+      return null
+    }
+  }
+  return OUTREACH_ORG_EMAILS[host] || null
+}
+
 export function extractPublicContact(text: string, pageUrl?: string): OutreachCompany['contact'] | null {
   const emails = [...text.matchAll(PUBLIC_EMAIL)].map((m) => m[1].toLowerCase())
   const publicEmail = emails.find(
     (email) => !PERSONAL_EMAIL.test(email) && !isSchoolOrTeacherEmail(email) && !isFabricatedOrPersonalEmail(email)
   )
   if (publicEmail) return { kind: 'email', value: publicEmail }
+
+  const mapped = pageUrl ? orgEmailForDomain(pageUrl) : null
+  if (mapped && !isFabricatedOrPersonalEmail(mapped)) {
+    return { kind: 'email', value: mapped }
+  }
 
   const page = text.match(CONTACT_PAGE)?.[0] || pageUrl
   if (page && /^https?:\/\//i.test(page)) {
@@ -274,23 +294,59 @@ function filterWebSources(
   return [...unique.values()].slice(0, 10)
 }
 
+function companyKey(company: OutreachCompany): string {
+  const domain = (company.companyDomain || '').replace(/^www\./, '').toLowerCase()
+  if (domain) return `domain:${domain}`
+  return `name:${company.company.replace(/\s+/g, ' ').trim().toLowerCase()}`
+}
+
+function withPreferredContact(company: OutreachCompany): OutreachCompany {
+  const mapped =
+    orgEmailForDomain(company.companyDomain || '') || orgEmailForDomain(company.evidence.url)
+  const contact =
+    company.contact.kind === 'email'
+      ? company.contact
+      : mapped && !isFabricatedOrPersonalEmail(mapped)
+        ? ({ kind: 'email', value: mapped } as const)
+        : company.contact
+  return {
+    ...company,
+    contact,
+    evidence: {
+      ...company.evidence,
+      snippet: normalizeEvidenceSnippet(company.evidence.snippet),
+    },
+  }
+}
+
 function mergeCompanies(primary: OutreachCompany[], extra: OutreachCompany[], limit: number): OutreachCompany[] {
   const seen = new Set<string>()
   const out: OutreachCompany[] = []
   for (const company of [...primary, ...extra]) {
-    const key = (company.companyDomain || company.company).toLowerCase()
+    const key = companyKey(company)
     if (seen.has(key)) continue
     seen.add(key)
-    out.push({
-      ...company,
-      evidence: {
-        ...company.evidence,
-        snippet: normalizeEvidenceSnippet(company.evidence.snippet),
-      },
-    })
+    out.push(withPreferredContact(company))
     if (out.length >= limit) break
   }
   return out
+}
+
+/** Guarantee 6–10 cards by padding with curated SG hosts (stable order). */
+export function ensureOutreachVolume(
+  companies: OutreachCompany[],
+  field: string,
+  interests: string,
+  limit = OUTREACH_TARGET_COUNT
+): OutreachCompany[] {
+  const floor = Math.min(6, limit)
+  const seeds = selectOutreachSeeds(field, interests, limit).map((seed) =>
+    seedToOutreachCompany(seed, interests)
+  )
+  // Seeds first for stable volume; live/web results fill remaining slots without displacing seeds.
+  const merged = mergeCompanies(seeds, companies, limit)
+  if (merged.length >= floor) return merged
+  return mergeCompanies(merged, seeds, limit)
 }
 
 function companyFromWebSource(
@@ -348,11 +404,16 @@ export async function findOutreachCompanies(
 
   // (a) Seed immediately with curated SG hosts so the UI never waits on empty research.
   const seeds = selectOutreachSeeds(field, interests, OUTREACH_TARGET_COUNT)
-  let companies = seeds.map((seed) => seedToOutreachCompany(seed, interests))
+  let companies = ensureOutreachVolume(
+    seeds.map((seed) => seedToOutreachCompany(seed, interests)),
+    field,
+    interests,
+    OUTREACH_TARGET_COUNT
+  )
   options.onPartial?.(companies)
 
   if (options.signal?.aborted || Date.now() > deadline - 2_000) {
-    return companies.slice(0, OUTREACH_TARGET_COUNT)
+    return ensureOutreachVolume(companies, field, interests, OUTREACH_TARGET_COUNT)
   }
 
   // (b) Augment with web research on company domains + youth hosting phrases.
@@ -380,7 +441,13 @@ export async function findOutreachCompanies(
     .map((source) => companyFromWebSource(source, interests))
     .filter((row): row is OutreachCompany => Boolean(row))
 
-  companies = mergeCompanies(companies, webCompanies, OUTREACH_TARGET_COUNT)
+  // Keep curated seeds first; append web discoveries without shrinking the seed floor.
+  companies = ensureOutreachVolume(
+    mergeCompanies(companies, webCompanies, OUTREACH_TARGET_COUNT + 4),
+    field,
+    interests,
+    OUTREACH_TARGET_COUNT
+  )
   options.onPartial?.(companies)
 
   if (
@@ -389,7 +456,7 @@ export async function findOutreachCompanies(
     options.signal?.aborted ||
     companies.length >= OUTREACH_TARGET_COUNT
   ) {
-    return companies
+    return ensureOutreachVolume(companies, field, interests, OUTREACH_TARGET_COUNT)
   }
 
   const prompt = `You help a ${options.age}-year-old secondary/JC/IB student find REPUTABLE COMPANIES for short work attachments or job shadowing in ${location}.
@@ -497,11 +564,17 @@ Rules:
         interests,
       })
     }
-    companies = mergeCompanies(companies, fromAi, OUTREACH_TARGET_COUNT)
+    companies = ensureOutreachVolume(
+      mergeCompanies(companies, fromAi, OUTREACH_TARGET_COUNT + 4),
+      field,
+      interests,
+      OUTREACH_TARGET_COUNT
+    )
   } catch {
     // Seeds + heuristic web results are enough.
   }
 
+  companies = ensureOutreachVolume(companies, field, interests, OUTREACH_TARGET_COUNT)
   options.onPartial?.(companies)
   return companies
 }

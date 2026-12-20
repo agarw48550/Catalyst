@@ -35,9 +35,9 @@ export default function SettingsPage() {
           <p className="hm-dash__lead">{t('dash.settingsDesc')}</p>
         </div>
       </section>
-      <div className="mx-auto flex w-full max-w-3xl flex-col items-stretch">
+      <div className="hm-settings-stack mx-auto flex w-full max-w-3xl flex-col items-stretch px-1 sm:px-0">
         <ProfileAgeSettings />
-        <div className="flex justify-center">
+        <div className="flex min-w-0 justify-center overflow-x-clip">
           <ClerkLoading>
             <SettingsProfileSkeleton />
           </ClerkLoading>
