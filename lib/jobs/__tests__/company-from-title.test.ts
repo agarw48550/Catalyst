@@ -98,4 +98,32 @@ describe('company from title', () => {
       })
     ).toBe('Squarepoint Capital')
   })
+
+  it('parses Block Tech hiring chrome and rejects season/product slug employers', () => {
+    expect(
+      companyFromTitle(
+        "Block Tech (Netherlands) hiring Software Engineer | Internship | Summer '27"
+      )
+    ).toBe('Block Tech')
+    expect(
+      listingDisplayTitle(
+        "Block Tech (Netherlands) hiring Software Engineer | Internship | Summer '27"
+      )
+    ).toBe('Software Engineer')
+    expect(listingDisplayTitle('Software Engineer in Singapore, Singapore')).toBe(
+      'Software Engineer – Singapore'
+    )
+    expect(
+      resolveCompanyName({
+        company: 'Summer 27 Blocktech Netherlands',
+        title: "Block Tech (Netherlands) hiring Software Engineer | Internship | Summer '27",
+      })
+    ).toBe('Block Tech')
+    expect(
+      resolveCompanyName({
+        company: 'Google Cloud Storage Google',
+        title: 'Software Engineering Intern',
+      })
+    ).toBe('Google')
+  })
 })

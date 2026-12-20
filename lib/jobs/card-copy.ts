@@ -5,7 +5,7 @@ import { listingIdentityKey } from './listing-url'
 import { listingDisplayTitle, resolveCompanyName } from './company-from-title'
 
 const NAV_BOILER =
-  /\b(?:for recruiters|for employers|sign in|log in|create account|posted\s+\d+|apply now|share this job|save job|similar jobs|jobs you may like|related jobs)\b/gi
+  /\b(?:for recruiters|for employers|sign in|log in|create account|posted\s+\d+|apply now|share this job|save job)\b/gi
 
 export interface CardFacts {
   dates: string[]
@@ -72,7 +72,7 @@ function repairJoinedHeading(text: string): string {
 function stripRelatedJobsDump(text: string): string {
   return text
     .replace(
-      /\b(?:similar jobs|related jobs|jobs you may (?:like|be interested in)|people also viewed|more jobs (?:from|like this)|recommended jobs|see also|other openings)\b[\s\S]*$/i,
+      /\b(?:similar jobs|related jobs|jobs you may (?:like|be interested in)|people also viewed|more jobs (?:from|like this)|recommended jobs|see also|other openings|jobs at .+ you might like|explore similar|other jobs at)\b[\s\S]*$/i,
       ' '
     )
     // Glassdoor / SEEK related-ad dumps: "SEEK & 30d+ EAGLESVIEW MARKETING GROUP PTE."
@@ -150,8 +150,10 @@ export function buildCardCopy(input: {
   location?: string
 }): CardCopy {
   const raw = repairJoinedHeading(stripHtml(input.details || '', { preserveBreaks: true }))
-  const withoutNav = dropRepeatedTitle(raw.replace(NAV_BOILER, ' '), input.title || '')
-  const cleanedDump = dropRepeatedHeadings(stripRelatedJobsDump(withoutNav))
+  // Strip related-job rails before nav chrome so "Similar jobs" anchors survive for the cut.
+  const withoutDump = stripRelatedJobsDump(raw)
+  const withoutNav = dropRepeatedTitle(withoutDump.replace(NAV_BOILER, ' '), input.title || '')
+  const cleanedDump = dropRepeatedHeadings(withoutNav)
   const focused = dropRepeatedFragments(dropForeignListingsDump(cleanedDump, input.title))
   const extracted =
     extractListingContent(focused, { snippet: focused, title: input.title }).description ||
@@ -224,9 +226,11 @@ export function dedupeMatchCards<T extends { title: string; company: string; url
   for (const item of items) {
     const urlKey = listingIdentityKey(item.url) || normalizeListingUrl(item.url)
     const roleKey = sameRoleKey(item.title, item.company)
-    if (seenUrl.has(urlKey) || seenRole.has(roleKey)) continue
+    const employer = resolveCompanyName({ company: item.company, title: item.title })
+    if (seenUrl.has(urlKey)) continue
+    if (employer && seenRole.has(roleKey)) continue
     seenUrl.add(urlKey)
-    seenRole.add(roleKey)
+    if (employer) seenRole.add(roleKey)
     out.push(item)
   }
   return out

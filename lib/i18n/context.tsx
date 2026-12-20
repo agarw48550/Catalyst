@@ -40,15 +40,23 @@ function applyDocumentLanguage(lang: Language) {
 }
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-    const [lang, setLangState] = useState<Language>(() => {
-        if (typeof window === 'undefined') return 'en'
-        const saved = localStorage.getItem('catalyst-lang')
-        return isLanguage(saved) ? saved : 'en'
-    })
+    // Always start as English on server + first client paint to avoid hydration mismatches.
+    // Restore the saved locale after mount.
+    const [lang, setLangState] = useState<Language>('en')
+    const [ready, setReady] = useState(false)
 
     useEffect(() => {
+        const saved = localStorage.getItem('catalyst-lang')
+        const next = isLanguage(saved) ? saved : 'en'
+        setLangState(next)
+        applyDocumentLanguage(next)
+        setReady(true)
+    }, [])
+
+    useEffect(() => {
+        if (!ready) return
         applyDocumentLanguage(lang)
-    }, [lang])
+    }, [lang, ready])
 
     const setLang = useCallback((newLang: Language) => {
         setLangState(newLang)
@@ -79,7 +87,7 @@ export function LanguageToggle() {
     if (!mounted) {
         return (
             <button
-                className="flex min-h-11 items-center gap-1.5 rounded-full border border-border/50 px-3 py-1.5 text-xs font-medium text-muted-foreground"
+                className="hm-lang-toggle flex min-h-11 items-center gap-1.5 rounded-full border border-border/50 px-3 py-1.5 text-xs font-medium text-muted-foreground"
                 aria-label={`${LANG_SHORT.en} — ${t('tooltip.changeLanguage')}`}
             >
                 <Globe className="h-3.5 w-3.5" aria-hidden="true" />
@@ -92,7 +100,7 @@ export function LanguageToggle() {
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <button
-                    className="flex min-h-11 items-center gap-1.5 rounded-full border border-border/50 px-3 py-1.5 text-xs font-medium hover:bg-accent transition-colors"
+                    className="hm-lang-toggle flex min-h-11 items-center gap-1.5 rounded-full border border-border/50 px-3 py-1.5 text-xs font-medium hover:bg-accent transition-colors"
                     aria-label={`${LANG_SHORT[lang]} — ${t('tooltip.currentLanguage')}: ${LANG_LABELS[lang]}. ${t('tooltip.changeLanguage')}.`}
                 >
                     <Globe className="h-3.5 w-3.5" aria-hidden="true" />

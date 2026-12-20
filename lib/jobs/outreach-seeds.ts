@@ -40,13 +40,13 @@ export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
     company: 'A*STAR',
     companyDomain: 'a-star.edu.sg',
     fields: ['science', 'research', 'biology', 'chemistry', 'physics', 'software', 'engineering', 'stem', 'data'],
-    whyFits: 'Runs structured research attachments and youth STEM programmes for pre-university students.',
+    whyFits: 'Runs structured research attachments and STEM programmes for undergraduate students.',
     evidence: {
-      title: 'A*STAR student and attachment programmes',
+      title: 'A*STAR Student Research Attachment Programme (undergraduate)',
       url: 'https://www.a-star.edu.sg/Scholarships/For-Undergraduate-Studies/Student-Research-Attachment-Programme',
       snippet:
-        'A*STAR publishes student research attachment pathways that introduce pre-university and early talent to science and technology careers.',
-      scope: 'high_school',
+        'A*STAR publishes undergraduate research attachment pathways that introduce early talent to science and technology careers.',
+      scope: 'general_student',
     },
     contact: { kind: 'page', value: 'https://www.a-star.edu.sg/contact-us' },
   },

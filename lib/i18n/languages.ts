@@ -32,15 +32,15 @@ export const LANGUAGE_LABELS: Record<Language, string> = {
 
 export const LANGUAGE_SHORT: Record<Language, string> = {
   en: 'EN',
-  hi: 'हि',
-  mr: 'मरा',
-  or: 'ଓଡ',
-  zh: '中文',
-  ta: 'தமிழ்',
+  hi: 'HI',
+  mr: 'MR',
+  or: 'OR',
+  zh: 'ZH',
+  ta: 'TA',
   ms: 'MS',
   es: 'ES',
   fr: 'FR',
-  ar: 'ع',
+  ar: 'AR',
   sw: 'SW',
 }
 

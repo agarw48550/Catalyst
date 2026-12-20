@@ -668,9 +668,26 @@ export function titleMatchesPollField(title: string, field: string): boolean {
     .filter((word) => word.length >= 3 && !ROLE_STOPWORDS.has(word))
   if (words.length === 0) return true
   const hay = title.toLowerCase()
-  const hits = words.filter((word) => hay.includes(word))
+  const stem = (word: string) => word.replace(/ing$/i, '').replace(/ers?$/i, 'er')
+  const hits = words.filter((word) => {
+    if (hay.includes(word)) return true
+    const stemmed = stem(word)
+    return Boolean(stemmed) && (hay.includes(stemmed) || stem(hay).includes(stemmed))
+  })
   if (words.length === 1) return hits.length === 1
-  return hits.length >= Math.ceil(words.length * 0.5)
+  if (hits.length >= Math.ceil(words.length * 0.5)) return true
+
+  // Common SWE / CS title variants that boards use instead of the poll phrasing.
+  if (/software/.test(role) && /engineer/.test(role)) {
+    const sweRole =
+      /\b(?:software|swe|developer|programmer|fullstack|full[\s-]?stack|backend|front[\s-]?end|platform|devops|sre)\b/i.test(
+        hay
+      )
+    const sweVerb =
+      /\b(?:engineer|engineering|developer|programmer|swe|devops|sre)\b/i.test(hay)
+    if (sweRole && sweVerb) return true
+  }
+  return false
 }
 
 /** Accept only geocodable / known places or JSON-LD jobLocation values. */

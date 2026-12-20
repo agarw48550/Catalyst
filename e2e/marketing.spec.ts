@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { LANGUAGES, LANGUAGE_LABELS, languageDir } from '../lib/i18n/languages'
 
 async function noHorizontalScroll(page: import('@playwright/test').Page) {
   const metrics = await page.evaluate(() => ({
@@ -8,12 +9,71 @@ async function noHorizontalScroll(page: import('@playwright/test').Page) {
   expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1)
 }
 
+async function openLanguageMenu(page: import('@playwright/test').Page) {
+  const toggle = page.locator('.hm-lang-toggle').first()
+  await expect(toggle).toBeVisible()
+  await toggle.click()
+  await expect(page.locator('.hm-lang-menu, [role="menu"]').first()).toBeVisible()
+}
+
 test.describe('marketing surfaces', () => {
   test('home shows brand hero and start path', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByRole('heading', { name: /find your next role/i })).toBeVisible()
     await expect(page.getByRole('link', { name: /start free|get started/i }).first()).toBeVisible()
     await noHorizontalScroll(page)
+  })
+
+  test('homepage switches every locale without errors or overflow', async ({ page }) => {
+    const consoleErrors: string[] = []
+    page.on('pageerror', (error) => {
+      consoleErrors.push(error.message)
+    })
+    page.on('console', (message) => {
+      if (message.type() === 'error') consoleErrors.push(message.text())
+    })
+
+    await page.goto('/')
+    await page.evaluate(() => localStorage.removeItem('catalyst-lang'))
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect
+      .poll(async () => page.evaluate(() => document.documentElement.lang))
+      .toBe('en')
+
+    for (const code of LANGUAGES) {
+      await openLanguageMenu(page)
+      await page.getByRole('menuitem', { name: LANGUAGE_LABELS[code] }).click()
+      await expect
+        .poll(async () =>
+          page.evaluate(() => ({
+            lang: document.documentElement.lang,
+            dir: document.documentElement.dir,
+          }))
+        )
+        .toEqual({ lang: code, dir: languageDir(code) })
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await noHorizontalScroll(page)
+    }
+
+    await page.goto('/about')
+    await expect
+      .poll(async () => page.evaluate(() => document.documentElement.lang))
+      .toBe('sw')
+    await page.goto('/')
+    await expect
+      .poll(async () => page.evaluate(() => document.documentElement.lang))
+      .toBe('sw')
+    await page.reload()
+    await expect
+      .poll(async () => page.evaluate(() => document.documentElement.lang))
+      .toBe('sw')
+    await noHorizontalScroll(page)
+
+    const hydration = consoleErrors.filter((message) =>
+      /hydrat|did not match|Minified React error/i.test(message)
+    )
+    expect(hydration, hydration.join('\n')).toEqual([])
   })
 
   test('features page lists live product surface', async ({ page }) => {

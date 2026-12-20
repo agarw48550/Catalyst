@@ -41,13 +41,19 @@ function resolveCandidateCompany(input: {
   extracted?: string | null
   url?: string | null
 }): string {
-  return (
-    resolveCompanyName(input) ||
-    employerFromGlassdoorUrl(input.url || '') ||
-    employerFromInternSgUrl(input.url || '') ||
-    employerFromLinkedInUrl(input.url || '') ||
-    ''
-  )
+  const resolved = resolveCompanyName(input)
+  if (resolved) return resolved
+  // URL slug guesses must pass the same employer sanitizer as structured names.
+  for (const guess of [
+    employerFromGlassdoorUrl(input.url || ''),
+    employerFromInternSgUrl(input.url || ''),
+    employerFromLinkedInUrl(input.url || ''),
+  ]) {
+    if (!guess) continue
+    const cleaned = resolveCompanyName({ company: guess, title: input.title })
+    if (cleaned) return cleaned
+  }
+  return ''
 }
 
 export interface JobCandidate {
@@ -76,7 +82,7 @@ export interface GatherJobCandidatesOptions {
 }
 
 /** Soft floor: widen sources when filtering leaves fewer than this. */
-export const MATCH_CANDIDATE_FLOOR = 4
+export const MATCH_CANDIDATE_FLOOR = 6
 
 export interface FilterStageStats {
   input: number
@@ -91,9 +97,28 @@ export interface FilterStageStats {
   verifiedRemote: number
 }
 
-/** Non-Singapore places that must not survive Singapore searches (title/description included). */
+/** Foreign cues in title/company/place/URL path always block Singapore searches. */
 const FOREIGN_TO_SINGAPORE =
-  /taguig|manila|philippines|jakarta|kuala lumpur|bangkok|ho chi minh|mumbai|bengaluru|bangalore|delhi|hyderabad|chennai|pune|islamabad|karachi|lahore|rawalpindi|pakistan|cape town|johannesburg|pretoria|durban|south africa|\bsa\b|nairobi|lagos|cairo|london|manchester|berlin|munich|paris|amsterdam|dublin|toronto|vancouver|montreal|sydney|melbourne|auckland|new york|san francisco|los angeles|chicago|seattle|austin|boston|miami|texas|california|united states|\busa\b|\buk\b|united kingdom|hong kong|tokyo|seoul|taipei|dubai|abu dhabi/i
+  /taguig|manila|philippines|jakarta|kuala lumpur|bangkok|ho chi minh|mumbai|bengaluru|bangalore|delhi|hyderabad|chennai|pune|islamabad|karachi|lahore|rawalpindi|pakistan|cape town|johannesburg|pretoria|durban|south africa|nairobi|lagos|cairo|london|manchester|berlin|munich|paris|amsterdam|netherlands|holland|rotterdam|utrecht|eindhoven|the hague|den haag|dublin|toronto|vancouver|montreal|sydney|melbourne|auckland|new york|san francisco|los angeles|chicago|seattle|austin|boston|miami|texas|california|united states|\busa\b|\buk\b|united kingdom|hong kong|tokyo|seoul|taipei|dubai|abu dhabi/i
+
+/** Places that are never “multi-office fluff” — reject even when only in the description. */
+const HARD_FOREIGN_IN_DESCRIPTION =
+  /taguig|manila|philippines|jakarta|kuala lumpur|bangkok|ho chi minh|mumbai|bengaluru|bangalore|delhi|hyderabad|chennai|pune|islamabad|karachi|lahore|rawalpindi|pakistan|cape town|johannesburg|pretoria|durban|south africa|nairobi|lagos|cairo|netherlands|holland|rotterdam|utrecht|eindhoven|the hague|den haag/i
+
+/** Hosts that already imply a Singapore listing without needing the word "Singapore" in the snippet. */
+function isSingaporeBoardHost(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./i, '').toLowerCase()
+    return (
+      /mycareersfuture\.gov\.sg$/i.test(host) ||
+      /internsg\.com$/i.test(host) ||
+      /(?:^|\.)sg\.indeed\.com$/i.test(host) ||
+      /(?:^|\.)indeed\.com\.sg$/i.test(host)
+    )
+  } catch {
+    return false
+  }
+}
 
 /** Location cues from title/description such as "Job in Islamabad". */
 export function locationHintFromText(title: string, description = ''): string {
@@ -111,7 +136,7 @@ export function locationHintFromText(title: string, description = ''): string {
   return ''
 }
 
-function locationTextEvidence(candidate: JobCandidate): string {
+function locationCoreEvidence(candidate: JobCandidate): string {
   // Exclude URL hosts so glassdoor.sg does not count as a Singapore signal.
   // Include company + URL path so "… Job in Islamabad" / /islamabad/ still hard-fail.
   let urlPath = ''
@@ -121,7 +146,32 @@ function locationTextEvidence(candidate: JobCandidate): string {
   } catch {
     urlPath = candidate.url || ''
   }
-  return `${candidate.location || ''} ${candidate.title || ''} ${candidate.company || ''} ${candidate.description || ''} ${urlPath}`
+  return `${candidate.location || ''} ${candidate.title || ''} ${candidate.company || ''} ${urlPath}`
+}
+
+function locationTextEvidence(candidate: JobCandidate): string {
+  return `${locationCoreEvidence(candidate)} ${candidate.description || ''}`
+}
+
+function hasSingaporeSignal(candidate: JobCandidate): boolean {
+  const core = locationCoreEvidence(candidate)
+  if (/\bsingapore\b|\bsg\b/i.test(core)) return true
+  if (/\bsingapore\b|\bsg\b/i.test(candidate.description || '')) return true
+  return isSingaporeBoardHost(candidate.url || '')
+}
+
+function foreignBlocksSingapore(candidate: JobCandidate): boolean {
+  const core = locationCoreEvidence(candidate)
+  const description = candidate.description || ''
+  // Title / company / place / URL path foreign cues always reject.
+  if (FOREIGN_TO_SINGAPORE.test(core)) return true
+  // Hard foreign cities in the body still reject (Islamabad / Cape Town / Netherlands leaks).
+  if (HARD_FOREIGN_IN_DESCRIPTION.test(description)) return true
+  // Soft multi-office fluff ("offices in London") only rejects when there is no SG signal.
+  if (FOREIGN_TO_SINGAPORE.test(description) && !hasSingaporeSignal(candidate)) {
+    return true
+  }
+  return false
 }
 
 export function locationFitsPoll(candidate: JobCandidate, poll: JobPoll): boolean {
@@ -129,11 +179,10 @@ export function locationFitsPoll(candidate: JobCandidate, poll: JobPoll): boolea
   if (!wanted || wantsRemoteSearch(poll)) return true
   const inferred = locationHintFromText(candidate.title, candidate.description)
   const place = (candidate.location || inferred || '').replace(/^Not remote:\s*/i, '').trim()
-  const textEvidence = locationTextEvidence({ ...candidate, location: place })
+  const withPlace = { ...candidate, location: place }
   const sgWanted = /\bsingapore\b|\bsg\b/i.test(wanted)
 
-  // Hard reject: any foreign city/country cue in title, company, description, place, or URL path.
-  if (sgWanted && FOREIGN_TO_SINGAPORE.test(textEvidence)) return false
+  if (sgWanted && foreignBlocksSingapore(withPlace)) return false
 
   if (/^remote$/i.test(place) || candidate.verifiedRemote) {
     // A city search such as Singapore should not keep Remote-only Glassdoor cards.
@@ -141,8 +190,8 @@ export function locationFitsPoll(candidate: JobCandidate, poll: JobPoll): boolea
   }
   if (!place || /^see listing$/i.test(place)) {
     if (/\bremote\b/i.test(`${candidate.title} ${candidate.location}`)) return false
-    // For Singapore city searches, require a positive SG signal in title/location/description.
-    if (sgWanted) return /\bsingapore\b/i.test(textEvidence)
+    // For Singapore city searches, require a positive SG signal (wording or SG board host).
+    if (sgWanted) return hasSingaporeSignal(withPlace)
     return true
   }
   const wantedBits = wanted
@@ -151,11 +200,11 @@ export function locationFitsPoll(candidate: JobCandidate, poll: JobPoll): boolea
     .filter((bit) => bit.length >= 2 && bit !== 'sg')
   const hay = place.toLowerCase()
   if (wantedBits.some((bit) => hay.includes(bit))) {
-    return !(sgWanted && FOREIGN_TO_SINGAPORE.test(textEvidence))
+    return !(sgWanted && foreignBlocksSingapore(withPlace))
   }
   // Parsed job location must match the searched city. Singapore searches drop Cape Town/etc.
   if (sgWanted) {
-    return /\bsingapore\b/i.test(hay) && !FOREIGN_TO_SINGAPORE.test(textEvidence)
+    return /\bsingapore\b|\bsg\b/i.test(hay) && !foreignBlocksSingapore(withPlace)
   }
   return false
 }
@@ -182,13 +231,23 @@ export function listingKindFitsPoll(candidate: JobCandidate, poll: JobPoll): boo
   if (poll.kind === 'internship') {
     if (clearlyFullTime && !clearlyIntern) return false
     if (normalized.includes('full_time') && !clearlyIntern) return false
-    return (
+    if (
       clearlyIntern ||
       normalized.includes('intern') ||
       normalized === 'internship' ||
       // Soft keep when boards omit type but the poll asked for internship and title is junior-friendly.
       (/\b(?:junior|graduate|entry)\b/i.test(title) && !clearlyFullTime)
-    )
+    ) {
+      return true
+    }
+    // Ambiguous "Software Engineer" on InternSG / MyCareersFuture internship searches: keep.
+    if (
+      !clearlyFullTime &&
+      /(?:internsg\.com|mycareersfuture\.gov\.sg)/i.test(candidate.url || '')
+    ) {
+      return !/\b(?:senior|staff|principal|lead|director|manager)\b/i.test(title)
+    }
+    return false
   }
 
   // Job / full-time search: drop obvious internship-only cards.
@@ -534,17 +593,18 @@ function dedupeCandidates(candidates: JobCandidate[]): JobCandidate[] {
   const seenRole = new Set<string>()
   return candidates.filter((candidate) => {
     const urlKey = listingIdentityKey(candidate.url) || normalizeUrl(candidate.url)
-    const employer =
-      resolveCandidateCompany({
-        company: candidate.company,
-        title: candidate.title,
-        url: candidate.url,
-      }) || candidate.company
+    const employer = resolveCandidateCompany({
+      company: candidate.company,
+      title: candidate.title,
+      url: candidate.url,
+    })
     const roleKey = sameRoleKey(listingDisplayTitle(candidate.title), employer)
     if (!candidate.url) return false
-    if (seenUrl.has(urlKey) || seenRole.has(roleKey)) return false
+    if (seenUrl.has(urlKey)) return false
+    // Only collapse same-title cards when we know the employer; empty companies used to wipe volume.
+    if (employer && seenRole.has(roleKey)) return false
     seenUrl.add(urlKey)
-    seenRole.add(roleKey)
+    if (employer) seenRole.add(roleKey)
     return true
   })
 }
@@ -620,7 +680,13 @@ function relatedSearchQueries(poll: JobPoll): string[] {
           `site:mycareersfuture.gov.sg ${base} internship`,
           `"${base}" internship (Singapore OR SG) (greenhouse OR lever OR careers)`,
         ]
-      : [`junior ${base}`, `${base} intern`, `entry level ${base}`]
+      : [
+          `junior ${base}`,
+          `entry level ${base}`,
+          `${base} ${location || 'Singapore'}`.trim(),
+          `site:mycareersfuture.gov.sg ${base}`,
+          `"${base}" (Singapore OR SG) (greenhouse OR lever OR careers)`,
+        ]
   const primary = pollToSearchQuery(poll).toLowerCase()
   return related.filter((query) => query.toLowerCase() !== primary)
 }
@@ -840,23 +906,24 @@ export async function gatherJobCandidates(
     })
   }
 
-  // Sparse widen — internship searches need a higher floor and more query variants.
+  // Sparse widen — internship and thin job searches need more query variants.
   const candidateFloor = poll.kind === 'internship' ? 8 : MATCH_CANDIDATE_FLOOR
   if (collected.length < candidateFloor) {
-    const relatedLimit = poll.kind === 'internship' ? 3 : 1
+    const relatedLimit = poll.kind === 'internship' ? 3 : 2
     const related = relatedSearchQueries(poll).slice(0, relatedLimit)
+    const kindToken = poll.kind === 'internship' ? 'internship' : 'job'
     const widen = await Promise.all([
       boardCandidates(poll, age, {
         extraAdzunaPages: poll.kind === 'internship' ? 2 : 1,
         query:
           poll.kind === 'internship'
             ? `${poll.field} internship`
-            : undefined,
+            : `junior ${poll.field}`,
       }),
       webCandidates(
         poll,
         age,
-        `${poll.field} ${poll.location || ''} ${poll.kind === 'internship' ? 'internship' : 'internship'} apply`.trim()
+        `${poll.field} ${poll.location || ''} ${kindToken} apply`.trim()
       ),
       ...(poll.kind === 'internship'
         ? [
@@ -871,7 +938,18 @@ export async function gatherJobCandidates(
               workplace: pollRemote ? 'remote' : poll.workplace,
             }),
           ]
-        : []),
+        : [
+            webCandidates(
+              poll,
+              age,
+              `${poll.field} ${poll.location || 'Singapore'} (greenhouse OR lever OR mycareersfuture)`.trim()
+            ),
+            boardCandidates(poll, age, {
+              query: `entry level ${poll.field}`,
+              location: pollRemote || !poll.location.trim() ? '' : poll.location,
+              workplace: pollRemote ? 'remote' : poll.workplace,
+            }),
+          ]),
       ...related.map((relatedQuery) =>
         boardCandidates(poll, age, {
           query: relatedQuery,
@@ -879,7 +957,7 @@ export async function gatherJobCandidates(
           workplace: pollRemote ? 'remote' : poll.workplace,
         })
       ),
-      ...related.slice(0, poll.kind === 'internship' ? 2 : 0).map((relatedQuery) =>
+      ...related.slice(0, poll.kind === 'internship' ? 2 : 1).map((relatedQuery) =>
         webCandidates(poll, age, relatedQuery)
       ),
     ])

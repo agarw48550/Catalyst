@@ -98,6 +98,44 @@ describe('job card copy', () => {
     expect(copy.summary.match(/Support the development team/gi)?.length || 0).toBeLessThan(2)
   })
 
+  it('trims LinkedIn similar-jobs dumps without deleting the role summary', () => {
+    const copy = buildCardCopy({
+      title: 'Software Engineer in Singapore, Singapore',
+      details:
+        'Design APIs and services for wealth clients at Julius Baer. Similar jobs Software Engineer at Google Singapore Backend Engineer at Meta Singapore People also viewed more roles nearby.',
+      location: 'Singapore',
+    })
+    expect(copy.summary).toMatch(/Design APIs and services/i)
+    expect(copy.summary).not.toMatch(/Similar jobs|Google Singapore|Meta Singapore|People also viewed/i)
+    expect(copy.full).not.toMatch(/Similar jobs|People also viewed/i)
+  })
+
+  it('keeps distinct Software Engineer cards when the employer is unknown', () => {
+    const kept = dedupeMatchCards([
+      {
+        title: 'Software Engineer',
+        company: 'See listing',
+        url: 'https://www.mycareersfuture.gov.sg/job/a',
+      },
+      {
+        title: 'Software Engineer',
+        company: '',
+        url: 'https://www.mycareersfuture.gov.sg/job/b',
+      },
+      {
+        title: 'Software Engineer',
+        company: 'Grab',
+        url: 'https://jobs.lever.co/grab/1',
+      },
+      {
+        title: 'Software Engineer',
+        company: 'Grab',
+        url: 'https://jobs.lever.co/grab/2',
+      },
+    ])
+    expect(kept).toHaveLength(3)
+  })
+
   it('dedupes repeated qualification headings and strips related-job pay dumps', () => {
     const infineon = buildCardCopy({
       title: 'Software Intern',

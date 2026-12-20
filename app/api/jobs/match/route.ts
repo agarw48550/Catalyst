@@ -26,12 +26,21 @@ import { canonicalizeListingUrl } from '@/lib/jobs/listing-url'
 import { capGlassdoorCandidates } from '@/lib/jobs/aggregate'
 
 function resolveMatchCompany(match: { company?: string; title?: string; url?: string }): string {
-  return (
-    resolveCompanyName({ company: match.company, title: match.title, url: match.url }) ||
-    employerFromGlassdoorUrl(match.url || '') ||
-    employerFromInternSgUrl(match.url || '') ||
-    ''
-  )
+  const structured = resolveCompanyName({
+    company: match.company,
+    title: match.title,
+    url: match.url,
+  })
+  if (structured) return structured
+  for (const guess of [
+    employerFromGlassdoorUrl(match.url || ''),
+    employerFromInternSgUrl(match.url || ''),
+  ]) {
+    if (!guess) continue
+    const cleaned = resolveCompanyName({ company: guess, title: match.title })
+    if (cleaned) return cleaned
+  }
+  return ''
 }
 
 export const maxDuration = 30

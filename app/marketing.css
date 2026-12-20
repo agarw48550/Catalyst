@@ -124,6 +124,25 @@
   display: flex;
   align-items: center;
   gap: var(--space-xs);
+  min-width: 0;
+}
+
+.hm-lang-toggle span {
+  max-width: 2.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html[dir='rtl'] .hm-hero__layout,
+html[dir='rtl'] .hm-path,
+html[dir='rtl'] .hm-nav__pill,
+html[dir='rtl'] .hm-bento {
+  direction: rtl;
+}
+
+html[dir='rtl'] .hm-path__join--line {
+  transform: scaleX(-1);
 }
 
 .hm-nav__phone {
@@ -360,6 +379,7 @@
   padding: 0;
   font-size: clamp(2.35rem, 9vw + 0.35rem, 5rem);
   line-height: 0.98;
+  overflow-wrap: anywhere;
 }
 
 .hm-hero .lead {
@@ -368,6 +388,7 @@
   color: var(--color-ink-2);
   max-width: none;
   width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .hm-hero__actions {
@@ -511,6 +532,8 @@
   font-size: var(--text-sm);
   color: var(--color-ink);
   text-align: start;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .hm-tile span {
@@ -524,8 +547,12 @@
 
 .hm-tile--mint {
   background: var(--color-mint);
-  color: var(--color-mint-deep);
+  color: var(--color-ink);
   box-shadow: 0 var(--edge) 0 0 var(--color-mint-deep);
+}
+
+.hm-tile--mint span {
+  color: color-mix(in oklab, var(--color-ink) 70%, var(--color-mint-deep));
 }
 
 .hm-tile--pear {

@@ -26,6 +26,7 @@ import {
   inferListingJobType,
   locationFitsPoll,
 } from '../aggregate'
+import { SG_SWE_INTERNSHIP_FIXTURES, SG_SWE_JOB_FIXTURES } from './fixtures/sg-swe-listings'
 
 describe('gatherJobCandidates', () => {
   beforeEach(() => {
@@ -632,5 +633,70 @@ describe('gatherJobCandidates', () => {
     expect(kept.map((item) => item.company)).toEqual(['LocalCo'])
     expect(kept.some((item) => /cape|elsewhere/i.test(item.company))).toBe(false)
     expect(stats.location + stats.irrelevant).toBeGreaterThanOrEqual(2)
+  })
+
+  it('keeps at least 6–8 real SG software engineering listings from recorded fixtures', () => {
+    const singaporeJob = {
+      kind: 'job' as const,
+      field: 'software engineering',
+      location: 'Singapore',
+      workplace: 'any' as const,
+      experience: 'entry' as const,
+      skills: '',
+      startTiming: 'flexible' as const,
+      language: 'en' as const,
+    }
+    const singaporeIntern = {
+      ...singaporeJob,
+      kind: 'internship' as const,
+    }
+
+    const { kept: jobs } = filterCandidatesWithStats(
+      SG_SWE_JOB_FIXTURES,
+      singaporeJob,
+      22,
+      'sg-swe-jobs'
+    )
+    expect(jobs.length).toBeGreaterThanOrEqual(6)
+    expect(jobs.length).toBeLessThanOrEqual(10)
+    expect(jobs.every((item) => !/islamabad|netherlands|blocktech/i.test(`${item.title} ${item.company}`))).toBe(
+      true
+    )
+    expect(jobs.some((item) => /backend engineer|full stack|frontend|platform|junior|swe/i.test(item.title))).toBe(
+      true
+    )
+
+    const { kept: interns } = filterCandidatesWithStats(
+      SG_SWE_INTERNSHIP_FIXTURES,
+      singaporeIntern,
+      22,
+      'sg-swe-interns'
+    )
+    expect(interns.length).toBeGreaterThanOrEqual(6)
+    expect(interns.length).toBeLessThanOrEqual(10)
+  })
+
+  it('rejects Netherlands title cues from Singapore searches', () => {
+    expect(
+      locationFitsPoll(
+        {
+          title: "Block Tech (Netherlands) hiring Software Engineer | Internship | Summer '27",
+          company: 'Block Tech',
+          location: 'Singapore',
+          description: 'Summer internship.',
+          url: 'https://www.glassdoor.sg/job-listing/blocktech-netherlands',
+          jobType: 'internship',
+          source: 'web',
+        },
+        {
+          kind: 'job',
+          field: 'software engineering',
+          location: 'Singapore',
+          workplace: 'any',
+          skills: '',
+          language: 'en',
+        }
+      )
+    ).toBe(false)
   })
 })

@@ -52,9 +52,9 @@ export function stripBoardSuffix(title: string): string {
 export function listingDisplayTitle(title: string): string {
   let cleaned = stripBoardSuffix(String(title || '').replace(/\s+/g, ' ').trim())
   cleaned = cleaned.replace(/^Job Application for\s+/i, '')
-  // "Doctor Anywhere hiring [SG] Intern, Software Engineer Job in Singapore"
+  // "Doctor Anywhere hiring …" / "Block Tech (Netherlands) hiring …"
   cleaned = cleaned.replace(
-    /^[A-Z][\w&.'’\-]+(?:\s+[A-Z][\w&.'’\-]+){0,5}\s+hiring\s+/u,
+    /^[A-Z][\w&.'’\-]+(?:\s+[A-Z][\w&.'’\-]+){0,5}(?:\s*\([^)]{2,40}\))?\s+hiring\s+/u,
     ''
   )
   cleaned = cleaned.replace(/\[(?:SG|Singapore|Remote|HYBRID|On[\s-]?site|Full[\s-]?time)\]\s*/gi, '')
@@ -74,7 +74,13 @@ export function listingDisplayTitle(title: string): string {
     ' – $1'
   )
   cleaned = cleaned.replace(/\s*[|\-–—·]\s*Singapore\s*,\s*Singapore\s*$/i, ' – Singapore')
+  cleaned = cleaned.replace(/\s+in\s+Singapore(?:\s*,\s*Singapore)?\s*$/i, ' – Singapore')
   cleaned = cleaned.replace(/\s*[|\-–—·]\s*20\d{2}\s*$/i, '')
+  cleaned = cleaned.replace(
+    /\s*[|\-–—·]\s*(?:Internship|Full[\s-]?time|Part[\s-]?time|Contract)(?:\s*[|\-–—·]\s*Summer\s*'?\d{2,4})?\s*$/i,
+    ''
+  )
+  cleaned = cleaned.replace(/\s*[|\-–—·]\s*Summer\s*'?\d{2,4}\s*$/i, '')
   return cleaned.replace(/\s+/g, ' ').trim()
 }
 
@@ -166,7 +172,9 @@ export function companyFromTitle(title: string): string | null {
   const cleaned = stripBoardSuffix(title)
   if (!cleaned) return null
 
-  const hiring = cleaned.match(/^([A-Z][\w&.'’\-]+(?:\s+[A-Z][\w&.'’\-]+){0,5})\s+hiring\b/iu)
+  const hiring = cleaned.match(
+    /^([A-Z][\w&.'’\-]+(?:\s+[A-Z][\w&.'’\-]+){0,5})(?:\s*\(([^)]{2,40})\))?\s+hiring\b/iu
+  )
   if (hiring?.[1] && !looksLikeRole(hiring[1]) && !isJobBoardName(hiring[1])) {
     return stripRoleFromCompany(hiring[1])
   }
@@ -220,15 +228,30 @@ export function companyFromTitle(title: string): string | null {
 }
 
 function usableEmployer(value: string | null | undefined, title?: string | null): string {
-  const trimmed = stripRoleFromCompany(String(value || '').replace(/\s+/g, ' ').trim())
+  let trimmed = stripRoleFromCompany(String(value || '').replace(/\s+/g, ' ').trim())
   if (isUnknownCompany(trimmed) || isJobBoardName(trimmed) || isTeamOrDepartmentName(trimmed, title)) {
     return ''
   }
   if (REDACTED_OR_HIDDEN.test(trimmed)) return ''
-  // Reject location/date fragments that leaked in as employer.
-  if (/^(?:singapore|india|remote)(?:\s*[-–]\s*20\d{2})?$/i.test(trimmed)) return ''
+  // Reject location/date / season fragments that leaked in as employer.
+  if (/^(?:singapore|india|remote|netherlands|holland)(?:\s*[-–]\s*20\d{2})?$/i.test(trimmed)) return ''
+  if (/^(?:summer|winter|spring|autumn|fall)\s+'?\d{2,4}\b/i.test(trimmed)) return ''
+  if (/\b(?:summer|winter|spring|autumn|fall)\s+'?\d{2,4}\b/i.test(trimmed)) return ''
   if (looksLikeRole(trimmed) && trimmed.split(/\s+/).length <= 4) return ''
-  return trimmed
+
+  // "Google Cloud Storage Google" → "Google" when the brand repeats around a product unit.
+  const tokens = trimmed.split(/\s+/).filter(Boolean)
+  if (
+    tokens.length >= 3 &&
+    tokens[0].toLowerCase() === tokens[tokens.length - 1].toLowerCase() &&
+    tokens.slice(1, -1).every((token) =>
+      /^(?:cloud|storage|platform|ads|labs?|research|group|services?)$/i.test(token)
+    )
+  ) {
+    trimmed = tokens[0]
+  }
+
+  return normalizeKnownEmployer(trimmed)
 }
 
 export function resolveCompanyName(input: {

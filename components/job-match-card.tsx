@@ -41,18 +41,22 @@ const SOURCE_KEYS: Record<string, TranslationKey> = {
 }
 
 function displayCompany(match: JobMatchItem): string {
-  const resolved =
-    resolveCompanyName({
-      company: match.company,
-      title: match.title,
-      url: match.url,
-    }) ||
-    employerFromGlassdoorUrl(match.url) ||
-    employerFromInternSgUrl(match.url) ||
-    employerFromLinkedInUrl(match.url) ||
-    ''
-  if (!resolved || isJobBoardName(resolved) || isUnknownCompany(resolved)) return ''
-  return resolved
+  const structured = resolveCompanyName({
+    company: match.company,
+    title: match.title,
+    url: match.url,
+  })
+  if (structured) return structured
+  for (const guess of [
+    employerFromGlassdoorUrl(match.url),
+    employerFromInternSgUrl(match.url),
+    employerFromLinkedInUrl(match.url),
+  ]) {
+    if (!guess) continue
+    const cleaned = resolveCompanyName({ company: guess, title: match.title })
+    if (cleaned && !isJobBoardName(cleaned) && !isUnknownCompany(cleaned)) return cleaned
+  }
+  return ''
 }
 
 export function JobMatchCard({ match }: { match: JobMatchItem }) {

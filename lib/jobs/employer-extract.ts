@@ -8,7 +8,7 @@ export function extractOgSiteName(html: string): string | null {
   const match =
     html.match(/<meta[^>]+property=["']og:site_name["'][^>]*content=["']([^"']+)["']/i)?.[1] ||
     html.match(/<meta[^>]+content=["']([^"']+)["'][^>]*property=["']og:site_name["']/i)?.[1]
-  const value = match?.trim()
+  let value = match?.trim()
   if (
     !value ||
     isJobBoardName(value) ||
@@ -19,7 +19,8 @@ export function extractOgSiteName(html: string): string | null {
   ) {
     return null
   }
-  return value
+  value = value.replace(/\s+(?:careers?|jobs?|hiring|recruiting)\s*$/i, '').trim()
+  return value || null
 }
 
 function titleCaseSlug(slug: string): string {
@@ -30,7 +31,7 @@ function titleCaseSlug(slug: string): string {
 }
 
 const GLASSDOOR_ROLE_TOKEN =
-  /^(?:intern(?:ship)?|software|engineer(?:ing)?|developer|designer|analyst|marketing|graduate|assistant|associate|manager|specialist|coordinator|executive|senior|junior|entry|level|remote|singapore|india|full|part|time|job|listing)$/i
+  /^(?:intern(?:ship)?|software|engineer(?:ing)?|developer|designer|analyst|marketing|graduate|assistant|associate|manager|specialist|coordinator|executive|senior|junior|entry|level|remote|singapore|india|netherlands|holland|full|part|time|job|listing|summer|winter|spring|autumn|fall|cloud|storage|platform|ads|labs?|research|group|services?|20\d{2}|\d{2})$/i
 
 const INTERNSG_ROLE_START =
   /^(?:software|marketing|product|graphic|business|video|data|interior|full|part|senior|junior|entry|design|engineering|engineer|developer|designer|analyst|intern|internship|graduate|trainee|assistant|associate|manager|specialist|coordinator|executive|development|editing|content|architecture|short|form)$/i
@@ -125,7 +126,7 @@ export function employerFromLinkedInUrl(url: string): string | null {
     const slug = viewIdx >= 0 ? parts[viewIdx + 1] : null
     if (!slug) return null
 
-    const withoutId = slug.replace(/-\d{5,}(?:\?.*)?$/i, '')
+    const withoutId = slug.replace(/-\d{4,}(?:\?.*)?$/i, '')
     const atMatch = withoutId.match(/^(?:.+?)-at-([a-z0-9-]+)$/i)
     if (atMatch?.[1]) {
       const name = titleCaseSlug(atMatch[1])
@@ -142,15 +143,40 @@ export function employerFromLinkedInUrl(url: string): string | null {
         continue
       }
       companyTokens.unshift(token)
-      if (companyTokens.length >= 4) break
+      if (companyTokens.length >= 3) break
     }
     if (companyTokens.length === 0) return null
-    const name = titleCaseSlug(companyTokens.join('-'))
-    if (name.length < 2 || ROLE_WORDS.test(name) || isJobBoardName(name)) return null
+    const name = sanitizeSlugCompany(titleCaseSlug(companyTokens.join('-')))
+    if (!name || ROLE_WORDS.test(name) || isJobBoardName(name)) return null
     return name
   } catch {
     return null
   }
+}
+
+function sanitizeSlugCompany(name: string): string | null {
+  let cleaned = name.replace(/\s+/g, ' ').trim()
+  if (!cleaned || cleaned.length < 2) return null
+  if (/^(?:summer|winter|spring|autumn|fall)\s+'?\d{2,4}\b/i.test(cleaned)) return null
+  if (/\b(?:summer|winter|spring|autumn|fall)\s+'?\d{2,4}\b/i.test(cleaned)) return null
+  if (/^(?:singapore|india|netherlands|holland|remote)$/i.test(cleaned)) return null
+  const tokens = cleaned.split(/\s+/).filter(Boolean)
+  if (
+    tokens.length >= 3 &&
+    tokens[0].toLowerCase() === tokens[tokens.length - 1].toLowerCase() &&
+    tokens.slice(1, -1).every((token) =>
+      /^(?:cloud|storage|platform|ads|labs?|research|group|services?)$/i.test(token)
+    )
+  ) {
+    cleaned = tokens[0]
+  }
+  // Drop trailing country tokens left on brand slugs.
+  cleaned = cleaned
+    .replace(/\s+(?:netherlands|holland|singapore|india)$/i, '')
+    .replace(/^(?:summer|winter|spring|autumn|fall)\s+'?\d{2,4}\s+/i, '')
+    .trim()
+  if (!cleaned || cleaned.length < 2) return null
+  return cleaned
 }
 
 /** Parse employer from Glassdoor job-listing slugs such as marketing-intern-ncs-JV_…. */
@@ -169,13 +195,17 @@ export function employerFromGlassdoorUrl(url: string): string | null {
     const companyTokens: string[] = []
     for (let i = tokens.length - 1; i >= 0; i -= 1) {
       const token = tokens[i]
-      if (GLASSDOOR_ROLE_TOKEN.test(token)) break
+      if (GLASSDOOR_ROLE_TOKEN.test(token)) {
+        // Skip trailing season/country/year tokens; stop once a brand token was kept.
+        if (companyTokens.length > 0) break
+        continue
+      }
       companyTokens.unshift(token)
-      if (companyTokens.length >= 4) break
+      if (companyTokens.length >= 3) break
     }
     if (companyTokens.length === 0) return null
-    const name = titleCaseSlug(companyTokens.join('-'))
-    if (name.length < 2 || ROLE_WORDS.test(name) || isJobBoardName(name)) return null
+    const name = sanitizeSlugCompany(titleCaseSlug(companyTokens.join('-')))
+    if (!name || ROLE_WORDS.test(name) || isJobBoardName(name)) return null
     return name
   } catch {
     return null

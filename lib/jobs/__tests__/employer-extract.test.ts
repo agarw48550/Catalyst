@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  employerFromGlassdoorUrl,
   employerFromInternSgUrl,
   employerFromLinkedInUrl,
   extractEmployerFromHtml,
@@ -64,6 +65,33 @@ describe('employer extraction', () => {
         }
       ).company
     ).toBe('Infineon Technologies')
+  })
+
+  it('prefers og:site_name and rejects season/product Glassdoor slugs', () => {
+    expect(
+      employerFromGlassdoorUrl(
+        'https://www.glassdoor.sg/job-listing/software-engineer-internship-summer-27-blocktech-netherlands-JV_IC3235921_KO0,40.htm'
+      )
+    ).toBe('Blocktech')
+    expect(
+      employerFromGlassdoorUrl(
+        'https://www.glassdoor.sg/job-listing/software-engineering-intern-google-cloud-storage-google-JV_IC3235921_KO0,40.htm'
+      )
+    ).toBe('Google')
+    expect(
+      extractEmployerFromHtml(
+        `<html><head>
+          <meta property="og:site_name" content="Google Careers" />
+          <script type="application/ld+json">
+            {"@type":"JobPosting","title":"Software Engineering Intern","hiringOrganization":{"@type":"Organization","name":"Google","url":"https://careers.google.com"}}
+          </script>
+        </head><body>Apply now</body></html>`,
+        {
+          title: 'Software Engineering Intern',
+          url: 'https://www.glassdoor.sg/job-listing/software-engineering-intern-google-cloud-storage-google-JV_IC3235921_KO0,40.htm',
+        }
+      ).company
+    ).toBe('Google')
   })
 })
 
