@@ -10,9 +10,43 @@ const {
 } = vi.hoisted(() => ({
   mockSearchTavily: vi.fn(),
   mockSearchLiveJobs: vi.fn(),
-  mockFetchAts: vi.fn(async () => []),
-  mockFetchMcf: vi.fn(async () => []),
-  mockFetchRemotive: vi.fn(async () => []),
+  mockFetchAts: vi.fn(async (): Promise<
+    Array<{
+      title: string
+      company: string
+      location: string
+      description: string
+      url: string
+      jobType: string | null
+      source: string
+      datePosted?: string
+    }>
+  > => []),
+  mockFetchMcf: vi.fn(async (): Promise<
+    Array<{
+      title: string
+      company: string
+      location: string
+      description: string
+      url: string
+      jobType: string | null
+      source: string
+      datePosted?: string
+    }>
+  > => []),
+  mockFetchRemotive: vi.fn(async (): Promise<
+    Array<{
+      title: string
+      company: string
+      location: string
+      description: string
+      url: string
+      jobType: string | null
+      source: string
+      datePosted?: string
+      verifiedRemote?: boolean
+    }>
+  > => []),
 }))
 
 vi.mock('@/lib/search/tavily', () => ({
