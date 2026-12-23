@@ -1,14 +1,23 @@
 'use client'
 
 import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
 import { useLanguage } from '@/lib/i18n/context'
 import { MarketingFooter, MarketingNav } from '@/components/marketing-chrome'
 import { GetStartedLink } from '@/components/get-started-link'
-import { PaperStage } from '@/components/paper-stage'
 import { BlueprintStage } from '@/components/blueprint-stage'
-import { HomeLandingBody } from '@/components/home-landing-body'
 import '@/app/marketing.css'
+
+const HomeLandingBody = dynamic(
+  () => import('@/components/home-landing-body').then((mod) => mod.HomeLandingBody),
+  { ssr: false, loading: () => null }
+)
+
+const PaperStage = dynamic(
+  () => import('@/components/paper-stage').then((mod) => mod.PaperStage),
+  { ssr: false, loading: () => <div className="hm-paper" aria-hidden="true" /> }
+)
 
 export default function HomePage() {
   const { t } = useLanguage()
@@ -43,11 +52,11 @@ export default function HomePage() {
 
   return (
     <div className="hm-site">
-      <BlueprintStage quiet />
       <MarketingNav active="home" />
 
       <main id="main-content">
         <section className="hm-hero" aria-labelledby="home-brand">
+          <BlueprintStage quiet heroScoped />
           <div className="hm-wrap">
             <div className="hm-hero__layout">
               <div className="hm-hero__inner hm-reveal">

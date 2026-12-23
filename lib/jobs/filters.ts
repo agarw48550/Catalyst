@@ -18,7 +18,7 @@ export type Workplace = (typeof WORKPLACES)[number]
 export type JobType = (typeof JOB_TYPES)[number]
 export type ExperienceLevel = (typeof EXPERIENCE_LEVELS)[number]
 export type PostedWithin = (typeof POSTED_WITHIN)[number]
-export type JobSource = 'adzuna' | 'jobicy' | 'jooble'
+export type JobSource = 'adzuna' | 'jobicy' | 'jooble' | 'web'
 export type JobSearchNotice = 'remote_only' | 'needs_adzuna' | 'mixed' | 'error' | null
 
 export interface JobSearchFilters {

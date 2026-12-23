@@ -13,7 +13,7 @@ export default function AboutPage() {
 
   return (
     <div className="hm-site">
-      <BlueprintStage />
+      <BlueprintStage quiet staticBackground />
       <MarketingNav active="about" />
 
       <main id="main-content">

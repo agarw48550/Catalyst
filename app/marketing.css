@@ -1577,7 +1577,8 @@ html[dir='rtl'] .hm-path__join--line {
 .hm-jobs__filters {
   display: grid;
   gap: var(--space-xs) var(--space-sm);
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  /* Wide enough for "Any workplace" at English 320px without clipping. */
+  grid-template-columns: repeat(auto-fit, minmax(12.75rem, 1fr));
   padding: var(--space-sm);
   border-radius: var(--radius-stock);
   background: var(--color-paper-2);
@@ -1596,8 +1597,9 @@ html[dir='rtl'] .hm-path__join--line {
   min-width: 0;
   width: 100%;
   font-size: var(--text-sm);
-  padding-inline: 0.65rem;
-  text-overflow: ellipsis;
+  padding-inline: 0.65rem 1.75rem;
+  text-overflow: clip;
+  overflow: visible;
 }
 
 @media (max-width: 40rem) {
@@ -1614,7 +1616,7 @@ html[dir='rtl'] .hm-path__join--line {
   }
 
   .hm-jobs__filters {
-    grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
     align-items: end;
   }
 }
@@ -1864,9 +1866,23 @@ html[dir='rtl'] .hm-path__join--line {
 .hm-blueprint {
   pointer-events: none;
   position: absolute;
-  inset: 0;
+  /* First viewport only — never stretch with the full document height. */
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+  bottom: auto;
   z-index: 0;
   overflow: hidden;
+  contain: paint layout;
+}
+
+.hm-blueprint--hero {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  max-height: none;
 }
 
 .hm-blueprint__grid,
@@ -1927,11 +1943,17 @@ html[dir='rtl'] .hm-path__join--line {
 .hm-blueprint__fallback {
   width: 100%;
   height: 100%;
-  opacity: 0.7;
+  max-height: 100%;
+  opacity: 0.92;
 }
 
 .hm-blueprint--quiet {
-  opacity: 0.28;
+  opacity: 0.55;
+}
+
+.hm-blueprint--quiet .hm-blueprint__canvas,
+.hm-blueprint--quiet .hm-blueprint__fallback {
+  opacity: 0.85;
 }
 
 .hm-blueprint--quiet .hm-blueprint__shapes {
@@ -2195,10 +2217,9 @@ html[dir='rtl'] .hm-path__join--line {
     margin-top: var(--space-2xs);
     font-size: var(--text-sm);
     line-height: 1.35;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
+    display: block;
+    -webkit-line-clamp: unset;
+    overflow: visible;
   }
 
   .hm-hero__actions {
@@ -2209,8 +2230,9 @@ html[dir='rtl'] .hm-path__join--line {
     max-width: 100%;
   }
 
-  .hm-hero__actions .hm-btn {
-    min-height: 40px;
+  .hm-hero__actions .hm-btn,
+  .hm-hero__actions .hm-auth-slot--hero .hm-btn {
+    min-height: 44px;
     width: auto;
   }
 

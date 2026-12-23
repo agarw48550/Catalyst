@@ -13,7 +13,7 @@ export default function FeaturesPage() {
 
   return (
     <div className="hm-site">
-      <BlueprintStage />
+      <BlueprintStage quiet staticBackground />
       <MarketingNav active="features" />
 
       <main id="main-content">

@@ -24,6 +24,7 @@ import { ScrollReveal } from '@/components/scroll-reveal'
 import { CompanyLogo } from '@/components/company-logo'
 
 const PREFS_KEY = 'catalyst-job-preferences'
+const LOCATION_STORAGE_KEY = 'catalyst-job-location'
 const SEARCH_TIMEOUT_MS = 15_000
 const ADVICE_TIMEOUT_MS = 25_000
 
@@ -34,6 +35,12 @@ interface SearchResponse {
   hasMore: boolean
   notice: JobSearchNotice
   adzunaConfigured: boolean
+  location?: {
+    label?: string
+    country?: string
+    currency?: string
+    currencySymbol?: string
+  }
 }
 
 interface Filters {
@@ -49,7 +56,7 @@ interface Filters {
 
 const EMPTY_FILTERS: Filters = {
   query: '',
-  location: 'India',
+  location: '',
   workplace: 'any',
   jobType: 'any',
   experience: 'any',
@@ -65,14 +72,22 @@ const NOTICE_KEYS: Record<Exclude<JobSearchNotice, null>, TranslationKey> = {
   error: 'jobs.notice.error',
 }
 
+function fillTemplate(template: string, vars: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (_, key: string) => vars[key] ?? '')
+}
+
 function readPrefs(): Filters {
   if (typeof window === 'undefined') return EMPTY_FILTERS
   try {
     const saved = JSON.parse(window.localStorage.getItem(PREFS_KEY) || '') as Partial<Filters>
-    const location = String(saved.location || '').trim() || 'India'
-    return { ...EMPTY_FILTERS, ...saved, query: String(saved.query || ''), location }
+    const storedLocation =
+      String(saved.location || '').trim() ||
+      window.localStorage.getItem(LOCATION_STORAGE_KEY)?.trim() ||
+      ''
+    return { ...EMPTY_FILTERS, ...saved, query: String(saved.query || ''), location: storedLocation }
   } catch {
-    return EMPTY_FILTERS
+    const stored = window.localStorage.getItem(LOCATION_STORAGE_KEY)?.trim() || ''
+    return { ...EMPTY_FILTERS, location: stored }
   }
 }
 
@@ -85,6 +100,13 @@ function jobPostedTime(job: JobListing): number {
   if (!job.postedDate) return 0
   const stamp = Date.parse(job.postedDate)
   return Number.isNaN(stamp) ? 0 : stamp
+}
+
+function sourceLabel(source: string, t: (key: TranslationKey) => string) {
+  const key = `jobs.source.${source}` as TranslationKey
+  const label = t(key)
+  if (label === key) return t('jobs.source.web')
+  return label
 }
 
 export function PublicJobBoard() {
@@ -100,6 +122,8 @@ export function PublicJobBoard() {
   const [searched, setSearched] = useState(false)
   const [saved, setSaved] = useState(false)
   const [adzunaConfigured, setAdzunaConfigured] = useState(true)
+  const [countryLabel, setCountryLabel] = useState('India')
+  const [currencyCode, setCurrencyCode] = useState('INR')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [resumeText, setResumeText] = useState('')
   const [resumeNote, setResumeNote] = useState<string | null>(null)
@@ -108,26 +132,74 @@ export function PublicJobBoard() {
   const [advising, setAdvising] = useState(false)
 
   useEffect(() => {
-    setFilters(readPrefs())
+    const prefs = readPrefs()
+    setFilters(prefs)
     setReady(true)
+    if (prefs.location.trim()) return
+
+    let cancelled = false
+    void fetch('/api/jobs/location/resolve')
+      .then(async (response) => {
+        if (!response.ok || cancelled) return
+        const payload = (await response.json()) as {
+          location?: {
+            label?: string
+            country?: string
+            currency?: string
+            currencySymbol?: string
+          }
+        }
+        const label = payload.location?.label?.trim()
+        if (!label) return
+        setFilters((current) =>
+          current.location.trim() ? current : { ...current, location: label }
+        )
+        window.localStorage.setItem(LOCATION_STORAGE_KEY, label)
+        if (payload.location?.country) setCountryLabel(payload.location.country)
+        if (payload.location?.currency) setCurrencyCode(payload.location.currency)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const salaryFiltersDisabled = !adzunaConfigured
   const showNeedsAdzuna =
     !adzunaConfigured && (filters.workplace === 'onsite' || filters.workplace === 'hybrid')
 
+  const localeVars = useMemo(
+    () => ({ country: countryLabel, currency: currencyCode }),
+    [countryLabel, currencyCode]
+  )
+
+  function noticeText(key: Exclude<JobSearchNotice, null>) {
+    return fillTemplate(t(NOTICE_KEYS[key]), localeVars)
+  }
+
   function update<K extends keyof Filters>(key: K, value: Filters[K]) {
     setSaved(false)
     setFilters((current) => ({ ...current, [key]: value }))
+    if (key === 'location' && typeof value === 'string') {
+      const label = value.trim()
+      if (label) window.localStorage.setItem(LOCATION_STORAGE_KEY, label)
+    }
   }
 
   function savePreferences() {
     window.localStorage.setItem(PREFS_KEY, JSON.stringify(filters))
+    if (filters.location.trim()) {
+      window.localStorage.setItem(LOCATION_STORAGE_KEY, filters.location.trim())
+    }
     setSaved(true)
   }
 
   function clearFilters() {
-    setFilters((current) => ({ ...EMPTY_FILTERS, query: current.query, location: current.location || 'India' }))
+    setFilters((current) => ({
+      ...EMPTY_FILTERS,
+      query: current.query,
+      location: current.location,
+    }))
     setSaved(false)
   }
 
@@ -158,6 +230,11 @@ export function PublicJobBoard() {
       const payload = (await response.json()) as SearchResponse & { error?: string }
       if (typeof payload.adzunaConfigured === 'boolean') {
         setAdzunaConfigured(payload.adzunaConfigured)
+      }
+      if (payload.location?.country) setCountryLabel(payload.location.country)
+      if (payload.location?.currency) setCurrencyCode(payload.location.currency)
+      if (payload.location?.label && !filters.location.trim()) {
+        setFilters((current) => ({ ...current, location: payload.location!.label! }))
       }
       if (!response.ok && !payload.notice) {
         throw new Error(payload.error || t('jobs.notice.error'))
@@ -300,6 +377,7 @@ export function PublicJobBoard() {
                   value={filters.location}
                   onChange={(event) => update('location', event.target.value)}
                   autoComplete="off"
+                  placeholder={t('jobs.poll.locationPlaceholder')}
                 />
               </div>
               <button type="submit" className="hm-btn hm-btn--primary" disabled={searching || !ready}>
@@ -365,10 +443,10 @@ export function PublicJobBoard() {
             </div>
             {salaryFiltersDisabled ? (
               <p className="hm-jobs__hint" role="status">
-                {t('jobs.notice.remote_only')}
+                {noticeText('remote_only')}
               </p>
             ) : (
-              <p className="hm-jobs__hint">{t('jobs.salaryHint')}</p>
+              <p className="hm-jobs__hint">{fillTemplate(t('jobs.salaryHint'), localeVars)}</p>
             )}
 
             <div className="hm-jobs__actions">
@@ -385,7 +463,7 @@ export function PublicJobBoard() {
 
         {showNeedsAdzuna ? (
           <p className="hm-jobs__notice" role="status">
-            {t('jobs.notice.needs_adzuna')}
+            {noticeText('needs_adzuna')}
           </p>
         ) : null}
         {notice ? (
@@ -393,7 +471,7 @@ export function PublicJobBoard() {
             className={`hm-jobs__notice${notice === 'error' ? ' hm-jobs__notice--error' : ''}`}
             role={notice === 'error' ? 'alert' : 'status'}
           >
-            {t(NOTICE_KEYS[notice])}
+            {noticeText(notice)}
           </p>
         ) : null}
         {searchError && notice !== 'error' ? (
@@ -498,7 +576,7 @@ export function PublicJobBoard() {
                       <p className="hm-jobs__source">
                         <span className="hm-jobs__hint">{t('jobs.saveSignIn')}</span>
                         <a href={job.source === 'jobicy' ? 'https://jobicy.com' : job.url} target="_blank" rel="noreferrer">
-                          {t(`jobs.source.${job.source}` as TranslationKey)}
+                          {sourceLabel(job.source, t)}
                         </a>
                       </p>
                     </div>

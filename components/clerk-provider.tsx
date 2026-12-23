@@ -13,9 +13,9 @@ import {
 } from 'react'
 
 type ClerkBootState = {
-  /** True once ClerkProvider is mounted (marketing may defer). */
+  /** True once Clerk JS may be treated as available for interactive auth UI. */
   ready: boolean
-  /** Force Clerk to boot immediately (e.g. auth CTA click). */
+  /** Force auth UI to treat Clerk as ready (e.g. auth CTA click). */
   ensureReady: () => void
 }
 
@@ -50,9 +50,9 @@ function hasSessionCookieHint(): boolean {
 }
 
 /**
- * Shared Clerk provider. On marketing routes without a session hint, defer
- * mounting ClerkProvider (and thus clerk-js) until idle or first interaction.
- * App/auth routes boot Clerk immediately so hooks work on first paint.
+ * Shared Clerk provider. ClerkProvider always wraps the tree so React never
+ * remounts the page when marketing auth finishes loading (CLS fix).
+ * Marketing still defers interactive Clerk UI via `ready` until idle/interaction.
  */
 export function AppClerkProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname() || '/'
@@ -103,18 +103,14 @@ export function AppClerkProvider({ children }: { children: ReactNode }) {
 
   return (
     <ClerkBootContext.Provider value={value}>
-      {ready ? (
-        <ClerkProvider
-          signInUrl="/auth/login"
-          signUpUrl="/auth/signup"
-          signInFallbackRedirectUrl="/dashboard"
-          signUpFallbackRedirectUrl="/dashboard"
-        >
-          {children}
-        </ClerkProvider>
-      ) : (
-        children
-      )}
+      <ClerkProvider
+        signInUrl="/auth/login"
+        signUpUrl="/auth/signup"
+        signInFallbackRedirectUrl="/dashboard"
+        signUpFallbackRedirectUrl="/dashboard"
+      >
+        {children}
+      </ClerkProvider>
     </ClerkBootContext.Provider>
   )
 }
