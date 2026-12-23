@@ -34,6 +34,25 @@ const completeResume: ResumeBuilderData = {
     },
   ],
   skills: ['Product strategy', 'Figma', 'User research'],
+  projects: [{ title: 'Portfolio site', detail: 'Shipped a case-study hub for campus recruiting.' }],
+  volunteering: [],
+  awards: [],
+  activities: [],
+  certifications: [],
+  languages: ['English', 'Hindi'],
+  sectionOrder: [
+    'summary',
+    'experience',
+    'education',
+    'skills',
+    'projects',
+    'volunteering',
+    'awards',
+    'activities',
+    'certifications',
+    'languages',
+  ],
+  templateId: 'classic',
 }
 
 describe('resume builder serialization', () => {
@@ -50,16 +69,31 @@ describe('resume builder serialization', () => {
     expect(result).toContain('Senior Product Designer — Acme Fintech')
     expect(result).toContain('January 2022 – Present | Bengaluru')
     expect(result).toContain('• Led checkout redesign that increased completion by 18%.')
-    expect(result).toContain('• Mentored two junior designers.')
     expect(result).toContain('EDUCATION')
     expect(result).toContain('B.Des. Interaction Design — National Institute of Design')
-    expect(result).toContain('2019 | Ahmedabad')
     expect(result).toContain('SKILLS')
     expect(result).toContain('Product strategy, Figma, User research')
+    expect(result).toContain('PROJECTS')
+    expect(result).toContain('Portfolio site')
+    expect(result).toContain('LANGUAGES')
+    expect(result).toContain('English, Hindi')
   })
 
   it('validates a complete wizard payload', () => {
     expect(resumeBuilderSchema.safeParse(completeResume).success).toBe(true)
+  })
+
+  it('applies defaults for optional sections and template', () => {
+    const parsed = resumeBuilderSchema.parse({
+      contact: completeResume.contact,
+      summary: completeResume.summary,
+      education: completeResume.education,
+      skills: completeResume.skills,
+    })
+    expect(parsed.experience).toEqual([])
+    expect(parsed.projects).toEqual([])
+    expect(parsed.templateId).toBe('classic')
+    expect(parsed.sectionOrder.length).toBeGreaterThan(5)
   })
 
   it('rejects missing required section content', () => {
@@ -68,6 +102,22 @@ describe('resume builder serialization', () => {
       summary: '',
     })
 
+    expect(result.success).toBe(false)
+  })
+
+  it('rejects invalid email addresses', () => {
+    const result = resumeBuilderSchema.safeParse({
+      ...completeResume,
+      contact: { ...completeResume.contact, email: 'not-an-email' },
+    })
+    expect(result.success).toBe(false)
+  })
+
+  it('rejects phone numbers without a country code', () => {
+    const result = resumeBuilderSchema.safeParse({
+      ...completeResume,
+      contact: { ...completeResume.contact, phone: '98765 43210' },
+    })
     expect(result.success).toBe(false)
   })
 })

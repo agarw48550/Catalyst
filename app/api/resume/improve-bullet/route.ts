@@ -1,0 +1,62 @@
+import { NextResponse } from 'next/server'
+import { z } from 'zod'
+import { apiErrorBody } from '@/lib/api/error-codes'
+import { generateWithFallback } from '@/lib/ai/gemini'
+import { cleanAIResponse } from '@/lib/ai/openrouter'
+import { requireClerkUserId } from '@/lib/supabase-clerk'
+
+const bodySchema = z.object({
+  mode: z.enum(['improve', 'suggest']),
+  text: z.string().max(2000).optional(),
+  section: z.string().max(80).optional(),
+  context: z.string().max(4000).optional(),
+  age: z.number().int().min(13).max(100).nullable().optional(),
+})
+
+export async function POST(request: Request) {
+  try {
+    await requireClerkUserId()
+    const parsed = bodySchema.safeParse(await request.json())
+    if (!parsed.success) {
+      return NextResponse.json(apiErrorBody('INVALID_INPUT', 'Invalid bullet request'), { status: 400 })
+    }
+
+    const { mode, text, section, context, age } = parsed.data
+    const ageHint =
+      age != null && age < 18
+        ? 'Write for a teen / secondary-school applicant. Prefer school clubs, CCA, volunteering.'
+        : age != null && age <= 24
+          ? 'Write for a recent graduate or early-career applicant. Prefer internships, campus projects, part-time work.'
+          : 'Write for an early-career professional. Do not invent employers or metrics.'
+
+    const prompt =
+      mode === 'improve'
+        ? `Improve this resume bullet. Keep facts; never invent. Return ONLY JSON {"suggestion":"..."}.
+AGE GUIDANCE: ${ageHint}
+SECTION: ${section || 'experience'}
+CONTEXT: ${context || ''}
+BULLET:
+${text || ''}`
+        : `Suggest 3 truthful resume bullets for this section. Never invent employers or metrics. Return ONLY JSON {"suggestions":["...","...","..."]}.
+AGE GUIDANCE: ${ageHint}
+SECTION: ${section || 'experience'}
+CONTEXT: ${context || ''}
+SEED:
+${text || ''}`
+
+    const result = await generateWithFallback({
+      prompt,
+      temperature: 0.3,
+      maxTokens: 1024,
+    })
+    const json = JSON.parse(cleanAIResponse(result.text))
+    return NextResponse.json(json, { headers: { 'X-AI-Model': result.model } })
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Failed to improve bullet'
+    const status = message === 'Unauthorized' ? 401 : 500
+    return NextResponse.json(
+      apiErrorBody(status === 401 ? 'UNAUTHORIZED' : 'REVIEW_FAILED', message),
+      { status },
+    )
+  }
+}

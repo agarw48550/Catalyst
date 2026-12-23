@@ -33,8 +33,9 @@ export function downloadResumeDocx(text: string, filename = 'resume.docx'): bool
   return true
 }
 
-export function downloadResumePdf(text: string, filename = 'resume.pdf'): boolean {
+export async function downloadResumePdf(text: string, filename = 'Resume-Resume.pdf'): Promise<boolean> {
   if (!canStartDownload()) return false
-  triggerBlobDownload(resumePdfBlob(text), filename)
+  const blob = await resumePdfBlob(text)
+  triggerBlobDownload(blob, filename)
   return true
 }

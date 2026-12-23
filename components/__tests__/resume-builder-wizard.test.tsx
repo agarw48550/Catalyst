@@ -29,58 +29,63 @@ describe('ResumeBuilderWizard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
 
     expect(screen.getByRole('heading', { name: 'Contact' })).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent('Complete all required fields before continuing.')
+    const alert = screen.getByRole('alert')
+    expect(alert.textContent).toMatch(/Enter a valid email|Fix the highlighted field/)
   })
 
-  it('guides users through every section and returns serialized resume text', () => {
-    const onComplete = vi.fn()
-    render(<ResumeBuilderWizard onComplete={onComplete} onUseExisting={vi.fn()} />)
+  it('does not advance when phone omits a country code', () => {
+    render(<ResumeBuilderWizard onComplete={vi.fn()} onUseExisting={vi.fn()} />)
+
+    fill('Full name', 'Ananya Rao')
+    fill('Email', 'ananya@example.com')
+    fill('Phone', '98765 43210')
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
 
     expect(screen.getByRole('heading', { name: 'Contact' })).toBeInTheDocument()
-    expect(screen.getByText('Example: Ananya Rao · ananya@example.com · +91 98765 43210')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Include a country code')
+  })
+
+  it('guides users through sections, shows live preview, and allows skipping experience', () => {
+    const onComplete = vi.fn()
+    render(<ResumeBuilderWizard onComplete={onComplete} onUseExisting={vi.fn()} userAge={22} />)
+
+    expect(screen.getByRole('heading', { name: 'Contact' })).toBeInTheDocument()
     fill('Full name', 'Ananya Rao')
     fill('Email', 'ananya@example.com')
     fill('Phone', '+91 98765 43210')
     fill('Location', 'Bengaluru, India')
-    fill('LinkedIn', 'linkedin.com/in/ananyarao')
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
 
     expect(screen.getByRole('heading', { name: 'Summary' })).toBeInTheDocument()
-    expect(screen.getByText(/Product designer with five years/)).toBeInTheDocument()
-    fill('Professional summary', 'Product designer focused on accessible fintech products.')
+    fill('Professional summary', 'Recent graduate interested in product design internships.')
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
 
     expect(screen.getByRole('heading', { name: 'Experience' })).toBeInTheDocument()
-    expect(screen.getByText(/Increased checkout completion by 18%/)).toBeInTheDocument()
-    fill('Job title', 'Senior Product Designer')
-    fill('Company', 'Acme Fintech')
-    fill('Experience location', 'Bengaluru')
-    fill('Start date', 'January 2022')
-    fill('End date', 'Present')
-    fill('Highlights', 'Led checkout redesign.\nMentored two designers.')
+    expect(screen.getByText(/Experience is optional for students/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
 
     expect(screen.getByRole('heading', { name: 'Education' })).toBeInTheDocument()
-    expect(screen.getByText(/B.Des. Interaction Design/)).toBeInTheDocument()
     fill('Qualification', 'B.Des. Interaction Design')
     fill('Institution', 'National Institute of Design')
-    fill('Education location', 'Ahmedabad')
-    fill('Graduation year', '2019')
+    fill('Graduation year', '2024')
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
 
     expect(screen.getByRole('heading', { name: 'Skills' })).toBeInTheDocument()
-    expect(screen.getByText('Example: Product strategy, Figma, User research')).toBeInTheDocument()
-    fill('Skills', 'Product strategy, Figma, User research')
+    fill('Skills', 'Figma, User research, Prototyping')
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+
+    expect(screen.getByRole('heading', { name: 'Additional sections' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
 
     expect(screen.getByRole('heading', { name: 'Review' })).toBeInTheDocument()
-    expect(screen.getByText('Example: Check that dates, contact details, and achievements are accurate.')).toBeInTheDocument()
-    expect(screen.getByText(/ANANYA RAO/)).toBeInTheDocument()
+    const preview = screen.getByTestId('resume-live-preview')
+    expect(preview.textContent).toContain('ANANYA RAO')
+    expect(preview.textContent).toContain('PROFESSIONAL SUMMARY')
+    expect(preview.textContent).not.toContain('EXPERIENCE')
+
     fireEvent.click(screen.getByRole('button', { name: 'Use this resume' }))
 
     expect(onComplete).toHaveBeenCalledOnce()
-    expect(onComplete.mock.calls[0][0]).toContain('PROFESSIONAL SUMMARY')
-    expect(onComplete.mock.calls[0][0]).toContain('Senior Product Designer — Acme Fintech')
-    expect(onComplete.mock.calls[0][0]).toContain('Product strategy, Figma, User research')
+    expect(onComplete.mock.calls[0][0]).toContain('Figma, User research, Prototyping')
   })
 })

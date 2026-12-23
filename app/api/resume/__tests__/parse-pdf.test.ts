@@ -124,7 +124,9 @@ describe('POST /api/resume/parse-pdf', () => {
     const payload = await response.json()
 
     expect(response.status).toBe(200)
-    expect(payload).toEqual({ text: 'Jane Doe\nSoftware Engineer', pageCount: 1 })
+    expect(payload.text).toBe('Jane Doe\nSoftware Engineer')
+    expect(payload.pageCount).toBe(1)
+    expect(payload.structured?.contact?.fullName).toBe('Jane Doe')
     expect(response.headers.get('X-Extraction-Method')).toBe('vision-model')
     expect(mockGenerateGeminiOnlyWithContents).toHaveBeenCalledTimes(1)
   })

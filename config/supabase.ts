@@ -132,6 +132,30 @@ export type Database = {
         }
         Relationships: []
       }
+      master_resumes: {
+        Row: {
+          user_id: string
+          resume_text: string
+          structured_json: any | null
+          updated_at: string
+          created_at: string
+        }
+        Insert: {
+          user_id: string
+          resume_text?: string
+          structured_json?: any | null
+          updated_at?: string
+          created_at?: string
+        }
+        Update: {
+          user_id?: string
+          resume_text?: string
+          structured_json?: any | null
+          updated_at?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
       job_applications: {
         Row: {
           id: string

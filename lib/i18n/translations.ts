@@ -2,6 +2,7 @@ export type { Language } from './languages'
 import type { Language } from './languages'
 import { extraTranslations } from './extra-translations'
 import { applyHomeLanding, type HomeLandingKey } from './home-landing'
+import { applyResumeQaStrings, type ResumeQaKey } from './resume-qa-strings'
 
 const translationsBase = {
     en: {
@@ -3252,8 +3253,8 @@ const translationsBase = {
     ...extraTranslations,
 } as const
 
-export type TranslationKey = keyof typeof translationsBase.en | HomeLandingKey
+export type TranslationKey = keyof typeof translationsBase.en | HomeLandingKey | ResumeQaKey
 
-export const translations = applyHomeLanding(
-  translationsBase as unknown as Record<Language, Record<string, string>>,
+export const translations = applyResumeQaStrings(
+  applyHomeLanding(translationsBase as unknown as Record<Language, Record<string, string>>),
 ) as Record<Language, Record<TranslationKey, string>>

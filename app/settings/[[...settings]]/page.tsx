@@ -30,7 +30,7 @@ export default function SettingsPage() {
     <AppShell mainProps={{ style: { paddingBottom: '3rem' } }}>
       <section className="hm-dash__hero" style={{ marginBottom: '1.5rem' }}>
         <div>
-          <p className="hm-dash__kicker">{t('apps.badge')}</p>
+          <p className="hm-dash__kicker">{t('settings.badge')}</p>
           <h1>{t('dash.settings')}</h1>
           <p className="hm-dash__lead">{t('dash.settingsDesc')}</p>
         </div>

@@ -3,6 +3,7 @@ import { extractText, getDocumentProxy } from 'unpdf'
 import { apiErrorBody } from '@/lib/api/error-codes'
 import { generateGeminiOnlyWithContents, RESUME_MODEL_CANDIDATES } from '@/lib/ai/gemini'
 import { joinPdfPageTexts } from '@/lib/resume/join-pdf-pages'
+import { parseStructuredResume } from '@/lib/resume/parse-structured'
 
 // Below this many characters, a "text" extraction is treated as a scanned/image-only
 // PDF (no real text layer) and we fall back to the slower vision-LLM path.
@@ -95,8 +96,10 @@ export async function POST(request: Request) {
       )
     }
 
+    const trimmed = text.trim()
+    const structured = parseStructuredResume(trimmed)
     return NextResponse.json(
-      { text: text.trim(), pageCount },
+      { text: trimmed, pageCount, structured },
       { headers: { 'X-Extraction-Method': usedFallback ? 'vision-model' : 'local' } }
     )
   } catch (error: any) {

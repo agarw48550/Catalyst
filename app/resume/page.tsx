@@ -23,24 +23,7 @@ export default function ResumeEntryPage() {
       router.replace('/auth/login')
       return
     }
-    let cancelled = false
-    ;(async () => {
-      try {
-        const res = await fetch('/api/applications')
-        const data = await res.json().catch(() => ({}))
-        const apps = Array.isArray(data.applications) ? data.applications : []
-        const needsResume = apps.find((app: { resume_text?: string | null }) => !app.resume_text?.trim())
-        const target = needsResume || apps[0]
-        if (!cancelled) {
-          router.replace(target ? `/applications/${target.id}` : '/dashboard/new')
-        }
-      } catch {
-        if (!cancelled) router.replace('/dashboard/new')
-      }
-    })()
-    return () => {
-      cancelled = true
-    }
+    router.replace('/dashboard/resume')
   }, [isLoaded, user, router])
 
   return (

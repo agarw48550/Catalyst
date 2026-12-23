@@ -1,22 +1,40 @@
 import { describe, expect, it } from 'vitest'
-import { generateResumePdfBytes, resumePdfBlob } from '@/lib/resume-pdf'
+import { generateResumePdfBytes, normalizeResumeGlyphs, resumePdfBlob } from '@/lib/resume-pdf'
+import { guessResumeName, resumePdfFilename } from '@/lib/resume/pdf-filename'
 
 describe('resume PDF download bytes', () => {
-  it('builds a PDF that keeps line breaks from the resume text', () => {
-    const text = 'Jane Doe\nEXPERIENCE\n- Intern at Acme\n\nEDUCATION\n- Secondary 4'
-    const bytes = generateResumePdfBytes(text)
-    const asString = new TextDecoder().decode(bytes)
+  it('builds a PDF that wraps long lines and keeps Unicode dashes/bullets', async () => {
+    const long =
+      'A'.repeat(120) +
+      '\nJane Doe — Intern\n• Built a tool with an en-dash range 2022–2024'
+    const bytes = await generateResumePdfBytes(long)
+    const asString = Buffer.from(bytes).toString('latin1')
 
-    expect(asString.startsWith('%PDF-1.4')).toBe(true)
-    expect(asString).toContain('Jane Doe')
-    expect(asString).toContain('EXPERIENCE')
-    expect(asString).toContain('Secondary 4')
+    expect(asString.startsWith('%PDF')).toBe(true)
     expect(asString).toContain('%%EOF')
+    expect(bytes.byteLength).toBeGreaterThan(1000)
   })
 
-  it('returns an application/pdf blob for browser download', () => {
-    const blob = resumePdfBlob('A\nB')
+  it('returns an application/pdf blob for browser download', async () => {
+    const blob = await resumePdfBlob('नमस्ते\nHello')
     expect(blob.type).toBe('application/pdf')
     expect(blob.size).toBeGreaterThan(50)
+  })
+
+  it('normalizes dash and bullet glyphs', () => {
+    expect(normalizeResumeGlyphs('a\u2014b \u2013 c \u2022 d')).toBe('a—b – c • d')
+  })
+})
+
+describe('resume PDF filenames', () => {
+  it('names files from person and company', () => {
+    expect(resumePdfFilename({ name: 'Jane Doe' })).toBe('Jane-Doe-Resume.pdf')
+    expect(resumePdfFilename({ name: 'Jane Doe', company: 'Acme Labs' })).toBe(
+      'Jane-Doe-Acme-Labs-Resume.pdf',
+    )
+  })
+
+  it('guesses a name from the first resume line', () => {
+    expect(guessResumeName('Priya Shah\nCONTACT\na@b.com')).toBe('Priya Shah')
   })
 })

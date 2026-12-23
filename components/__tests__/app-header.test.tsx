@@ -42,7 +42,9 @@ describe('AppHeader', () => {
     expect(jobLinks.length).toBeGreaterThan(0)
     expect(jobLinks[0]).toHaveAttribute('href', '/dashboard/find')
     expect(screen.getByRole('link', { name: /get started/i })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /resume/i })).not.toBeInTheDocument()
+    const resumeLinks = screen.getAllByRole('link', { name: /^resume$/i })
+    expect(resumeLinks.length).toBeGreaterThan(0)
+    expect(resumeLinks[0]).toHaveAttribute('href', '/dashboard/resume')
   })
 
   it('does not render removed feature links', () => {
