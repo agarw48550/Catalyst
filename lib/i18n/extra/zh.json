@@ -761,5 +761,13 @@
   "nav.closeMenu": "关闭菜单",
   "jobs.locationWiden": "已扩大搜索范围",
   "jobs.locationSearchingIn": "正在附近搜索",
-  "jobs.matchWhyNear": "靠近你的位置"
+  "jobs.matchWhyNear": "靠近你的位置",
+  "resume.canvaLabel": "Canva 设计链接",
+  "resume.canvaHint": "需要 Canva Connect OAuth。在此之前请从 Canva 导出 PDF 并上传。",
+  "resume.canvaPlaceholder": "https://www.canva.com/design/…",
+  "resume.canvaImport": "从 Canva 导入",
+  "resume.canvaImporting": "正在导入 Canva 设计…",
+  "resume.writebackDocs": "写回 Google Docs",
+  "resume.writebackCanva": "写回 Canva",
+  "resume.writebackPending": "写回需要管理员提供 OAuth 密钥。请先下载 PDF 或 DOCX。"
 }

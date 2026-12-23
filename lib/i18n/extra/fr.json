@@ -761,5 +761,13 @@
   "nav.closeMenu": "Fermer le menu",
   "jobs.locationWiden": "Zone de recherche élargie",
   "jobs.locationSearchingIn": "Recherche près de",
-  "jobs.matchWhyNear": "Près de votre lieu"
+  "jobs.matchWhyNear": "Près de votre lieu",
+  "resume.canvaLabel": "Lien de design Canva",
+  "resume.canvaHint": "Nécessite Canva Connect OAuth. En attendant, exportez un PDF depuis Canva et téléversez-le ici.",
+  "resume.canvaPlaceholder": "https://www.canva.com/design/…",
+  "resume.canvaImport": "Importer depuis Canva",
+  "resume.canvaImporting": "Import du design Canva…",
+  "resume.writebackDocs": "Réécrire dans Google Docs",
+  "resume.writebackCanva": "Réécrire dans Canva",
+  "resume.writebackPending": "La réécriture nécessite les clés OAuth. Téléchargez PDF ou DOCX pour l’instant."
 }

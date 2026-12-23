@@ -2,7 +2,19 @@
 
 Phase 1 (shipped) needs **no new secrets**: PDF upload and Google Docs links shared as “Anyone with the link can view” via `/export?format=txt|pdf`.
 
-Phase 2 (not started — do **not** add env vars or OAuth apps until Ayaan approves) needs:
+Phase 2 scaffolding is in the repo behind feature flags (APIs return 501 until OAuth is wired). Do **not** add env vars to Vercel until Ayaan is ready.
+
+## Feature flags (default off)
+
+| Flag | Effect |
+| --- | --- |
+| `NEXT_PUBLIC_RESUME_CANVA_IMPORT_ENABLED` | Shows Canva import UI + `/api/resume/import-canva` |
+| `NEXT_PUBLIC_RESUME_DOCS_WRITEBACK_ENABLED` | Enables `/api/resume/writeback-docs` + UI button |
+| `NEXT_PUBLIC_RESUME_CANVA_WRITEBACK_ENABLED` | Enables `/api/resume/writeback-canva` + UI button |
+
+## OAuth keys (exact names)
+
+Phase 2 needs:
 
 ## Google OAuth (private Docs + write-back)
 

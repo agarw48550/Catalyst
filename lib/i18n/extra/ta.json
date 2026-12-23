@@ -761,5 +761,13 @@
   "nav.closeMenu": "மெனுவை மூடு",
   "jobs.locationWiden": "தேடல் பகுதி விரிவாக்கப்பட்டது",
   "jobs.locationSearchingIn": "அருகில் தேடுகிறது",
-  "jobs.matchWhyNear": "உங்கள் இடத்திற்கு அருகில்"
+  "jobs.matchWhyNear": "உங்கள் இடத்திற்கு அருகில்",
+  "resume.canvaLabel": "Canva வடிவமைப்பு இணைப்பு",
+  "resume.canvaHint": "Canva Connect OAuth தேவை. அதுவரை Canva-இல் இருந்து PDF ஏற்றுமதி செய்து பதிவேற்றவும்.",
+  "resume.canvaPlaceholder": "https://www.canva.com/design/…",
+  "resume.canvaImport": "Canva இலிருந்து இறக்குமதி",
+  "resume.canvaImporting": "Canva வடிவமைப்பை இறக்குமதி செய்கிறது…",
+  "resume.writebackDocs": "Google Docs-க்கு திருப்பி எழுது",
+  "resume.writebackCanva": "Canva-க்கு திருப்பி எழுது",
+  "resume.writebackPending": "எழுத OAuth விசைகள் தேவை. இப்போது PDF அல்லது DOCX பதிவிறக்கவும்."
 }

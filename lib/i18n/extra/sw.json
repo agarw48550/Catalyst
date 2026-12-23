@@ -761,5 +761,13 @@
   "nav.closeMenu": "Funga menyu",
   "jobs.locationWiden": "Eneo la utafutaji limepanuliwa",
   "jobs.locationSearchingIn": "Inatafuta karibu na",
-  "jobs.matchWhyNear": "Karibu na eneo lako"
+  "jobs.matchWhyNear": "Karibu na eneo lako",
+  "resume.canvaLabel": "Kiungo cha muundo wa Canva",
+  "resume.canvaHint": "Inahitaji Canva Connect OAuth. Kwa sasa, hamisha PDF kutoka Canva na ipakie hapa.",
+  "resume.canvaPlaceholder": "https://www.canva.com/design/…",
+  "resume.canvaImport": "Leta kutoka Canva",
+  "resume.canvaImporting": "Inaleta muundo wa Canva…",
+  "resume.writebackDocs": "Andika tena kwenye Google Docs",
+  "resume.writebackCanva": "Andika tena kwenye Canva",
+  "resume.writebackPending": "Kuandika tena kunahitaji funguo za OAuth. Pakua PDF au DOCX kwa sasa."
 }

@@ -761,5 +761,13 @@
   "nav.closeMenu": "Tutup menu",
   "jobs.locationWiden": "Kawasan carian diperluaskan",
   "jobs.locationSearchingIn": "Mencari berhampiran",
-  "jobs.matchWhyNear": "Dekat lokasi anda"
+  "jobs.matchWhyNear": "Dekat lokasi anda",
+  "resume.canvaLabel": "Pautan reka bentuk Canva",
+  "resume.canvaHint": "Perlukan Canva Connect OAuth. Sementara itu, eksport PDF dari Canva dan muat naik di sini.",
+  "resume.canvaPlaceholder": "https://www.canva.com/design/…",
+  "resume.canvaImport": "Import dari Canva",
+  "resume.canvaImporting": "Mengimport reka bentuk Canva…",
+  "resume.writebackDocs": "Tulis semula ke Google Docs",
+  "resume.writebackCanva": "Tulis semula ke Canva",
+  "resume.writebackPending": "Tulis balik memerlukan kunci OAuth admin. Muat turun PDF atau DOCX buat masa ini."
 }

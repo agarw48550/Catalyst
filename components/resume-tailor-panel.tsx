@@ -12,6 +12,11 @@ import { downloadResumeDocx, downloadResumePdf } from '@/lib/resume-download'
 import type { ResumeCheckerResult } from '@/lib/resume/checker-schema'
 import type { ResumeReviewResult } from '@/lib/resume/review-schema'
 import type { ResumeVisualMetrics } from '@/lib/resume/visual-metrics'
+import {
+  isCanvaImportEnabled,
+  isCanvaWritebackEnabled,
+  isDocsWritebackEnabled,
+} from '@/lib/resume/phase2'
 import { RESUME_INPUT_MAX_CHARS, type ResumeOutputLanguage } from '@/lib/validations'
 import { LANG_CYCLE, LANG_LABELS, useLanguage } from '@/lib/i18n/context'
 
@@ -52,6 +57,12 @@ export function ResumeTailorPanel({
   const [docsUrl, setDocsUrl] = useState('')
   const [docsLoading, setDocsLoading] = useState(false)
   const [docsPdfUrl, setDocsPdfUrl] = useState<string | null>(null)
+  const [canvaUrl, setCanvaUrl] = useState('')
+  const [canvaLoading, setCanvaLoading] = useState(false)
+  const [writebackBusy, setWritebackBusy] = useState(false)
+  const canvaImportOn = isCanvaImportEnabled()
+  const docsWritebackOn = isDocsWritebackEnabled()
+  const canvaWritebackOn = isCanvaWritebackEnabled()
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -144,6 +155,57 @@ export function ResumeTailorPanel({
       setDocsPdfUrl(null)
     } finally {
       setDocsLoading(false)
+    }
+  }
+
+  async function importCanvaDesign() {
+    if (!canvaUrl.trim() || !canvaImportOn) return
+    setCanvaLoading(true)
+    setError(null)
+    try {
+      const response = await fetch('/api/resume/import-canva', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: canvaUrl.trim() }),
+      })
+      const payload = await response.json()
+      if (!response.ok) {
+        throw new Error(String(payload.error || t('resume.writebackPending')))
+      }
+      const text = String(payload.text || '').slice(0, RESUME_INPUT_MAX_CHARS)
+      setResumeText(text)
+      setReview(null)
+      setResult(null)
+    } catch (importError: unknown) {
+      setError(importError instanceof Error ? importError.message : t('resume.writebackPending'))
+    } finally {
+      setCanvaLoading(false)
+    }
+  }
+
+  async function writeBack(kind: 'docs' | 'canva') {
+    const url = kind === 'docs' ? docsUrl.trim() : canvaUrl.trim()
+    const text = (result?.tailoredResume || resumeText).trim()
+    if (!url || !text) return
+    setWritebackBusy(true)
+    setError(null)
+    try {
+      const response = await fetch(
+        kind === 'docs' ? '/api/resume/writeback-docs' : '/api/resume/writeback-canva',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url, text, confirm: true }),
+        }
+      )
+      const payload = await response.json()
+      if (!response.ok) {
+        throw new Error(String(payload.error || t('resume.writebackPending')))
+      }
+    } catch (writeError: unknown) {
+      setError(writeError instanceof Error ? writeError.message : t('resume.writebackPending'))
+    } finally {
+      setWritebackBusy(false)
     }
   }
 
@@ -319,6 +381,30 @@ export function ResumeTailorPanel({
                 </div>
               </div>
               {docsLoading && <LoadingBar active estimatedTime={4} label={t('resume.googleDocsImporting')} />}
+              {canvaImportOn ? (
+                <div className="space-y-2">
+                  <Label htmlFor="tailor-canva-url">{t('resume.canvaLabel')}</Label>
+                  <p className="text-xs text-muted-foreground">{t('resume.canvaHint')}</p>
+                  <input
+                    id="tailor-canva-url"
+                    type="url"
+                    className="min-h-11 h-11 w-full rounded-[var(--radius-input)] border bg-background px-3 text-sm"
+                    placeholder={t('resume.canvaPlaceholder')}
+                    value={canvaUrl}
+                    onChange={(event) => setCanvaUrl(event.target.value)}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={canvaLoading || !canvaUrl.trim()}
+                    onClick={() => void importCanvaDesign()}
+                  >
+                    {canvaLoading ? t('resume.canvaImporting') : t('resume.canvaImport')}
+                  </Button>
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">{t('resume.canvaHint')}</p>
+              )}
               <textarea
                 id="resume-text"
                 className="min-h-40 w-full rounded-[var(--radius-input)] border bg-background p-3 text-sm"
@@ -453,6 +539,32 @@ export function ResumeTailorPanel({
               <pre className="max-h-72 overflow-y-auto whitespace-pre-wrap rounded-md bg-muted p-3 text-sm">
                 {result.tailoredResume}
               </pre>
+              {(docsWritebackOn || canvaWritebackOn) && (
+                <div className="flex flex-wrap gap-2">
+                  {docsWritebackOn ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={writebackBusy || !docsUrl.trim()}
+                      onClick={() => void writeBack('docs')}
+                    >
+                      {t('resume.writebackDocs')}
+                    </Button>
+                  ) : null}
+                  {canvaWritebackOn ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={writebackBusy || !canvaUrl.trim()}
+                      onClick={() => void writeBack('canva')}
+                    >
+                      {t('resume.writebackCanva')}
+                    </Button>
+                  ) : null}
+                </div>
+              )}
             </CardContent>
           </Card>
         )}
