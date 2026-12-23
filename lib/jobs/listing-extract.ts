@@ -82,8 +82,8 @@ const ATS_HOST =
 const AGGREGATOR_HOST =
   /(?:^|\.)(?:jobnewspost|jobs2careers|jobisjob|careerjet|jooble|neuvoo|adzuna|indeed|glassdoor|ziprecruiter|jora|iagora|prosple|talent\.com|simplyhired)\.(?:com|com\.au|sg|in)\b/i
 
-/** Drop / down-rank listings older than about six months. */
-const STALE_MS = 1000 * 60 * 60 * 24 * 183
+/** Drop listings older than about 90 days. */
+const STALE_MS = 1000 * 60 * 60 * 24 * 90
 
 /** Places we trust without JSON-LD (cities, countries, regions). */
 const KNOWN_PLACE =

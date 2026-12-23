@@ -168,33 +168,50 @@ export function fallbackWhySuggested(
       .map((bit) => bit.trim())
       .find((bit) => bit.length >= 2) || null
 
-  // One concrete listing detail — never the raw title or a repeated query phrase.
-  const listingDetail =
-    options.matchedSkill
-      ? `It mentions ${options.matchedSkill}`
-      : options.verifiedRemote && wantsRemote
-        ? 'Remote work is verified on the listing'
-        : location
-          ? `It is listed in ${location}`
-          : options.duration
-            ? `It runs about ${options.duration}`
-            : options.salary
-              ? `Pay is listed around ${options.salary}`
+  const fieldKey = field.toLowerCase()
+  // Never use a "matched skill" that is just the search field itself.
+  const concreteSkill =
+    options.matchedSkill &&
+    options.matchedSkill.toLowerCase() !== fieldKey &&
+    !fieldKey.includes(options.matchedSkill.toLowerCase())
+      ? options.matchedSkill
+      : null
+
+  // One concrete listing detail — omit templated "mentions X because exploring X".
+  const listingDetail = concreteSkill
+    ? `It mentions ${concreteSkill}`
+    : options.verifiedRemote && wantsRemote
+      ? 'Remote work is verified on the listing'
+      : location
+        ? `It is listed in ${location}`
+        : options.duration
+          ? `It runs about ${options.duration}`
+          : options.salary
+            ? `Pay is listed around ${options.salary}`
+            : options.company
+              ? `It is at ${options.company}`
               : poll.kind === 'internship'
                 ? 'It is posted as an internship'
-                : 'The listing is still open'
+                : null
 
-  // One concrete profile detail — skills first, then search kind, not the full query echo.
+  // One concrete profile detail — skills first; skip when it would echo the field.
   const profileDetail = pollSkill
     ? `you want to use ${pollSkill}`
     : options.age != null && options.age < 18
       ? 'you are looking for student-friendly roles'
       : poll.kind === 'internship'
         ? 'you are looking for an internship'
-        : `you are exploring ${field}`
+        : null
 
   if (langOf(poll) === 'en') {
-    return `${listingDetail}, which fits because ${profileDetail}.`
+    if (listingDetail && profileDetail) {
+      return `${listingDetail}, which fits because ${profileDetail}.`
+    }
+    if (listingDetail) return `${listingDetail}.`
+    if (location) return `This role is listed in ${location}.`
+    if (options.company) return `This role is at ${options.company}.`
+    // Prefer silence over a tautology like "exploring software engineer".
+    return ''
   }
 
   switch (langOf(poll)) {

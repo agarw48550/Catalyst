@@ -8,7 +8,7 @@ const JOB_BOARD_NAME =
   /^(?:linked\s*in(?:\s+jobs?)?|glassdoor(?:\s+jobs?)?|indeed(?:\s+jobs?)?|jobstreet(?:\s+singapore)?|naukri|internsg|intern\s*sg|my\s*careers?\s*future(?:\s+singapore)?|mycareersfuture|jobicy|adzuna|jooble|seek(?:\s+singapore)?)$/i
 
 const TEAM_OR_DEPARTMENT =
-  /^(?:it(?:\s+applications?)?|hr|human resources|engineering|marketing|sales|finance|operations|design|product|legal|admin|administration|recruiting|talent)$/i
+  /^(?:it(?:\s+applications?)?|hr|human resources|engineering|marketing|sales|finance|operations|design|product(?:\s+management)?|legal|admin|administration|recruiting|talent|software(?:\s+engineering)?)$/i
 
 const ROLE_IN_PARENS =
   /^(?:intern(?:ship)?|graduate|remote|full[\s-]?time|part[\s-]?time|contract|singapore|india)$/i
@@ -203,12 +203,16 @@ export function stripRoleFromCompany(value: string): string {
   }
 
   name = name.replace(ROLE_SUFFIX, '').trim()
+  // Scrape artifacts: "Zscaler Back" / "Twilio Back" from a leftover Back link label.
+  name = name.replace(/\s+Back$/i, '').trim()
   name = name
     .replace(
-      /\s+(?:(?:senior|junior|entry[\s-]?level)\s+)?(?:software\s+)?(?:engineer(?:ing)?|developer|designer|analyst|intern(?:ship)?|graduate|marketing)\s*(?:intern)?$/i,
+      /\s+(?:(?:senior|junior|entry[\s-]?level)\s+)?(?:software\s+)?(?:engineer(?:ing)?|developer|designer|analyst|intern(?:ship)?|graduate|marketing|backend|frontend|fullstack)\s*(?:intern)?$/i,
       ''
     )
     .trim()
+  // Catch leftover "Back" after stripping "Backend Engineer"
+  name = name.replace(/\s+Back$/i, '').trim()
   // "Information Dso National Laboratories" → drop leading role word(s).
   name = name
     .replace(
@@ -223,7 +227,8 @@ const KNOWN_EMPLOYER_FIXES: Array<[RegExp, string]> = [
   [/^dso(?:\s+national(?:\s+laborator(?:y|ies))?)?$/i, 'DSO National Laboratories'],
   [/^micro\s*agility(?:\s+services?)?$/i, 'Micro Agility Services'],
   [/^a\s*\*?\s*star$/i, 'A*STAR'],
-  [/^gov\s*tech$/i, 'GovTech'],
+  [/^gov\s*tech(?:\s+singapore)?$/i, 'GovTech'],
+  [/^git\s*lab$/i, 'GitLab'],
   [/^squarepoint(?:\s+capital)?$/i, 'Squarepoint Capital'],
   [/^garena$/i, 'Garena'],
   [/^ez[\s-]?link(?:\s+pte\.?\s*ltd\.?)?$/i, 'EZ-Link'],
@@ -238,6 +243,14 @@ const KNOWN_EMPLOYER_FIXES: Array<[RegExp, string]> = [
   [/^ocbc(?:\s+bank)?$/i, 'OCBC'],
   [/^six(?:\s+group)?$/i, 'SIX'],
   [/^advanced\s+energy$/i, 'Advanced Energy'],
+  [/^razorpay(?:softwareprivatelimited)?$/i, 'Razorpay'],
+  [/^zscaler$/i, 'Zscaler'],
+  [/^twilio$/i, 'Twilio'],
+  [/^freshworks$/i, 'Freshworks'],
+  [/^bosch(?:\s+group)?$/i, 'Bosch'],
+  [/^databricks$/i, 'Databricks'],
+  [/^mongodb$/i, 'MongoDB'],
+  [/^stripe\.?\s*we$/i, 'Stripe'],
 ]
 
 /** Token → display form for known acronyms (never title-cased). */

@@ -11,9 +11,12 @@ import { fetchArbeitnowCandidates, fetchHimalayasCandidates } from './remote-boa
 import {
   buildLocationWidenSteps,
   countryCodeFromText,
+  distanceBetweenKm,
+  geocodeLocation,
   proximityScore,
   resolveSearchLocation,
   type GeoHeaders,
+  type LocationWidenScope,
   type ResolvedLocation,
 } from './location-context'
 import { SourceHealthLog } from './source-health'
@@ -61,6 +64,14 @@ import {
   employerFromInternSgUrl,
   employerFromLinkedInUrl,
 } from './employer-extract'
+import {
+  cityAliasesFor,
+  displayCompanyName,
+  extractListingCityHint,
+  listingFitsLocationTier,
+  nearestPlaceNote,
+  normalizeListingLocation,
+} from './location-match'
 
 function resolveCandidateCompany(input: {
   company?: string | null
@@ -68,8 +79,13 @@ function resolveCandidateCompany(input: {
   extracted?: string | null
   url?: string | null
 }): string {
+  const mapped = displayCompanyName(input.company || '') || displayCompanyName(input.extracted || '')
+  if (mapped && !isUnknownCompany(mapped) && !isJobBoardName(mapped)) return mapped
   const resolved = resolveCompanyName(input)
-  if (resolved) return resolved
+  if (resolved) {
+    const display = displayCompanyName(resolved) || resolved
+    if (display && !DEPARTMENT_COMPANY.test(display)) return display
+  }
   // URL slug guesses must pass the same employer sanitizer as structured names.
   for (const guess of [
     employerFromGlassdoorUrl(input.url || ''),
@@ -78,10 +94,13 @@ function resolveCandidateCompany(input: {
   ]) {
     if (!guess) continue
     const cleaned = resolveCompanyName({ company: guess, title: input.title })
-    if (cleaned) return cleaned
+    if (cleaned) return displayCompanyName(cleaned) || cleaned
   }
   return ''
 }
+
+const DEPARTMENT_COMPANY =
+  /^(?:product(?:\s+management)?|engineering|marketing|sales|finance|operations|design|human resources|hr|it)$/i
 
 export interface JobCandidate {
   title: string
@@ -99,6 +118,11 @@ export interface JobCandidate {
   companyDomain?: string
   /** Structured salary from JobPosting baseSalary only. */
   salary?: string
+  /** Geocoded listing coordinates (filled during gather). */
+  latitude?: number
+  longitude?: number
+  /** Which location tier kept this listing. */
+  locationTier?: LocationWidenScope
 }
 
 export interface GatherJobCandidatesOptions {
@@ -120,10 +144,30 @@ export interface GatherJobCandidatesResult {
   candidates: JobCandidate[]
   location: ResolvedLocation
   sourceHealth: ReturnType<SourceHealthLog['summary']>
+  /** Counts of final candidates by location tier. */
+  tierCounts?: Partial<Record<LocationWidenScope, number>>
+  /** Soft note when internship search fell back to entry-level roles. */
+  kindNote?: string | null
 }
 
 /** Soft floor: widen sources when filtering leaves fewer than this. */
 export const MATCH_CANDIDATE_FLOOR = 6
+
+const LOCATION_SCOPE_WIDE_TO_NARROW: LocationWidenScope[] = [
+  'remote',
+  'country',
+  'state',
+  'district',
+  'radius',
+  'city',
+]
+
+function widestLocationScope(tiers: LocationWidenScope[]): LocationWidenScope {
+  for (const scope of LOCATION_SCOPE_WIDE_TO_NARROW) {
+    if (tiers.includes(scope)) return scope
+  }
+  return 'country'
+}
 
 export type FilterDropReason =
   | 'notListing'
@@ -304,70 +348,57 @@ function foreignBlocksSingapore(candidate: JobCandidate): boolean {
 export function locationFitsPoll(
   candidate: JobCandidate,
   poll: JobPoll,
-  options: { allowRemote?: boolean } = {}
+  options: {
+    allowRemote?: boolean
+    scope?: LocationWidenScope
+    cityAliases?: string[]
+    maxKm?: number
+    search?: ResolvedLocation
+  } = {}
 ): boolean {
   const wanted = (poll.location || '').trim()
   if (!wanted || wantsRemoteSearch(poll)) return true
   const inferred = locationHintFromText(candidate.title, candidate.description)
-  const place = (candidate.location || inferred || '').replace(/^Not remote:\s*/i, '').trim()
+  const place = normalizeListingLocation(
+    (candidate.location || inferred || '').replace(/^Not remote:\s*/i, '')
+  )
   const withPlace = { ...candidate, location: place }
-  const sgWanted = /\bsingapore\b|\bsg\b/i.test(wanted)
-  const wantedCountry = countryCodeFromText(wanted)
+  const sgWanted =
+    /\bsingapore\b|\bsg\b/i.test(wanted) || options.search?.countryCode === 'SG'
+  const scope = options.scope || (options.allowRemote ? 'remote' : 'country')
 
-  if (sgWanted && foreignBlocksSingapore(withPlace)) return false
+  if (sgWanted && foreignBlocksSingapore(withPlace) && scope !== 'remote') return false
 
-  if (/^remote$/i.test(place) || candidate.verifiedRemote) {
-    if (options.allowRemote) {
-      const hay = `${place} ${candidate.title} ${candidate.description || ''}`.toLowerCase()
-      if (wantedCountry === 'IN') {
-        return (
-          !place ||
-          /^(remote|worldwide|anywhere|global)$/i.test(place) ||
-          /\bindia\b|bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|karnataka|asia|apac/i.test(hay)
-        )
-      }
-      if (wantedCountry === 'SG') {
-        return /\bsingapore\b|\bsg\b|asia|apac|worldwide|anywhere|global/i.test(hay) || !place
-      }
+  // Singapore city searches: dedicated ATS / LinkedIn without a parsed place still count as SG.
+  if (sgWanted && (!place || /^see listing$/i.test(place)) && scope === 'city') {
+    if (hasSingaporeSignal(withPlace)) return true
+    const url = candidate.url || ''
+    if (
+      (isPreferredAtsHost(url) || isLinkedInJobView(url) || isSingaporeBoardHost(url)) &&
+      !foreignBlocksSingapore(withPlace)
+    ) {
       return true
     }
-    // A city search such as Singapore should not keep Remote-only Glassdoor cards.
-    return false
   }
-  if (!place || /^see listing$/i.test(place)) {
-    if (/\bremote\b/i.test(`${candidate.title} ${candidate.location}`)) return false
-    // For Singapore city searches, prefer an SG wording/board signal; also keep ATS /
-    // LinkedIn posts found via Singapore-scoped queries when they are not foreign.
-    if (sgWanted) {
-      if (hasSingaporeSignal(withPlace)) return true
-      const url = candidate.url || ''
-      if (
-        (isPreferredAtsHost(url) || isLinkedInJobView(url) || isSingaporeBoardHost(url)) &&
-        !foreignBlocksSingapore(withPlace)
-      ) {
-        return true
-      }
-      return false
-    }
-    // India / other city searches: keep ATS posts without a parsed place; proximity ranks later.
-    return true
-  }
-  const wantedBits = wanted
-    .toLowerCase()
-    .split(/[^a-z0-9]+/i)
-    .filter((bit) => bit.length >= 2 && bit !== 'sg')
-  const hay = place.toLowerCase()
-  if (wantedBits.some((bit) => hay.includes(bit))) {
-    return !(sgWanted && foreignBlocksSingapore(withPlace))
-  }
-  // Parsed job location must match the searched city. Singapore searches drop Cape Town/etc.
-  if (sgWanted) {
-    return /\bsingapore\b|\bsg\b/i.test(hay) && !foreignBlocksSingapore(withPlace)
-  }
-  // Same country (e.g. Pune search keeping Mumbai/Bengaluru) — proximity ranking orders them.
-  const placeCountry = countryCodeFromText(place)
-  if (wantedCountry !== 'OTHER' && placeCountry === wantedCountry) return true
-  return false
+
+  const listingCoords =
+    typeof candidate.latitude === 'number' && typeof candidate.longitude === 'number'
+      ? { latitude: candidate.latitude, longitude: candidate.longitude }
+      : null
+
+  return listingFitsLocationTier({
+    listingLocation: place,
+    verifiedRemote: candidate.verifiedRemote,
+    wanted,
+    options: {
+      allowRemote: options.allowRemote || scope === 'remote',
+      scope,
+      cityAliases: options.cityAliases,
+      maxKm: options.maxKm,
+      search: options.search,
+      listingCoords,
+    },
+  })
 }
 
 /** Keep listings that match the requested internship vs job kind. */
@@ -688,7 +719,7 @@ function applyEnrichment(candidate: JobCandidate, extracted: ExtractedListing, p
     company,
     title: extracted.title || candidate.title,
   }
-  return buildCandidateFromExtract(
+  const built = buildCandidateFromExtract(
     {
       title: candidate.title,
       company: candidate.company,
@@ -704,6 +735,14 @@ function applyEnrichment(candidate: JobCandidate, extracted: ExtractedListing, p
     poll,
     candidate.description
   )
+  return {
+    ...built,
+    company: displayCompanyName(built.company) || built.company,
+    location: normalizeListingLocation(built.location || ''),
+    latitude: candidate.latitude,
+    longitude: candidate.longitude,
+    locationTier: candidate.locationTier,
+  }
 }
 
 function pushDrop(
@@ -726,7 +765,15 @@ export function filterCandidatesWithStats(
   poll: JobPoll,
   age: number | null | undefined,
   label = 'filter',
-  options: { allowRemote?: boolean } = {}
+  options: {
+    allowRemote?: boolean
+    scope?: LocationWidenScope
+    cityAliases?: string[]
+    maxKm?: number
+    search?: ResolvedLocation
+    /** Soft-drop senior/lead when searching entry/internship. */
+    preferJunior?: boolean
+  } = {}
 ): { kept: JobCandidate[]; stats: FilterStageStats } {
   const stats: FilterStageStats = {
     input: candidates.length,
@@ -813,7 +860,15 @@ export function filterCandidatesWithStats(
       pushDrop(stats, 'closedStale', candidate)
       continue
     }
-    if (!locationFitsPoll(candidate, poll, { allowRemote: options.allowRemote })) {
+    if (
+      !locationFitsPoll(candidate, poll, {
+        allowRemote: options.allowRemote,
+        scope: options.scope,
+        cityAliases: options.cityAliases,
+        maxKm: options.maxKm,
+        search: options.search,
+      })
+    ) {
       stats.location += 1
       pushDrop(stats, 'location', candidate)
       continue
@@ -830,6 +885,25 @@ export function filterCandidatesWithStats(
         kind: poll.kind,
         experience: poll.experience,
       })
+    ) {
+      stats.youthSenior += 1
+      pushDrop(stats, 'youthSenior', candidate)
+      continue
+    }
+    if (
+      options.preferJunior &&
+      isSeniorHeavyTitle(candidate.title) &&
+      !/\b(?:junior|intern|graduate|entry|fresher|associate)\b/i.test(candidate.title)
+    ) {
+      stats.youthSenior += 1
+      pushDrop(stats, 'youthSenior', candidate)
+      continue
+    }
+    // Experience filter: mid searches drop director/VP/principal stacks.
+    if (
+      poll.experience === 'mid' &&
+      /\b(?:director|vp|vice president|chief|head of|principal|staff)\b/i.test(candidate.title) &&
+      !/\b(?:mid|ii\b|2\b|junior)\b/i.test(candidate.title)
     ) {
       stats.youthSenior += 1
       pushDrop(stats, 'youthSenior', candidate)
@@ -855,6 +929,37 @@ export function filterCandidatesWithStats(
 function preferredExperience(poll: JobPoll, age: number | null | undefined): ExperienceLevel {
   if (poll.kind === 'internship' || (age != null && age < 18)) return 'entry'
   return poll.experience || 'any'
+}
+
+function isSeniorHeavyTitle(title: string): boolean {
+  return /\b(?:senior|sr\.?|staff|principal|lead|manager|director|head of|vp|vice president|chief)\b/i.test(
+    title || ''
+  )
+}
+
+function experienceRankBoost(
+  title: string,
+  preferJunior: boolean,
+  experience: ExperienceLevel = 'any'
+): number {
+  if (preferJunior || experience === 'entry') {
+    if (/\b(?:intern|trainee|graduate|fresher|junior|entry|associate|early[\s-]?career|campus)\b/i.test(title)) {
+      return 40
+    }
+    if (isSeniorHeavyTitle(title)) return -50
+    return 10
+  }
+  if (experience === 'senior') {
+    return isSeniorHeavyTitle(title) ? 25 : 0
+  }
+  // mid / any: weight toward the searched level — demote lead/manager stacks.
+  if (isSeniorHeavyTitle(title)) {
+    if (/\b(?:director|vp|vice president|chief|head of|principal)\b/i.test(title)) return -40
+    if (/\b(?:staff|lead|manager|senior|sr\.?)\b/i.test(title)) return -20
+  }
+  if (/\b(?:junior|jr\.?|mid[\s-]?level|associate|ii\b|2\b)\b/i.test(title)) return 18
+  if (/\b(?:software engineer|developer|sde)\b/i.test(title) && !isSeniorHeavyTitle(title)) return 12
+  return 0
 }
 
 function dedupeCandidates(candidates: JobCandidate[]): JobCandidate[] {
@@ -1208,32 +1313,88 @@ function asCandidates(rows: Array<{
   verifiedRemote?: boolean
   datePosted?: string
 }>): JobCandidate[] {
-  return rows.map((row) => ({
-    title: row.title,
-    company: row.company,
-    location: row.location,
-    description: row.description,
-    url: row.url,
-    jobType: row.jobType,
-    source: row.source,
-    verifiedRemote: row.verifiedRemote,
-    datePosted: row.datePosted,
-  }))
+  return rows.map((row) => {
+    const mapped = displayCompanyName(row.company) || row.company
+    return {
+      title: row.title,
+      company: mapped,
+      location: normalizeListingLocation(row.location),
+      description: row.description,
+      url: row.url,
+      jobType: row.jobType,
+      source: row.source,
+      verifiedRemote: row.verifiedRemote,
+      datePosted: row.datePosted,
+    }
+  })
 }
 
-function sortByProximity(candidates: JobCandidate[], search: ResolvedLocation): JobCandidate[] {
+function sortByProximity(
+  candidates: JobCandidate[],
+  search: ResolvedLocation,
+  preferJunior = false,
+  experience: ExperienceLevel = 'any'
+): JobCandidate[] {
   return [...candidates].sort((a, b) => {
-    const scoreA = proximityScore({
-      listingLocation: a.location,
-      listingRemote: a.verifiedRemote,
-      search,
-    })
-    const scoreB = proximityScore({
-      listingLocation: b.location,
-      listingRemote: b.verifiedRemote,
-      search,
-    })
+    const scoreA =
+      proximityScore({
+        listingLocation: a.location,
+        listingRemote: a.verifiedRemote,
+        search,
+        listingCoords:
+          typeof a.latitude === 'number' && typeof a.longitude === 'number'
+            ? { latitude: a.latitude, longitude: a.longitude }
+            : null,
+      }) + experienceRankBoost(a.title, preferJunior, experience)
+    const scoreB =
+      proximityScore({
+        listingLocation: b.location,
+        listingRemote: b.verifiedRemote,
+        search,
+        listingCoords:
+          typeof b.latitude === 'number' && typeof b.longitude === 'number'
+            ? { latitude: b.latitude, longitude: b.longitude }
+            : null,
+      }) + experienceRankBoost(b.title, preferJunior, experience)
     return scoreB - scoreA
+  })
+}
+
+/** Geocode listing city hints with cache + modest concurrency. */
+async function attachListingCoordinates(
+  candidates: JobCandidate[],
+  search: ResolvedLocation,
+  fetchImpl: typeof fetch
+): Promise<JobCandidate[]> {
+  const uniqueCities = new Map<string, string>()
+  for (const candidate of candidates) {
+    const hint = extractListingCityHint(candidate.location || '')
+    if (!hint) continue
+    const key = hint.toLowerCase()
+    if (!uniqueCities.has(key)) uniqueCities.set(key, hint)
+  }
+  const coordsByCity = new Map<string, { latitude: number; longitude: number }>()
+  const cities = [...uniqueCities.entries()]
+  const concurrency = 4
+  for (let i = 0; i < cities.length; i += concurrency) {
+    const batch = cities.slice(i, i + concurrency)
+    await Promise.all(
+      batch.map(async ([key, hint]) => {
+        const geo = await geocodeLocation(hint, {
+          fetchImpl,
+          countryHint: search.countryCode,
+        })
+        if (geo && typeof geo.latitude === 'number' && typeof geo.longitude === 'number') {
+          coordsByCity.set(key, { latitude: geo.latitude, longitude: geo.longitude })
+        }
+      })
+    )
+  }
+  return candidates.map((candidate) => {
+    const hint = extractListingCityHint(candidate.location || '')
+    const coords = hint ? coordsByCity.get(hint.toLowerCase()) : undefined
+    if (!coords) return candidate
+    return { ...candidate, latitude: coords.latitude, longitude: coords.longitude }
   })
 }
 
@@ -1298,7 +1459,7 @@ export async function gatherJobCandidatesDetailed(
     ),
   ])
 
-  const primaryPool = dedupeCandidates([
+  let primaryPool = dedupeCandidates([
     ...asCandidates(ats),
     ...asCandidates(mcf),
     ...asCandidates(remotive),
@@ -1307,14 +1468,38 @@ export async function gatherJobCandidatesDetailed(
     ...board,
   ])
 
-  // Progressive location widen: city → district → state → country → remote.
+  // Geocode listing cities so radius tiers and proximity ranking can fire.
+  primaryPool = await attachListingCoordinates(primaryPool, activeLocation, fetchImpl)
+
+  const preferJunior =
+    locatedPoll.kind === 'internship' ||
+    preferredExperience(locatedPoll, age) === 'entry' ||
+    (age != null && age < 18)
+  const experienceLevel = preferredExperience(locatedPoll, age)
+
+  // Progressive location widen: city → radius → district → state → country → remote.
+  // Each step keeps ONLY its own tier; first step that meets the floor wins.
   const candidateFloor = locatedPoll.kind === 'internship' ? 8 : MATCH_CANDIDATE_FLOOR
   const widenSteps = pollRemote
-    ? [{ scope: 'remote' as const, matchLocation: '', allowRemote: true, note: null, label: activeLocation.label }]
+    ? [
+        {
+          scope: 'remote' as const,
+          matchLocation: '',
+          allowRemote: true,
+          note: null,
+          label: activeLocation.label,
+        },
+      ]
     : buildLocationWidenSteps(activeLocation)
 
   let collected: JobCandidate[] = []
   let workingPoll = locatedPoll
+  let activeTier: LocationWidenScope[] = []
+  let kindNote: string | null = null
+  const originalPlace =
+    activeLocation.originalPlace || activeLocation.city || activeLocation.raw || 'here'
+  const seenUrls = new Set<string>()
+
   for (const step of widenSteps) {
     const stepPoll: JobPoll = {
       ...locatedPoll,
@@ -1325,20 +1510,202 @@ export async function gatherJobCandidatesDetailed(
       stepPoll,
       age,
       `primary-${step.scope}`,
-      { allowRemote: step.allowRemote }
+      {
+        allowRemote: step.allowRemote,
+        scope: step.scope,
+        cityAliases: step.cityAliases || cityAliasesFor(originalPlace),
+        maxKm: step.maxKm,
+        search: activeLocation,
+        preferJunior,
+      }
     ).kept
-    collected = filtered
+
+    // Remote step: only keep when results are actually remote (avoid SG local + false note).
+    const tierKept =
+      step.scope === 'remote'
+        ? filtered.filter((c) => c.verifiedRemote || /\bremote\b/i.test(c.location || ''))
+        : filtered
+
+    // Each step only ADDS listings not already taken by a tighter tier.
+    let fresh = tierKept.filter((candidate) => {
+      const key = listingIdentityKey(candidate.url) || normalizeUrl(candidate.url)
+      if (!key || seenUrls.has(key)) return false
+      return true
+    })
+    if (fresh.length === 0) continue
+
+    // Broad tiers: only top up to the floor (+ small buffer), ranked by proximity —
+    // do not dump the entire state/national pool (that caused identical result sets).
+    if (step.scope === 'state' || step.scope === 'country' || step.scope === 'remote') {
+      const needed = Math.max(candidateFloor - collected.length, 0)
+      const budget =
+        collected.length === 0
+          ? candidateFloor + 4
+          : Math.max(needed, 0) + (needed > 0 ? 4 : 0)
+      if (budget <= 0) break
+      fresh = sortByProximity(fresh, activeLocation, preferJunior, experienceLevel).slice(
+        0,
+        budget
+      )
+    }
+
+    for (const candidate of fresh) {
+      const key = listingIdentityKey(candidate.url) || normalizeUrl(candidate.url)
+      if (key) seenUrls.add(key)
+    }
+
+    const tagged = fresh.map((c) => ({ ...c, locationTier: step.scope }))
+    collected = [...collected, ...tagged]
     workingPoll = stepPoll
-    if (step.note) {
+    activeTier = [...activeTier, step.scope]
+
+    if (step.scope === 'city' && activeTier.length === 1) {
+      activeLocation = {
+        ...activeLocation,
+        widenNote: undefined,
+        widened: Boolean(activeLocation.originalPlace),
+        label: step.label,
+      }
+    } else if (step.scope === 'radius') {
+      const withKm = tagged.map((c) => ({
+        location: c.location,
+        km:
+          typeof c.latitude === 'number' &&
+          typeof c.longitude === 'number' &&
+          typeof activeLocation.latitude === 'number' &&
+          typeof activeLocation.longitude === 'number'
+            ? distanceBetweenKm(
+                { latitude: activeLocation.latitude, longitude: activeLocation.longitude },
+                { latitude: c.latitude, longitude: c.longitude }
+              )
+            : null,
+      }))
       activeLocation = {
         ...activeLocation,
         widened: true,
-        widenNote: step.note,
+        widenNote: nearestPlaceNote(originalPlace, withKm),
         label: step.label,
-        city: step.scope === 'city' ? activeLocation.city : step.matchLocation || activeLocation.city,
+      }
+    } else if (step.scope === 'remote') {
+      // Only claim remote when this step actually contributed remote rows.
+      if (step.note && tagged.length > 0) {
+        activeLocation = {
+          ...activeLocation,
+          widened: true,
+          widenNote: step.note,
+          label: step.label,
+        }
+      }
+    } else if (step.note) {
+      const hadTighter =
+        activeTier.some((tier) => tier === 'city' || tier === 'radius' || tier === 'district') &&
+        step.scope !== 'city'
+      const cityCount = collected.filter((row) => row.locationTier === 'city').length
+      const truthfulNote =
+        hadTighter && cityCount > 0 && (step.scope === 'state' || step.scope === 'country')
+          ? `Only ${cityCount} role${cityCount === 1 ? '' : 's'} in ${originalPlace}; showing more across ${step.matchLocation}`
+          : step.note
+      activeLocation = {
+        ...activeLocation,
+        widened: true,
+        widenNote: truthfulNote,
+        label: step.label,
       }
     }
+
     if (collected.length >= candidateFloor) break
+  }
+
+  // India internship dead-end: fall back to entry-level / junior roles with a clear note.
+  // Internship ATS fetches drop regular jobs, so re-pull a job-kind pool before filtering.
+  if (
+    locatedPoll.kind === 'internship' &&
+    activeLocation.countryCode === 'IN' &&
+    collected.length < Math.min(4, candidateFloor)
+  ) {
+    const entryPoll: JobPoll = { ...locatedPoll, kind: 'job', experience: 'entry' }
+    const [fallbackAts, fallbackHimalayas, fallbackArbeitnow] = await Promise.all([
+      fetchAtsSeedCandidates(entryPoll, activeLocation, { fetchImpl, health }).then(asCandidates),
+      fetchHimalayasCandidates(entryPoll, activeLocation, { fetchImpl, health }).then(asCandidates),
+      fetchArbeitnowCandidates(entryPoll, activeLocation, { fetchImpl, health }).then(asCandidates),
+    ])
+    let fallbackPool = dedupeCandidates([
+      ...primaryPool,
+      ...fallbackAts,
+      ...fallbackHimalayas,
+      ...fallbackArbeitnow,
+    ])
+    fallbackPool = await attachListingCoordinates(fallbackPool, activeLocation, fetchImpl)
+
+    const tryFallback = (preferJuniorHard: boolean, pool: JobCandidate[]) => {
+      const seenFallback = new Set<string>()
+      let fallback: JobCandidate[] = []
+      let fallbackTiers: LocationWidenScope[] = []
+      let fallbackNote: string | null = null
+      let fallbackLabel = activeLocation.label
+      for (const step of widenSteps) {
+        const filtered = filterCandidatesWithStats(
+          pool,
+          { ...entryPoll, location: step.matchLocation || entryPoll.location },
+          age,
+          `internship-fallback-${preferJuniorHard ? 'junior' : 'soft'}-${step.scope}`,
+          {
+            allowRemote: step.allowRemote,
+            scope: step.scope,
+            cityAliases: step.cityAliases || cityAliasesFor(originalPlace),
+            maxKm: step.maxKm,
+            search: activeLocation,
+            preferJunior: preferJuniorHard,
+          }
+        ).kept
+        let tierKept =
+          step.scope === 'remote'
+            ? filtered.filter((c) => c.verifiedRemote || /\bremote\b/i.test(c.location || ''))
+            : filtered
+        tierKept = tierKept.filter((candidate) => {
+          const key = listingIdentityKey(candidate.url) || normalizeUrl(candidate.url)
+          if (!key || seenFallback.has(key)) return false
+          seenFallback.add(key)
+          return true
+        })
+        if (step.scope === 'country' || step.scope === 'remote') {
+          const needed = Math.max(candidateFloor - fallback.length, 0)
+          const budget = needed + (needed > 0 ? 4 : 0)
+          if (budget <= 0) break
+          tierKept = sortByProximity(tierKept, activeLocation, true, 'entry').slice(0, budget)
+        }
+        if (tierKept.length === 0) continue
+        fallback = [
+          ...fallback,
+          ...tierKept.map((c) => ({ ...c, locationTier: step.scope })),
+        ]
+        fallbackTiers = [...fallbackTiers, step.scope]
+        if (step.scope !== 'city' && step.note) {
+          fallbackNote = step.note
+          fallbackLabel = step.label
+        }
+        if (fallback.length >= Math.min(3, candidateFloor)) break
+      }
+      return { fallback, fallbackTiers, fallbackNote, fallbackLabel }
+    }
+
+    let { fallback, fallbackTiers, fallbackNote, fallbackLabel } = tryFallback(true, fallbackPool)
+    if (fallback.length < 3) {
+      ;({ fallback, fallbackTiers, fallbackNote, fallbackLabel } = tryFallback(false, fallbackPool))
+    }
+    if (fallback.length > 0) {
+      collected = sortByProximity(fallback, activeLocation, true, 'entry').slice(0, 12)
+      kindNote =
+        'Few public internships matched; showing entry-level and junior roles instead.'
+      workingPoll = entryPoll
+      activeTier = fallbackTiers.length > 0 ? fallbackTiers : activeTier
+      activeLocation = {
+        ...activeLocation,
+        widened: Boolean(fallbackNote) || activeLocation.widened,
+        widenNote: [fallbackNote, kindNote].filter(Boolean).join(' ') || kindNote,
+        label: fallbackLabel || activeLocation.label,
+      }
+    }
   }
 
   console.info('[jobs.match] sources', {
@@ -1365,7 +1732,12 @@ export async function gatherJobCandidatesDetailed(
   })
   options.onPrimary?.(
     applyRemoteHonesty(
-      sortByProximity(rankCandidates(collected, workingPoll, age), activeLocation),
+      sortByProximity(
+        rankCandidates(collected, workingPoll, age),
+        activeLocation,
+        preferJunior,
+        experienceLevel
+      ),
       workingPoll
     ),
     activeLocation
@@ -1424,12 +1796,25 @@ export async function gatherJobCandidatesDetailed(
         })
       ),
     ])
-    collected = filterCandidatesWithStats(
-      dedupeCandidates([...collected, ...widen.flat()]),
+    const widenedPool = dedupeCandidates([...collected, ...widen.flat()])
+    const structuredKept = filterCandidatesWithStats(
+      widenedPool,
       locatedPoll,
       age,
-      'structured-widen'
+      'structured-widen',
+      {
+        scope: (activeTier[activeTier.length - 1] || 'country') as LocationWidenScope,
+        allowRemote: activeTier.includes('remote') || pollRemote,
+        cityAliases: cityAliasesFor(originalPlace),
+        search: activeLocation,
+        preferJunior,
+      }
     ).kept
+    collected = structuredKept.map((candidate) => ({
+      ...candidate,
+      locationTier:
+        candidate.locationTier || activeTier[activeTier.length - 1] || 'country',
+    }))
   }
 
   // Gap-filler: Tavily / Brave / DDG only when structured sources are still thin.
@@ -1462,7 +1847,12 @@ export async function gatherJobCandidatesDetailed(
   }
 
   let ranked = applyRemoteHonesty(
-    sortByProximity(rankCandidates(collected, workingPoll, age), activeLocation),
+    sortByProximity(
+      rankCandidates(collected, workingPoll, age),
+      activeLocation,
+      preferJunior,
+      experienceLevel
+    ),
     workingPoll
   )
 
@@ -1499,7 +1889,12 @@ export async function gatherJobCandidatesDetailed(
       'internship-widen'
     ).kept
     ranked = applyRemoteHonesty(
-      sortByProximity(rankCandidates(collected, workingPoll, age), activeLocation),
+      sortByProximity(
+        rankCandidates(collected, workingPoll, age),
+        activeLocation,
+        preferJunior,
+        experienceLevel
+      ),
       workingPoll
     )
     console.info('[jobs.match] after internship ATS widen', { count: ranked.length })
@@ -1524,16 +1919,34 @@ export async function gatherJobCandidatesDetailed(
       }),
     ])
     // Prefer keeping enriched rows; only drop clear closed/stale after enrich.
-    ranked = filterCandidatesWithStats(ranked, workingPoll, age, 'after-enrich').kept
+    // Use the WIDEST accepted tier so city+state mixes are not collapsed back to city-only.
+    const enrichScope = widestLocationScope(activeTier)
+    ranked = filterCandidatesWithStats(ranked, workingPoll, age, 'after-enrich', {
+      scope: enrichScope,
+      allowRemote: enrichScope === 'remote' || activeTier.includes('remote'),
+      cityAliases: cityAliasesFor(originalPlace),
+      search: activeLocation,
+      preferJunior,
+    }).kept
     if (ranked.length === 0 && collected.length > 0) {
       console.warn('[jobs.match] enrich filter emptied set; restoring pre-enrich ranked')
       ranked = applyRemoteHonesty(
-        sortByProximity(rankCandidates(collected, workingPoll, age), activeLocation),
+        sortByProximity(
+          rankCandidates(collected, workingPoll, age),
+          activeLocation,
+          preferJunior,
+          experienceLevel
+        ),
         workingPoll
       ).slice(0, 10)
     } else {
       ranked = applyRemoteHonesty(
-        sortByProximity(rankCandidates(ranked, workingPoll, age), activeLocation),
+        sortByProximity(
+          rankCandidates(ranked, workingPoll, age),
+          activeLocation,
+          preferJunior,
+          experienceLevel
+        ),
         workingPoll
       )
     }
@@ -1542,14 +1955,65 @@ export async function gatherJobCandidatesDetailed(
       await widenInternshipAts()
       if (ranked.length < 6 && collected.length > ranked.length) {
         ranked = applyRemoteHonesty(
-          sortByProximity(rankCandidates(collected, workingPoll, age), activeLocation),
+          sortByProximity(
+            rankCandidates(collected, workingPoll, age),
+            activeLocation,
+            preferJunior,
+            experienceLevel
+          ),
           workingPoll
         ).slice(0, 12)
       }
     }
   }
 
+  // Pad thin sets from the remaining primary pool (heuristic) up to the card target.
+  const cardTarget = locatedPoll.kind === 'internship' ? 8 : MATCH_CANDIDATE_FLOOR
+  if (ranked.length < cardTarget) {
+    const padPool = sortByProximity(
+      rankCandidates(
+        primaryPool.filter((candidate) => {
+          const key = listingIdentityKey(candidate.url) || normalizeUrl(candidate.url)
+          return key && !ranked.some((row) => (listingIdentityKey(row.url) || normalizeUrl(row.url)) === key)
+        }),
+        workingPoll,
+        age
+      ),
+      activeLocation,
+      preferJunior,
+      experienceLevel
+    )
+    const padScope = widestLocationScope(activeTier)
+    const padFiltered = filterCandidatesWithStats(padPool, workingPoll, age, 'heuristic-pad', {
+      scope: padScope,
+      allowRemote: activeTier.includes('remote'),
+      cityAliases: cityAliasesFor(originalPlace),
+      search: activeLocation,
+      preferJunior,
+    }).kept
+    for (const candidate of padFiltered) {
+      if (ranked.length >= cardTarget) break
+      const key = listingIdentityKey(candidate.url) || normalizeUrl(candidate.url)
+      if (!key || ranked.some((row) => (listingIdentityKey(row.url) || normalizeUrl(row.url)) === key)) {
+        continue
+      }
+      ranked.push({
+        ...candidate,
+        locationTier: candidate.locationTier || padScope,
+      })
+    }
+    ranked = applyRemoteHonesty(
+      sortByProximity(rankCandidates(ranked, workingPoll, age), activeLocation, preferJunior, experienceLevel),
+      workingPoll
+    )
+  }
+
   ranked = capGlassdoorCandidates(ranked, 2)
+  const tierCounts: Partial<Record<LocationWidenScope, number>> = {}
+  for (const candidate of ranked) {
+    const tier = candidate.locationTier || activeTier[0] || 'country'
+    tierCounts[tier] = (tierCounts[tier] || 0) + 1
+  }
   health.log('[jobs.match] source-health-final')
   console.info('[jobs.match] final', {
     count: ranked.length,
@@ -1557,10 +2021,14 @@ export async function gatherJobCandidatesDetailed(
     glassdoor: ranked.filter((c) => isGlassdoorUrl(c.url)).length,
     location: activeLocation.label,
     widened: activeLocation.widenNote || null,
+    tierCounts,
+    kindNote,
   })
   return {
     candidates: ranked,
     location: activeLocation,
     sourceHealth: health.summary(),
+    tierCounts,
+    kindNote,
   }
 }

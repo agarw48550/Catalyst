@@ -1,5 +1,11 @@
 /** Resolve and rank job search locations (geo headers, geocoding, proximity). */
 
+import {
+  cityAliasesFor,
+  formatDistrictLabel,
+  normalizeCityKey,
+} from './location-match'
+
 export type JobCountryCode = 'SG' | 'IN' | 'US' | 'GB' | 'AU' | 'CA' | 'OTHER'
 
 export interface ResolvedLocation {
@@ -27,7 +33,7 @@ export interface ResolvedLocation {
   source: 'user' | 'geo' | 'geocode' | 'default'
 }
 
-export type LocationWidenScope = 'city' | 'district' | 'state' | 'country' | 'remote'
+export type LocationWidenScope = 'city' | 'radius' | 'district' | 'state' | 'country' | 'remote'
 
 export interface LocationWidenStep {
   scope: LocationWidenScope
@@ -35,6 +41,9 @@ export interface LocationWidenStep {
   allowRemote: boolean
   note: string | null
   label: string
+  /** Radius tier max distance in km. */
+  maxKm?: number
+  cityAliases?: string[]
 }
 
 export interface GeoHeaders {
@@ -164,6 +173,185 @@ function featureIsVillageSized(result: OpenMeteoResult): boolean {
   return false
 }
 
+/** Well-known cities — used when Open-Meteo returns a suburb/bazaar/airport first. */
+const KNOWN_CITY_FALLBACKS: Record<
+  string,
+  {
+    name: string
+    admin1?: string
+    admin2?: string
+    country: string
+    countryCode: JobCountryCode
+    latitude: number
+    longitude: number
+    population?: number
+  }
+> = {
+  coimbatore: {
+    name: 'Coimbatore',
+    admin1: 'Tamil Nadu',
+    admin2: 'Coimbatore',
+    country: 'India',
+    countryCode: 'IN',
+    latitude: 11.0168,
+    longitude: 76.9558,
+    population: 2_000_000,
+  },
+  bengaluru: {
+    name: 'Bengaluru',
+    admin1: 'Karnataka',
+    admin2: 'Bengaluru Urban',
+    country: 'India',
+    countryCode: 'IN',
+    latitude: 12.9716,
+    longitude: 77.5946,
+    population: 8_000_000,
+  },
+  bangalore: {
+    name: 'Bengaluru',
+    admin1: 'Karnataka',
+    admin2: 'Bengaluru Urban',
+    country: 'India',
+    countryCode: 'IN',
+    latitude: 12.9716,
+    longitude: 77.5946,
+    population: 8_000_000,
+  },
+  chennai: {
+    name: 'Chennai',
+    admin1: 'Tamil Nadu',
+    admin2: 'Chennai',
+    country: 'India',
+    countryCode: 'IN',
+    latitude: 13.0827,
+    longitude: 80.2707,
+    population: 7_000_000,
+  },
+  mumbai: {
+    name: 'Mumbai',
+    admin1: 'Maharashtra',
+    country: 'India',
+    countryCode: 'IN',
+    latitude: 19.076,
+    longitude: 72.8777,
+    population: 12_000_000,
+  },
+  hyderabad: {
+    name: 'Hyderabad',
+    admin1: 'Telangana',
+    country: 'India',
+    countryCode: 'IN',
+    latitude: 17.385,
+    longitude: 78.4867,
+    population: 6_000_000,
+  },
+  pune: {
+    name: 'Pune',
+    admin1: 'Maharashtra',
+    country: 'India',
+    countryCode: 'IN',
+    latitude: 18.5204,
+    longitude: 73.8567,
+    population: 3_000_000,
+  },
+  singapore: {
+    name: 'Singapore',
+    country: 'Singapore',
+    countryCode: 'SG',
+    latitude: 1.3521,
+    longitude: 103.8198,
+    population: 5_000_000,
+  },
+}
+
+function isMetroNeighbourhoodAdmin2(admin2: string | undefined, admin1: string | undefined): boolean {
+  const a2 = (admin2 || '').trim()
+  const a1 = (admin1 || '').trim()
+  // Bengaluru ward named Vijayanagar — not Vijayanagara district.
+  if (/^vijayanagar$/i.test(a2) && /bengaluru|bangalore|urban/i.test(a1 + ' ' + a2)) return true
+  if (/^(indiranagar|koramangala|whitefield|hsr|jayanagar|btm)$/i.test(a2)) return true
+  if (/^(bengaluru urban|bangalore urban)$/i.test(a2) && /^vijayanagar/i.test(a2)) return true
+  return false
+}
+
+/**
+ * Rank Open-Meteo hits. Prefer exact city names + population for city queries;
+ * for ambiguous villages (many same-name hits), prefer rural districts over metro wards.
+ */
+function rankGeocodeResults(
+  results: OpenMeteoResult[],
+  query: string,
+  countryHint?: JobCountryCode
+): OpenMeteoResult[] {
+  const placeToken = normalizeCityKey(query.split(',')[0] || query)
+  const queryLower = query.toLowerCase()
+  const queryStateHint = normalizeCityKey(
+    query
+      .split(',')
+      .slice(1)
+      .join(' ')
+      .replace(/\b(india|singapore)\b/gi, '')
+  )
+  const sameNameHits = results.filter(
+    (row) => normalizeCityKey(row.name || '') === placeToken
+  ).length
+  const ambiguousVillage = sameNameHits >= 3 || (sameNameHits >= 2 && (!results[0]?.population || results[0].population < 50_000))
+
+  const score = (row: OpenMeteoResult): number => {
+    let s = 0
+    const name = normalizeCityKey(row.name || '')
+    const admin1 = normalizeCityKey(row.admin1 || '')
+    const admin2 = normalizeCityKey(row.admin2 || '')
+    const code = row.feature_code || ''
+
+    if (countryHint && countryHint !== 'OTHER') {
+      if (countryCodeFromIso(row.country_code) === countryHint) s += 20
+      else s -= 40
+    }
+
+    if (name === placeToken) s += 120
+    else if (name.startsWith(placeToken + ' ') || name.endsWith(' ' + placeToken)) s += 25
+    else if (name.includes(placeToken)) s += 10
+
+    // "Coimbatore Bazaar" / airport / upland should lose to "Coimbatore".
+    if (name !== placeToken && placeToken.length >= 4 && name.includes(placeToken) && name.length > placeToken.length + 2) {
+      s -= 80
+    }
+    if (/bazaar|airport|upland|cantonment|junction|road|nagar$/i.test(row.name || '') && name !== placeToken) {
+      s -= 60
+    }
+    if (/^(AIRP|UPLD|STM|MT|RSTN)$/i.test(code)) s -= 100
+    if (/^PPLX$/i.test(code)) s -= 35
+    if (/^PPLA2?$/i.test(code)) s += 35
+    if (/^PPLA$/i.test(code)) s += 20
+
+    const pop = typeof row.population === 'number' ? row.population : 0
+    if (!ambiguousVillage) {
+      if (pop > 1_000_000) s += 80
+      else if (pop > 200_000) s += 55
+      else if (pop > 50_000) s += 30
+      else if (pop > 0) s += 5
+    } else {
+      // Ambiguous villages: demote metro neighbourhoods; prefer named rural districts.
+      if (isMetroNeighbourhoodAdmin2(row.admin2, row.admin1)) s -= 100
+      if (/bengaluru urban|bangalore urban|mumbai suburban/i.test(row.admin2 || '')) s -= 60
+      if (/vijayanagar/i.test(row.admin2 || '') && !/urban|bengaluru|bangalore/i.test(row.admin1 || '')) {
+        s += 40
+      }
+      if (pop > 100_000) s -= 20
+      if (queryStateHint && admin1.includes(queryStateHint)) s += 30
+    }
+
+    if (queryStateHint && (admin1.includes(queryStateHint) || admin2.includes(queryStateHint))) s += 25
+    if (/\bkarnataka\b/.test(queryLower) && /karnataka/.test(admin1)) s += 15
+    if (/\btamil\b/.test(queryLower) && /tamil/.test(admin1)) s += 15
+
+    return s
+  }
+
+  return [...results].sort((a, b) => score(b) - score(a))
+}
+
 export async function geocodeLocation(
   query: string,
   options: { fetchImpl?: typeof fetch; countryHint?: JobCountryCode } = {}
@@ -194,38 +382,96 @@ export async function geocodeLocation(
       return null
     }
     const payload = (await response.json()) as { results?: OpenMeteoResult[] }
-    const results = Array.isArray(payload.results) ? payload.results : []
+    let results = Array.isArray(payload.results) ? payload.results : []
+    const placeToken = normalizeCityKey(trimmed.split(',')[0] || trimmed)
+    const known = KNOWN_CITY_FALLBACKS[placeToken]
+    if (results.length === 0 && known) {
+      results = [
+        {
+          name: known.name,
+          admin1: known.admin1,
+          admin2: known.admin2,
+          country: known.country,
+          country_code: known.countryCode,
+          latitude: known.latitude,
+          longitude: known.longitude,
+          feature_code: 'PPLA',
+          population: known.population,
+        },
+      ]
+    }
     if (results.length === 0) {
       geocodeCache.set(cacheKey, { at: Date.now(), value: null })
       return null
     }
 
-    let best = results[0]
-    // Prefer an in-country hit when the free-text query did not pin a country.
-    if (options.countryHint && options.countryHint !== 'OTHER') {
-      best =
-        results.find((row) => countryCodeFromIso(row.country_code) === options.countryHint) || best
+    let ranked = rankGeocodeResults(results, trimmed, options.countryHint)
+    // If Open-Meteo only returned bazaar/airport noise for a known city, force the fallback.
+    const top = ranked[0]
+    const topName = normalizeCityKey(top?.name || '')
+    if (
+      known &&
+      topName !== placeToken &&
+      topName !== normalizeCityKey(known.name) &&
+      (topName.includes(placeToken) || !topName)
+    ) {
+      ranked = [
+        {
+          name: known.name,
+          admin1: known.admin1,
+          admin2: known.admin2,
+          country: known.country,
+          country_code: known.countryCode,
+          latitude: known.latitude,
+          longitude: known.longitude,
+          feature_code: 'PPLA',
+          population: known.population,
+        },
+        ...ranked,
+      ]
     }
+    const best = ranked[0]
 
     const countryCode = countryCodeFromIso(best.country_code) || countryCodeFromText(best.country)
     const money = moneyFor(countryCode)
-    let label = [best.name, best.admin2, best.admin1, best.country].filter(Boolean).join(', ')
+    // Prefer the user's city token over Open-Meteo compound names ("Coimbatore Bazaar").
+    const userCity =
+      placeToken &&
+      (normalizeCityKey(best.name || '') === placeToken ||
+        cityAliasesFor(placeToken).includes(normalizeCityKey(best.name || '')) ||
+        normalizeCityKey(best.name || '').startsWith(placeToken))
+        ? trimmed.split(',')[0]?.trim() || best.name
+        : best.name
+    const displayCity =
+      known && normalizeCityKey(userCity || '') === placeToken
+        ? known.name
+        : userCity || best.name
+    const districtLabel = formatDistrictLabel(best.admin2, best.admin1)
+    let label = [displayCity, districtLabel || best.admin2, best.admin1, best.country]
+      .filter(Boolean)
+      .join(', ')
     let widened = false
     let widenNote: string | undefined
-    let city = best.name
-    let region = best.admin2 || best.admin1
+    let city = displayCity
+    let region = best.admin1 || best.admin2
     let originalPlace: string | undefined
 
     if (featureIsVillageSized(best) && (best.admin2 || best.admin1)) {
-      const district = best.admin2 || best.admin1
+      const district = formatDistrictLabel(best.admin2, best.admin1) || best.admin2 || best.admin1 || ''
       widened = true
-      originalPlace = best.name
-      widenNote = `No jobs in ${best.name}; showing roles in ${district}`
-      label = [district, best.admin1 && best.admin1 !== district ? best.admin1 : null, best.country]
+      originalPlace = displayCity || best.name
+      city = displayCity || best.name
+      region = best.admin1 || best.admin2
+      label = [
+        originalPlace,
+        district,
+        best.admin1 && best.admin1 !== best.admin2 ? best.admin1 : null,
+        best.country,
+      ]
         .filter(Boolean)
         .join(', ')
-      city = district || best.name
-      region = best.admin1 || best.admin2
+      // Soft note until gather confirms; aggregate overwrites with truthful tier note.
+      widenNote = `Searching near ${originalPlace} (${district})`
     }
 
     const resolved: ResolvedLocation = {
@@ -235,11 +481,11 @@ export async function geocodeLocation(
       region: region || undefined,
       country: best.country || undefined,
       countryCode,
-      admin1: best.admin1 || undefined,
-      admin2: best.admin2 || undefined,
+      admin1: best.admin1 || known?.admin1 || undefined,
+      admin2: best.admin2 || known?.admin2 || undefined,
       originalPlace,
-      latitude: typeof best.latitude === 'number' ? best.latitude : undefined,
-      longitude: typeof best.longitude === 'number' ? best.longitude : undefined,
+      latitude: typeof best.latitude === 'number' ? best.latitude : known?.latitude,
+      longitude: typeof best.longitude === 'number' ? best.longitude : known?.longitude,
       featureCode: best.feature_code,
       widened,
       widenNote,
@@ -250,6 +496,33 @@ export async function geocodeLocation(
     geocodeCache.set(cacheKey, { at: Date.now(), value: resolved })
     return resolved
   } catch {
+    // Network failure: still resolve known cities so widen tiers stay real.
+    const placeToken = normalizeCityKey(trimmed.split(',')[0] || trimmed)
+    const known = KNOWN_CITY_FALLBACKS[placeToken]
+    if (known) {
+      const money = moneyFor(known.countryCode)
+      const districtLabel = formatDistrictLabel(known.admin2, known.admin1)
+      const resolved: ResolvedLocation = {
+        raw: trimmed,
+        label: [known.name, districtLabel || known.admin2, known.admin1, known.country]
+          .filter(Boolean)
+          .join(', '),
+        city: known.name,
+        region: known.admin1,
+        country: known.country,
+        countryCode: known.countryCode,
+        admin1: known.admin1,
+        admin2: known.admin2,
+        latitude: known.latitude,
+        longitude: known.longitude,
+        featureCode: 'PPLA',
+        currency: money.currency,
+        currencySymbol: money.symbol,
+        source: 'geocode',
+      }
+      geocodeCache.set(cacheKey, { at: Date.now(), value: resolved })
+      return resolved
+    }
     geocodeCache.set(cacheKey, { at: Date.now(), value: null })
     return null
   }
@@ -276,16 +549,35 @@ export async function suggestLocations(
     if (!response.ok) return []
     const payload = (await response.json()) as { results?: OpenMeteoResult[] }
     const results = Array.isArray(payload.results) ? payload.results : []
-    return results.slice(0, limit).map((row) => {
+    const ranked = rankGeocodeResults(results, trimmed)
+    // Dedupe by label so many Hosahallis stay distinguishable by district/state.
+    const seen = new Set<string>()
+    const out: Array<{
+      label: string
+      city?: string
+      region?: string
+      country?: string
+      countryCode: JobCountryCode
+    }> = []
+    for (const row of ranked) {
       const countryCode = countryCodeFromIso(row.country_code)
-      return {
-        label: [row.name, row.admin2, row.admin1, row.country].filter(Boolean).join(', '),
+      const district = formatDistrictLabel(row.admin2, row.admin1)
+      const label = [row.name, district || row.admin2, row.admin1, row.country]
+        .filter(Boolean)
+        .join(', ')
+      const key = label.toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
+      out.push({
+        label,
         city: row.name,
-        region: row.admin2 || row.admin1,
+        region: district || row.admin2 || row.admin1,
         country: row.country,
         countryCode,
-      }
-    })
+      })
+      if (out.length >= limit) break
+    }
+    return out
   } catch {
     return []
   }
@@ -307,9 +599,39 @@ export async function resolveSearchLocation(input: {
     }
     const code = countryCodeFromText(user)
     const money = moneyFor(code)
+    const placeToken = user.split(',')[0]?.trim() || user
+    const known = KNOWN_CITY_FALLBACKS[normalizeCityKey(placeToken)]
+    if (known) {
+      const districtLabel = formatDistrictLabel(known.admin2, known.admin1)
+      return {
+        raw: user,
+        label: [known.name, districtLabel || known.admin2, known.admin1, known.country]
+          .filter(Boolean)
+          .join(', '),
+        city: known.name,
+        region: known.admin1,
+        country: known.country,
+        countryCode: known.countryCode,
+        admin1: known.admin1,
+        admin2: known.admin2,
+        latitude: known.latitude,
+        longitude: known.longitude,
+        currency: money.currency,
+        currencySymbol: money.symbol,
+        source: 'user',
+      }
+    }
+    // Keep the typed city so widen still has a city step even without geocode.
+    const parts = user.split(',').map((part) => part.trim()).filter(Boolean)
+    const city = parts[0]
+    const maybeState = parts.find((part, index) => index > 0 && !/^(india|singapore|in|sg)$/i.test(part))
     return {
       raw: user,
       label: user,
+      city,
+      region: maybeState,
+      admin1: maybeState,
+      country: code === 'IN' ? 'India' : code === 'SG' ? 'Singapore' : undefined,
       countryCode: code,
       currency: money.currency,
       currencySymbol: money.symbol,
@@ -360,15 +682,19 @@ function haversineKm(aLat: number, aLon: number, bLat: number, bLon: number): nu
 }
 
 /**
- * Progressive widen steps: city → district → state → country → remote.
- * Used after gather when a narrow place returns too few listings.
+ * Progressive widen steps: city → radius → district → state → country → remote.
+ * Each step's filter keeps only that tier; aggregate picks the first that meets the floor.
  */
 export function buildLocationWidenSteps(location: ResolvedLocation): LocationWidenStep[] {
-  const country = location.country || (location.countryCode === 'IN' ? 'India' : location.countryCode === 'SG' ? 'Singapore' : 'the region')
+  const country =
+    location.country ||
+    (location.countryCode === 'IN' ? 'India' : location.countryCode === 'SG' ? 'Singapore' : 'the region')
   const original = location.originalPlace || location.raw || location.city || 'here'
-  const district = location.admin2 || (location.widened ? location.city : undefined)
+  const districtRaw = location.admin2
+  const district = formatDistrictLabel(districtRaw, location.admin1) || districtRaw
   const state = location.admin1 || location.region
-  const city = location.originalPlace ? location.originalPlace : location.city
+  const city = location.originalPlace || location.city
+  const aliases = city ? cityAliasesFor(city) : []
 
   const steps: LocationWidenStep[] = []
   if (city) {
@@ -378,18 +704,30 @@ export function buildLocationWidenSteps(location: ResolvedLocation): LocationWid
       allowRemote: false,
       note: null,
       label: [city, state, country].filter(Boolean).join(', '),
+      cityAliases: aliases,
     })
   }
-  if (district && district.toLowerCase() !== (city || '').toLowerCase()) {
+  if (typeof location.latitude === 'number' && typeof location.longitude === 'number') {
+    steps.push({
+      scope: 'radius',
+      matchLocation: city || original,
+      allowRemote: false,
+      note: `No jobs in ${original}; showing roles within about 80 km`,
+      label: [city || original, state, country].filter(Boolean).join(', '),
+      maxKm: 80,
+      cityAliases: aliases,
+    })
+  }
+  if (district && normalizeLoose(district) !== normalizeLoose(city || '')) {
     steps.push({
       scope: 'district',
-      matchLocation: district,
+      matchLocation: districtRaw || district,
       allowRemote: false,
       note: `No jobs in ${original}; showing roles in ${district}`,
-      label: [district, state && state !== district ? state : null, country].filter(Boolean).join(', '),
+      label: [district, state && state !== districtRaw ? state : null, country].filter(Boolean).join(', '),
     })
   }
-  if (state && state.toLowerCase() !== (district || '').toLowerCase()) {
+  if (state && normalizeLoose(state) !== normalizeLoose(districtRaw || district || '')) {
     steps.push({
       scope: 'state',
       matchLocation: state,
@@ -405,6 +743,7 @@ export function buildLocationWidenSteps(location: ResolvedLocation): LocationWid
     note: `No jobs near ${original}; showing roles across ${country}`,
     label: country,
   })
+  // Remote is last-resort only; note is applied only when kept results are actually remote.
   steps.push({
     scope: 'remote',
     matchLocation: country,
@@ -415,9 +754,13 @@ export function buildLocationWidenSteps(location: ResolvedLocation): LocationWid
   return steps
 }
 
+function normalizeLoose(value: string): string {
+  return value.toLowerCase().replace(/\bdistrict\b/g, '').replace(/[^a-z0-9]+/g, '')
+}
+
 /**
  * Score how well a listing location matches the resolved search place.
- * Higher is better: same city (100) > nearby (80) > region (60) > country (40) > remote (20) > other (0).
+ * Higher is better: same city (100) > ≤30km (90) > ≤80km (75) > region (55) > country (35) > remote (20).
  */
 export function proximityScore(input: {
   listingLocation?: string | null
@@ -428,11 +771,12 @@ export function proximityScore(input: {
   if (input.listingRemote || /^remote$/i.test(input.listingLocation || '')) return 20
   const place = (input.listingLocation || '').toLowerCase()
   if (!place) return 10
-  const city = (input.search.city || '').toLowerCase()
-  const region = (input.search.region || '').toLowerCase()
+  const city = (input.search.originalPlace || input.search.city || '').toLowerCase()
+  const aliases = city ? cityAliasesFor(city) : []
+  const region = (input.search.admin1 || input.search.region || '').toLowerCase()
   const country = (input.search.country || '').toLowerCase()
 
-  if (city && place.includes(city)) return 100
+  if (city && aliases.some((alias) => place.includes(alias))) return 100
   if (
     input.listingCoords &&
     typeof input.search.latitude === 'number' &&
@@ -444,14 +788,23 @@ export function proximityScore(input: {
       input.listingCoords.latitude,
       input.listingCoords.longitude
     )
-    if (km <= 30) return 85
-    if (km <= 80) return 70
+    if (km <= 30) return 90
+    if (km <= 80) return 75
+    if (km <= 200) return 50
   }
-  if (region && place.includes(region)) return 60
-  if (country && place.includes(country)) return 40
+  if (region && place.includes(region)) return 55
+  if (country && place.includes(country)) return 35
   if (input.search.countryCode === 'SG' && /\bsingapore\b|\bsg\b/i.test(place)) return 90
-  if (input.search.countryCode === 'IN' && /\bindia\b/i.test(place)) return 35
+  if (input.search.countryCode === 'IN' && /\bindia\b/i.test(place)) return 30
   return 0
+}
+
+/** Exported for aggregate listing geocode distance notes. */
+export function distanceBetweenKm(
+  a: { latitude: number; longitude: number },
+  b: { latitude: number; longitude: number }
+): number {
+  return haversineKm(a.latitude, a.longitude, b.latitude, b.longitude)
 }
 
 export function clearGeocodeCache(): void {

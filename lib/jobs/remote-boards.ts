@@ -33,8 +33,13 @@ export async function fetchHimalayasCandidates(
   const fetchImpl = options.fetchImpl ?? fetch
   const runner = async () => {
     const url = new URL('https://himalayas.app/jobs/api/search')
-    url.searchParams.set('q', poll.field || 'software engineer')
-    url.searchParams.set('limit', '20')
+    const field = poll.field || 'software engineer'
+    const query =
+      poll.kind === 'internship'
+        ? `${field} intern OR internship OR graduate OR fresher OR "early career"`
+        : field
+    url.searchParams.set('q', query)
+    url.searchParams.set('limit', poll.kind === 'internship' ? '30' : '20')
     if (search.countryCode === 'IN') url.searchParams.set('country', 'India')
     if (search.countryCode === 'SG') url.searchParams.set('country', 'Singapore')
     const response = await fetchImpl(url.toString(), {

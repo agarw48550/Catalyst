@@ -161,9 +161,17 @@ function locationMatchesRegion(location: string, regions: JobCountryCode[], sear
 }
 
 export function atsInternshipOk(title: string, kind: JobPoll['kind']): boolean {
-  const intern = /\bintern(?:ship)?\b|\btrainee\b|\battachment\b|\bfresher\b/i.test(title)
+  const intern =
+    /\bintern(?:ship)?\b|\btrainee\b|\battachment\b|\bfresher\b|\bapprentice\b|\bstudent\s+program\b/i.test(
+      title
+    )
   if (kind === 'internship') {
-    return intern || /\bearly[\s-]?career\b|\bgraduate\b|\bcampus\b|\buniversity\b/i.test(title)
+    return (
+      intern ||
+      /\bearly[\s-]?career\b|\bgraduate\b|\bcampus\b|\buniversity\b|\bnew\s*grad\b|\bjunior\b|\bassociate\b|\bentry[\s-]?level\b|\bSDE[\s-]?1\b|\bengineer\s*1\b/i.test(
+        title
+      )
+    )
   }
   return !intern
 }

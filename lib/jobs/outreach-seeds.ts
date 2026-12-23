@@ -505,6 +505,48 @@ export const INDIA_OUTREACH_SEEDS: OutreachSeed[] = [
     },
     contact: { kind: 'page', value: 'https://www.teachforindia.org/contact-us/' },
   },
+  {
+    company: 'Microsoft India',
+    companyDomain: 'microsoft.com',
+    fields: ['software', 'engineering', 'data', 'product', 'design', 'stem'],
+    whyFits: 'University and early-career pathways with India hiring across Bengaluru, Hyderabad and more.',
+    evidence: {
+      title: 'Microsoft university careers',
+      url: 'https://careers.microsoft.com/v2/global/en/university',
+      snippet:
+        'Microsoft publishes university and early-career programmes students in India can explore.',
+      scope: 'general_student',
+    },
+    contact: { kind: 'page', value: 'https://careers.microsoft.com/v2/global/en/home.html' },
+  },
+  {
+    company: 'Amazon India',
+    companyDomain: 'amazon.jobs',
+    fields: ['software', 'engineering', 'data', 'product', 'operations'],
+    whyFits: 'Student programmes and early-career tech roles with major India campuses.',
+    evidence: {
+      title: 'Amazon university jobs',
+      url: 'https://www.amazon.jobs/en/teams/university-recruiting',
+      snippet:
+        'Amazon Jobs lists university recruiting and internship pathways including India locations.',
+      scope: 'general_student',
+    },
+    contact: { kind: 'page', value: 'https://www.amazon.jobs/en/landing_page/contact-us' },
+  },
+  {
+    company: 'Flipkart',
+    companyDomain: 'flipkartcareers.com',
+    fields: ['software', 'engineering', 'data', 'product', 'design'],
+    whyFits: 'Campus and early-talent tech pathways centred on Bengaluru.',
+    evidence: {
+      title: 'Flipkart careers',
+      url: 'https://www.flipkartcareers.com/',
+      snippet:
+        'Flipkart Careers publishes campus and early-career technology opportunities in India.',
+      scope: 'general_student',
+    },
+    contact: { kind: 'page', value: 'https://www.flipkartcareers.com/' },
+  },
 ]
 
 export const GLOBAL_OUTREACH_SEEDS: OutreachSeed[] = [
