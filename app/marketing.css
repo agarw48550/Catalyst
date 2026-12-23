@@ -348,7 +348,7 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
 /* ——— Hero · Corridor ——— */
 .hm-hero {
   position: relative;
-  min-height: min(84vh, 52rem);
+  min-height: min(72vh, 40rem);
   display: grid;
   align-content: center;
   padding-block: var(--space-xl) var(--space-2xl);
@@ -379,7 +379,7 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
 
 @media (min-width: 64rem) {
   .hm-hero {
-    min-height: min(92vh, 58rem);
+    min-height: min(78vh, 44rem);
     align-content: center;
     padding-top: var(--space-xl);
     padding-bottom: var(--space-2xl);
@@ -441,10 +441,12 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
 
 @media (min-width: 64rem) {
   .hm-hero__layout {
-    grid-template-columns: minmax(0, 1.05fr) 18rem;
-    column-gap: var(--space-lg);
+    grid-template-columns: minmax(0, 1.15fr) minmax(15rem, 18rem);
+    column-gap: clamp(var(--space-md), 4vw, var(--space-2xl));
     row-gap: var(--space-md);
     align-items: center;
+    max-width: 68rem;
+    margin-inline: auto;
   }
 
   .hm-hero__inner {
@@ -528,71 +530,8 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
     min-height: 48px;
   }
 
-  .hm-path {
-    margin-top: var(--space-xl);
-    width: 100%;
-    grid-template-columns: 1fr;
-  }
-
-  .hm-path__join,
-  .hm-path__join--line {
-    display: none;
-  }
-
-  .hm-tile {
-    min-width: 0;
-    width: 100%;
-  }
-
-  .hm-stage {
-    max-width: 16rem;
-    min-height: 15rem;
-    margin-inline: auto;
-    padding-block: var(--space-sm);
-  }
-
-  .hm-stage__rig {
-    width: 15.5rem;
-    height: 15rem;
-  }
-
   .hm-hero__layout {
     gap: var(--space-md);
-  }
-
-  .hm-page-hero {
-    padding-block: var(--space-2xl) var(--space-lg);
-  }
-
-  .hm-section {
-    padding-block: var(--space-2xl);
-  }
-
-  .hm-section--band {
-    padding-block: var(--space-xl) var(--space-2xl);
-    margin-block: 0;
-  }
-
-  .hm-footer__statement {
-    max-width: 100%;
-    min-width: 0;
-    font-size: clamp(2rem, 10vw, 2.75rem);
-    overflow-wrap: anywhere;
-    word-break: break-word;
-  }
-
-  .hm-jobs__actions,
-  .hm-jobs__row-actions,
-  .hm-jobs__pager {
-    display: grid;
-    width: 100%;
-  }
-
-  .hm-jobs__actions .hm-btn,
-  .hm-jobs__row-actions .hm-btn,
-  .hm-jobs__pager .hm-btn {
-    width: 100%;
-    min-height: 48px;
   }
 
   .hm-jobs__results article {
@@ -789,6 +728,54 @@ html[dir='rtl'] .hm-path__join--line {
 .hm-path {
   margin-top: var(--space-md);
   margin-bottom: 0;
+}
+
+/*
+ * Mobile overrides MUST come after base grid/flex rules above.
+ * An earlier max-width:40rem block lost to equal-specificity base rules.
+ */
+@media (max-width: 40rem) {
+  .hm-path {
+    margin-top: var(--space-xl);
+    width: 100%;
+    grid-template-columns: 1fr;
+  }
+
+  .hm-path__join,
+  .hm-path__join--line {
+    display: none;
+  }
+
+  .hm-tile {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .hm-page-hero {
+    padding-block: var(--space-xl) var(--space-md);
+  }
+
+  .hm-footer__statement {
+    max-width: 100%;
+    min-width: 0;
+    font-size: clamp(2rem, 10vw, 2.75rem);
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .hm-jobs__actions,
+  .hm-jobs__row-actions,
+  .hm-jobs__pager {
+    display: grid;
+    width: 100%;
+  }
+
+  .hm-jobs__actions .hm-btn,
+  .hm-jobs__row-actions .hm-btn,
+  .hm-jobs__pager .hm-btn {
+    width: 100%;
+    min-height: 48px;
+  }
 }
 
 .hm-section__head {
@@ -1147,6 +1134,7 @@ html[dir='rtl'] .hm-path__join--line {
   --tilt-y: -6deg;
   --scroll-y: 0px;
   --scroll-rot: 0deg;
+  --orbit: 0deg;
   width: 100%;
   max-width: 18rem;
   min-height: 16.5rem;
@@ -1166,8 +1154,23 @@ html[dir='rtl'] .hm-path__join--line {
   transform:
     translate3d(0, var(--scroll-y), 0)
     rotateX(var(--tilt-x))
-    rotateY(calc(var(--tilt-y) + var(--scroll-rot)));
+    rotateY(calc(var(--tilt-y) + var(--scroll-rot)))
+    rotateZ(var(--orbit));
   transition: transform var(--dur-short) var(--ease-out);
+}
+
+@media (max-width: 40rem) {
+  .hm-stage {
+    max-width: 16rem;
+    min-height: 15rem;
+    margin-inline: auto;
+    padding-block: var(--space-sm);
+  }
+
+  .hm-stage__rig {
+    width: 15.5rem;
+    height: 15rem;
+  }
 }
 
 .hm-sheet {
@@ -1270,6 +1273,28 @@ html[dir='rtl'] .hm-path__join--line {
   @keyframes hm-type-in {
     from { opacity: 0; letter-spacing: 0.08em; transform: translateY(6px); }
     to { opacity: 1; letter-spacing: var(--tracking-display); transform: none; }
+  }
+
+  .hm-stage[data-motion="ready"] .hm-sheet--back {
+    animation: hm-sheet-drift 7.5s ease-in-out infinite;
+  }
+
+  .hm-stage[data-motion="ready"] .hm-sheet--mint {
+    animation: hm-sheet-drift 9s ease-in-out infinite reverse;
+  }
+
+  .hm-stage[data-motion="ready"] .hm-sheet--front {
+    animation: hm-sheet-breathe 5.5s ease-in-out infinite;
+  }
+
+  @keyframes hm-sheet-drift {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -6px; }
+  }
+
+  @keyframes hm-sheet-breathe {
+    0%, 100% { filter: brightness(1); }
+    50% { filter: brightness(1.04); }
   }
 }
 
@@ -1552,21 +1577,33 @@ html[dir='rtl'] .hm-path__join--line {
 .hm-jobs__filters {
   display: grid;
   gap: var(--space-xs) var(--space-sm);
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
   padding: var(--space-sm);
   border-radius: var(--radius-stock);
   background: var(--color-paper-2);
 }
 
 .hm-jobs__filters label {
+  display: grid;
   gap: 2px;
   font-size: var(--text-xs);
+  min-width: 0;
 }
 
 .hm-jobs__filters select,
 .hm-jobs__filters input {
   min-height: 44px;
+  min-width: 0;
+  width: 100%;
   font-size: var(--text-sm);
+  padding-inline: 0.65rem;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 40rem) {
+  .hm-jobs__filters {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (min-width: 64rem) {
@@ -1577,7 +1614,7 @@ html[dir='rtl'] .hm-path__join--line {
   }
 
   .hm-jobs__filters {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
     align-items: end;
   }
 }
@@ -1901,6 +1938,32 @@ html[dir='rtl'] .hm-path__join--line {
   display: none;
 }
 
+/* Reserved auth CTA slots — avoid CLS while Clerk boots */
+.hm-auth-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 44px;
+  vertical-align: middle;
+}
+
+.hm-auth-slot--nav {
+  min-height: 44px;
+}
+
+.hm-auth-slot--hero {
+  display: contents;
+}
+
+.hm-auth-slot--hero > .hm-btn {
+  min-height: 48px;
+  min-width: 10.5rem;
+}
+
+.hm-auth-slot--footer {
+  display: contents;
+}
+
 .hm-auth {
   min-height: 100dvh;
   min-height: 100vh;
@@ -2098,32 +2161,86 @@ html[dir='rtl'] .hm-path__join--line {
   }
 }
 
-/* Phone landscape / short viewports: keep hero brand + CTA usable */
+/* Phone landscape / short viewports: keep brand, lead, CTA, and resume card */
 @media (max-height: 28rem) and (orientation: landscape) {
   .hm-hero {
     min-height: auto;
-    padding-block: var(--space-md);
+    padding-block: var(--space-sm) var(--space-md);
     align-content: start;
   }
 
+  .hm-hero__layout {
+    grid-template-columns: minmax(0, 1.2fr) minmax(9rem, 12rem);
+    column-gap: var(--space-sm);
+    align-items: center;
+  }
+
+  .hm-hero__inner {
+    margin-inline: 0;
+    text-align: start;
+    justify-items: start;
+  }
+
   .hm-hero__brand {
-    font-size: clamp(1.85rem, 8vh + 0.5rem, 3rem);
+    font-size: clamp(1.65rem, 7vh + 0.4rem, 2.5rem);
+    margin-bottom: 0;
   }
 
   .hm-hero__tagline {
-    font-size: clamp(1.05rem, 3vh + 0.5rem, 1.35rem);
+    font-size: clamp(0.95rem, 2.4vh + 0.4rem, 1.2rem);
+    margin-top: var(--space-2xs);
   }
 
   .hm-hero .lead {
-    display: none;
+    margin-top: var(--space-2xs);
+    font-size: var(--text-sm);
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
   }
 
-  .hm-stage {
-    display: none;
+  .hm-hero__actions {
+    margin-top: var(--space-sm);
+    display: flex;
+    flex-wrap: wrap;
+    width: auto;
+    max-width: 100%;
   }
 
   .hm-hero__actions .hm-btn {
-    min-height: 44px;
+    min-height: 40px;
+    width: auto;
+  }
+
+  .hm-stage {
+    display: grid;
+    max-width: 11.5rem;
+    min-height: 10.5rem;
+    padding: 0;
+    justify-self: end;
+  }
+
+  .hm-stage__rig {
+    width: 11rem;
+    height: 10.25rem;
+  }
+
+  .hm-sheet--front {
+    padding: 0.45rem 0.55rem 0.55rem;
+    gap: 0.1rem;
+  }
+
+  .hm-sheet__name {
+    font-size: 0.95rem;
+  }
+
+  .hm-sheet__role,
+  .hm-sheet__line-text,
+  .hm-sheet__section,
+  .hm-sheet__kicker {
+    font-size: 0.65rem;
   }
 }
 
@@ -2268,7 +2385,7 @@ html[dir='rtl'] .hm-path__join--line {
   gap: var(--space-2xs);
 }
 
-.hm-chip {
+.hm-chip-row .hm-chip {
   appearance: none;
   min-height: 44px;
   padding: 0 var(--space-sm);
@@ -2282,13 +2399,13 @@ html[dir='rtl'] .hm-path__join--line {
   cursor: pointer;
 }
 
-.hm-chip.is-selected {
+.hm-chip-row .hm-chip.is-selected {
   background: var(--color-accent);
   color: var(--color-accent-ink);
   box-shadow: none;
 }
 
-.hm-chip:focus-visible {
+.hm-chip-row .hm-chip:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }

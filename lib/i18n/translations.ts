@@ -408,7 +408,7 @@ const translationsBase = {
         'footer.terms': 'Terms',
         'footer.contact': 'Contact',
         'footer.demo': 'Demo',
-        'footer.copyright': 'Catalyst (RozgarSathi). All rights reserved.',
+        'footer.copyright': 'Catalyst. All rights reserved.',
 
         // Magic Link & Advanced Auth
         'auth.magic.title': 'Magic Link Sign In',
@@ -1217,7 +1217,7 @@ const translationsBase = {
         'footer.terms': 'शर्तें',
         'footer.contact': 'संपर्क',
         'footer.demo': 'डेमो',
-        'footer.copyright': 'Catalyst (रोज़गारसाथी)। सर्वाधिकार सुरक्षित।',
+        'footer.copyright': 'Catalyst। सर्वाधिकार सुरक्षित।',
 
         // Magic Link & Advanced Auth
         'auth.magic.title': 'मैजिक लिंक लॉगिन',
@@ -2028,7 +2028,7 @@ const translationsBase = {
         'footer.terms': 'अटी',
         'footer.contact': 'संपर्क',
         'footer.demo': 'डेमो',
-        'footer.copyright': 'Catalyst (रोजगारसाथी). सर्व हक्क राखीव.',
+        'footer.copyright': 'Catalyst. सर्व हक्क राखीव.',
 
         // Magic Link & Advanced Auth
         'auth.magic.title': 'मॅजिक लिंक लॉगिन',
@@ -2839,7 +2839,7 @@ const translationsBase = {
         'footer.terms': 'ସର୍ତ୍ତାବଳୀ',
         'footer.contact': 'ଯୋଗାଯୋଗ',
         'footer.demo': 'ଡେମୋ',
-        'footer.copyright': 'Catalyst (ରୋଜଗାର ସାଥୀ)। ସର୍ବସ୍ୱତ୍ୱ ସଂରକ୍ଷିତ।',
+        'footer.copyright': 'Catalyst। ସର୍ବସ୍ୱତ୍ୱ ସଂରକ୍ଷିତ।',
 
         // Magic Link & Advanced Auth
         'auth.magic.title': 'ମ୍ୟାଜିକ ଲିଙ୍କ ଲଗଇନ',

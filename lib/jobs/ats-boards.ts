@@ -318,13 +318,19 @@ export async function fetchMyCareersFutureCandidates(
     return []
   }
   const fetchImpl = options.fetchImpl ?? fetch
-  const query = pollToSearchQuery(poll) || poll.field
+  // When filtering by Internship/Attachment, omit the redundant "internship" keyword
+  // (MCF returns empty for "software engineer internship" + that employment type).
+  const query =
+    poll.kind === 'internship'
+      ? (poll.field || 'software engineer').trim()
+      : pollToSearchQuery(poll) || poll.field
   const runner = async () => {
     const url = new URL('https://api.mycareersfuture.gov.sg/v2/jobs')
     url.searchParams.set('search', query)
     url.searchParams.set('limit', '20')
     if (poll.kind === 'internship') {
-      url.searchParams.set('employmentTypes', 'Internship')
+      // MyCareersFuture rejects bare "Internship"; Attachment is the accepted enum.
+      url.searchParams.set('employmentTypes', 'Internship/Attachment')
     }
     const response = await fetchImpl(url.toString(), {
       headers: { Accept: 'application/json', 'User-Agent': 'CatalystJobResearch/1.0' },

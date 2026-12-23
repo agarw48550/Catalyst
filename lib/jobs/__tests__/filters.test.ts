@@ -172,7 +172,7 @@ describe('salary and query builders', () => {
     expect(url.searchParams.get('count')).toBe('100')
     expect(url.searchParams.get('tag')).toBeNull()
     expect(url.searchParams.get('geo')).toBe('india')
-    expect(url.searchParams.get('level')).toBe('entry')
+    expect(url.searchParams.get('level')).toBe('entry-level')
     expect(buildKeywordQuery(filters({ workplace: 'remote', jobType: 'internship' }))).toContain('internship')
   })
 

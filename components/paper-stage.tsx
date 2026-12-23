@@ -44,6 +44,9 @@ export function PaperStage() {
     if (!stage) return
 
     let frame = 0
+    let orbitFrame = 0
+    const start = performance.now()
+
     const onScroll = () => {
       if (frame) return
       frame = window.requestAnimationFrame(() => {
@@ -53,11 +56,20 @@ export function PaperStage() {
         stage.style.setProperty('--scroll-rot', `${(2.5 * progress).toFixed(2)}deg`)
       })
     }
+
+    const orbit = () => {
+      const t = (performance.now() - start) / 1000
+      stage.style.setProperty('--orbit', `${(Math.sin(t * 0.35) * 1.6).toFixed(2)}deg`)
+      orbitFrame = window.requestAnimationFrame(orbit)
+    }
+
     onScroll()
+    orbit()
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => {
       window.removeEventListener('scroll', onScroll)
       if (frame) window.cancelAnimationFrame(frame)
+      if (orbitFrame) window.cancelAnimationFrame(orbitFrame)
     }
   }, [motionReady])
 

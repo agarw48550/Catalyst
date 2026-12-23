@@ -2,10 +2,14 @@
 
 import Link from 'next/link'
 import { Menu, X } from 'lucide-react'
-import { Show, UserButton } from '@clerk/nextjs'
 import { LanguageToggle, useLanguage } from '@/lib/i18n/context'
 import { BuildSha } from '@/components/build-sha'
 import { useNavSheet } from '@/hooks/use-nav-sheet'
+import {
+  MarketingFooterAuth,
+  MarketingNavAuth,
+  MarketingSheetAuth,
+} from '@/components/marketing-auth'
 
 export function MarketingNav({ active }: { active?: 'home' | 'about' | 'features' | 'jobs' }) {
   const { t } = useLanguage()
@@ -42,17 +46,7 @@ export function MarketingNav({ active }: { active?: 'home' | 'about' | 'features
 
           <div className="hm-nav__actions">
             <LanguageToggle />
-            <Show when="signed-out">
-              <Link href="/auth/login" prefetch={false} className="hm-btn hm-btn--ghost hm-nav__login">
-                {t('nav.login')}
-              </Link>
-              <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary hm-nav__cta hm-nav__cta--desktop">
-                {t('nav.getStarted')}
-              </Link>
-            </Show>
-            <Show when="signed-in">
-              <UserButton userProfileMode="navigation" userProfileUrl="/settings" />
-            </Show>
+            <MarketingNavAuth />
             <button
               ref={menuBtnRef}
               type="button"
@@ -85,24 +79,7 @@ export function MarketingNav({ active }: { active?: 'home' | 'about' | 'features
                 {link.label}
               </Link>
             ))}
-            <Show when="signed-out">
-              <Link href="/auth/login" prefetch={false} onClick={() => setMenuOpen(false)}>
-                {t('nav.login')}
-              </Link>
-              <Link
-                href="/auth/signup"
-                prefetch={false}
-                className="hm-btn hm-btn--primary hm-nav__sheet-cta"
-                onClick={() => setMenuOpen(false)}
-              >
-                {t('nav.getStarted')}
-              </Link>
-            </Show>
-            <Show when="signed-in">
-              <Link href="/dashboard" onClick={() => setMenuOpen(false)}>
-                {t('nav.dashboard')}
-              </Link>
-            </Show>
+            <MarketingSheetAuth onNavigate={() => setMenuOpen(false)} />
           </nav>
         </div>
       </div>
@@ -121,13 +98,7 @@ export function MarketingFooter() {
           <Link href="/features">{t('nav.features')}</Link>
           <Link href="/about">{t('nav.about')}</Link>
           <Link href="/jobs">{t('nav.jobs')}</Link>
-          <Show when="signed-out">
-            <Link href="/auth/login" prefetch={false}>{t('nav.login')}</Link>
-            <Link href="/auth/signup" prefetch={false}>{t('nav.getStarted')}</Link>
-          </Show>
-          <Show when="signed-in">
-            <Link href="/dashboard">{t('nav.dashboard')}</Link>
-          </Show>
+          <MarketingFooterAuth />
         </div>
         <p className="hm-footer__meta">
           © {new Date().getFullYear()} {t('footer.copyright')}

@@ -309,7 +309,8 @@ export function buildJobicyUrl(filters: JobSearchFilters, env: JobSearchEnv): st
   const geo = mapJobicyGeo(filters.location)
   if (geo) url.searchParams.set('geo', geo)
   if (filters.experience === 'senior') url.searchParams.set('level', 'senior')
-  if (filters.experience === 'entry') url.searchParams.set('level', 'entry')
+  // Jobicy expects "entry-level", not "entry".
+  if (filters.experience === 'entry') url.searchParams.set('level', 'entry-level')
   return url.toString()
 }
 

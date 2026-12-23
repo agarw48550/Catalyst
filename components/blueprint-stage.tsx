@@ -1,12 +1,13 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { LazyVgpuCanvas } from '@/components/lazy-vgpu-canvas'
+import { LazyStageCanvas } from '@/components/lazy-stage-canvas'
 
 /**
  * Decorative stage behind marketing/app pages.
  * Use `staticBackground` on long scroll pages (job results, settings) so WebGPU
  * and CSS drift animations do not freeze the main thread while scrolling.
+ * Under prefers-reduced-motion the GPU chunk is never downloaded.
  */
 export function BlueprintStage({
   quiet = false,
@@ -24,7 +25,8 @@ export function BlueprintStage({
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
     setReduceMotion(reduce)
     if (staticBackground || reduce) {
-      setReady(true)
+      // Never arm the GPU canvas path when motion is reduced or static.
+      setReady(false)
       return
     }
     let cancelled = false
@@ -49,10 +51,12 @@ export function BlueprintStage({
   const className = [
     'hm-blueprint',
     quiet ? 'hm-blueprint--quiet' : '',
-    staticBackground ? 'hm-blueprint--static' : '',
+    staticBackground || reduceMotion ? 'hm-blueprint--static' : '',
   ]
     .filter(Boolean)
     .join(' ')
+
+  const loadCanvas = ready && !staticBackground && !reduceMotion
 
   return (
     <div className={className} aria-hidden="true">
@@ -63,7 +67,7 @@ export function BlueprintStage({
         <span />
         <span />
       </div>
-      {ready && !staticBackground ? <LazyVgpuCanvas paused={reduceMotion} /> : null}
+      {loadCanvas ? <LazyStageCanvas /> : null}
     </div>
   )
 }
