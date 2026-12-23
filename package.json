@@ -14,7 +14,8 @@
     "test:e2e:a11y": "E2E_AUTH_BYPASS=1 playwright test e2e/dashboard-a11y.spec.ts --project=desktop",
     "test:release": "npm run test && npm run typecheck && npm run lint && npm run build",
     "lighthouse:local": "node scripts/lighthouse-local.mjs",
-    "jobs:live-keyless": "node --import tsx scripts/live-keyless-search.mjs"
+    "jobs:live-keyless": "node --import tsx scripts/live-keyless-search.mjs",
+    "jobs:probe-ats": "node --import tsx scripts/probe-ats-seeds.mjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.15.3",

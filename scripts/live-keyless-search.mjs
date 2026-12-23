@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 /**
- * Dev-only live keyless job gather for Singapore + Bengaluru.
+ * Dev-only live keyless job gather for Singapore + India places.
  * Strips optional API keys so only free sources run, then prints
  * final candidate counts per source and raw sourceHealth.
  *
- * Usage: node --import tsx scripts/live-keyless-search.mjs
+ * Usage:
+ *   npm run jobs:live-keyless
+ *   npm run jobs:live-keyless -- Singapore Bengaluru Coimbatore "Hosahalli, Karnataka"
  */
 import { pathToFileURL } from 'node:url'
 import path from 'node:path'
@@ -43,12 +45,17 @@ const { gatherJobCandidatesDetailed } = await import(aggregateUrl)
 const { jobPollSchema } = await import(pollUrl)
 
 const locations = process.argv.slice(2)
-const targets = locations.length > 0 ? locations : ['Singapore', 'Bengaluru']
+const targets =
+  locations.length > 0
+    ? locations
+    : ['Singapore', 'Bengaluru', 'Coimbatore', 'Hosahalli, Karnataka']
+
+const kind = process.env.JOBS_LIVE_KIND === 'internship' ? 'internship' : 'job'
 
 for (const location of targets) {
   httpErrors.length = 0
   const poll = jobPollSchema.parse({
-    kind: 'internship',
+    kind,
     field: 'software engineer',
     location,
     workplace: 'any',
@@ -62,12 +69,24 @@ for (const location of targets) {
     finalCounts[source] = (finalCounts[source] || 0) + 1
   }
 
-  console.log(`\n=== ${location} (${elapsedMs}ms) ===`)
+  console.log(`\n=== ${location} kind=${kind} (${elapsedMs}ms) ===`)
   console.log(`total_candidates: ${result.candidates.length}`)
+  console.log(`widen: ${result.location?.widenNote || 'none'}`)
+  console.log(`label: ${result.location?.label || location}`)
   console.log('final_by_source:', JSON.stringify(finalCounts, null, 2))
   console.log('source_health:')
   console.table(result.sourceHealth)
   if (httpErrors.length) {
-    console.log('http_errors:', [...new Set(httpErrors)])
+    console.log('http_errors:', [...new Set(httpErrors)].slice(0, 20))
   }
+
+  // Sample a few real listing URLs (not aggregators)
+  const samples = result.candidates.slice(0, 5).map((c) => ({
+    source: c.source,
+    company: c.company,
+    title: c.title,
+    location: c.location,
+    url: c.url,
+  }))
+  console.log('samples:', JSON.stringify(samples, null, 2))
 }

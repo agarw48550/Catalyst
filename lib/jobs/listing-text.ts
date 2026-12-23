@@ -78,6 +78,11 @@ export function isDedicatedJobPostingUrl(url: string): boolean {
     const path = parsed.pathname.replace(/\/+$/, '') || '/'
     if (/linkedin\.com$/i.test(host) && /\/jobs\/view\//i.test(path)) return true
     if (/jobs\.lever\.co$/i.test(host) && path.split('/').filter(Boolean).length >= 2) return true
+    if (/jobs\.smartrecruiters\.com$/i.test(host) && path.split('/').filter(Boolean).length >= 2) {
+      return true
+    }
+    if (/jobs\.ashbyhq\.com$/i.test(host) && path.split('/').filter(Boolean).length >= 2) return true
+    if (/himalayas\.app$/i.test(host) && /\/companies\/[^/]+\/jobs\//i.test(path)) return true
     if (/(?:boards|job-boards)\.greenhouse\.io$/i.test(host)) {
       if (/\/jobs\/\d+/i.test(path)) return true
       if (/\/embed\/job_app/i.test(path) && parsed.searchParams.get('token')) return true

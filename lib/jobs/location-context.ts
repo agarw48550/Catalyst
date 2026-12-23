@@ -9,6 +9,12 @@ export interface ResolvedLocation {
   region?: string
   country?: string
   countryCode: JobCountryCode
+  /** State / admin1 from geocode when available. */
+  admin1?: string
+  /** District / admin2 from geocode when available. */
+  admin2?: string
+  /** Original village/locality before widen. */
+  originalPlace?: string
   latitude?: number
   longitude?: number
   /** Feature code from Open-Meteo (PPL, PPLA, ADM2, …). */
@@ -19,6 +25,16 @@ export interface ResolvedLocation {
   currency: string
   currencySymbol: string
   source: 'user' | 'geo' | 'geocode' | 'default'
+}
+
+export type LocationWidenScope = 'city' | 'district' | 'state' | 'country' | 'remote'
+
+export interface LocationWidenStep {
+  scope: LocationWidenScope
+  matchLocation: string
+  allowRemote: boolean
+  note: string | null
+  label: string
 }
 
 export interface GeoHeaders {
@@ -47,7 +63,7 @@ export function countryCodeFromText(value: string | undefined | null): JobCountr
   if (/^(sg|singapore)$/i.test(text) || /\bsingapore\b|\bsg\b/.test(text)) return 'SG'
   if (
     /^(in|india)$/i.test(text) ||
-    /\b(india|bharat|hindustan|bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram|ahmedabad|jaipur|kochi|lucknow|indore|bhubaneswar|coimbatore|madurai|nagpur|surat|patna|ranchi|guwahati)\b/.test(
+    /\b(india|bharat|hindustan|bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram|ahmedabad|jaipur|kochi|lucknow|indore|bhubaneswar|coimbatore|madurai|nagpur|surat|patna|ranchi|guwahati|mysuru|mysore|mangalore|hosur|hosahalli|karnataka|maharashtra|tamil\s*nadu|telangana|kerala|gujarat|rajasthan|uttar\s*pradesh|west\s*bengal|haryana|punjab|odisha)\b/.test(
       text
     )
   ) {
@@ -198,10 +214,12 @@ export async function geocodeLocation(
     let widenNote: string | undefined
     let city = best.name
     let region = best.admin2 || best.admin1
+    let originalPlace: string | undefined
 
     if (featureIsVillageSized(best) && (best.admin2 || best.admin1)) {
       const district = best.admin2 || best.admin1
       widened = true
+      originalPlace = best.name
       widenNote = `No jobs in ${best.name}; showing roles in ${district}`
       label = [district, best.admin1 && best.admin1 !== district ? best.admin1 : null, best.country]
         .filter(Boolean)
@@ -217,6 +235,9 @@ export async function geocodeLocation(
       region: region || undefined,
       country: best.country || undefined,
       countryCode,
+      admin1: best.admin1 || undefined,
+      admin2: best.admin2 || undefined,
+      originalPlace,
       latitude: typeof best.latitude === 'number' ? best.latitude : undefined,
       longitude: typeof best.longitude === 'number' ? best.longitude : undefined,
       featureCode: best.feature_code,
@@ -336,6 +357,62 @@ function haversineKm(aLat: number, aLon: number, bLat: number, bLon: number): nu
   const h =
     Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2
   return 2 * 6371 * Math.asin(Math.sqrt(h))
+}
+
+/**
+ * Progressive widen steps: city → district → state → country → remote.
+ * Used after gather when a narrow place returns too few listings.
+ */
+export function buildLocationWidenSteps(location: ResolvedLocation): LocationWidenStep[] {
+  const country = location.country || (location.countryCode === 'IN' ? 'India' : location.countryCode === 'SG' ? 'Singapore' : 'the region')
+  const original = location.originalPlace || location.raw || location.city || 'here'
+  const district = location.admin2 || (location.widened ? location.city : undefined)
+  const state = location.admin1 || location.region
+  const city = location.originalPlace ? location.originalPlace : location.city
+
+  const steps: LocationWidenStep[] = []
+  if (city) {
+    steps.push({
+      scope: 'city',
+      matchLocation: city,
+      allowRemote: false,
+      note: null,
+      label: [city, state, country].filter(Boolean).join(', '),
+    })
+  }
+  if (district && district.toLowerCase() !== (city || '').toLowerCase()) {
+    steps.push({
+      scope: 'district',
+      matchLocation: district,
+      allowRemote: false,
+      note: `No jobs in ${original}; showing roles in ${district}`,
+      label: [district, state && state !== district ? state : null, country].filter(Boolean).join(', '),
+    })
+  }
+  if (state && state.toLowerCase() !== (district || '').toLowerCase()) {
+    steps.push({
+      scope: 'state',
+      matchLocation: state,
+      allowRemote: false,
+      note: `No jobs in ${original}; showing roles across ${state}`,
+      label: [state, country].filter(Boolean).join(', '),
+    })
+  }
+  steps.push({
+    scope: 'country',
+    matchLocation: country,
+    allowRemote: false,
+    note: `No jobs near ${original}; showing roles across ${country}`,
+    label: country,
+  })
+  steps.push({
+    scope: 'remote',
+    matchLocation: country,
+    allowRemote: true,
+    note: `No local roles near ${original}; including remote roles open to ${country}`,
+    label: `Remote · ${country}`,
+  })
+  return steps
 }
 
 /**

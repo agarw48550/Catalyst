@@ -1,7 +1,7 @@
 /**
- * Keyless structured job sources: Greenhouse / Lever board APIs,
- * Singapore MyCareersFuture, and Remotive remote feed.
- * Region-tagged seed boards — Tavily is not used here.
+ * Keyless structured job sources: Greenhouse / Lever / Ashby / SmartRecruiters
+ * seed boards, Singapore MyCareersFuture, and Remotive remote feed.
+ * Seeds are live-probed; dead slugs are omitted.
  */
 
 import type { JobCountryCode, ResolvedLocation } from './location-context'
@@ -22,7 +22,7 @@ export interface AtsJobCandidate {
   datePosted?: string
 }
 
-export type AtsProvider = 'greenhouse' | 'lever' | 'ashby'
+export type AtsProvider = 'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters'
 
 export interface AtsBoardSeed {
   provider: AtsProvider
@@ -33,31 +33,81 @@ export interface AtsBoardSeed {
   regions: JobCountryCode[]
   /** Loose role tags for filtering which boards to hit. */
   fields?: string[]
+  /** Primary India / SG cities for tagging (documentation + ranking hints). */
+  cities?: string[]
 }
 
-/** Curated, verified public boards (probed against live APIs). */
+/**
+ * Curated public boards (live-probed Dec 2026).
+ * India set: 40+ orgs with at least one India-tagged posting across
+ * Greenhouse / Lever / Ashby / SmartRecruiters. Workable widgets were empty.
+ * Re-verify with: npm run jobs:probe-ats
+ */
 export const ATS_BOARD_SEEDS: AtsBoardSeed[] = [
-  // Singapore-heavy
-  { provider: 'greenhouse', slug: 'govtech', company: 'GovTech', regions: ['SG'], fields: ['software', 'engineer', 'data', 'product', 'design'] },
-  { provider: 'greenhouse', slug: 'squarepointcapital', company: 'Squarepoint Capital', regions: ['SG', 'IN', 'GB', 'US'], fields: ['software', 'quant', 'engineer', 'developer'] },
-  { provider: 'lever', slug: 'csit', company: 'CSIT', regions: ['SG'], fields: ['software', 'engineer', 'security', 'data'] },
-  // India + APAC tech
-  { provider: 'greenhouse', slug: 'freshworks', company: 'Freshworks', regions: ['IN', 'SG', 'US', 'OTHER'], fields: ['software', 'engineer', 'product', 'data', 'support'] },
-  { provider: 'greenhouse', slug: 'browserstack', company: 'BrowserStack', regions: ['IN', 'US', 'OTHER'], fields: ['software', 'engineer', 'qa', 'product'] },
-  { provider: 'greenhouse', slug: 'razorpay', company: 'Razorpay', regions: ['IN'], fields: ['software', 'engineer', 'product', 'data', 'design'] },
-  { provider: 'greenhouse', slug: 'postman', company: 'Postman', regions: ['IN', 'US', 'OTHER'], fields: ['software', 'engineer', 'product', 'design'] },
-  // Global tech (often hire SG / IN / remote)
-  { provider: 'greenhouse', slug: 'stripe', company: 'Stripe', regions: ['SG', 'IN', 'US', 'GB', 'OTHER'], fields: ['software', 'engineer', 'data'] },
-  { provider: 'greenhouse', slug: 'databricks', company: 'Databricks', regions: ['IN', 'SG', 'US', 'GB', 'OTHER'], fields: ['software', 'data', 'ml', 'engineer'] },
-  { provider: 'greenhouse', slug: 'cloudflare', company: 'Cloudflare', regions: ['SG', 'IN', 'US', 'OTHER'], fields: ['software', 'engineer', 'security'] },
-  { provider: 'greenhouse', slug: 'dropbox', company: 'Dropbox', regions: ['US', 'OTHER'], fields: ['software', 'engineer'] },
-  { provider: 'greenhouse', slug: 'figma', company: 'Figma', regions: ['US', 'OTHER', 'IN'], fields: ['software', 'design', 'engineer'] },
-  { provider: 'greenhouse', slug: 'asana', company: 'Asana', regions: ['US', 'OTHER'], fields: ['software', 'engineer', 'product'] },
-  { provider: 'greenhouse', slug: 'airbnb', company: 'Airbnb', regions: ['US', 'OTHER', 'IN'], fields: ['software', 'engineer', 'data'] },
-  { provider: 'greenhouse', slug: 'wise', company: 'Wise', regions: ['SG', 'IN', 'GB', 'OTHER'], fields: ['software', 'engineer', 'data'] },
-  { provider: 'greenhouse', slug: 'monzo', company: 'Monzo', regions: ['GB', 'OTHER'], fields: ['software', 'engineer', 'data'] },
-  { provider: 'greenhouse', slug: 'shopify', company: 'Shopify', regions: ['US', 'CA', 'OTHER', 'IN'], fields: ['software', 'engineer', 'data', 'product'] },
-  { provider: 'ashby', slug: 'notion', company: 'Notion', regions: ['US', 'OTHER', 'IN', 'SG'], fields: ['software', 'engineer', 'product', 'design'] },
+  // —— Singapore ——
+  { provider: 'greenhouse', slug: 'govtech', company: 'GovTech', regions: ['SG'], fields: ['software', 'engineer', 'data', 'product', 'design'], cities: ['Singapore'] },
+  { provider: 'lever', slug: 'csit', company: 'CSIT', regions: ['SG'], fields: ['software', 'engineer', 'security', 'data'], cities: ['Singapore'] },
+  { provider: 'greenhouse', slug: 'wise', company: 'Wise', regions: ['SG', 'GB', 'OTHER'], fields: ['software', 'engineer', 'data'], cities: ['Singapore'] },
+  { provider: 'greenhouse', slug: 'cloudflare', company: 'Cloudflare', regions: ['SG', 'US', 'OTHER'], fields: ['software', 'engineer', 'security'], cities: ['Singapore'] },
+
+  // —— India-first tech / fintech / consumer (verified live) ——
+  { provider: 'greenhouse', slug: 'razorpaysoftwareprivatelimited', company: 'Razorpay', regions: ['IN'], fields: ['software', 'engineer', 'product', 'data', 'design'], cities: ['Bengaluru', 'Gurugram', 'Mumbai'] },
+  { provider: 'greenhouse', slug: 'groww', company: 'Groww', regions: ['IN'], fields: ['software', 'engineer', 'product', 'data', 'finance'], cities: ['Bengaluru'] },
+  { provider: 'lever', slug: 'paytm', company: 'Paytm', regions: ['IN'], fields: ['software', 'engineer', 'product', 'data', 'finance'], cities: ['Noida', 'Bengaluru', 'Mumbai', 'Hyderabad', 'Coimbatore'] },
+  { provider: 'lever', slug: 'meesho', company: 'Meesho', regions: ['IN'], fields: ['software', 'engineer', 'product', 'data', 'design'], cities: ['Bengaluru'] },
+  { provider: 'lever', slug: 'cred', company: 'CRED', regions: ['IN'], fields: ['software', 'engineer', 'product', 'data'], cities: ['Bengaluru', 'Hyderabad', 'Delhi'] },
+  { provider: 'lever', slug: 'mindtickle', company: 'Mindtickle', regions: ['IN'], fields: ['software', 'engineer', 'product', 'data'], cities: ['Pune', 'Bengaluru'] },
+  { provider: 'smartrecruiters', slug: 'Freshworks', company: 'Freshworks', regions: ['IN', 'OTHER'], fields: ['software', 'engineer', 'product', 'support', 'data'], cities: ['Chennai', 'Bengaluru', 'Hyderabad'] },
+  { provider: 'smartrecruiters', slug: 'Swiggy', company: 'Swiggy', regions: ['IN'], fields: ['software', 'engineer', 'product', 'data', 'design'], cities: ['Bengaluru', 'Hyderabad', 'Mumbai', 'Chennai'] },
+  { provider: 'smartrecruiters', slug: 'BoschGroup', company: 'Bosch', regions: ['IN', 'OTHER'], fields: ['software', 'engineer', 'manufacturing', 'electronics', 'data'], cities: ['Bengaluru', 'Coimbatore', 'Pune'] },
+  { provider: 'smartrecruiters', slug: 'RobertBosch', company: 'Robert Bosch', regions: ['IN', 'OTHER'], fields: ['software', 'engineer', 'manufacturing', 'hr'], cities: ['Mysuru', 'Bengaluru'] },
+  { provider: 'smartrecruiters', slug: 'Unacademy', company: 'Unacademy', regions: ['IN'], fields: ['software', 'engineer', 'product', 'education'], cities: ['Bengaluru'] },
+  { provider: 'smartrecruiters', slug: 'Upstox', company: 'Upstox', regions: ['IN'], fields: ['software', 'engineer', 'finance', 'data'], cities: ['Sikar', 'Mumbai'] },
+  { provider: 'smartrecruiters', slug: 'GenpactIndia', company: 'Genpact', regions: ['IN'], fields: ['software', 'engineer', 'data', 'consulting'], cities: ['Hyderabad'] },
+
+  // —— Global tech / finance / infra with substantial India hiring (verified) ——
+  { provider: 'greenhouse', slug: 'squarepointcapital', company: 'Squarepoint Capital', regions: ['SG', 'IN', 'GB', 'US'], fields: ['software', 'quant', 'engineer', 'developer'], cities: ['Singapore', 'Bengaluru'] },
+  { provider: 'greenhouse', slug: 'stripe', company: 'Stripe', regions: ['SG', 'IN', 'US', 'GB', 'OTHER'], fields: ['software', 'engineer', 'data'], cities: ['Bengaluru', 'Singapore'] },
+  { provider: 'greenhouse', slug: 'databricks', company: 'Databricks', regions: ['IN', 'SG', 'US', 'GB', 'OTHER'], fields: ['software', 'data', 'ml', 'engineer'], cities: ['Bengaluru', 'Mumbai'] },
+  { provider: 'greenhouse', slug: 'okta', company: 'Okta', regions: ['IN', 'US', 'OTHER'], fields: ['software', 'engineer', 'security'], cities: ['Bengaluru', 'New Delhi'] },
+  { provider: 'greenhouse', slug: 'gitlab', company: 'GitLab', regions: ['IN', 'US', 'OTHER'], fields: ['software', 'engineer', 'product'], cities: ['Bengaluru', 'Remote'] },
+  { provider: 'greenhouse', slug: 'twilio', company: 'Twilio', regions: ['IN', 'US', 'OTHER'], fields: ['software', 'engineer', 'data'], cities: ['Bengaluru'] },
+  { provider: 'greenhouse', slug: 'mongodb', company: 'MongoDB', regions: ['IN', 'US', 'OTHER'], fields: ['software', 'engineer', 'data'], cities: ['Bengaluru', 'Gurugram', 'Mumbai'] },
+  { provider: 'greenhouse', slug: 'zscaler', company: 'Zscaler', regions: ['IN', 'US', 'OTHER'], fields: ['software', 'engineer', 'security'], cities: ['Bengaluru', 'Mumbai', 'Gurugram'] },
+  { provider: 'greenhouse', slug: 'elastic', company: 'Elastic', regions: ['IN', 'US', 'OTHER'], fields: ['software', 'engineer', 'data'], cities: ['Bengaluru', 'Mumbai', 'Delhi'] },
+  { provider: 'greenhouse', slug: 'datadog', company: 'Datadog', regions: ['IN', 'US', 'OTHER'], fields: ['software', 'engineer', 'data'], cities: ['Bengaluru', 'Mumbai'] },
+  { provider: 'greenhouse', slug: 'anthropic', company: 'Anthropic', regions: ['IN', 'US', 'OTHER'], fields: ['software', 'engineer', 'ml', 'research'], cities: ['Bengaluru', 'Mumbai'] },
+  { provider: 'greenhouse', slug: 'coinbase', company: 'Coinbase', regions: ['IN', 'US', 'OTHER'], fields: ['software', 'engineer', 'finance'], cities: ['Remote'] },
+  { provider: 'greenhouse', slug: 'figma', company: 'Figma', regions: ['US', 'OTHER', 'IN'], fields: ['software', 'design', 'engineer'], cities: ['Bengaluru'] },
+  { provider: 'greenhouse', slug: 'airbnb', company: 'Airbnb', regions: ['US', 'OTHER', 'IN'], fields: ['software', 'engineer', 'data'], cities: ['Bengaluru', 'Gurugram'] },
+  { provider: 'greenhouse', slug: 'duolingo', company: 'Duolingo', regions: ['IN', 'US', 'OTHER'], fields: ['software', 'engineer', 'product', 'education'], cities: ['Bengaluru'] },
+  { provider: 'greenhouse', slug: 'fivetran', company: 'Fivetran', regions: ['IN', 'US', 'OTHER'], fields: ['software', 'engineer', 'data'], cities: ['Bengaluru'] },
+  { provider: 'greenhouse', slug: 'mixpanel', company: 'Mixpanel', regions: ['IN', 'US', 'OTHER'], fields: ['software', 'engineer', 'data', 'product'], cities: ['Bengaluru'] },
+  { provider: 'greenhouse', slug: 'roblox', company: 'Roblox', regions: ['IN', 'US', 'OTHER'], fields: ['software', 'engineer', 'product'], cities: ['Gurugram'] },
+  { provider: 'greenhouse', slug: 'adyen', company: 'Adyen', regions: ['IN', 'OTHER', 'US'], fields: ['software', 'engineer', 'finance', 'payments'], cities: ['Mumbai'] },
+  { provider: 'greenhouse', slug: 'newrelic', company: 'New Relic', regions: ['IN', 'US', 'OTHER'], fields: ['software', 'engineer', 'data'], cities: ['Bengaluru', 'Hyderabad'] },
+  { provider: 'greenhouse', slug: 'bitwarden', company: 'Bitwarden', regions: ['IN', 'US', 'OTHER'], fields: ['software', 'engineer', 'security'], cities: ['Bengaluru', 'Remote'] },
+  { provider: 'greenhouse', slug: 'pingidentity', company: 'Ping Identity', regions: ['IN', 'US', 'OTHER'], fields: ['software', 'engineer', 'security'], cities: ['Bengaluru', 'Pune'] },
+  { provider: 'greenhouse', slug: 'launchdarkly', company: 'LaunchDarkly', regions: ['IN', 'US', 'OTHER'], fields: ['software', 'engineer', 'product'], cities: ['Bengaluru'] },
+
+  // —— Ashby boards with India postings ——
+  { provider: 'ashby', slug: 'openai', company: 'OpenAI', regions: ['US', 'OTHER', 'IN'], fields: ['software', 'engineer', 'ml', 'research'], cities: ['Bengaluru', 'Delhi', 'Mumbai'] },
+  { provider: 'ashby', slug: 'notion', company: 'Notion', regions: ['US', 'OTHER', 'IN', 'SG'], fields: ['software', 'engineer', 'product', 'design'], cities: ['Hyderabad', 'Remote'] },
+  { provider: 'ashby', slug: 'anyscale', company: 'Anyscale', regions: ['IN', 'US', 'OTHER'], fields: ['software', 'engineer', 'ml', 'data'], cities: ['Bengaluru'] },
+  { provider: 'ashby', slug: 'vultr', company: 'Vultr', regions: ['IN', 'US', 'OTHER'], fields: ['software', 'engineer', 'infrastructure'], cities: ['Bengaluru', 'Remote'] },
+  { provider: 'ashby', slug: 'temporal', company: 'Temporal', regions: ['IN', 'US', 'OTHER'], fields: ['software', 'engineer', 'data'], cities: ['Bengaluru'] },
+
+  // —— Global boards kept for SG / OTHER coverage ——
+  { provider: 'greenhouse', slug: 'dropbox', company: 'Dropbox', regions: ['US', 'OTHER'], fields: ['software', 'engineer'], cities: [] },
+  { provider: 'greenhouse', slug: 'asana', company: 'Asana', regions: ['US', 'OTHER'], fields: ['software', 'engineer', 'product'], cities: [] },
+  { provider: 'greenhouse', slug: 'brex', company: 'Brex', regions: ['US', 'OTHER'], fields: ['software', 'engineer', 'finance'], cities: [] },
+  { provider: 'greenhouse', slug: 'gusto', company: 'Gusto', regions: ['US', 'OTHER'], fields: ['software', 'engineer', 'product'], cities: [] },
+  { provider: 'greenhouse', slug: 'vercel', company: 'Vercel', regions: ['US', 'OTHER'], fields: ['software', 'engineer', 'product'], cities: [] },
+  { provider: 'ashby', slug: 'ramp', company: 'Ramp', regions: ['US', 'OTHER'], fields: ['software', 'engineer', 'finance'], cities: [] },
+  { provider: 'ashby', slug: 'supabase', company: 'Supabase', regions: ['US', 'OTHER'], fields: ['software', 'engineer'], cities: [] },
+  { provider: 'ashby', slug: 'linear', company: 'Linear', regions: ['US', 'OTHER'], fields: ['software', 'engineer', 'product'], cities: [] },
+  { provider: 'ashby', slug: 'webflow', company: 'Webflow', regions: ['US', 'OTHER'], fields: ['software', 'engineer', 'design'], cities: [] },
+  { provider: 'ashby', slug: 'resend', company: 'Resend', regions: ['US', 'OTHER'], fields: ['software', 'engineer'], cities: [] },
 ]
 
 function queryVariants(field: string, kind: JobPoll['kind']): string[] {
@@ -74,7 +124,10 @@ function queryVariants(field: string, kind: JobPoll['kind']): string[] {
   return [...new Set(out.map((item) => item.toLowerCase()))]
 }
 
-function titleMatchesQuery(title: string, poll: JobPoll): boolean {
+const INDIA_PLACE =
+  /\b(?:india|bharat|bengaluru|bangalore|mumbai|delhi|new\s*delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram|ahmedabad|jaipur|kochi|lucknow|indore|coimbatore|madurai|nagpur|surat|patna|ranchi|guwahati|mysuru|mysore|mangalore|mangaluru|hubli|hosur|hosahalli|sikar|mohali|faridabad|ghaziabad|chandigarh|bhubaneswar|visakhapatnam|vijayawada|thiruvananthapuram|trivandrum|karnataka|maharashtra|tamil\s*nadu|telangana|kerala|gujarat|rajasthan|uttar\s*pradesh|west\s*bengal|haryana|punjab|odisha|bihar|madhya\s*pradesh|andhra\s*pradesh|assam)\b/i
+
+export function atsTitleMatchesQuery(title: string, poll: JobPoll): boolean {
   const variants = queryVariants(poll.field, poll.kind)
   const hay = title.toLowerCase()
   if (variants.some((variant) => hay.includes(variant))) return true
@@ -87,39 +140,70 @@ function titleMatchesQuery(title: string, poll: JobPoll): boolean {
   return hit >= Math.min(2, tokens.length) || (tokens.length === 1 && hit === 1)
 }
 
+function titleMatchesQuery(title: string, poll: JobPoll): boolean {
+  return atsTitleMatchesQuery(title, poll)
+}
+
 function locationMatchesRegion(location: string, regions: JobCountryCode[], search: ResolvedLocation): boolean {
   const place = location.toLowerCase()
   if (search.countryCode === 'SG') {
     return /\bsingapore\b|\bsg\b/i.test(place) || regions.includes('SG')
   }
   if (search.countryCode === 'IN') {
-    if (/\bindia\b|bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram/i.test(place)) {
-      return true
-    }
+    if (INDIA_PLACE.test(place)) return true
     // Keep multi-office listings that explicitly include India cities.
-    return regions.includes('IN') && /\bbangalore\b|\bmumbai\b|\bdelhi\b|\bindia\b/i.test(place)
+    return regions.includes('IN') && INDIA_PLACE.test(place)
   }
   if (search.city && place.includes(search.city.toLowerCase())) return true
+  if (search.region && place.includes(search.region.toLowerCase())) return true
   if (search.country && place.includes(search.country.toLowerCase())) return true
   return regions.includes(search.countryCode) || regions.includes('OTHER')
 }
 
-function internshipOk(title: string, kind: JobPoll['kind']): boolean {
-  const intern = /\bintern(?:ship)?\b|\btrainee\b|\battachment\b/i.test(title)
-  if (kind === 'internship') return intern || /\bearly[\s-]?career\b|\bgraduate\b/i.test(title)
+export function atsInternshipOk(title: string, kind: JobPoll['kind']): boolean {
+  const intern = /\bintern(?:ship)?\b|\btrainee\b|\battachment\b|\bfresher\b/i.test(title)
+  if (kind === 'internship') {
+    return intern || /\bearly[\s-]?career\b|\bgraduate\b|\bcampus\b|\buniversity\b/i.test(title)
+  }
   return !intern
+}
+
+function internshipOk(title: string, kind: JobPoll['kind']): boolean {
+  return atsInternshipOk(title, kind)
 }
 
 function boardsForSearch(search: ResolvedLocation, poll: JobPoll): AtsBoardSeed[] {
   const field = poll.field.toLowerCase()
-  return ATS_BOARD_SEEDS.filter((board) => {
-    if (!board.regions.includes(search.countryCode) && !board.regions.includes('OTHER')) {
-      // Still allow SG boards when searching Singapore even if tagged narrowly.
-      if (!(search.countryCode === 'SG' && board.regions.includes('SG'))) return false
-    }
-    if (!board.fields || board.fields.length === 0) return true
-    return board.fields.some((tag) => field.includes(tag) || tag.includes(field.split(/\s+/)[0] || ''))
-  }).slice(0, 12)
+  const scored = ATS_BOARD_SEEDS.map((board, index) => {
+    const regionHit =
+      board.regions.includes(search.countryCode) ||
+      board.regions.includes('OTHER') ||
+      (search.countryCode === 'SG' && board.regions.includes('SG'))
+    if (!regionHit) return null
+    const fieldHit =
+      !board.fields ||
+      board.fields.length === 0 ||
+      board.fields.some((tag) => field.includes(tag) || tag.includes(field.split(/\s+/)[0] || ''))
+    if (!fieldHit) return null
+    const preferCountry = board.regions.includes(search.countryCode) ? 0 : 1
+    const preferIndiaCity =
+      search.countryCode === 'IN' && board.cities && board.cities.length > 0 ? 0 : 1
+    return { board, preferCountry, preferIndiaCity, index }
+  }).filter(Boolean) as Array<{
+    board: AtsBoardSeed
+    preferCountry: number
+    preferIndiaCity: number
+    index: number
+  }>
+
+  scored.sort(
+    (a, b) =>
+      a.preferCountry - b.preferCountry ||
+      a.preferIndiaCity - b.preferIndiaCity ||
+      a.index - b.index
+  )
+  const cap = search.countryCode === 'IN' ? 36 : search.countryCode === 'SG' ? 16 : 18
+  return scored.slice(0, cap).map((row) => row.board)
 }
 
 async function fetchGreenhouseBoard(
@@ -153,12 +237,10 @@ async function fetchGreenhouseBoard(
     if (!internshipOk(title, poll.kind)) continue
     if (!titleMatchesQuery(title, poll)) continue
     if (location && !locationMatchesRegion(location, seed.regions, search)) {
-      // Multi-city strings often list Singapore among others — keep if named.
-      if (!location.toLowerCase().includes((search.city || search.country || '').toLowerCase())) {
+      const needle = (search.city || search.region || search.country || '').toLowerCase()
+      if (!needle || !location.toLowerCase().includes(needle)) {
         if (search.countryCode === 'SG' && !/\bsingapore\b/i.test(location)) continue
-        if (search.countryCode === 'IN' && !/\bindia\b|bangalore|mumbai|delhi|hyderabad|pune|chennai/i.test(location)) {
-          continue
-        }
+        if (search.countryCode === 'IN' && !INDIA_PLACE.test(location)) continue
       }
     }
     out.push({
@@ -206,6 +288,9 @@ async function fetchLeverBoard(
     if (!internshipOk(title, poll.kind)) continue
     if (!titleMatchesQuery(title, poll)) continue
     if (location && search.countryCode === 'SG' && !/\bsingapore\b|\bsg\b/i.test(location)) continue
+    if (location && search.countryCode === 'IN' && !INDIA_PLACE.test(location) && !/\bremote\b/i.test(location)) {
+      continue
+    }
     out.push({
       title,
       company: seed.company,
@@ -217,6 +302,74 @@ async function fetchLeverBoard(
       datePosted:
         typeof job.createdAt === 'number' ? new Date(job.createdAt).toISOString() : undefined,
       verifiedRemote: /\bremote\b/i.test(`${title} ${location}`),
+    })
+    if (out.length >= 12) break
+  }
+  return out
+}
+
+async function fetchSmartRecruitersBoard(
+  seed: AtsBoardSeed,
+  poll: JobPoll,
+  search: ResolvedLocation,
+  fetchImpl: typeof fetch
+): Promise<AtsJobCandidate[]> {
+  const url = new URL(
+    `https://api.smartrecruiters.com/v1/companies/${encodeURIComponent(seed.slug)}/postings`
+  )
+  url.searchParams.set('limit', '100')
+  if (search.countryCode === 'IN') url.searchParams.set('country', 'in')
+  if (search.countryCode === 'SG') url.searchParams.set('country', 'sg')
+  const response = await fetchImpl(url.toString(), {
+    headers: { Accept: 'application/json', 'User-Agent': 'CatalystJobResearch/1.0' },
+    signal: AbortSignal.timeout(5_000),
+  })
+  if (!response.ok) throw new Error(`smartrecruiters ${seed.slug} ${response.status}`)
+  const payload = (await response.json()) as {
+    content?: Array<{
+      id?: string
+      name?: string
+      releasedDate?: string
+      location?: {
+        city?: string
+        region?: string
+        country?: string
+        fullLocation?: string
+        remote?: boolean
+      }
+      company?: { identifier?: string; name?: string }
+      typeOfEmployment?: { label?: string }
+    }>
+  }
+  const jobs = Array.isArray(payload.content) ? payload.content : []
+  const out: AtsJobCandidate[] = []
+  for (const job of jobs) {
+    const title = String(job.name || '').trim()
+    const id = String(job.id || '').trim()
+    if (!title || !id) continue
+    if (!internshipOk(title, poll.kind)) continue
+    if (!titleMatchesQuery(title, poll)) continue
+    const loc = job.location
+    const location = String(
+      loc?.fullLocation || [loc?.city, loc?.region, loc?.country].filter(Boolean).join(', ')
+    ).trim()
+    if (location && !locationMatchesRegion(location, seed.regions, search) && !loc?.remote) {
+      if (search.countryCode === 'IN' && !INDIA_PLACE.test(location) && String(loc?.country || '').toLowerCase() !== 'in') {
+        continue
+      }
+      if (search.countryCode === 'SG' && !/\bsingapore\b|\bsg\b/i.test(location)) continue
+    }
+    const companySlug = seed.slug
+    out.push({
+      title,
+      company: seed.company,
+      location: location || search.label,
+      description: `${title} at ${seed.company}. See the listing for responsibilities and requirements.`,
+      url: `https://jobs.smartrecruiters.com/${encodeURIComponent(companySlug)}/${encodeURIComponent(id)}`,
+      jobType: poll.kind === 'internship' ? 'internship' : job.typeOfEmployment?.label || null,
+      source: 'smartrecruiters',
+      datePosted: typeof job.releasedDate === 'string' ? job.releasedDate : undefined,
+      verifiedRemote: Boolean(loc?.remote) || /\bremote\b/i.test(`${title} ${location}`),
     })
     if (out.length >= 12) break
   }
@@ -258,6 +411,15 @@ async function fetchAshbyBoard(
     if (location && search.countryCode === 'SG' && !/\bsingapore\b|\bsg\b/i.test(location) && !job.isRemote) {
       continue
     }
+    if (
+      location &&
+      search.countryCode === 'IN' &&
+      !INDIA_PLACE.test(location) &&
+      !job.isRemote &&
+      !/\bremote\b/i.test(location)
+    ) {
+      continue
+    }
     out.push({
       title,
       company: seed.company,
@@ -282,6 +444,7 @@ function runBoardFetch(
 ): Promise<AtsJobCandidate[]> {
   if (seed.provider === 'greenhouse') return fetchGreenhouseBoard(seed, poll, search, fetchImpl)
   if (seed.provider === 'ashby') return fetchAshbyBoard(seed, poll, search, fetchImpl)
+  if (seed.provider === 'smartrecruiters') return fetchSmartRecruitersBoard(seed, poll, search, fetchImpl)
   return fetchLeverBoard(seed, poll, search, fetchImpl)
 }
 
@@ -382,16 +545,17 @@ export async function fetchMyCareersFutureCandidates(
   }
 }
 
-/** Remotive remote jobs (keyless). */
+/** Remotive remote jobs (keyless). Prefer India/Worldwide when searching India. */
 export async function fetchRemotiveCandidates(
   poll: JobPoll,
-  options: { fetchImpl?: typeof fetch; health?: SourceHealthLog } = {}
+  options: { fetchImpl?: typeof fetch; health?: SourceHealthLog; search?: ResolvedLocation } = {}
 ): Promise<AtsJobCandidate[]> {
   const fetchImpl = options.fetchImpl ?? fetch
+  const search = options.search
   const runner = async () => {
     const url = new URL('https://remotive.com/api/remote-jobs')
     url.searchParams.set('search', poll.field || 'software')
-    url.searchParams.set('limit', '20')
+    url.searchParams.set('limit', '30')
     const response = await fetchImpl(url.toString(), {
       headers: { Accept: 'application/json', 'User-Agent': 'CatalystJobResearch/1.0' },
       signal: AbortSignal.timeout(5_000),
@@ -417,10 +581,19 @@ export async function fetchRemotiveCandidates(
       if (!title || !absolute) continue
       if (!internshipOk(title, poll.kind)) continue
       if (!titleMatchesQuery(title, poll)) continue
+      const location = String(job.candidate_required_location || 'Remote').trim() || 'Remote'
+      if (search?.countryCode === 'IN') {
+        const ok =
+          !location ||
+          /^(remote|worldwide|anywhere|global)$/i.test(location) ||
+          INDIA_PLACE.test(location) ||
+          /\basia\b|\bapac\b/i.test(location)
+        if (!ok) continue
+      }
       out.push({
         title,
         company: String(job.company_name || 'Company').trim(),
-        location: String(job.candidate_required_location || 'Remote').trim() || 'Remote',
+        location,
         description: String(job.description || '')
           .replace(/<[^>]+>/g, ' ')
           .replace(/\s+/g, ' ')

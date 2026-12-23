@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  buildLocationWidenSteps,
   clearGeocodeCache,
   countryCodeFromText,
   proximityScore,
@@ -87,5 +88,34 @@ describe('location-context', () => {
     expect(resolved.widened).toBe(true)
     expect(resolved.widenNote).toMatch(/TinyVillage/i)
     expect(resolved.label).toMatch(/Pune/)
+  })
+
+  it('builds city → district → state → country → remote widen steps', () => {
+    const steps = buildLocationWidenSteps({
+      raw: 'Hosahalli, Karnataka',
+      label: 'Hosahalli, Karnataka, India',
+      city: 'Hosahalli',
+      region: 'Karnataka',
+      country: 'India',
+      countryCode: 'IN',
+      admin1: 'Karnataka',
+      admin2: 'Hassan',
+      originalPlace: 'Hosahalli',
+      currency: 'INR',
+      currencySymbol: '₹',
+      source: 'user',
+    })
+    expect(steps.map((step) => step.scope)).toEqual([
+      'city',
+      'district',
+      'state',
+      'country',
+      'remote',
+    ])
+    expect(steps[0]?.note).toBeNull()
+    expect(steps[1]?.note).toMatch(/Hassan/i)
+    expect(steps[2]?.note).toMatch(/Karnataka/i)
+    expect(steps[3]?.note).toMatch(/India/i)
+    expect(steps[4]?.allowRemote).toBe(true)
   })
 })

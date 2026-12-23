@@ -77,7 +77,7 @@ const PAGE_CHROME_PATTERNS: RegExp[] = [
 ]
 
 const ATS_HOST =
-  /(?:^|\.)(?:boards\.greenhouse\.io|jobs\.lever\.co|.*\.myworkdayjobs\.com|wd\d*\.myworkdayjobs\.com|mycareersfuture\.gov\.sg|jobs\.ashbyhq\.com|apply\.workable\.com|jobs\.jobvite\.com|.*\.greenhouse\.io)\b/i
+  /(?:^|\.)(?:boards\.greenhouse\.io|jobs\.lever\.co|.*\.myworkdayjobs\.com|wd\d*\.myworkdayjobs\.com|mycareersfuture\.gov\.sg|jobs\.ashbyhq\.com|jobs\.smartrecruiters\.com|apply\.workable\.com|jobs\.jobvite\.com|himalayas\.app|arbeitnow\.com|remotive\.com|.*\.greenhouse\.io)\b/i
 
 const AGGREGATOR_HOST =
   /(?:^|\.)(?:jobnewspost|jobs2careers|jobisjob|careerjet|jooble|neuvoo|adzuna|indeed|glassdoor|ziprecruiter|jora|iagora|prosple|talent\.com|simplyhired)\.(?:com|com\.au|sg|in)\b/i

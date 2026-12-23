@@ -341,7 +341,7 @@ export const INDIA_OUTREACH_SEEDS: OutreachSeed[] = [
     company: 'NASSCOM Foundation',
     companyDomain: 'nasscomfoundation.org',
     fields: ['software', 'engineering', 'digital', 'data', 'stem'],
-    whyFits: 'Runs digital skilling and youth employability programmes across India.',
+    whyFits: 'Runs digital skilling and youth employability programmes across India (Bengaluru hub).',
     evidence: {
       title: 'NASSCOM Foundation programmes',
       url: 'https://nasscomfoundation.org/',
@@ -355,7 +355,7 @@ export const INDIA_OUTREACH_SEEDS: OutreachSeed[] = [
     company: 'Tata Consultancy Services',
     companyDomain: 'tcs.com',
     fields: ['software', 'engineering', 'data', 'product', 'design'],
-    whyFits: 'Hosts campus and early-career pathways for students exploring technology roles in India.',
+    whyFits: 'Hosts campus pathways in Bengaluru, Chennai, Hyderabad, Pune and other India hubs.',
     evidence: {
       title: 'TCS careers',
       url: 'https://www.tcs.com/careers',
@@ -369,7 +369,7 @@ export const INDIA_OUTREACH_SEEDS: OutreachSeed[] = [
     company: 'Infosys',
     companyDomain: 'infosys.com',
     fields: ['software', 'engineering', 'data', 'stem'],
-    whyFits: 'Offers campus hiring and student-facing technology career pathways in India.',
+    whyFits: 'Campus hiring with strong Mysuru / Bengaluru bases for technology students.',
     evidence: {
       title: 'Infosys careers',
       url: 'https://www.infosys.com/careers/',
@@ -383,7 +383,7 @@ export const INDIA_OUTREACH_SEEDS: OutreachSeed[] = [
     company: 'Wipro',
     companyDomain: 'wipro.com',
     fields: ['software', 'engineering', 'data', 'cyber'],
-    whyFits: 'Runs campus and early-career programmes for technology students in India.',
+    whyFits: 'Early-career IT programmes with major campuses in Bengaluru and Hyderabad.',
     evidence: {
       title: 'Wipro careers',
       url: 'https://careers.wipro.com/',
@@ -397,7 +397,7 @@ export const INDIA_OUTREACH_SEEDS: OutreachSeed[] = [
     company: 'ISRO',
     companyDomain: 'isro.gov.in',
     fields: ['engineering', 'electronics', 'physics', 'stem', 'research', 'aerospace'],
-    whyFits: 'Publishes student and research-facing pathways in space science and engineering.',
+    whyFits: 'Student and research pathways in space science (Bengaluru HQ and centres across India).',
     evidence: {
       title: 'ISRO careers / opportunities',
       url: 'https://www.isro.gov.in/Careers.html',
@@ -411,7 +411,7 @@ export const INDIA_OUTREACH_SEEDS: OutreachSeed[] = [
     company: 'National Skill Development Corporation',
     companyDomain: 'nsdcindia.org',
     fields: ['skills', 'vocational', 'stem', 'software', 'engineering'],
-    whyFits: 'Coordinates skill-development programmes that help Indian youth enter industry pathways.',
+    whyFits: 'Youth skill programmes that help school and college students enter industry pathways.',
     evidence: {
       title: 'NSDC programmes',
       url: 'https://nsdcindia.org/',
@@ -425,7 +425,7 @@ export const INDIA_OUTREACH_SEEDS: OutreachSeed[] = [
     company: 'MyGov India',
     companyDomain: 'mygov.in',
     fields: ['civic', 'policy', 'digital', 'design', 'communication'],
-    whyFits: 'Hosts youth engagement and digital participation programmes with public contact channels.',
+    whyFits: 'Youth engagement and digital participation programmes with public contact channels.',
     evidence: {
       title: 'MyGov youth / engage',
       url: 'https://www.mygov.in/',
@@ -439,7 +439,7 @@ export const INDIA_OUTREACH_SEEDS: OutreachSeed[] = [
     company: 'Google India',
     companyDomain: 'google.com',
     fields: ['software', 'engineering', 'data', 'design', 'product'],
-    whyFits: 'Publishes student and early-career technology programmes with India-facing career pages.',
+    whyFits: 'Student programmes with India locations including Bengaluru and Hyderabad.',
     evidence: {
       title: 'Google careers students',
       url: 'https://careers.google.com/students/',
@@ -448,6 +448,62 @@ export const INDIA_OUTREACH_SEEDS: OutreachSeed[] = [
       scope: 'general_student',
     },
     contact: { kind: 'page', value: 'https://careers.google.com/contact-us/' },
+  },
+  {
+    company: 'Bosch India',
+    companyDomain: 'bosch.in',
+    fields: ['engineering', 'software', 'electronics', 'manufacturing', 'stem'],
+    whyFits: 'Engineering and manufacturing early-talent pathways in Bengaluru, Coimbatore and Pune.',
+    evidence: {
+      title: 'Bosch India careers',
+      url: 'https://www.bosch.in/careers/',
+      snippet:
+        'Bosch India publishes careers pages for engineering and technology talent across India sites.',
+      scope: 'general_student',
+    },
+    contact: { kind: 'page', value: 'https://www.bosch.in/contact/' },
+  },
+  {
+    company: 'Atal Innovation Mission',
+    companyDomain: 'aim.gov.in',
+    fields: ['innovation', 'stem', 'design', 'entrepreneurship', 'school'],
+    whyFits: 'School and college innovation labs (Atal Tinkering Labs) with public contact channels.',
+    evidence: {
+      title: 'AIM / Atal Tinkering Labs',
+      url: 'https://aim.gov.in/',
+      snippet:
+        'Atal Innovation Mission supports school tinkering labs and youth innovation programmes across India.',
+      scope: 'high_school',
+    },
+    contact: { kind: 'page', value: 'https://aim.gov.in/contact-us.php' },
+  },
+  {
+    company: 'Pratham Education Foundation',
+    companyDomain: 'pratham.org',
+    fields: ['education', 'civic', 'communication', 'design'],
+    whyFits: 'Youth and education programmes with published contact pages across Indian cities.',
+    evidence: {
+      title: 'Pratham',
+      url: 'https://www.pratham.org/',
+      snippet:
+        'Pratham runs education and youth programmes and publishes public contact information.',
+      scope: 'high_school',
+    },
+    contact: { kind: 'page', value: 'https://www.pratham.org/contact/' },
+  },
+  {
+    company: 'Teach For India',
+    companyDomain: 'teachforindia.org',
+    fields: ['education', 'civic', 'communication', 'leadership'],
+    whyFits: 'Fellowship and youth education pathways in multiple Indian cities with a public contact page.',
+    evidence: {
+      title: 'Teach For India',
+      url: 'https://www.teachforindia.org/',
+      snippet:
+        'Teach For India publishes fellowship and education programmes with public contact options.',
+      scope: 'high_school',
+    },
+    contact: { kind: 'page', value: 'https://www.teachforindia.org/contact-us/' },
   },
 ]
 
@@ -520,7 +576,7 @@ function outreachPoolForLocation(location?: string | null): OutreachSeed[] {
     return [...SINGAPORE_OUTREACH_SEEDS]
   }
   if (
-    /\bindia\b|bharat|bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram|ahmedabad|jaipur|kochi|lucknow|indore|bhubaneswar|coimbatore|nagpur|surat|patna|ranchi|guwahati/.test(
+    /\bindia\b|bharat|bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram|ahmedabad|jaipur|kochi|lucknow|indore|bhubaneswar|coimbatore|nagpur|surat|patna|ranchi|guwahati|mysuru|mysore|hosur|hosahalli|karnataka|maharashtra|tamil\s*nadu|telangana|kerala|gujarat|rajasthan/.test(
       place
     )
   ) {

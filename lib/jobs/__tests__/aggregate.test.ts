@@ -7,6 +7,8 @@ const {
   mockFetchAts,
   mockFetchMcf,
   mockFetchRemotive,
+  mockFetchHimalayas,
+  mockFetchArbeitnow,
 } = vi.hoisted(() => ({
   mockSearchTavily: vi.fn(),
   mockSearchLiveJobs: vi.fn(),
@@ -47,6 +49,32 @@ const {
       verifiedRemote?: boolean
     }>
   > => []),
+  mockFetchHimalayas: vi.fn(async (): Promise<
+    Array<{
+      title: string
+      company: string
+      location: string
+      description: string
+      url: string
+      jobType: string | null
+      source: string
+      datePosted?: string
+      verifiedRemote?: boolean
+    }>
+  > => []),
+  mockFetchArbeitnow: vi.fn(async (): Promise<
+    Array<{
+      title: string
+      company: string
+      location: string
+      description: string
+      url: string
+      jobType: string | null
+      source: string
+      datePosted?: string
+      verifiedRemote?: boolean
+    }>
+  > => []),
 }))
 
 vi.mock('@/lib/search/tavily', () => ({
@@ -65,6 +93,11 @@ vi.mock('../ats-boards', () => ({
   fetchAtsSeedCandidates: mockFetchAts,
   fetchMyCareersFutureCandidates: mockFetchMcf,
   fetchRemotiveCandidates: mockFetchRemotive,
+}))
+
+vi.mock('../remote-boards', () => ({
+  fetchHimalayasCandidates: mockFetchHimalayas,
+  fetchArbeitnowCandidates: mockFetchArbeitnow,
 }))
 
 vi.mock('@/lib/search/brave', () => ({
@@ -118,6 +151,8 @@ describe('gatherJobCandidates', () => {
     mockFetchAts.mockResolvedValue([])
     mockFetchMcf.mockResolvedValue([])
     mockFetchRemotive.mockResolvedValue([])
+    mockFetchHimalayas.mockResolvedValue([])
+    mockFetchArbeitnow.mockResolvedValue([])
     process.env.TAVILY_API_KEY = 'test-tavily'
   })
 
