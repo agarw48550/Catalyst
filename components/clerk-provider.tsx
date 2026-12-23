@@ -13,7 +13,7 @@ import {
 } from 'react'
 
 type ClerkBootState = {
-  /** True once Clerk JS may be treated as available for interactive auth UI. */
+  /** True once Clerk interactive UI may mount. */
   ready: boolean
   /** Force auth UI to treat Clerk as ready (e.g. auth CTA click). */
   ensureReady: () => void
@@ -50,15 +50,16 @@ function hasSessionCookieHint(): boolean {
 }
 
 /**
- * Shared Clerk provider. ClerkProvider always wraps the tree so React never
- * remounts the page when marketing auth finishes loading (CLS fix).
- * Marketing still defers interactive Clerk UI via `ready` until idle/interaction.
+ * Defers ClerkProvider on marketing so the heavy Clerk chunk is not downloaded
+ * on first paint. Static signed-out CTAs stay mounted until a gesture (or a
+ * session cookie), which avoids the remount CLS from idle-booting Clerk.
+ * App routes wrap with ClerkProvider from the first paint.
  */
 export function AppClerkProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname() || '/'
   const eager = pathNeedsEagerClerk(pathname)
   const [forced, setForced] = useState(false)
-  const [idleReady, setIdleReady] = useState(false)
+  const [gestureReady, setGestureReady] = useState(false)
 
   const ensureReady = useCallback(() => {
     setForced(true)
@@ -71,9 +72,8 @@ export function AppClerkProvider({ children }: { children: ReactNode }) {
       return
     }
 
-    // Marketing: never idle-boot Clerk. Idle/Lighthouse would swap auth UI
-    // mid-load and cause CLS. Only arm after a real user gesture.
-    const onInteract = () => setIdleReady(true)
+    // No idle/timeout boot — that remounted auth mid-Lighthouse and caused CLS.
+    const onInteract = () => setGestureReady(true)
     window.addEventListener('pointerdown', onInteract, { once: true, passive: true })
     window.addEventListener('keydown', onInteract, { once: true })
 
@@ -83,19 +83,23 @@ export function AppClerkProvider({ children }: { children: ReactNode }) {
     }
   }, [eager, forced])
 
-  const ready = eager || forced || idleReady
+  const ready = eager || forced || gestureReady
   const value = useMemo(() => ({ ready, ensureReady }), [ready, ensureReady])
 
   return (
     <ClerkBootContext.Provider value={value}>
-      <ClerkProvider
-        signInUrl="/auth/login"
-        signUpUrl="/auth/signup"
-        signInFallbackRedirectUrl="/dashboard"
-        signUpFallbackRedirectUrl="/dashboard"
-      >
-        {children}
-      </ClerkProvider>
+      {ready ? (
+        <ClerkProvider
+          signInUrl="/auth/login"
+          signUpUrl="/auth/signup"
+          signInFallbackRedirectUrl="/dashboard"
+          signUpFallbackRedirectUrl="/dashboard"
+        >
+          {children}
+        </ClerkProvider>
+      ) : (
+        children
+      )}
     </ClerkBootContext.Provider>
   )
 }
