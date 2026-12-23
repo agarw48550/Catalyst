@@ -50,15 +50,17 @@ describe('POST /api/interview/text-turn', () => {
       from: () => ({
         select: () => ({
           eq: () => ({
-            maybeSingle: async () => ({
-              data: {
-                job_title: 'Design Intern',
-                company: 'Acme',
-                job_description: 'Design product screens.',
-                resume_text: 'Built Figma prototypes for a student club.',
-                language: 'en',
-              },
-              error: null,
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: {
+                  job_title: 'Design Intern',
+                  company: 'Acme',
+                  job_description: 'Design product screens.',
+                  resume_text: 'Built Figma prototypes for a student club.',
+                  language: 'en',
+                },
+                error: null,
+              }),
             }),
           }),
         }),

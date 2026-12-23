@@ -114,13 +114,7 @@ function wrapLine(text: string, font: PDFFont, fontSize: number, maxWidth: numbe
 }
 
 async function loadFontBytes(fileName: string): Promise<Uint8Array> {
-  // Vitest/jsdom defines window; prefer Node fs whenever available.
-  if (typeof process !== 'undefined' && process.versions?.node) {
-    const { readFile } = await import('fs/promises')
-    const { join } = await import('path')
-    const path = join(process.cwd(), 'public', 'fonts', fileName)
-    return new Uint8Array(await readFile(path))
-  }
+  // Keep this module browser-safe. Node-only fs/path imports break the Next webpack client bundle.
   const response = await fetch(`/fonts/${fileName}`)
   if (!response.ok) throw new Error(`Failed to load font ${fileName}`)
   return new Uint8Array(await response.arrayBuffer())

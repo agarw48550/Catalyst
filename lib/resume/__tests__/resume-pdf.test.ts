@@ -1,6 +1,21 @@
-import { describe, expect, it } from 'vitest'
+import { readFile } from 'fs/promises'
+import { join } from 'path'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { generateResumePdfBytes, normalizeResumeGlyphs, resumePdfBlob } from '@/lib/resume-pdf'
 import { guessResumeName, resumePdfFilename } from '@/lib/resume/pdf-filename'
+
+beforeAll(() => {
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+    const url = String(input)
+    const fileName = url.split('/').pop() || ''
+    const bytes = await readFile(join(process.cwd(), 'public', 'fonts', fileName))
+    return new Response(bytes, { status: 200 })
+  })
+})
+
+afterAll(() => {
+  vi.unstubAllGlobals()
+})
 
 describe('resume PDF download bytes', () => {
   it('builds a PDF that wraps long lines and keeps Unicode dashes/bullets', async () => {
