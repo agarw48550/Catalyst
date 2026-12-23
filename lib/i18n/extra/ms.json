@@ -769,5 +769,13 @@
   "resume.canvaImporting": "Mengimport reka bentuk Canva…",
   "resume.writebackDocs": "Tulis semula ke Google Docs",
   "resume.writebackCanva": "Tulis semula ke Canva",
-  "resume.writebackPending": "Tulis balik memerlukan kunci OAuth admin. Muat turun PDF atau DOCX buat masa ini."
+  "resume.writebackPending": "Tulis balik memerlukan kunci OAuth admin. Muat turun PDF atau DOCX buat masa ini.",
+  "jobs.country.IN": "India",
+  "jobs.country.SG": "Singapura",
+  "jobs.country.US": "Amerika Syarikat",
+  "jobs.country.GB": "United Kingdom",
+  "jobs.country.AU": "Benua Australia",
+  "jobs.country.CA": "Kanada",
+  "jobs.country.OTHER": "wilayah anda",
+  "jobs.salaryHintGeneric": "Jumlah tahunan dalam mata wang tempatan"
 }

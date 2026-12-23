@@ -769,5 +769,13 @@
   "resume.canvaImporting": "Importando diseño de Canva…",
   "resume.writebackDocs": "Escribir de nuevo en Google Docs",
   "resume.writebackCanva": "Escribir de nuevo en Canva",
-  "resume.writebackPending": "La escritura necesita claves OAuth del admin. Descarga PDF o DOCX por ahora."
+  "resume.writebackPending": "La escritura necesita claves OAuth del admin. Descarga PDF o DOCX por ahora.",
+  "jobs.country.IN": "la India",
+  "jobs.country.SG": "Singapur",
+  "jobs.country.US": "Estados Unidos",
+  "jobs.country.GB": "Reino Unido",
+  "jobs.country.AU": "Australia",
+  "jobs.country.CA": "Canadá",
+  "jobs.country.OTHER": "tu región",
+  "jobs.salaryHintGeneric": "Importe anual en moneda local"
 }

@@ -33,11 +33,15 @@ interface SearchResponse {
   jobs: JobListing[]
   page: number
   hasMore: boolean
+  total?: number
   notice: JobSearchNotice
   adzunaConfigured: boolean
+  widenNote?: string | null
+  kindNote?: string | null
   location?: {
     label?: string
     country?: string
+    countryCode?: string
     currency?: string
     currencySymbol?: string
   }
@@ -59,7 +63,8 @@ const EMPTY_FILTERS: Filters = {
   location: '',
   workplace: 'any',
   jobType: 'any',
-  experience: 'any',
+  // Student-first default: surface entry/junior roles before senior stacks.
+  experience: 'entry',
   salaryMin: '',
   salaryMax: '',
   postedWithin: 'any',
@@ -122,8 +127,9 @@ export function PublicJobBoard() {
   const [searched, setSearched] = useState(false)
   const [saved, setSaved] = useState(false)
   const [adzunaConfigured, setAdzunaConfigured] = useState(true)
-  const [countryLabel, setCountryLabel] = useState('India')
-  const [currencyCode, setCurrencyCode] = useState('INR')
+  const [countryCode, setCountryCode] = useState<string>('')
+  const [currencyCode, setCurrencyCode] = useState('')
+  const [widenNote, setWidenNote] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [resumeText, setResumeText] = useState('')
   const [resumeNote, setResumeNote] = useState<string | null>(null)
@@ -135,27 +141,31 @@ export function PublicJobBoard() {
     const prefs = readPrefs()
     setFilters(prefs)
     setReady(true)
-    if (prefs.location.trim()) return
 
     let cancelled = false
-    void fetch('/api/jobs/location/resolve')
+    const resolveUrl = prefs.location.trim()
+      ? `/api/jobs/location/resolve?location=${encodeURIComponent(prefs.location.trim())}`
+      : '/api/jobs/location/resolve'
+    void fetch(resolveUrl)
       .then(async (response) => {
         if (!response.ok || cancelled) return
         const payload = (await response.json()) as {
           location?: {
             label?: string
             country?: string
+            countryCode?: string
             currency?: string
             currencySymbol?: string
           }
         }
         const label = payload.location?.label?.trim()
-        if (!label) return
-        setFilters((current) =>
-          current.location.trim() ? current : { ...current, location: label }
-        )
-        window.localStorage.setItem(LOCATION_STORAGE_KEY, label)
-        if (payload.location?.country) setCountryLabel(payload.location.country)
+        if (label && !prefs.location.trim()) {
+          setFilters((current) =>
+            current.location.trim() ? current : { ...current, location: label }
+          )
+          window.localStorage.setItem(LOCATION_STORAGE_KEY, label)
+        }
+        if (payload.location?.countryCode) setCountryCode(payload.location.countryCode)
         if (payload.location?.currency) setCurrencyCode(payload.location.currency)
       })
       .catch(() => undefined)
@@ -168,10 +178,21 @@ export function PublicJobBoard() {
   const showNeedsAdzuna =
     !adzunaConfigured && (filters.workplace === 'onsite' || filters.workplace === 'hybrid')
 
+  const localizedCountry = useMemo(() => {
+    const code = (countryCode || 'OTHER').toUpperCase()
+    const key = `jobs.country.${code}` as TranslationKey
+    const label = t(key)
+    return label === key ? code : label
+  }, [countryCode, t])
+
   const localeVars = useMemo(
-    () => ({ country: countryLabel, currency: currencyCode }),
-    [countryLabel, currencyCode]
+    () => ({ country: localizedCountry, currency: currencyCode || '—' }),
+    [localizedCountry, currencyCode]
   )
+
+  const salaryHintText = currencyCode
+    ? fillTemplate(t('jobs.salaryHint'), localeVars)
+    : t('jobs.salaryHintGeneric')
 
   function noticeText(key: Exclude<JobSearchNotice, null>) {
     return fillTemplate(t(NOTICE_KEYS[key]), localeVars)
@@ -231,11 +252,12 @@ export function PublicJobBoard() {
       if (typeof payload.adzunaConfigured === 'boolean') {
         setAdzunaConfigured(payload.adzunaConfigured)
       }
-      if (payload.location?.country) setCountryLabel(payload.location.country)
+      if (payload.location?.countryCode) setCountryCode(payload.location.countryCode)
       if (payload.location?.currency) setCurrencyCode(payload.location.currency)
       if (payload.location?.label && !filters.location.trim()) {
         setFilters((current) => ({ ...current, location: payload.location!.label! }))
       }
+      setWidenNote(payload.widenNote || payload.kindNote || null)
       if (!response.ok && !payload.notice) {
         throw new Error(payload.error || t('jobs.notice.error'))
       }
@@ -441,13 +463,7 @@ export function PublicJobBoard() {
                 />
               </label>
             </div>
-            {salaryFiltersDisabled ? (
-              <p className="hm-jobs__hint" role="status">
-                {noticeText('remote_only')}
-              </p>
-            ) : (
-              <p className="hm-jobs__hint">{fillTemplate(t('jobs.salaryHint'), localeVars)}</p>
-            )}
+            <p className="hm-jobs__hint">{salaryHintText}</p>
 
             <div className="hm-jobs__actions">
               <button type="button" className="hm-btn" onClick={savePreferences}>
@@ -464,6 +480,11 @@ export function PublicJobBoard() {
         {showNeedsAdzuna ? (
           <p className="hm-jobs__notice" role="status">
             {noticeText('needs_adzuna')}
+          </p>
+        ) : null}
+        {widenNote ? (
+          <p className="hm-jobs__notice" role="status">
+            {widenNote}
           </p>
         ) : null}
         {notice ? (

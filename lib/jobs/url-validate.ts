@@ -7,7 +7,8 @@ import {
   parseJobPostingJsonLd,
 } from './listing-extract'
 import { extractEmployerFromHtml } from './employer-extract'
-import { isGenericCareersListUrl } from './listing-url'
+import { preferDeeperJobUrl } from './listing-url'
+import { displayCompanyName } from './location-match'
 
 export const URL_VALIDATE_TIMEOUT_MS = 2_800
 export const URL_VALIDATE_TTL_MS = 3 * 60 * 60 * 1000
@@ -331,6 +332,33 @@ function employerFromHtml(
   }
 }
 
+/** Prefer a clean ATS seed name when the scrape looks like a nav/product blurb. */
+export function finalizeValidatedCompany(scraped: string, original: string): string {
+  const rawScraped = String(scraped || '').trim()
+  const rawOriginal = String(original || '').trim()
+  const cleanedScraped = displayCompanyName(
+    rawScraped
+      .replace(/\.\s*See\b.*$/i, '')
+      .replace(/\s+Identity Governance\b.*$/i, '')
+      .replace(/\s+Back$/i, '')
+      .trim()
+  )
+  const cleanedOriginal = displayCompanyName(rawOriginal)
+  const preferredOriginal = cleanedOriginal || rawOriginal
+  const preferredScraped = cleanedScraped || rawScraped
+
+  if (!preferredScraped) return preferredOriginal
+  if (!preferredOriginal) return preferredScraped
+
+  // Scrape is a long product/page title — keep the seed company.
+  if (preferredScraped.length > preferredOriginal.length + 8) return preferredOriginal
+  if (/\b(?:see|learn more|back|governance)\b/i.test(preferredScraped) && preferredOriginal) {
+    return preferredOriginal
+  }
+  // Prefer the cleaned form of whichever we keep.
+  return displayCompanyName(preferredScraped) || preferredScraped
+}
+
 async function request(
   url: string,
   method: 'HEAD' | 'GET',
@@ -494,8 +522,8 @@ export async function validateListingUrl(
       const employer = employerFromHtml(html, undefined, getFinal)
       const canonical = extractCanonicalUrl(html, getFinal)
       const resolved = canonical || getFinal
-      // Keep a dedicated job page when the board canonical is only a careers list.
-      const jobUrl = isGenericCareersListUrl(resolved) ? trimmed : resolved
+      // Never replace a deeper job URL with a shallower canonical (Fivetran/Okta).
+      const jobUrl = preferDeeperJobUrl(trimmed, resolved)
       const json = parseJobPostingJsonLd(html)
       let datePosted =
         greenhouseDatePosted ||
@@ -639,11 +667,16 @@ export async function validateListingUrls<
         Math.min(timeoutMs, 2_000)
       )
     }
+    const originalCompany = String(items[i].company || '').trim()
+    const scrapedCompany = String(check.company || '').trim()
+    // Run name cleanup LAST so page-scrape "Zscaler Back" / "Git Lab" / product blurbs
+    // cannot overwrite a clean ATS seed name without sanitizing.
+    const mergedCompany = finalizeValidatedCompany(scrapedCompany, originalCompany)
     kept.push({
       ...items[i],
       url: resolvedUrl,
       linkUnverified: linkedInView ? false : check.status === 'unverified',
-      company: check.company || items[i].company,
+      company: mergedCompany || originalCompany || scrapedCompany,
       companyDomain: check.companyDomain || (items[i] as { companyDomain?: string }).companyDomain,
       datePosted,
     })

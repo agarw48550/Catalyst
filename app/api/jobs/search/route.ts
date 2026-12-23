@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server'
 import { parseJobSearchFilters } from '@/lib/jobs/filters'
 import { searchPublicJobs } from '@/lib/jobs/public-search'
 import { geoHeadersFromRequest } from '@/lib/jobs/location-context'
-import { validateListingUrls } from '@/lib/jobs/url-validate'
 
 export const runtime = 'nodejs'
 
@@ -24,12 +23,10 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: parsed.error }, { status: 400 })
   }
 
+  // Validation + pagination happen inside searchPublicJobs so totals match pages.
   const result = await searchPublicJobs(parsed.filters, {
     geo: geoHeadersFromRequest(request),
   })
-  if (result.ok && result.jobs.length > 0) {
-    result.jobs = await validateListingUrls(result.jobs)
-  }
   return NextResponse.json(result, {
     status: result.ok ? 200 : 502,
     headers: {

@@ -2,9 +2,12 @@
  * i18n Translation Tests
  * Ensures all languages have complete key coverage and non-English values are translated.
  */
-import { describe, it, expect } from 'vitest'
-import { LANGUAGES } from '../languages'
+import { beforeAll, describe, it, expect } from 'vitest'
+import { LANGUAGES, type Language } from '../languages'
 import { translations } from '../translations'
+import { EXTRA_LANGUAGES, loadAllExtraTranslations } from '../extra-translations'
+import { applyHomeLanding } from '../home-landing'
+import { applyResumeQaStrings } from '../resume-qa-strings'
 
 const enKeys = Object.keys(translations.en).sort()
 const ALLOW_IDENTICAL = new Set([
@@ -14,17 +17,50 @@ const ALLOW_IDENTICAL = new Set([
   'resume.googleDocsPlaceholder',
   'resume.canvaPlaceholder',
   'coldEmail.toPlaceholder',
+  // Proper-noun country labels that stay Latin in some locales.
+  'jobs.country.IN',
+  'jobs.country.SG',
+  'jobs.country.US',
+  'jobs.country.GB',
+  'jobs.country.AU',
+  'jobs.country.CA',
 ])
+
+type Dict = Record<string, string>
+let allTranslations: Record<Language, Dict> = {
+  en: translations.en,
+  hi: {},
+  mr: {},
+  or: {},
+  zh: {},
+  ta: {},
+  ms: {},
+  es: {},
+  fr: {},
+  ar: {},
+  sw: {},
+}
+
+beforeAll(async () => {
+  const extras = await loadAllExtraTranslations()
+  const merged = {
+    en: translations.en,
+    ...extras,
+  } as Record<Language, Dict>
+  allTranslations = applyResumeQaStrings(
+    applyHomeLanding(merged as Record<Language, Record<string, string>>)
+  ) as Record<Language, Dict>
+})
 
 describe('translations completeness', () => {
     it.each(LANGUAGES.filter((code) => code !== 'en'))('%s has every key that English has', (language) => {
-        expect(Object.keys(translations[language]).sort()).toEqual(enKeys)
+        expect(Object.keys(allTranslations[language]).sort()).toEqual(enKeys)
     })
 
     it('no translation value is empty or just whitespace', () => {
         for (const lang of LANGUAGES) {
-            for (const [key, value] of Object.entries(translations[lang])) {
-                expect(value.trim().length, `${lang}.${key} is empty`).toBeGreaterThan(0)
+            for (const [key, value] of Object.entries(allTranslations[lang])) {
+                expect(String(value).trim().length, `${lang}.${key} is empty`).toBeGreaterThan(0)
             }
         }
     })
@@ -33,17 +69,22 @@ describe('translations completeness', () => {
         for (const lang of LANGUAGES.filter((code) => code !== 'en')) {
             for (const key of enKeys) {
                 if (ALLOW_IDENTICAL.has(key)) continue
-                expect(translations[lang][key as keyof typeof translations.en], `${lang}.${key}`).not.toBe(
-                    translations.en[key as keyof typeof translations.en],
-                )
+                expect(allTranslations[lang][key], `${lang}.${key}`).not.toBe(allTranslations.en[key])
             }
         }
     })
 })
 
 describe('Language type coverage', () => {
-    it('translations object has all 11 launch languages', () => {
-        expect(Object.keys(translations).sort()).toEqual([...LANGUAGES].sort())
+    it('client bundle ships English only; other locales load on demand', () => {
+        expect(Object.keys(translations).sort()).toEqual(['en'])
+        expect([...EXTRA_LANGUAGES].sort()).toEqual(
+          ['ar', 'es', 'fr', 'hi', 'mr', 'ms', 'or', 'sw', 'ta', 'zh'].sort()
+        )
+    })
+
+    it('full dictionary covers all 11 launch languages', () => {
+        expect(Object.keys(allTranslations).sort()).toEqual([...LANGUAGES].sort())
     })
 })
 
@@ -60,7 +101,7 @@ describe('interview UX controls', () => {
 
         for (const language of LANGUAGES) {
             for (const key of keys) {
-                expect(translations[language]).toHaveProperty(key)
+                expect(allTranslations[language]).toHaveProperty(key)
             }
         }
     })
@@ -85,7 +126,7 @@ describe('launch UI dictionary coverage', () => {
 
         for (const language of LANGUAGES) {
             for (const key of keys) {
-                expect(translations[language]).toHaveProperty(key)
+                expect(allTranslations[language]).toHaveProperty(key)
             }
         }
     })

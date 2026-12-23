@@ -769,5 +769,13 @@
   "resume.canvaImporting": "Canva வடிவமைப்பை இறக்குமதி செய்கிறது…",
   "resume.writebackDocs": "Google Docs-க்கு திருப்பி எழுது",
   "resume.writebackCanva": "Canva-க்கு திருப்பி எழுது",
-  "resume.writebackPending": "எழுத OAuth விசைகள் தேவை. இப்போது PDF அல்லது DOCX பதிவிறக்கவும்."
+  "resume.writebackPending": "எழுத OAuth விசைகள் தேவை. இப்போது PDF அல்லது DOCX பதிவிறக்கவும்.",
+  "jobs.country.IN": "இந்தியா",
+  "jobs.country.SG": "சிங்கப்பூர்",
+  "jobs.country.US": "அமெரிக்கா",
+  "jobs.country.GB": "ஐக்கிய இராச்சியம்",
+  "jobs.country.AU": "ஆஸ்திரேலியா",
+  "jobs.country.CA": "கனடா",
+  "jobs.country.OTHER": "உங்கள் பகுதி",
+  "jobs.salaryHintGeneric": "உள்ளூர் நாணயத்தில் ஆண்டுத் தொகை"
 }

@@ -769,5 +769,13 @@
   "resume.canvaImporting": "جارٍ استيراد تصميم Canva…",
   "resume.writebackDocs": "الكتابة مرة أخرى إلى Google Docs",
   "resume.writebackCanva": "الكتابة مرة أخرى إلى Canva",
-  "resume.writebackPending": "الكتابة تحتاج مفاتيح OAuth من المسؤول. نزّل PDF أو DOCX الآن."
+  "resume.writebackPending": "الكتابة تحتاج مفاتيح OAuth من المسؤول. نزّل PDF أو DOCX الآن.",
+  "jobs.country.IN": "الهند",
+  "jobs.country.SG": "سنغافورة",
+  "jobs.country.US": "الولايات المتحدة",
+  "jobs.country.GB": "المملكة المتحدة",
+  "jobs.country.AU": "أستراليا",
+  "jobs.country.CA": "كندا",
+  "jobs.country.OTHER": "منطقتك",
+  "jobs.salaryHintGeneric": "المبلغ السنوي بالعملة المحلية"
 }

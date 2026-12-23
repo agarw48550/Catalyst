@@ -13,17 +13,22 @@ import {
 } from './aggregate'
 import type { GeoHeaders, ResolvedLocation } from './location-context'
 import type { JobPoll } from './poll'
+import { listingIdentityKey } from './listing-url'
+import { validateListingUrls } from './url-validate'
+import { displayCompanyName } from './location-match'
 
 export interface PublicJobSearchResult {
   ok: boolean
   jobs: JobListing[]
   page: number
   hasMore: boolean
-  /** Total matches before pagination. */
+  /** Total matches after validation / dedupe, before pagination. */
   total: number
   notice: JobSearchNotice
   adzunaConfigured: boolean
   sources: string[]
+  widenNote?: string | null
+  kindNote?: string | null
   location: Pick<
     ResolvedLocation,
     'label' | 'country' | 'countryCode' | 'currency' | 'currencySymbol'
@@ -75,7 +80,7 @@ export function candidateToListing(candidate: JobCandidate, poll: JobPoll): JobL
   return {
     id: listingId(idSeed),
     title: candidate.title,
-    company: candidate.company,
+    company: displayCompanyName(candidate.company) || candidate.company,
     location: candidate.location,
     description: candidate.description || '',
     salary: candidate.salary || null,
@@ -113,13 +118,45 @@ function noticeForPool(
     ) || hasKeyed
 
   if (hasAdzuna && hasKeyed && hasRemoteFeed) return 'mixed'
+  // Only claim "remote listings" when the pool is remote-only.
   if (!hasLocal && hasRemoteFeed) return 'remote_only'
   return null
+}
+
+function dedupeListings(listings: JobListing[]): JobListing[] {
+  const seen = new Set<string>()
+  const out: JobListing[] = []
+  for (const job of listings) {
+    const key = listingIdentityKey(job.url) || job.url
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    out.push(job)
+  }
+  return out
+}
+
+function juniorScore(title: string): number {
+  if (/\b(?:intern|trainee|graduate|fresher|apprentice|junior|jr\.?|entry|associate|campus|early[\s-]?career)\b/i.test(title)) {
+    return 40
+  }
+  if (/\b(?:senior|sr\.?|staff|principal|lead|manager|director|head of|vp|chief)\b/i.test(title)) {
+    return -35
+  }
+  if (/\b(?:software engineer|developer|sde|analyst)\b/i.test(title)) return 12
+  return 0
+}
+
+/** Soft-prefer junior/entry titles for the student-focused public board. */
+export function rankPublicListings(listings: JobListing[], experience: JobSearchFilters['experience']): JobListing[] {
+  const preferEntry = experience === 'entry' || experience === 'any'
+  if (!preferEntry) return listings
+  return [...listings].sort((a, b) => juniorScore(b.title) - juniorScore(a.title))
 }
 
 /**
  * Public /jobs board search — same keyless multi-source, location-tiered
  * gather as the signed-in match pipeline (without Tavily/enrich for speed).
+ * Validates + dedupes before pagination so totals and page sizes stay honest.
  */
 export async function searchPublicJobs(
   filters: JobSearchFilters,
@@ -127,11 +164,19 @@ export async function searchPublicJobs(
     geo?: GeoHeaders
     fetchImpl?: typeof fetch
     resolvedLocation?: ResolvedLocation
+    skipValidate?: boolean
   } = {}
 ): Promise<PublicJobSearchResult> {
   const env = jobSearchEnvFromProcess()
   const hasAdzuna = adzunaConfigured(env)
   const poll = filtersToPoll(filters)
+  const emptyLocation = {
+    label: filters.location || 'India',
+    country: 'India',
+    countryCode: 'IN' as const,
+    currency: 'INR',
+    currencySymbol: '₹',
+  }
 
   if (!poll.field || poll.field.length < 2) {
     return {
@@ -143,13 +188,7 @@ export async function searchPublicJobs(
       notice: 'error',
       adzunaConfigured: hasAdzuna,
       sources: [],
-      location: {
-        label: filters.location || 'India',
-        country: 'India',
-        countryCode: 'IN',
-        currency: 'INR',
-        currencySymbol: '₹',
-      },
+      location: emptyLocation,
     }
   }
 
@@ -162,20 +201,41 @@ export async function searchPublicJobs(
       skipTavily: true,
     })
 
-    const listings = detailed.candidates.map((row) => candidateToListing(row, poll))
-    const start = (Math.max(1, filters.page) - 1) * JOB_PAGE_SIZE
+    let listings = detailed.candidates.map((row) => candidateToListing(row, poll))
+    listings = dedupeListings(listings)
+
+    if (!options.skipValidate && listings.length > 0) {
+      listings = await validateListingUrls(listings, {
+        fetchImpl: options.fetchImpl,
+        budgetMs: 6_000,
+        minKeep: Math.min(JOB_PAGE_SIZE, listings.length),
+      })
+      listings = dedupeListings(
+        listings.map((job) => ({
+          ...job,
+          company: displayCompanyName(job.company) || job.company,
+        }))
+      )
+    }
+
+    listings = rankPublicListings(listings, filters.experience)
+
+    const page = Math.max(1, filters.page || 1)
+    const start = (page - 1) * JOB_PAGE_SIZE
     const pageJobs = listings.slice(start, start + JOB_PAGE_SIZE)
     const sources = [...new Set(detailed.candidates.map((row) => row.source))]
 
     return {
       ok: true,
       jobs: pageJobs,
-      page: filters.page,
+      page,
       hasMore: start + JOB_PAGE_SIZE < listings.length,
       total: listings.length,
       notice: noticeForPool(detailed.candidates, hasAdzuna),
       adzunaConfigured: hasAdzuna,
       sources,
+      widenNote: detailed.location.widenNote || null,
+      kindNote: detailed.kindNote || null,
       location: {
         label: detailed.location.label,
         country: detailed.location.country || detailed.location.label,
@@ -194,13 +254,7 @@ export async function searchPublicJobs(
       notice: 'error',
       adzunaConfigured: hasAdzuna,
       sources: [],
-      location: {
-        label: filters.location || 'India',
-        country: 'India',
-        countryCode: 'IN',
-        currency: 'INR',
-        currencySymbol: '₹',
-      },
+      location: emptyLocation,
     }
   }
 }

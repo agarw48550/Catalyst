@@ -16,6 +16,7 @@ const nextConfig = {
     serverActions: {
       bodySizeLimit: '10mb',
     },
+    optimizePackageImports: ['lucide-react', '@radix-ui/react-dropdown-menu'],
   },
   outputFileTracingRoot: __dirname,
   turbopack: {

@@ -4,7 +4,7 @@ import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { Suspense, lazy, type ReactNode } from 'react'
 import { useLanguage } from '@/lib/i18n/context'
-import { useClerkBoot } from '@/components/clerk-provider'
+import { MarketingClerkIsland, useClerkBoot } from '@/components/clerk-provider'
 
 const ClerkNavActions = dynamic(
   () => import('@/components/marketing-auth-clerk').then((mod) => mod.ClerkNavActions),
@@ -119,7 +119,9 @@ export function MarketingNavAuth({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <WithFallback fallback={<span className="hm-auth-slot hm-auth-slot--nav">{signedOut}</span>}>
-      <ClerkNavActions signedOut={signedOut} />
+      <MarketingClerkIsland>
+        <ClerkNavActions signedOut={signedOut} />
+      </MarketingClerkIsland>
     </WithFallback>
   )
 }
@@ -130,7 +132,9 @@ export function MarketingSheetAuth({ onNavigate }: { onNavigate?: () => void }) 
   if (!ready) return signedOut
   return (
     <WithFallback fallback={signedOut}>
-      <ClerkSheetActions signedOut={signedOut} onNavigate={onNavigate} />
+      <MarketingClerkIsland>
+        <ClerkSheetActions signedOut={signedOut} onNavigate={onNavigate} />
+      </MarketingClerkIsland>
     </WithFallback>
   )
 }
@@ -146,7 +150,9 @@ export function MarketingFooterAuth() {
   return (
     <span className="hm-auth-slot hm-auth-slot--footer">
       <WithFallback fallback={signedOut}>
-        <ClerkFooterActions signedOut={signedOut} />
+        <MarketingClerkIsland>
+          <ClerkFooterActions signedOut={signedOut} />
+        </MarketingClerkIsland>
       </WithFallback>
     </span>
   )
@@ -170,7 +176,9 @@ export function MarketingGetStartedLink({ className = 'hm-btn hm-btn--primary' }
   return (
     <span className="hm-auth-slot hm-auth-slot--hero">
       <WithFallback fallback={signedOut}>
-        <ClerkGetStartedLink className={className} />
+        <MarketingClerkIsland>
+          <ClerkGetStartedLink className={className} />
+        </MarketingClerkIsland>
       </WithFallback>
     </span>
   )

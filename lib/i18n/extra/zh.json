@@ -769,5 +769,13 @@
   "resume.canvaImporting": "正在导入 Canva 设计…",
   "resume.writebackDocs": "写回 Google Docs",
   "resume.writebackCanva": "写回 Canva",
-  "resume.writebackPending": "写回需要管理员提供 OAuth 密钥。请先下载 PDF 或 DOCX。"
+  "resume.writebackPending": "写回需要管理员提供 OAuth 密钥。请先下载 PDF 或 DOCX。",
+  "jobs.country.IN": "印度",
+  "jobs.country.SG": "新加坡",
+  "jobs.country.US": "美国",
+  "jobs.country.GB": "英国",
+  "jobs.country.AU": "澳大利亚",
+  "jobs.country.CA": "加拿大",
+  "jobs.country.OTHER": "您所在地区",
+  "jobs.salaryHintGeneric": "本地货币年薪金额"
 }

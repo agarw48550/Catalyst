@@ -58,7 +58,7 @@ describe('searchPublicJobs', () => {
       page: 1,
     }
 
-    const result = await searchPublicJobs(filters)
+    const result = await searchPublicJobs(filters, { skipValidate: true })
 
     expect(result.ok).toBe(true)
     expect(result.total).toBe(2)
@@ -74,3 +74,4 @@ describe('searchPublicJobs', () => {
     )
   })
 })
+

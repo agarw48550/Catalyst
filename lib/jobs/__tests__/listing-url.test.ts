@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { canonicalizeListingUrl, decodeHtmlEntities, listingIdentityKey } from '../listing-url'
+import {
+  canonicalizeListingUrl,
+  decodeHtmlEntities,
+  isGenericCareersListUrl,
+  listingIdentityKey,
+  preferDeeperJobUrl,
+} from '../listing-url'
 
 describe('listing URL canonicalize', () => {
   it('html-decodes ampersands and upgrades http', () => {
@@ -21,5 +27,18 @@ describe('listing URL canonicalize', () => {
     expect(listingIdentityKey('https://www.lvmh.com/en/jobs/FRSH01078')).toBe(
       listingIdentityKey('https://www.lvmh.com/it/jobs/FRSH01078')
     )
+  })
+
+  it('treats bare /careers/job without gh_jid as a generic list URL', () => {
+    expect(isGenericCareersListUrl('https://www.fivetran.com/careers/job')).toBe(true)
+    expect(
+      isGenericCareersListUrl('https://www.fivetran.com/careers/job?gh_jid=7798462003')
+    ).toBe(false)
+  })
+
+  it('never replaces a deeper Fivetran job URL with a shallower canonical', () => {
+    const deep = 'https://www.fivetran.com/careers/job?gh_jid=7798462003'
+    const shallow = 'https://www.fivetran.com/careers/job'
+    expect(preferDeeperJobUrl(deep, shallow)).toBe(deep)
   })
 })

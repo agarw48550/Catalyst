@@ -769,5 +769,13 @@
   "resume.canvaImporting": "Inaleta muundo wa Canva…",
   "resume.writebackDocs": "Andika tena kwenye Google Docs",
   "resume.writebackCanva": "Andika tena kwenye Canva",
-  "resume.writebackPending": "Kuandika tena kunahitaji funguo za OAuth. Pakua PDF au DOCX kwa sasa."
+  "resume.writebackPending": "Kuandika tena kunahitaji funguo za OAuth. Pakua PDF au DOCX kwa sasa.",
+  "jobs.country.IN": "Nchi ya India",
+  "jobs.country.SG": "Nchi ya Singapore",
+  "jobs.country.US": "Marekani",
+  "jobs.country.GB": "Uingereza",
+  "jobs.country.AU": "Nchi ya Australia",
+  "jobs.country.CA": "Kanada",
+  "jobs.country.OTHER": "eneo lako",
+  "jobs.salaryHintGeneric": "Kiasi cha kila mwaka kwa sarafu ya ndani"
 }

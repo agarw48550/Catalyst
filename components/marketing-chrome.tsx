@@ -1,8 +1,9 @@
 'use client'
 
 import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import { Menu, X } from 'lucide-react'
-import { LanguageToggle, useLanguage } from '@/lib/i18n/context'
+import { useLanguage } from '@/lib/i18n/context'
 import { BuildSha } from '@/components/build-sha'
 import { useNavSheet } from '@/hooks/use-nav-sheet'
 import {
@@ -10,6 +11,24 @@ import {
   MarketingNavAuth,
   MarketingSheetAuth,
 } from '@/components/marketing-auth'
+
+const LanguageToggle = dynamic(
+  () => import('@/lib/i18n/context').then((mod) => mod.LanguageToggle),
+  {
+    ssr: false,
+    loading: () => (
+      <button
+        type="button"
+        className="hm-lang-toggle flex min-h-11 items-center gap-1.5 rounded-full border border-border/50 px-3 py-1.5 text-xs font-medium text-muted-foreground"
+        aria-hidden="true"
+        tabIndex={-1}
+      >
+        <span className="inline-block h-3.5 w-3.5" />
+        <span>EN</span>
+      </button>
+    ),
+  }
+)
 
 export function MarketingNav({ active }: { active?: 'home' | 'about' | 'features' | 'jobs' }) {
   const { t } = useLanguage()

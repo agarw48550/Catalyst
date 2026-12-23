@@ -251,6 +251,11 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
     display: none;
   }
 
+  /* Auth CTAs live in the sheet on phones — drop the empty reserved slot. */
+  .hm-nav__actions .hm-auth-slot--nav {
+    display: none;
+  }
+
   .hm-nav__menu-btn {
     display: grid;
   }
@@ -1960,19 +1965,29 @@ html[dir='rtl'] .hm-path__join--line {
   display: none;
 }
 
-/* Reserved auth CTA slots — avoid CLS while Clerk boots */
+/* Reserved auth CTA slots — avoid CLS while Clerk boots.
+   Never reserve min-width on phones: auth links are hidden and the
+   hamburger must stay on-screen (320–480px). */
 .hm-auth-slot {
   display: inline-flex;
   align-items: center;
   gap: var(--space-sm);
   min-height: 44px;
-  min-width: 12.5rem;
   vertical-align: middle;
 }
 
 .hm-auth-slot--nav {
   min-height: 44px;
-  min-width: 13.5rem;
+}
+
+@media (min-width: 64rem) {
+  .hm-auth-slot {
+    min-width: 12.5rem;
+  }
+
+  .hm-auth-slot--nav {
+    min-width: 13.5rem;
+  }
 }
 
 /* Reserve space for deferred marketing chunks so late paint does not shove main. */

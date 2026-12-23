@@ -74,14 +74,83 @@ export function canonicalizeListingUrl(raw: string): string {
   }
 }
 
-export function isGenericCareersListUrl(url: string): boolean {
+/** Path segment depth (empty path → 0). */
+export function urlPathDepth(url: string): number {
+  try {
+    const path = new URL(url).pathname.replace(/\/+$/, '') || '/'
+    if (path === '/') return 0
+    return path.split('/').filter(Boolean).length
+  } catch {
+    return 0
+  }
+}
+
+/** True when the URL looks like a job id is present (path or query). */
+export function urlLooksLikeJobPosting(url: string): boolean {
   try {
     const parsed = new URL(url)
-    if (/\/open-opportunities\/?$/i.test(parsed.pathname)) return true
+    if (parsed.searchParams.get('gh_jid')) return true
+    if (parsed.searchParams.get('token') && /^\d+$/.test(parsed.searchParams.get('token') || '')) {
+      return true
+    }
+    if (/\/jobs\/\d+/i.test(parsed.pathname)) return true
+    if (/\/job[_-]?app/i.test(parsed.pathname) && parsed.searchParams.get('for')) return true
+    if (/lever\.co\/[^/]+\/[a-f0-9-]{16,}/i.test(parsed.href)) return true
+    if (/ashbyhq\.com\/[^/]+\/[a-f0-9-]{16,}/i.test(parsed.href)) return true
     return false
   } catch {
     return false
   }
+}
+
+/**
+ * Careers list / bare landing pages that must not replace a deeper job URL.
+ * Includes Fivetran-style `/careers/job` without `gh_jid`.
+ */
+export function isGenericCareersListUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url)
+    const path = parsed.pathname.replace(/\/+$/, '') || '/'
+    if (/\/open-opportunities\/?$/i.test(path)) return true
+    if (/\/careers$/i.test(path)) return true
+    // Bare /careers/job or /careers/jobs with no job id query.
+    if (/\/careers\/jobs?$/i.test(path) && !urlLooksLikeJobPosting(url)) return true
+    // Company /jobs index without an id.
+    if (
+      /\/jobs$/i.test(path) &&
+      !urlLooksLikeJobPosting(url) &&
+      !/boards\.greenhouse\.io|jobs\.lever\.co|jobs\.ashbyhq\.com|smartrecruiters\.com/i.test(
+        parsed.hostname
+      )
+    ) {
+      return true
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Prefer the deeper / more specific job URL when a page canonical is shallower
+ * (e.g. Fivetran canonical `/careers/job` dropping `gh_jid`).
+ */
+export function preferDeeperJobUrl(original: string, candidate: string): string {
+  if (!candidate) return original
+  if (!original) return candidate
+  if (isGenericCareersListUrl(candidate)) return original
+  if (urlLooksLikeJobPosting(original) && !urlLooksLikeJobPosting(candidate)) return original
+  if (urlPathDepth(candidate) < urlPathDepth(original)) return original
+  try {
+    const o = new URL(original)
+    const c = new URL(candidate)
+    const oJid = o.searchParams.get('gh_jid')
+    const cJid = c.searchParams.get('gh_jid')
+    if (oJid && oJid !== cJid) return original
+  } catch {
+    // keep candidate
+  }
+  return candidate
 }
 
 /** Host + job id, ignoring locale prefixes such as /en/ and /it/. */
@@ -98,6 +167,8 @@ export function listingIdentityKey(url: string): string {
     if (/greenhouse\.io$/i.test(host) && embedToken && /^\d+$/.test(embedToken)) {
       return `${host}|gh:${embedToken}`
     }
+    const ghJid = parsed.searchParams.get('gh_jid')
+    if (ghJid && /^\d+$/.test(ghJid)) return `${host}|gh:${ghJid}`
     const jobId = `${path} ${parsed.search}`.match(/\b([A-Z]{2,}\d{4,}|\d{5,})\b/i)
     if (jobId) return `${host}|id:${jobId[1].toLowerCase()}`
     return `${host}${path}`.toLowerCase()

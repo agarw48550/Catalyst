@@ -165,12 +165,20 @@ export function displayCompanyName(raw: string | null | undefined): string {
   const spaced = trimmed.toLowerCase()
   if (ATS_COMPANY_DISPLAY[spaced]) return ATS_COMPANY_DISPLAY[spaced]
   if (ATS_COMPANY_DISPLAY[key]) return ATS_COMPANY_DISPLAY[key]
-  // Strip trailing " Back" scrape artifact ("Zscaler Back")
+  // Strip trailing " Back" scrape artifact ("Zscaler Back" / "Ping Identity Back")
   const withoutBack = trimmed.replace(/\s+Back$/i, '').trim()
   if (withoutBack !== trimmed) {
     const again = displayCompanyName(withoutBack)
     if (again) return again
   }
+  // Product blurb leftovers: "Okta Identity Governance. See"
+  const withoutSee = trimmed.replace(/\.\s*See\b.*$/i, '').replace(/\s+Identity Governance\b.*$/i, '').trim()
+  if (withoutSee !== trimmed && withoutSee.length >= 2) {
+    const again = displayCompanyName(withoutSee)
+    if (again) return again
+  }
+  // "Git Lab" → GitLab
+  if (/^git\s+lab$/i.test(trimmed)) return 'GitLab'
   // Slug-like all-lowercase compound
   if (/^[a-z0-9]{8,}$/i.test(trimmed) && ATS_COMPANY_DISPLAY[trimmed.toLowerCase()]) {
     return ATS_COMPANY_DISPLAY[trimmed.toLowerCase()]

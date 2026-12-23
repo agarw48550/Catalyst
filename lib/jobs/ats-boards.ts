@@ -57,10 +57,10 @@ export const ATS_BOARD_SEEDS: AtsBoardSeed[] = [
   { provider: 'lever', slug: 'meesho', company: 'Meesho', regions: ['IN'], fields: ['software', 'engineer', 'product', 'data', 'design'], cities: ['Bengaluru'] },
   { provider: 'lever', slug: 'cred', company: 'CRED', regions: ['IN'], fields: ['software', 'engineer', 'product', 'data'], cities: ['Bengaluru', 'Hyderabad', 'Delhi'] },
   { provider: 'lever', slug: 'mindtickle', company: 'Mindtickle', regions: ['IN'], fields: ['software', 'engineer', 'product', 'data'], cities: ['Pune', 'Bengaluru'] },
-  { provider: 'smartrecruiters', slug: 'Freshworks', company: 'Freshworks', regions: ['IN', 'OTHER'], fields: ['software', 'engineer', 'product', 'support', 'data'], cities: ['Chennai', 'Bengaluru', 'Hyderabad'] },
-  { provider: 'smartrecruiters', slug: 'Swiggy', company: 'Swiggy', regions: ['IN'], fields: ['software', 'engineer', 'product', 'data', 'design'], cities: ['Bengaluru', 'Hyderabad', 'Mumbai', 'Chennai'] },
-  { provider: 'smartrecruiters', slug: 'BoschGroup', company: 'Bosch', regions: ['IN', 'OTHER'], fields: ['software', 'engineer', 'manufacturing', 'electronics', 'data'], cities: ['Bengaluru', 'Coimbatore', 'Pune'] },
-  { provider: 'smartrecruiters', slug: 'RobertBosch', company: 'Robert Bosch', regions: ['IN', 'OTHER'], fields: ['software', 'engineer', 'manufacturing', 'hr'], cities: ['Mysuru', 'Bengaluru'] },
+  { provider: 'smartrecruiters', slug: 'Freshworks', company: 'Freshworks', regions: ['IN', 'OTHER'], fields: ['software', 'engineer', 'product', 'support', 'data'], cities: ['Chennai', 'Coimbatore', 'Madurai', 'Bengaluru', 'Hyderabad'] },
+  { provider: 'smartrecruiters', slug: 'Swiggy', company: 'Swiggy', regions: ['IN'], fields: ['software', 'engineer', 'product', 'data', 'design'], cities: ['Bengaluru', 'Hyderabad', 'Mumbai', 'Chennai', 'Coimbatore'] },
+  { provider: 'smartrecruiters', slug: 'BoschGroup', company: 'Bosch', regions: ['IN', 'OTHER'], fields: ['software', 'engineer', 'manufacturing', 'electronics', 'data'], cities: ['Bengaluru', 'Coimbatore', 'Hosur', 'Pune'] },
+  { provider: 'smartrecruiters', slug: 'RobertBosch', company: 'Robert Bosch', regions: ['IN', 'OTHER'], fields: ['software', 'engineer', 'manufacturing', 'hr'], cities: ['Mysuru', 'Bengaluru', 'Hosur'] },
   { provider: 'smartrecruiters', slug: 'Unacademy', company: 'Unacademy', regions: ['IN'], fields: ['software', 'engineer', 'product', 'education'], cities: ['Bengaluru'] },
   { provider: 'smartrecruiters', slug: 'Upstox', company: 'Upstox', regions: ['IN'], fields: ['software', 'engineer', 'finance', 'data'], cities: ['Sikar', 'Mumbai'] },
   { provider: 'smartrecruiters', slug: 'GenpactIndia', company: 'Genpact', regions: ['IN'], fields: ['software', 'engineer', 'data', 'consulting'], cities: ['Hyderabad'] },
@@ -182,6 +182,10 @@ function internshipOk(title: string, kind: JobPoll['kind']): boolean {
 
 function boardsForSearch(search: ResolvedLocation, poll: JobPoll): AtsBoardSeed[] {
   const field = poll.field.toLowerCase()
+  const searchCity = (search.city || search.originalPlace || search.label || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '')
+  const searchAdmin = `${search.admin1 || ''} ${search.admin2 || ''} ${search.region || ''}`.toLowerCase()
   const scored = ATS_BOARD_SEEDS.map((board, index) => {
     const regionHit =
       board.regions.includes(search.countryCode) ||
@@ -194,12 +198,26 @@ function boardsForSearch(search: ResolvedLocation, poll: JobPoll): AtsBoardSeed[
       board.fields.some((tag) => field.includes(tag) || tag.includes(field.split(/\s+/)[0] || ''))
     if (!fieldHit) return null
     const preferCountry = board.regions.includes(search.countryCode) ? 0 : 1
+    const cityKeys = (board.cities || []).map((city) => city.toLowerCase().replace(/[^a-z0-9]+/g, ''))
+    const matchesSearchCity =
+      Boolean(searchCity) &&
+      cityKeys.some(
+        (city) =>
+          city === searchCity ||
+          city.includes(searchCity) ||
+          searchCity.includes(city) ||
+          (searchAdmin && (searchAdmin.includes(city) || city.includes(searchAdmin.replace(/[^a-z0-9]+/g, ''))))
+      )
+    // Prefer boards tagged with the searched city (Coimbatore / Chennai / Mysuru) over
+    // Bengaluru-only pools when widening regional searches.
+    const preferMatchingCity = matchesSearchCity ? 0 : 1
     const preferIndiaCity =
       search.countryCode === 'IN' && board.cities && board.cities.length > 0 ? 0 : 1
-    return { board, preferCountry, preferIndiaCity, index }
+    return { board, preferCountry, preferMatchingCity, preferIndiaCity, index }
   }).filter(Boolean) as Array<{
     board: AtsBoardSeed
     preferCountry: number
+    preferMatchingCity: number
     preferIndiaCity: number
     index: number
   }>
@@ -207,6 +225,7 @@ function boardsForSearch(search: ResolvedLocation, poll: JobPoll): AtsBoardSeed[
   scored.sort(
     (a, b) =>
       a.preferCountry - b.preferCountry ||
+      a.preferMatchingCity - b.preferMatchingCity ||
       a.preferIndiaCity - b.preferIndiaCity ||
       a.index - b.index
   )

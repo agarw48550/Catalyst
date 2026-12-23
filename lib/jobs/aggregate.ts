@@ -952,12 +952,15 @@ function experienceRankBoost(
   if (experience === 'senior') {
     return isSeniorHeavyTitle(title) ? 25 : 0
   }
-  // mid / any: weight toward the searched level — demote lead/manager stacks.
+  // mid / any: student-first site — demote lead/manager stacks, lift junior/entry.
   if (isSeniorHeavyTitle(title)) {
-    if (/\b(?:director|vp|vice president|chief|head of|principal)\b/i.test(title)) return -40
-    if (/\b(?:staff|lead|manager|senior|sr\.?)\b/i.test(title)) return -20
+    if (/\b(?:director|vp|vice president|chief|head of|principal)\b/i.test(title)) return -45
+    if (/\b(?:staff|lead|manager|senior|sr\.?)\b/i.test(title)) return -32
   }
-  if (/\b(?:junior|jr\.?|mid[\s-]?level|associate|ii\b|2\b)\b/i.test(title)) return 18
+  if (/\b(?:intern|trainee|graduate|fresher|apprentice|junior|jr\.?|entry|associate|campus|early[\s-]?career)\b/i.test(title)) {
+    return 28
+  }
+  if (/\b(?:mid[\s-]?level|ii\b|2\b)\b/i.test(title)) return 14
   if (/\b(?:software engineer|developer|sde)\b/i.test(title) && !isSeniorHeavyTitle(title)) return 12
   return 0
 }
@@ -1694,15 +1697,26 @@ export async function gatherJobCandidatesDetailed(
       ;({ fallback, fallbackTiers, fallbackNote, fallbackLabel } = tryFallback(false, fallbackPool))
     }
     if (fallback.length > 0) {
-      collected = sortByProximity(fallback, activeLocation, true, 'entry').slice(0, 12)
+      const internLike = (title: string) => {
+        if (/\b(?:intern|internship|trainee|graduate|fresher|apprentice)\b/i.test(title)) return 60
+        if (/\b(?:junior|jr\.?|entry|associate|campus|early[\s-]?career)\b/i.test(title)) return 30
+        if (isSeniorHeavyTitle(title)) return -50
+        return 0
+      }
+      collected = sortByProximity(fallback, activeLocation, true, 'entry')
+        .sort((a, b) => internLike(b.title) - internLike(a.title))
+        .slice(0, 12)
       kindNote =
         'Few public internships matched; showing entry-level and junior roles instead.'
       workingPoll = entryPoll
       activeTier = fallbackTiers.length > 0 ? fallbackTiers : activeTier
+      const noteParts = [fallbackNote, kindNote]
+        .filter(Boolean)
+        .map((part) => String(part).trim().replace(/[.。]\s*$/, ''))
       activeLocation = {
         ...activeLocation,
         widened: Boolean(fallbackNote) || activeLocation.widened,
-        widenNote: [fallbackNote, kindNote].filter(Boolean).join(' ') || kindNote,
+        widenNote: noteParts.length > 0 ? `${noteParts.join('. ')}.` : kindNote,
         label: fallbackLabel || activeLocation.label,
       }
     }
