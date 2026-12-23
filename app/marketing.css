@@ -1966,11 +1966,22 @@ html[dir='rtl'] .hm-path__join--line {
   align-items: center;
   gap: var(--space-sm);
   min-height: 44px;
+  min-width: 12.5rem;
   vertical-align: middle;
 }
 
 .hm-auth-slot--nav {
   min-height: 44px;
+  min-width: 13.5rem;
+}
+
+/* Reserve space for deferred marketing chunks so late paint does not shove main. */
+.hm-landing-body-slot {
+  min-height: 48rem;
+}
+
+.hm-paper {
+  min-height: 16.5rem;
 }
 
 .hm-auth-slot--hero {

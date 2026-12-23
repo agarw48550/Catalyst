@@ -11,12 +11,14 @@ import '@/app/marketing.css'
 
 const HomeLandingBody = dynamic(
   () => import('@/components/home-landing-body').then((mod) => mod.HomeLandingBody),
-  { ssr: false, loading: () => null }
+  {
+    loading: () => <div className="hm-landing-body-slot" aria-hidden="true" />,
+  }
 )
 
 const PaperStage = dynamic(
   () => import('@/components/paper-stage').then((mod) => mod.PaperStage),
-  { ssr: false, loading: () => <div className="hm-paper" aria-hidden="true" /> }
+  { loading: () => <div className="hm-paper" aria-hidden="true" /> }
 )
 
 export default function HomePage() {

@@ -71,28 +71,13 @@ export function AppClerkProvider({ children }: { children: ReactNode }) {
       return
     }
 
-    let cancelled = false
-    const boot = () => {
-      if (!cancelled) setIdleReady(true)
-    }
-
-    const ric = window.requestIdleCallback?.bind(window)
-    let idleId: number | undefined
-    let timer: number | undefined
-    if (ric) {
-      idleId = ric(boot, { timeout: 4500 })
-    } else {
-      timer = window.setTimeout(boot, 2200)
-    }
-
-    const onInteract = () => boot()
+    // Marketing: never idle-boot Clerk. Idle/Lighthouse would swap auth UI
+    // mid-load and cause CLS. Only arm after a real user gesture.
+    const onInteract = () => setIdleReady(true)
     window.addEventListener('pointerdown', onInteract, { once: true, passive: true })
     window.addEventListener('keydown', onInteract, { once: true })
 
     return () => {
-      cancelled = true
-      if (idleId !== undefined) window.cancelIdleCallback?.(idleId)
-      if (timer !== undefined) window.clearTimeout(timer)
       window.removeEventListener('pointerdown', onInteract)
       window.removeEventListener('keydown', onInteract)
     }
