@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { EXPERIENCE_LEVELS, WORKPLACES } from './filters'
+import { EXPERIENCE_LEVELS, POSTED_WITHIN, WORKPLACES } from './filters'
 
 export const jobPollSchema = z.object({
   kind: z.enum(['job', 'internship']),
@@ -9,6 +9,8 @@ export const jobPollSchema = z.object({
   experience: z.enum(EXPERIENCE_LEVELS).optional(),
   skills: z.string().trim().max(240).optional().default(''),
   startTiming: z.enum(['asap', 'month', 'flexible']).optional(),
+  /** How fresh listings should be (days). */
+  postedWithin: z.enum(POSTED_WITHIN).optional().default('any'),
   language: z.enum(['en', 'hi', 'mr', 'or', 'zh', 'ta', 'ms', 'es', 'fr', 'ar', 'sw']).optional().default('en'),
   /** Listings vs companies to cold-email. Under-18 UI defaults to reach_out. */
   resultMode: z.enum(['listings', 'reach_out']).optional(),

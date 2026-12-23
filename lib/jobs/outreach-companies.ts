@@ -344,10 +344,11 @@ export function ensureOutreachVolume(
   companies: OutreachCompany[],
   field: string,
   interests: string,
-  limit = OUTREACH_TARGET_COUNT
+  limit = OUTREACH_TARGET_COUNT,
+  location?: string | null
 ): OutreachCompany[] {
   const floor = Math.min(6, limit)
-  const seeds = selectOutreachSeeds(field, interests, limit).map((seed) =>
+  const seeds = selectOutreachSeeds(field, interests, limit, location).map((seed) =>
     seedToOutreachCompany(seed, interests)
   )
   // Seeds first for stable volume; live/web results fill remaining slots without displacing seeds.
@@ -409,18 +410,19 @@ export async function findOutreachCompanies(
   const deadline = Date.now() + budgetMs
   const remaining = () => Math.max(400, deadline - Date.now())
 
-  // (a) Seed immediately with curated SG hosts so the UI never waits on empty research.
-  const seeds = selectOutreachSeeds(field, interests, OUTREACH_TARGET_COUNT)
+  // (a) Seed immediately with curated local hosts so the UI never waits on empty research.
+  const seeds = selectOutreachSeeds(field, interests, OUTREACH_TARGET_COUNT, location)
   let companies = ensureOutreachVolume(
     seeds.map((seed) => seedToOutreachCompany(seed, interests)),
     field,
     interests,
-    OUTREACH_TARGET_COUNT
+    OUTREACH_TARGET_COUNT,
+    location
   )
   options.onPartial?.(companies)
 
   if (options.signal?.aborted || Date.now() > deadline - 2_000) {
-    return ensureOutreachVolume(companies, field, interests, OUTREACH_TARGET_COUNT)
+    return ensureOutreachVolume(companies, field, interests, OUTREACH_TARGET_COUNT, location)
   }
 
   // (b) Augment with web research on company domains + youth hosting phrases.
@@ -453,7 +455,8 @@ export async function findOutreachCompanies(
     mergeCompanies(companies, webCompanies, OUTREACH_TARGET_COUNT + 4),
     field,
     interests,
-    OUTREACH_TARGET_COUNT
+    OUTREACH_TARGET_COUNT,
+    location
   )
   options.onPartial?.(companies)
 
@@ -463,7 +466,7 @@ export async function findOutreachCompanies(
     options.signal?.aborted ||
     companies.length >= OUTREACH_TARGET_COUNT
   ) {
-    return ensureOutreachVolume(companies, field, interests, OUTREACH_TARGET_COUNT)
+    return ensureOutreachVolume(companies, field, interests, OUTREACH_TARGET_COUNT, location)
   }
 
   const prompt = `You help a ${options.age}-year-old secondary/JC/IB student find REPUTABLE COMPANIES for short work attachments or job shadowing in ${location}.
@@ -580,13 +583,14 @@ Rules:
       mergeCompanies(companies, fromAi, OUTREACH_TARGET_COUNT + 4),
       field,
       interests,
-      OUTREACH_TARGET_COUNT
+      OUTREACH_TARGET_COUNT,
+      location
     )
   } catch {
     // Seeds + heuristic web results are enough.
   }
 
-  companies = ensureOutreachVolume(companies, field, interests, OUTREACH_TARGET_COUNT)
+  companies = ensureOutreachVolume(companies, field, interests, OUTREACH_TARGET_COUNT, location)
   options.onPartial?.(companies)
   return companies
 }

@@ -56,6 +56,8 @@ export interface JobSearchEnv {
   adzunaApiUrl: string
   adzunaCountry: string
   jobicyApiUrl: string
+  joobleApiKey: string
+  joobleApiUrl: string
 }
 
 const SENIOR = /\b(senior|sr\.?|lead|principal|staff|director|head)\b/i
@@ -111,11 +113,17 @@ export function jobSearchEnvFromProcess(env: NodeJS.ProcessEnv = process.env): J
     adzunaApiUrl: env.ADZUNA_API_URL?.trim() || 'https://api.adzuna.com/v1/api',
     adzunaCountry: countryCode(env.ADZUNA_COUNTRY),
     jobicyApiUrl: env.JOBICY_API_URL?.trim() || 'https://jobicy.com/api/v2/remote-jobs',
+    joobleApiKey: env.JOOBLE_API_KEY?.trim() || '',
+    joobleApiUrl: env.JOOBLE_API_URL?.trim() || 'https://jooble.org/api',
   }
 }
 
 export function adzunaConfigured(env: JobSearchEnv): boolean {
   return Boolean(env.adzunaAppId && env.adzunaApiKey)
+}
+
+export function joobleConfigured(env: JobSearchEnv): boolean {
+  return Boolean(env.joobleApiKey)
 }
 
 export function postedWithinDays(value: PostedWithin): number | null {

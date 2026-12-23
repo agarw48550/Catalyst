@@ -581,7 +581,7 @@
   "jobs.poll.internshipHint": "Un stage étudiant ou de début de carrière",
   "jobs.poll.jobHint": "Un poste rémunéré auquel vous pouvez postuler",
   "jobs.poll.fieldPlaceholder": "Génie logiciel, marketing, design",
-  "jobs.poll.locationPlaceholder": "Ville, ou télétravail",
+  "jobs.poll.locationPlaceholder": "Ville, district, village, ou télétravail",
   "jobs.poll.skillsPlaceholder": "Compétences à utiliser, séparées par des virgules",
   "jobs.chooseFilters": "Choisissez les options qui vous correspondent, puis lancez la recherche.",
   "eligibility.tooYoung": "Il faut avoir au moins 12 ans pour chercher un emploi ou un stage.",
@@ -758,5 +758,8 @@
   "coldEmail.deleted": "Brouillon supprimé",
   "coldEmail.deleteFailed": "Impossible de supprimer ce brouillon. Réessayez.",
   "nav.openMenu": "Ouvrir le menu",
-  "nav.closeMenu": "Fermer le menu"
+  "nav.closeMenu": "Fermer le menu",
+  "jobs.locationWiden": "Zone de recherche élargie",
+  "jobs.locationSearchingIn": "Recherche près de",
+  "jobs.matchWhyNear": "Près de votre lieu"
 }

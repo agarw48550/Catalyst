@@ -581,7 +581,7 @@
   "jobs.poll.internshipHint": "Una práctica para estudiantes o inicio de carrera",
   "jobs.poll.jobHint": "Un puesto pagado al que puedes postularte",
   "jobs.poll.fieldPlaceholder": "Ingeniería de software, marketing, diseño",
-  "jobs.poll.locationPlaceholder": "Ciudad, o remoto",
+  "jobs.poll.locationPlaceholder": "Ciudad, distrito, pueblo, o remoto",
   "jobs.poll.skillsPlaceholder": "Habilidades que quieres usar, separadas por comas",
   "jobs.chooseFilters": "Elige las opciones que te encajan y luego busca.",
   "eligibility.tooYoung": "Necesitas tener al menos 12 años para buscar empleos o prácticas.",
@@ -758,5 +758,8 @@
   "coldEmail.deleted": "Borrador eliminado",
   "coldEmail.deleteFailed": "No se pudo eliminar el borrador. Inténtalo de nuevo.",
   "nav.openMenu": "Abrir menú",
-  "nav.closeMenu": "Cerrar menú"
+  "nav.closeMenu": "Cerrar menú",
+  "jobs.locationWiden": "Área de búsqueda ampliada",
+  "jobs.locationSearchingIn": "Buscando cerca de",
+  "jobs.matchWhyNear": "Cerca de tu ubicación"
 }

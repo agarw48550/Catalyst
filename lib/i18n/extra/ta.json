@@ -581,7 +581,7 @@
   "jobs.poll.internshipHint": "மாணவர் அல்லது தொடக்க நிலை பயிற்சி இடம்",
   "jobs.poll.jobHint": "நீங்கள் விண்ணப்பிக்கக்கூடிய ஊதியப் பணி",
   "jobs.poll.fieldPlaceholder": "மென்பொருள் பொறியியல், சந்தைப்படுத்தல், வடிவமைப்பு",
-  "jobs.poll.locationPlaceholder": "நகரம், அல்லது தொலைதூர வேலை",
+  "jobs.poll.locationPlaceholder": "நகரம், மாவட்டம், கிராமம், அல்லது தொலைதூர வேலை",
   "jobs.poll.skillsPlaceholder": "நீங்கள் பயன்படுத்த விரும்பும் திறன்கள், காற்புள்ளியால் பிரிக்கவும்",
   "jobs.chooseFilters": "உங்களுக்குப் பொருந்தும் விருப்பங்களைத் தேர்ந்தெடுத்து தேடுங்கள்.",
   "eligibility.tooYoung": "வேலை அல்லது பயிற்சியைத் தேட குறைந்தது 12 வயது வேண்டும்.",
@@ -758,5 +758,8 @@
   "coldEmail.deleted": "வரைவு நீக்கப்பட்டது",
   "coldEmail.deleteFailed": "வரைவை நீக்க முடியவில்லை. மீண்டும் முயலவும்.",
   "nav.openMenu": "மெனுவைத் திற",
-  "nav.closeMenu": "மெனுவை மூடு"
+  "nav.closeMenu": "மெனுவை மூடு",
+  "jobs.locationWiden": "தேடல் பகுதி விரிவாக்கப்பட்டது",
+  "jobs.locationSearchingIn": "அருகில் தேடுகிறது",
+  "jobs.matchWhyNear": "உங்கள் இடத்திற்கு அருகில்"
 }

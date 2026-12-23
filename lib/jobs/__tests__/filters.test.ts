@@ -26,6 +26,8 @@ const env: JobSearchEnv = {
   adzunaApiUrl: 'https://api.adzuna.com/v1/api',
   adzunaCountry: 'in',
   jobicyApiUrl: 'https://jobicy.com/api/v2/remote-jobs',
+  joobleApiKey: '',
+  joobleApiUrl: 'https://jooble.org/api',
 }
 
 function filters(overrides: Partial<JobSearchFilters> = {}): JobSearchFilters {

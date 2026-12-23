@@ -332,6 +332,141 @@ export const SINGAPORE_OUTREACH_SEEDS: OutreachSeed[] = [
   },
 ]
 
+/**
+ * Curated India organisations with public student / youth / campus pathways.
+ * Contact is always a public page on the org domain — never guessed emails.
+ */
+export const INDIA_OUTREACH_SEEDS: OutreachSeed[] = [
+  {
+    company: 'NASSCOM Foundation',
+    companyDomain: 'nasscomfoundation.org',
+    fields: ['software', 'engineering', 'digital', 'data', 'stem'],
+    whyFits: 'Runs digital skilling and youth employability programmes across India.',
+    evidence: {
+      title: 'NASSCOM Foundation programmes',
+      url: 'https://nasscomfoundation.org/',
+      snippet:
+        'NASSCOM Foundation publishes youth and digital skilling programmes that introduce students to technology careers.',
+      scope: 'general_student',
+    },
+    contact: { kind: 'page', value: 'https://nasscomfoundation.org/contact-us/' },
+  },
+  {
+    company: 'Tata Consultancy Services',
+    companyDomain: 'tcs.com',
+    fields: ['software', 'engineering', 'data', 'product', 'design'],
+    whyFits: 'Hosts campus and early-career pathways for students exploring technology roles in India.',
+    evidence: {
+      title: 'TCS careers',
+      url: 'https://www.tcs.com/careers',
+      snippet:
+        'TCS publishes careers and campus pathways for students interested in software and consulting roles.',
+      scope: 'general_student',
+    },
+    contact: { kind: 'page', value: 'https://www.tcs.com/contact-us' },
+  },
+  {
+    company: 'Infosys',
+    companyDomain: 'infosys.com',
+    fields: ['software', 'engineering', 'data', 'stem'],
+    whyFits: 'Offers campus hiring and student-facing technology career pathways in India.',
+    evidence: {
+      title: 'Infosys careers',
+      url: 'https://www.infosys.com/careers/',
+      snippet:
+        'Infosys careers pages describe campus and early-talent pathways for technology students.',
+      scope: 'general_student',
+    },
+    contact: { kind: 'page', value: 'https://www.infosys.com/contact.html' },
+  },
+  {
+    company: 'Wipro',
+    companyDomain: 'wipro.com',
+    fields: ['software', 'engineering', 'data', 'cyber'],
+    whyFits: 'Runs campus and early-career programmes for technology students in India.',
+    evidence: {
+      title: 'Wipro careers',
+      url: 'https://careers.wipro.com/',
+      snippet:
+        'Wipro careers host campus and early-talent opportunities for students exploring IT careers.',
+      scope: 'general_student',
+    },
+    contact: { kind: 'page', value: 'https://www.wipro.com/contact-wipro/' },
+  },
+  {
+    company: 'ISRO',
+    companyDomain: 'isro.gov.in',
+    fields: ['engineering', 'electronics', 'physics', 'stem', 'research', 'aerospace'],
+    whyFits: 'Publishes student and research-facing pathways in space science and engineering.',
+    evidence: {
+      title: 'ISRO careers / opportunities',
+      url: 'https://www.isro.gov.in/Careers.html',
+      snippet:
+        'ISRO lists public career and opportunity pages for students interested in space science and engineering.',
+      scope: 'general_student',
+    },
+    contact: { kind: 'page', value: 'https://www.isro.gov.in/ContactUs.html' },
+  },
+  {
+    company: 'National Skill Development Corporation',
+    companyDomain: 'nsdcindia.org',
+    fields: ['skills', 'vocational', 'stem', 'software', 'engineering'],
+    whyFits: 'Coordinates skill-development programmes that help Indian youth enter industry pathways.',
+    evidence: {
+      title: 'NSDC programmes',
+      url: 'https://nsdcindia.org/',
+      snippet:
+        'NSDC publishes skill-development and youth employability programmes across India.',
+      scope: 'high_school',
+    },
+    contact: { kind: 'page', value: 'https://nsdcindia.org/contact-us' },
+  },
+  {
+    company: 'MyGov India',
+    companyDomain: 'mygov.in',
+    fields: ['civic', 'policy', 'digital', 'design', 'communication'],
+    whyFits: 'Hosts youth engagement and digital participation programmes with public contact channels.',
+    evidence: {
+      title: 'MyGov youth / engage',
+      url: 'https://www.mygov.in/',
+      snippet:
+        'MyGov invites youth participation in public programmes and digital campaigns.',
+      scope: 'high_school',
+    },
+    contact: { kind: 'page', value: 'https://www.mygov.in/contact-us/' },
+  },
+  {
+    company: 'Google India',
+    companyDomain: 'google.com',
+    fields: ['software', 'engineering', 'data', 'design', 'product'],
+    whyFits: 'Publishes student and early-career technology programmes with India-facing career pages.',
+    evidence: {
+      title: 'Google careers students',
+      url: 'https://careers.google.com/students/',
+      snippet:
+        'Google careers lists student programmes and early-career pathways, including India locations.',
+      scope: 'general_student',
+    },
+    contact: { kind: 'page', value: 'https://careers.google.com/contact-us/' },
+  },
+]
+
+export const GLOBAL_OUTREACH_SEEDS: OutreachSeed[] = [
+  {
+    company: 'UNICEF',
+    companyDomain: 'unicef.org',
+    fields: ['civic', 'healthcare', 'education', 'communication', 'design'],
+    whyFits: 'Hosts youth and student volunteer pathways with public contact pages worldwide.',
+    evidence: {
+      title: 'UNICEF volunteering / youth',
+      url: 'https://www.unicef.org/careers',
+      snippet: 'UNICEF publishes careers and youth engagement pathways with public contact options.',
+      scope: 'high_school',
+    },
+    contact: { kind: 'page', value: 'https://www.unicef.org/about/contact' },
+  },
+]
+
 const FIELD_ALIASES: Record<string, string[]> = {
   swe: ['software', 'engineering'],
   'software engineering': ['software', 'engineering'],
@@ -379,13 +514,30 @@ export function scoreOutreachSeed(seed: OutreachSeed, tokens: string[]): number 
   return score
 }
 
+function outreachPoolForLocation(location?: string | null): OutreachSeed[] {
+  const place = (location || '').trim().toLowerCase()
+  if (!place || /\bsingapore\b|\bsg\b/.test(place)) {
+    return [...SINGAPORE_OUTREACH_SEEDS]
+  }
+  if (
+    /\bindia\b|bharat|bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram|ahmedabad|jaipur|kochi|lucknow|indore|bhubaneswar|coimbatore|nagpur|surat|patna|ranchi|guwahati/.test(
+      place
+    )
+  ) {
+    return [...INDIA_OUTREACH_SEEDS, ...GLOBAL_OUTREACH_SEEDS]
+  }
+  return [...INDIA_OUTREACH_SEEDS, ...SINGAPORE_OUTREACH_SEEDS, ...GLOBAL_OUTREACH_SEEDS]
+}
+
 export function selectOutreachSeeds(
   field: string,
   interests?: string | null,
-  limit = 8
+  limit = 8,
+  location?: string | null
 ): OutreachSeed[] {
   const tokens = seedFieldTokens(field, interests)
-  const scored = [...SINGAPORE_OUTREACH_SEEDS]
+  const pool = outreachPoolForLocation(location)
+  const scored = [...pool]
     .map((seed) => ({ seed, score: scoreOutreachSeed(seed, tokens) }))
     .sort((a, b) => b.score - a.score || a.seed.company.localeCompare(b.seed.company))
 
@@ -393,7 +545,7 @@ export function selectOutreachSeeds(
   const floor = Math.min(6, limit)
   if (matched.length >= floor) return matched.slice(0, limit)
 
-  // Always pad with the remaining curated SG hosts so searches never collapse to 1–2 cards.
+  // Always pad with the remaining curated hosts so searches never collapse to 1–2 cards.
   const seen = new Set(matched.map((seed) => seed.company.toLowerCase()))
   const padded = [...matched]
   for (const row of scored) {

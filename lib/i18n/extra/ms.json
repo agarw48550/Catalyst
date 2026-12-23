@@ -581,7 +581,7 @@
   "jobs.poll.internshipHint": "Penempatan pelajar atau awal kerjaya",
   "jobs.poll.jobHint": "Peranan berbayar yang boleh anda mohon",
   "jobs.poll.fieldPlaceholder": "Kejuruteraan perisian, pemasaran, reka bentuk",
-  "jobs.poll.locationPlaceholder": "Bandar, atau jarak jauh",
+  "jobs.poll.locationPlaceholder": "Bandar, daerah, kampung, atau jarak jauh",
   "jobs.poll.skillsPlaceholder": "Kemahiran yang mahu anda guna, dipisahkan dengan koma",
   "jobs.chooseFilters": "Pilih pilihan yang sesuai, kemudian cari.",
   "eligibility.tooYoung": "Anda perlu berumur sekurang-kurangnya 12 tahun untuk mencari kerja atau latihan industri.",
@@ -758,5 +758,8 @@
   "coldEmail.deleted": "Draf dipadam",
   "coldEmail.deleteFailed": "Tidak dapat memadam draf ini. Cuba lagi.",
   "nav.openMenu": "Buka menu",
-  "nav.closeMenu": "Tutup menu"
+  "nav.closeMenu": "Tutup menu",
+  "jobs.locationWiden": "Kawasan carian diperluaskan",
+  "jobs.locationSearchingIn": "Mencari berhampiran",
+  "jobs.matchWhyNear": "Dekat lokasi anda"
 }

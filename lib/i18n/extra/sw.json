@@ -581,7 +581,7 @@
   "jobs.poll.internshipHint": "Nafasi ya mwanafunzi au mwanzo wa kazi",
   "jobs.poll.jobHint": "Nafasi yenye malipo unayoweza kuomba",
   "jobs.poll.fieldPlaceholder": "Uhandisi wa programu, masoko, ubunifu",
-  "jobs.poll.locationPlaceholder": "Jiji, au kazi ya mbali",
+  "jobs.poll.locationPlaceholder": "Jiji, wilaya, kijiji, au kazi ya mbali",
   "jobs.poll.skillsPlaceholder": "Ujuzi unaotaka kutumia, ukitenganishwa kwa koma",
   "jobs.chooseFilters": "Chagua chaguo zinazokufaa, kisha tafuta.",
   "eligibility.tooYoung": "Unahitaji kuwa na angalau miaka 12 ili kutafuta kazi au mafunzo.",
@@ -758,5 +758,8 @@
   "coldEmail.deleted": "Rasimu imefutwa",
   "coldEmail.deleteFailed": "Imeshindwa kufuta rasimu. Jaribu tena.",
   "nav.openMenu": "Fungua menyu",
-  "nav.closeMenu": "Funga menyu"
+  "nav.closeMenu": "Funga menyu",
+  "jobs.locationWiden": "Eneo la utafutaji limepanuliwa",
+  "jobs.locationSearchingIn": "Inatafuta karibu na",
+  "jobs.matchWhyNear": "Karibu na eneo lako"
 }

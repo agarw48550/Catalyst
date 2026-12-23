@@ -74,6 +74,7 @@ export function JobResearch() {
   const [matches, setMatches] = useState<JobMatchItem[] | null>(null)
   const [outreach, setOutreach] = useState<OutreachCompany[] | null>(null)
   const [suggestions, setSuggestions] = useState<string[]>([])
+  const [locationNote, setLocationNote] = useState<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
   const searchParamsKey = searchParams.toString()
 
@@ -113,6 +114,7 @@ export function JobResearch() {
     setErrorCode(null)
     setErrorText(null)
     setSuggestions([])
+    setLocationNote(null)
     setMatches(null)
     setOutreach(null)
     if (typeof window !== 'undefined' && requestPoll.field.trim().length >= 2) {
@@ -219,8 +221,12 @@ export function JobResearch() {
         const reader = response.body.getReader()
         const decoder = new TextDecoder()
         let buffer = ''
-        let donePayload: { matches?: JobMatchItem[]; suggestions?: unknown; error?: string } | null =
-          null
+        let donePayload: {
+          matches?: JobMatchItem[]
+          suggestions?: unknown
+          error?: string
+          location?: { label?: string; widenNote?: string; widened?: boolean }
+        } | null = null
         while (true) {
           const { value, done } = await reader.read()
           if (done) break
@@ -234,6 +240,7 @@ export function JobResearch() {
               matches?: JobMatchItem[]
               suggestions?: unknown
               error?: string
+              location?: { label?: string; widenNote?: string; widened?: boolean }
             }
             try {
               event = JSON.parse(line) as {
@@ -241,6 +248,7 @@ export function JobResearch() {
                 matches?: JobMatchItem[]
                 suggestions?: unknown
                 error?: string
+                location?: { label?: string; widenNote?: string; widened?: boolean }
               }
             } catch {
               continue
@@ -263,6 +271,12 @@ export function JobResearch() {
         setSuggestions(
           Array.isArray(donePayload?.suggestions) ? donePayload.suggestions.map(String) : []
         )
+        const widen = donePayload?.location?.widenNote?.trim()
+        const label = donePayload?.location?.label?.trim()
+        setLocationNote(widen || (label ? `${t('jobs.locationSearchingIn')} ${label}` : null))
+        if (label && typeof window !== 'undefined') {
+          window.localStorage.setItem('catalyst.jobs.location', label)
+        }
         return
       }
       const payload = await response.json()
@@ -277,6 +291,12 @@ export function JobResearch() {
       }
       setMatches(payload.matches || [])
       setSuggestions(Array.isArray(payload.suggestions) ? payload.suggestions.map(String) : [])
+      const widen = payload.location?.widenNote?.trim()
+      const label = payload.location?.label?.trim()
+      setLocationNote(widen || (label ? `${t('jobs.locationSearchingIn')} ${label}` : null))
+      if (label && typeof window !== 'undefined') {
+        window.localStorage.setItem('catalyst.jobs.location', label)
+      }
     } catch (matchError: unknown) {
       if (controller.signal.aborted) return
       setMatches(null)
@@ -333,6 +353,7 @@ export function JobResearch() {
       </section>
 
       <section className="hm-wrap hm-jobs__results" aria-live="polite">
+        {locationNote ? <p className="hm-jobs__location-note">{locationNote}</p> : null}
         {busy && !(matches && matches.length > 0) && !(outreach && outreach.length > 0) && (
           <div className="hm-jobs__loading" role="status">
             <h2>{t('jobs.searching')}</h2>
@@ -342,7 +363,13 @@ export function JobResearch() {
         {empty && (
           <div className="hm-jobs__empty">
             <h2>{showingOutreach ? t('jobs.outreach.emptyTitle') : t('jobs.emptyTitle')}</h2>
-            <p>{showingOutreach ? t('jobs.outreach.empty') : t('jobs.empty')}</p>
+            <p>
+              {showingOutreach
+                ? t('jobs.outreach.empty')
+                : locationNote
+                  ? `${t('jobs.empty')} ${locationNote}`
+                  : t('jobs.empty')}
+            </p>
             {suggestions.length > 0 && (
               <>
                 <p>{t('jobs.emptySuggestions')}</p>

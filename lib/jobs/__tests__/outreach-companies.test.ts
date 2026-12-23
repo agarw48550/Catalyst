@@ -117,7 +117,7 @@ describe('outreach contact safety', () => {
   })
 
   it('seeds 6–10 reputable SG orgs for design and software searches', () => {
-    const design = selectOutreachSeeds('design', 'product design', 8)
+    const design = selectOutreachSeeds('design', 'product design', 8, 'Singapore')
     expect(design.length).toBeGreaterThanOrEqual(6)
     expect(design.length).toBeLessThanOrEqual(10)
     expect(design.every((seed) => !/internshipglobal|efinancialcareers|glassdoor|linkedin/i.test(seed.evidence.url))).toBe(
@@ -125,7 +125,7 @@ describe('outreach contact safety', () => {
     )
     expect(design.some((seed) => /frog|accenture|govtech|grab|sea/i.test(seed.company))).toBe(true)
 
-    const swe = selectOutreachSeeds('software engineering', null, 8)
+    const swe = selectOutreachSeeds('software engineering', null, 8, 'Singapore')
     expect(swe.length).toBeGreaterThanOrEqual(6)
     const cards = swe.map((seed) => seedToOutreachCompany(seed, 'software engineering'))
     expect(cards.every((card) => card.evidence.url.startsWith('https://'))).toBe(true)
@@ -141,6 +141,14 @@ describe('outreach contact safety', () => {
       true
     )
     expect(cards.some((card) => /general student programmes/i.test(card.evidence.title))).toBe(true)
+  })
+
+  it('seeds India orgs for India locations with contact pages only', () => {
+    const india = selectOutreachSeeds('software engineering', null, 8, 'Pune, Maharashtra, India')
+    expect(india.length).toBeGreaterThanOrEqual(6)
+    expect(india.some((seed) => /TCS|Infosys|Wipro|NASSCOM|ISRO|NSDC/i.test(seed.company))).toBe(true)
+    expect(india.every((seed) => seed.contact.kind === 'page')).toBe(true)
+    expect(india.every((seed) => seed.contact.value.startsWith('https://'))).toBe(true)
   })
 
   it('extracts emails only when they appear in sourced page text', () => {

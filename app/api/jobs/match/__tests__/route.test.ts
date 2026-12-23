@@ -28,6 +28,24 @@ vi.mock('@/lib/ai/openrouter', () => ({
 
 vi.mock('@/lib/jobs/aggregate', () => ({
   gatherJobCandidates: mockGatherJobCandidates,
+  gatherJobCandidatesDetailed: async (...args: unknown[]) => {
+    const candidates = await mockGatherJobCandidates(...args)
+    return {
+      candidates,
+      location: {
+        raw: 'Mumbai',
+        label: 'Mumbai, India',
+        city: 'Mumbai',
+        country: 'India',
+        countryCode: 'IN',
+        currency: 'INR',
+        currencySymbol: '₹',
+        source: 'user',
+      },
+      sourceHealth: {},
+    }
+  },
+  emptyMatchSuggestions: () => ['Try Remote'],
   capGlassdoorCandidates: <T,>(items: T[]) => items,
 }))
 

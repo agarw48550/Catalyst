@@ -1336,6 +1336,50 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
   gap: var(--space-2xs);
 }
 
+.hm-jobs__location {
+  position: relative;
+}
+
+.hm-jobs__suggest {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 0.25rem;
+  list-style: none;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-input);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
+  max-height: 14rem;
+  overflow: auto;
+}
+
+.hm-jobs__suggest-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0.55rem 0.7rem;
+  border-radius: calc(var(--radius-input) - 2px);
+  cursor: pointer;
+}
+
+.hm-jobs__suggest-item:hover,
+.hm-jobs__suggest-item:focus-visible {
+  background: var(--color-muted, rgba(0, 0, 0, 0.05));
+}
+
+.hm-jobs__location-note {
+  margin: 0 0 var(--space-sm);
+  color: var(--color-ink-muted, inherit);
+  font-size: 0.95rem;
+}
+
 .hm-jobs__loading,
 .hm-jobs__empty,
 .hm-jobs__error {

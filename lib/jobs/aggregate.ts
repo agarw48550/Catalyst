@@ -1,6 +1,20 @@
 import { searchTavily } from '@/lib/search/tavily'
 import { searchDuckDuckGo } from '@/lib/search/duckduckgo'
+import { braveConfigured, searchBrave } from '@/lib/search/brave'
 import { searchLiveJobs } from './search'
+import {
+  fetchAtsSeedCandidates,
+  fetchMyCareersFutureCandidates,
+  fetchRemotiveCandidates,
+} from './ats-boards'
+import {
+  countryCodeFromText,
+  proximityScore,
+  resolveSearchLocation,
+  type GeoHeaders,
+  type ResolvedLocation,
+} from './location-context'
+import { SourceHealthLog } from './source-health'
 import { pollToSearchQuery, type JobPoll } from './poll'
 import { normalizeUrl } from './match-schema'
 import {
@@ -90,6 +104,20 @@ export interface GatherJobCandidatesOptions {
   /** Skip live page enrichment (tests). */
   skipEnrich?: boolean
   fetchImpl?: typeof fetch
+  /** Vercel / CF geo headers for default location. */
+  geo?: GeoHeaders
+  /** Pre-resolved location (tests / route). */
+  resolvedLocation?: ResolvedLocation
+  /** Force-skip Tavily (tests that assert keyless volume). */
+  skipTavily?: boolean
+  /** Called after the keyless/keyed primary layer (before gap-filler / enrich). */
+  onPrimary?: (candidates: JobCandidate[], location: ResolvedLocation) => void
+}
+
+export interface GatherJobCandidatesResult {
+  candidates: JobCandidate[]
+  location: ResolvedLocation
+  sourceHealth: ReturnType<SourceHealthLog['summary']>
 }
 
 /** Soft floor: widen sources when filtering leaves fewer than this. */
@@ -189,6 +217,16 @@ export function fieldSearchVariants(
     if (kind === 'internship') {
       out.push('data science intern', 'data scientist intern', 'data analyst intern', 'ML intern')
     }
+  } else if (/\bswe\b/i.test(base)) {
+    out.push(
+      'software engineer',
+      'software developer',
+      'SWE',
+      'backend engineer',
+      'full stack developer'
+    )
+  } else if (/product\s+manag|\bpm\b/i.test(base)) {
+    out.push('product manager', 'product management', 'PM', 'associate product manager')
   } else if (/data\s+analy/i.test(base)) {
     out.push('data analyst', 'business analyst', 'analytics', 'data scientist')
     if (kind === 'internship') {
@@ -268,6 +306,7 @@ export function locationFitsPoll(candidate: JobCandidate, poll: JobPoll): boolea
   const place = (candidate.location || inferred || '').replace(/^Not remote:\s*/i, '').trim()
   const withPlace = { ...candidate, location: place }
   const sgWanted = /\bsingapore\b|\bsg\b/i.test(wanted)
+  const wantedCountry = countryCodeFromText(wanted)
 
   if (sgWanted && foreignBlocksSingapore(withPlace)) return false
 
@@ -290,6 +329,7 @@ export function locationFitsPoll(candidate: JobCandidate, poll: JobPoll): boolea
       }
       return false
     }
+    // India / other city searches: keep ATS posts without a parsed place; proximity ranks later.
     return true
   }
   const wantedBits = wanted
@@ -304,6 +344,9 @@ export function locationFitsPoll(candidate: JobCandidate, poll: JobPoll): boolea
   if (sgWanted) {
     return /\bsingapore\b|\bsg\b/i.test(hay) && !foreignBlocksSingapore(withPlace)
   }
+  // Same country (e.g. Pune search keeping Mumbai/Bengaluru) — proximity ranking orders them.
+  const placeCountry = countryCodeFromText(place)
+  if (wantedCountry !== 'OTHER' && placeCountry === wantedCountry) return true
   return false
 }
 
@@ -984,7 +1027,7 @@ async function boardCandidates(
       experience,
       salaryMin: null,
       salaryMax: null,
-      postedWithin: 'any',
+      postedWithin: poll.postedWithin || 'any',
       page: 1,
     },
     {
@@ -1028,24 +1071,42 @@ function singaporeSiteQueries(poll: JobPoll): string[] {
 async function searchOneWebQuery(
   webQuery: string,
   poll: JobPoll,
-  perQueryHits: number
+  perQueryHits: number,
+  options: { allowTavily?: boolean; fetchImpl?: typeof fetch } = {}
 ): Promise<JobCandidate[]> {
-  try {
-    const web = await searchTavily(webQuery, perQueryHits)
-    console.info('[jobs.match] tavily', { query: webQuery, hits: web.length, source: 'tavily' })
-    return web.filter((item) => item.url).map((item) => webToCandidate(item, poll))
-  } catch (error) {
-    console.warn('[jobs.match] tavily failed', {
-      query: webQuery,
-      error: error instanceof Error ? error.message : error,
-    })
+  const allowTavily = options.allowTavily !== false && Boolean(process.env.TAVILY_API_KEY)
+  if (allowTavily) {
     try {
-      const web = await searchDuckDuckGo(webQuery, perQueryHits)
-      console.info('[jobs.match] ddg', { query: webQuery, hits: web.length, source: 'duckduckgo' })
+      const web = await searchTavily(webQuery, perQueryHits)
+      console.info('[jobs.match] tavily', { query: webQuery, hits: web.length, source: 'tavily' })
       return web.filter((item) => item.url).map((item) => webToCandidate(item, poll))
-    } catch {
-      return []
+    } catch (error) {
+      console.warn('[jobs.match] tavily failed', {
+        query: webQuery,
+        error: error instanceof Error ? error.message : error,
+      })
     }
+  }
+  if (braveConfigured()) {
+    try {
+      const web = await searchBrave(webQuery, perQueryHits, { fetchImpl: options.fetchImpl })
+      console.info('[jobs.match] brave', { query: webQuery, hits: web.length, source: 'brave' })
+      return web.filter((item) => item.url).map((item) =>
+        webToCandidate({ title: item.title, url: item.url, content: item.content }, poll)
+      )
+    } catch (error) {
+      console.warn('[jobs.match] brave failed', {
+        query: webQuery,
+        error: error instanceof Error ? error.message : error,
+      })
+    }
+  }
+  try {
+    const web = await searchDuckDuckGo(webQuery, perQueryHits)
+    console.info('[jobs.match] ddg', { query: webQuery, hits: web.length, source: 'duckduckgo' })
+    return web.filter((item) => item.url).map((item) => webToCandidate(item, poll))
+  } catch {
+    return []
   }
 }
 
@@ -1115,170 +1176,267 @@ export function applySuggestionToPoll(poll: JobPoll, suggestion: string): JobPol
   }
 }
 
+function asCandidates(rows: Array<{
+  title: string
+  company: string
+  location: string
+  description: string
+  url: string
+  jobType: string | null
+  source: string
+  verifiedRemote?: boolean
+  datePosted?: string
+}>): JobCandidate[] {
+  return rows.map((row) => ({
+    title: row.title,
+    company: row.company,
+    location: row.location,
+    description: row.description,
+    url: row.url,
+    jobType: row.jobType,
+    source: row.source,
+    verifiedRemote: row.verifiedRemote,
+    datePosted: row.datePosted,
+  }))
+}
+
+function sortByProximity(candidates: JobCandidate[], search: ResolvedLocation): JobCandidate[] {
+  return [...candidates].sort((a, b) => {
+    const scoreA = proximityScore({
+      listingLocation: a.location,
+      listingRemote: a.verifiedRemote,
+      search,
+    })
+    const scoreB = proximityScore({
+      listingLocation: b.location,
+      listingRemote: b.verifiedRemote,
+      search,
+    })
+    return scoreB - scoreA
+  })
+}
+
 export async function gatherJobCandidates(
   poll: JobPoll,
   options: GatherJobCandidatesOptions = {}
 ): Promise<JobCandidate[]> {
+  const detailed = await gatherJobCandidatesDetailed(poll, options)
+  return detailed.candidates
+}
+
+export async function gatherJobCandidatesDetailed(
+  poll: JobPoll,
+  options: GatherJobCandidatesOptions = {}
+): Promise<GatherJobCandidatesResult> {
   const age = options.age ?? null
   const query = pollToSearchQuery(poll)
   const pollRemote = wantsRemoteSearch(poll)
+  const health = new SourceHealthLog()
+  const fetchImpl = options.fetchImpl ?? fetch
 
-  // First pass: boards + web in parallel (keeps graphic-design searches near the 4s target).
-  const [board, web] = await Promise.all([
-    boardCandidates(poll, age, {
-      workplace: pollRemote ? 'remote' : poll.workplace,
-      location: pollRemote ? '' : poll.location,
-    }),
-    webCandidates(poll, age, query),
+  const location =
+    options.resolvedLocation ||
+    (await resolveSearchLocation({
+      userLocation: poll.location,
+      geo: options.geo,
+      fetchImpl,
+    }))
+
+  // Prefer the resolved label on the poll so filters / Adzuna where= stay coherent.
+  const locatedPoll: JobPoll =
+    poll.location?.trim() || pollRemote
+      ? poll
+      : { ...poll, location: location.label }
+
+  // Primary layer: keyless structured sources (ATS boards, MCF, Remotive) + keyed boards.
+  const [ats, mcf, remotive, board] = await Promise.all([
+    fetchAtsSeedCandidates(locatedPoll, location, { fetchImpl, health }),
+    fetchMyCareersFutureCandidates(locatedPoll, location, { fetchImpl, health }),
+    pollRemote || locatedPoll.workplace === 'remote' || locatedPoll.workplace === 'any'
+      ? fetchRemotiveCandidates(locatedPoll, { fetchImpl, health })
+      : Promise.resolve([]),
+    health.track('adzuna', 'keyed', () =>
+      boardCandidates(locatedPoll, age, {
+        workplace: pollRemote ? 'remote' : locatedPoll.workplace,
+        location: pollRemote ? '' : locatedPoll.location,
+      })
+    ),
   ])
-  console.info('[jobs.match] sources', {
-    board: board.length,
-    web: web.length,
-    adzunaCountry: adzunaCountryFromLocation(poll.location) || jobSearchEnvFromProcess().adzunaCountry,
-    location: poll.location,
-    hasAdzuna: Boolean(process.env.ADZUNA_APP_ID && process.env.ADZUNA_API_KEY),
-    hasTavily: Boolean(process.env.TAVILY_API_KEY),
-    hasJooble: Boolean(process.env.JOOBLE_API_URL || process.env.JOOBLE_API_KEY),
-  })
-  let collected = dedupeCandidates([...board, ...web])
-  let verifiedRemoteCount = collected.filter((candidate) => candidate.verifiedRemote).length
-  console.info('[jobs.match] after first pass', { count: collected.length, verifiedRemote: verifiedRemoteCount })
 
-  // When a Remote search found zero verified remotes, hit remote-specific board/web terms once.
+  let collected = filterCandidatesWithStats(
+    dedupeCandidates([
+      ...asCandidates(ats),
+      ...asCandidates(mcf),
+      ...asCandidates(remotive),
+      ...board,
+    ]),
+    locatedPoll,
+    age,
+    'primary'
+  ).kept
+  console.info('[jobs.match] sources', {
+    ats: ats.length,
+    mcf: mcf.length,
+    remotive: remotive.length,
+    board: board.length,
+    location: location.label,
+    country: location.countryCode,
+    hasAdzuna: Boolean(process.env.ADZUNA_APP_ID && process.env.ADZUNA_API_KEY),
+    hasTavily: Boolean(process.env.TAVILY_API_KEY) && !options.skipTavily,
+    hasJooble: Boolean(process.env.JOOBLE_API_KEY),
+    hasBrave: braveConfigured(),
+  })
+  health.log()
+
+  let verifiedRemoteCount = collected.filter((candidate) => candidate.verifiedRemote).length
+  console.info('[jobs.match] after primary pass', {
+    count: collected.length,
+    verifiedRemote: verifiedRemoteCount,
+  })
+  options.onPrimary?.(
+    applyRemoteHonesty(
+      sortByProximity(rankCandidates(collected, locatedPoll, age), location),
+      locatedPoll
+    ),
+    location
+  )
+
   if (pollRemote && verifiedRemoteCount === 0) {
-    const remoteQueries = remoteSearchQueries(poll).slice(0, 2)
-    const remoteBatches = await Promise.all([
-      boardCandidates(poll, age, {
-        query: `${poll.field} remote`,
+    const [remoteBoard, remoteRemotive] = await Promise.all([
+      boardCandidates(locatedPoll, age, {
+        query: `${locatedPoll.field} remote`,
         location: '',
         workplace: 'remote',
         extraAdzunaPages: 1,
       }),
-      ...remoteQueries.map((remoteQuery) => webCandidates(poll, age, remoteQuery)),
+      fetchRemotiveCandidates(locatedPoll, { fetchImpl, health }),
     ])
-    collected = dedupeCandidates([...collected, ...remoteBatches.flat()])
+    collected = filterCandidatesWithStats(
+      dedupeCandidates([
+        ...collected,
+        ...remoteBoard,
+        ...asCandidates(remoteRemotive),
+      ]),
+      locatedPoll,
+      age,
+      'remote-widen'
+    ).kept
     verifiedRemoteCount = collected.filter((candidate) => candidate.verifiedRemote).length
-    console.info('[jobs.match] after remote sources', {
-      count: collected.length,
-      verifiedRemote: verifiedRemoteCount,
-    })
   }
 
-  // Sparse widen — internship and thin job searches need more query variants.
-  const candidateFloor = poll.kind === 'internship' ? 8 : MATCH_CANDIDATE_FLOOR
+  // Sparse widen on keyed boards / related queries — still no Tavily yet.
+  const candidateFloor = locatedPoll.kind === 'internship' ? 8 : MATCH_CANDIDATE_FLOOR
   if (collected.length < candidateFloor) {
-    const relatedLimit = poll.kind === 'internship' ? 4 : 3
-    const related = relatedSearchQueries(poll).slice(0, relatedLimit)
-    const variants = fieldSearchVariants(poll.field, poll.kind)
-    const altField = variants[1] || poll.field
+    const related = relatedSearchQueries(locatedPoll).slice(0, locatedPoll.kind === 'internship' ? 4 : 3)
+    const variants = fieldSearchVariants(locatedPoll.field, locatedPoll.kind)
+    const altField = variants[1] || locatedPoll.field
     const sweField = variants[2] || altField
-    const kindToken = poll.kind === 'internship' ? 'internship' : 'job'
     const widen = await Promise.all([
-      boardCandidates(poll, age, {
-        extraAdzunaPages: poll.kind === 'internship' ? 2 : 1,
+      boardCandidates(locatedPoll, age, {
+        extraAdzunaPages: locatedPoll.kind === 'internship' ? 2 : 1,
         query:
-          poll.kind === 'internship'
-            ? `${altField} internship`
-            : `junior ${altField}`,
+          locatedPoll.kind === 'internship' ? `${altField} internship` : `junior ${altField}`,
       }),
-      boardCandidates(poll, age, {
-        query: poll.kind === 'internship' ? `${sweField} intern` : sweField,
-        location: pollRemote || !poll.location.trim() ? '' : poll.location,
-        workplace: pollRemote ? 'remote' : poll.workplace,
+      boardCandidates(locatedPoll, age, {
+        query: locatedPoll.kind === 'internship' ? `${sweField} intern` : sweField,
+        location: pollRemote || !locatedPoll.location.trim() ? '' : locatedPoll.location,
+        workplace: pollRemote ? 'remote' : locatedPoll.workplace,
       }),
-      webCandidates(
-        poll,
-        age,
-        `${altField} ${poll.location || ''} ${kindToken} apply`.trim()
-      ),
-      ...(poll.kind === 'internship'
-        ? [
-            webCandidates(
-              poll,
-              age,
-              `SWE intern ${poll.location || 'Singapore'} (greenhouse OR lever OR mycareersfuture)`.trim()
-            ),
-            webCandidates(
-              poll,
-              age,
-              `${altField} intern ${poll.location || 'Singapore'} (greenhouse OR lever OR linkedin)`.trim()
-            ),
-            boardCandidates(poll, age, {
-              query: `${poll.field} intern`,
-              location: pollRemote || !poll.location.trim() ? '' : poll.location,
-              workplace: pollRemote ? 'remote' : poll.workplace,
-            }),
-          ]
-        : [
-            webCandidates(
-              poll,
-              age,
-              `${altField} ${poll.location || 'Singapore'} (greenhouse OR lever OR mycareersfuture)`.trim()
-            ),
-            webCandidates(
-              poll,
-              age,
-              `${sweField} Singapore (linkedin OR greenhouse OR lever)`.trim()
-            ),
-            boardCandidates(poll, age, {
-              query: `entry level ${altField}`,
-              location: pollRemote || !poll.location.trim() ? '' : poll.location,
-              workplace: pollRemote ? 'remote' : poll.workplace,
-            }),
-          ]),
+      fetchAtsSeedCandidates(
+        { ...locatedPoll, field: altField },
+        location,
+        { fetchImpl, health }
+      ).then(asCandidates),
       ...related.map((relatedQuery) =>
-        boardCandidates(poll, age, {
+        boardCandidates(locatedPoll, age, {
           query: relatedQuery,
-          location: pollRemote || !poll.location.trim() ? '' : poll.location,
-          workplace: pollRemote ? 'remote' : poll.workplace,
+          location: pollRemote || !locatedPoll.location.trim() ? '' : locatedPoll.location,
+          workplace: pollRemote ? 'remote' : locatedPoll.workplace,
         })
       ),
-      ...related.slice(0, poll.kind === 'internship' ? 3 : 2).map((relatedQuery) =>
-        webCandidates(poll, age, relatedQuery)
-      ),
     ])
-    collected = dedupeCandidates([...collected, ...widen.flat()])
+    collected = filterCandidatesWithStats(
+      dedupeCandidates([...collected, ...widen.flat()]),
+      locatedPoll,
+      age,
+      'structured-widen'
+    ).kept
   }
 
-  let ranked = applyRemoteHonesty(rankCandidates(collected, poll, age), poll)
+  // Gap-filler: Tavily / Brave / DDG only when structured sources are still thin.
+  const allowTavily = !options.skipTavily && Boolean(process.env.TAVILY_API_KEY)
+  if (collected.length < candidateFloor) {
+    const gapQueries = [
+      query,
+      ...relatedSearchQueries(locatedPoll).slice(0, 2),
+    ].filter(Boolean)
+    const webBatches = await Promise.all(
+      gapQueries.map(async (webQuery) => {
+        return health.track(
+          allowTavily ? 'tavily' : braveConfigured() ? 'brave' : 'duckduckgo',
+          allowTavily ? 'gap-filler' : braveConfigured() ? 'gap-filler' : 'fallback',
+          () =>
+            searchOneWebQuery(webQuery, locatedPoll, 6, {
+              allowTavily,
+              fetchImpl,
+            })
+        )
+      })
+    )
+    collected = filterCandidatesWithStats(
+      dedupeCandidates([...collected, ...webBatches.flat()]),
+      locatedPoll,
+      age,
+      'gap-filler'
+    ).kept
+    console.info('[jobs.match] after gap-filler', { count: collected.length, tavily: allowTavily })
+  }
+
+  let ranked = applyRemoteHonesty(
+    sortByProximity(rankCandidates(collected, locatedPoll, age), location),
+    locatedPoll
+  )
 
   const widenInternshipAts = async () => {
-    const loc = poll.location || 'Singapore'
-    const field = (poll.field || 'software engineer').trim() || 'software engineer'
+    const loc = locatedPoll.location || location.label || 'Singapore'
+    const field = (locatedPoll.field || 'software engineer').trim() || 'software engineer'
     const lastChance = await Promise.all([
-      webCandidates(
-        poll,
-        age,
-        `"${field} intern" ${loc} (site:jobs.lever.co OR site:boards.greenhouse.io OR site:job-boards.greenhouse.io OR site:mycareersfuture.gov.sg)`.trim()
-      ),
-      webCandidates(
-        poll,
-        age,
-        `"${field} internship" ${loc} (CSIT OR Grab OR Shopee OR GovTech OR DBS OR Squarepoint OR Razer OR Sea)`.trim()
-      ),
-      webCandidates(
-        poll,
-        age,
-        `software engineer intern Singapore (site:jobs.lever.co/csit OR site:boards.greenhouse.io/squarepointcapital OR site:internsg.com)`.trim()
-      ),
-      boardCandidates(poll, age, {
+      fetchAtsSeedCandidates(locatedPoll, location, { fetchImpl, health }).then(asCandidates),
+      fetchMyCareersFutureCandidates(locatedPoll, location, { fetchImpl, health }).then(asCandidates),
+      boardCandidates(locatedPoll, age, {
         query: `${field} intern`,
-        location: pollRemote || !poll.location.trim() ? '' : poll.location,
-        workplace: pollRemote ? 'remote' : poll.workplace,
+        location: pollRemote || !locatedPoll.location.trim() ? '' : locatedPoll.location,
+        workplace: pollRemote ? 'remote' : locatedPoll.workplace,
       }),
-      boardCandidates(poll, age, {
+      boardCandidates(locatedPoll, age, {
         query: 'software engineer internship',
-        location: pollRemote || !poll.location.trim() ? '' : poll.location,
-        workplace: pollRemote ? 'remote' : poll.workplace,
+        location: pollRemote || !locatedPoll.location.trim() ? '' : locatedPoll.location,
+        workplace: pollRemote ? 'remote' : locatedPoll.workplace,
       }),
+      ...(allowTavily
+        ? [
+            webCandidates(
+              locatedPoll,
+              age,
+              `"${field} intern" ${loc} (site:jobs.lever.co OR site:boards.greenhouse.io OR site:mycareersfuture.gov.sg)`.trim()
+            ),
+          ]
+        : []),
     ])
-    collected = dedupeCandidates([...collected, ...lastChance.flat()])
-    ranked = applyRemoteHonesty(rankCandidates(collected, poll, age), poll)
+    collected = filterCandidatesWithStats(
+      dedupeCandidates([...collected, ...lastChance.flat()]),
+      locatedPoll,
+      age,
+      'internship-widen'
+    ).kept
+    ranked = applyRemoteHonesty(
+      sortByProximity(rankCandidates(collected, locatedPoll, age), location),
+      locatedPoll
+    )
     console.info('[jobs.match] after internship ATS widen', { count: ranked.length })
   }
 
-  // Always widen internship ATS queries — floor of 6 must not depend on a thin first pass.
-  if (poll.kind === 'internship') {
+  if (locatedPoll.kind === 'internship') {
     await widenInternshipAts()
   }
 
@@ -1290,34 +1448,50 @@ export async function gatherJobCandidates(
         fetchImpl: options.fetchImpl,
         timeoutMs: 1_200,
         topN: Math.min(8, ranked.length),
-        apply: (candidate, extracted) => applyEnrichment(candidate, extracted, poll),
+        apply: (candidate, extracted) => applyEnrichment(candidate, extracted, locatedPoll),
       }),
       new Promise<typeof ranked>((resolve) => {
         setTimeout(() => resolve(unenriched), enrichBudgetMs)
       }),
     ])
     // Prefer keeping enriched rows; only drop clear closed/stale after enrich.
-    ranked = filterCandidatesWithStats(ranked, poll, age, 'after-enrich').kept
+    ranked = filterCandidatesWithStats(ranked, locatedPoll, age, 'after-enrich').kept
     if (ranked.length === 0 && collected.length > 0) {
       console.warn('[jobs.match] enrich filter emptied set; restoring pre-enrich ranked')
-      ranked = applyRemoteHonesty(rankCandidates(collected, poll, age), poll).slice(0, 10)
+      ranked = applyRemoteHonesty(
+        sortByProximity(rankCandidates(collected, locatedPoll, age), location),
+        locatedPoll
+      ).slice(0, 10)
     } else {
-      ranked = applyRemoteHonesty(rankCandidates(ranked, poll, age), poll)
+      ranked = applyRemoteHonesty(
+        sortByProximity(rankCandidates(ranked, locatedPoll, age), location),
+        locatedPoll
+      )
     }
     // Enrich/filter can drop below the internship floor — widen again and restore.
-    if (poll.kind === 'internship' && ranked.length < 6) {
+    if (locatedPoll.kind === 'internship' && ranked.length < 6) {
       await widenInternshipAts()
       if (ranked.length < 6 && collected.length > ranked.length) {
-        ranked = applyRemoteHonesty(rankCandidates(collected, poll, age), poll).slice(0, 12)
+        ranked = applyRemoteHonesty(
+          sortByProximity(rankCandidates(collected, locatedPoll, age), location),
+          locatedPoll
+        ).slice(0, 12)
       }
     }
   }
 
   ranked = capGlassdoorCandidates(ranked, 2)
+  health.log('[jobs.match] source-health-final')
   console.info('[jobs.match] final', {
     count: ranked.length,
     verifiedRemote: ranked.filter((c) => c.verifiedRemote).length,
     glassdoor: ranked.filter((c) => isGlassdoorUrl(c.url)).length,
+    location: location.label,
+    widened: location.widenNote || null,
   })
-  return ranked
+  return {
+    candidates: ranked,
+    location,
+    sourceHealth: health.summary(),
+  }
 }

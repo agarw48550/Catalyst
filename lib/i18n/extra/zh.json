@@ -581,7 +581,7 @@
   "jobs.poll.internshipHint": "适合学生或早期职业的实习",
   "jobs.poll.jobHint": "你可以申请的带薪职位",
   "jobs.poll.fieldPlaceholder": "软件工程、市场营销、设计",
-  "jobs.poll.locationPlaceholder": "城市，或远程",
+  "jobs.poll.locationPlaceholder": "城市、区县、村庄，或远程",
   "jobs.poll.skillsPlaceholder": "你想使用的技能，用逗号分开",
   "jobs.chooseFilters": "选择适合你的选项，然后搜索。",
   "eligibility.tooYoung": "查找工作或实习需要年满 12 岁。",
@@ -758,5 +758,8 @@
   "coldEmail.deleted": "草稿已删除",
   "coldEmail.deleteFailed": "无法删除草稿。请重试。",
   "nav.openMenu": "打开菜单",
-  "nav.closeMenu": "关闭菜单"
+  "nav.closeMenu": "关闭菜单",
+  "jobs.locationWiden": "已扩大搜索范围",
+  "jobs.locationSearchingIn": "正在附近搜索",
+  "jobs.matchWhyNear": "靠近你的位置"
 }

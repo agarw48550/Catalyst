@@ -581,7 +581,7 @@
   "jobs.poll.internshipHint": "تدريب للطلاب أو بداية المسار المهني",
   "jobs.poll.jobHint": "دور مدفوع يمكنك التقديم عليه",
   "jobs.poll.fieldPlaceholder": "هندسة البرمجيات، التسويق، التصميم",
-  "jobs.poll.locationPlaceholder": "مدينة، أو عن بعد",
+  "jobs.poll.locationPlaceholder": "مدينة أو منطقة أو قرية، أو عن بعد",
   "jobs.poll.skillsPlaceholder": "المهارات التي تريد استخدامها، مفصولة بفواصل",
   "jobs.chooseFilters": "اختر الخيارات المناسبة لك ثم ابحث.",
   "eligibility.tooYoung": "يلزم أن يكون عمرك 12 عامًا على الأقل للبحث عن وظائف أو تدريب.",
@@ -758,5 +758,8 @@
   "coldEmail.deleted": "تم حذف المسودة",
   "coldEmail.deleteFailed": "تعذر حذف المسودة. حاول مجددًا.",
   "nav.openMenu": "فتح القائمة",
-  "nav.closeMenu": "إغلاق القائمة"
+  "nav.closeMenu": "إغلاق القائمة",
+  "jobs.locationWiden": "تم توسيع منطقة البحث",
+  "jobs.locationSearchingIn": "البحث بالقرب من",
+  "jobs.matchWhyNear": "قريب من موقعك"
 }
