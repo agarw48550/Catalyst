@@ -1,8 +1,9 @@
 export type { Language } from './languages'
 import type { Language } from './languages'
 import { extraTranslations } from './extra-translations'
+import { applyHomeLanding, type HomeLandingKey } from './home-landing'
 
-export const translations = {
+const translationsBase = {
     en: {
         // Nav
         'nav.dashboard': 'Dashboard',
@@ -3251,4 +3252,8 @@ export const translations = {
     ...extraTranslations,
 } as const
 
-export type TranslationKey = keyof typeof translations.en
+export type TranslationKey = keyof typeof translationsBase.en | HomeLandingKey
+
+export const translations = applyHomeLanding(
+  translationsBase as unknown as Record<Language, Record<string, string>>,
+) as Record<Language, Record<TranslationKey, string>>

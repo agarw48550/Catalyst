@@ -8,11 +8,13 @@ export function PaperStage() {
   const { t } = useLanguage()
   const stageRef = useRef<HTMLDivElement>(null)
   const [motionReady, setMotionReady] = useState(false)
+  const [reduceMotion, setReduceMotion] = useState(false)
 
   useEffect(() => {
     const reduce =
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    setReduceMotion(reduce)
     if (reduce) return
 
     let cancelled = false
@@ -41,19 +43,26 @@ export function PaperStage() {
     const stage = stageRef.current
     if (!stage) return
 
+    let frame = 0
     const onScroll = () => {
-      const progress = Math.min(1, window.scrollY / Math.max(1, window.innerHeight * 0.65))
-      stage.style.setProperty('--scroll-y', `${(-8 * progress).toFixed(1)}px`)
-      stage.style.setProperty('--scroll-rot', `${(2.5 * progress).toFixed(2)}deg`)
+      if (frame) return
+      frame = window.requestAnimationFrame(() => {
+        frame = 0
+        const progress = Math.min(1, window.scrollY / Math.max(1, window.innerHeight * 0.65))
+        stage.style.setProperty('--scroll-y', `${(-8 * progress).toFixed(1)}px`)
+        stage.style.setProperty('--scroll-rot', `${(2.5 * progress).toFixed(2)}deg`)
+      })
     }
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      if (frame) window.cancelAnimationFrame(frame)
+    }
   }, [motionReady])
 
   function tilt(event: React.PointerEvent<HTMLDivElement>) {
-    if (!motionReady) return
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!motionReady || reduceMotion) return
     const bounds = event.currentTarget.getBoundingClientRect()
     const x = (event.clientX - bounds.left) / bounds.width - 0.5
     const y = (event.clientY - bounds.top) / bounds.height - 0.5
@@ -70,15 +79,15 @@ export function PaperStage() {
     <div
       ref={stageRef}
       className="hm-stage"
-      onPointerMove={tilt}
-      onPointerLeave={resetTilt}
+      onPointerMove={reduceMotion ? undefined : tilt}
+      onPointerLeave={reduceMotion ? undefined : resetTilt}
       aria-hidden="true"
       data-motion={motionReady ? 'ready' : 'pending'}
     >
       <div className="hm-stage__rig">
         <div className="hm-sheet hm-sheet--back" />
         <div className="hm-sheet hm-sheet--mint" />
-        <article className="hm-sheet hm-sheet--front">
+        <div className="hm-sheet hm-sheet--front">
           <div className="hm-sheet__mark" />
           <p className="hm-sheet__kicker">{t('home.paper.kicker')}</p>
           <p className="hm-sheet__name">{t('home.paper.name')}</p>
@@ -88,7 +97,7 @@ export function PaperStage() {
           <p className="hm-sheet__line-text">{t('home.paper.lineExperience')}</p>
           <p className="hm-sheet__section">{t('home.paper.sectionSkills')}</p>
           <p className="hm-sheet__line-text">{t('home.paper.lineSkills')}</p>
-        </article>
+        </div>
       </div>
     </div>
   )

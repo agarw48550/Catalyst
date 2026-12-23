@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { VgpuCanvas } from '@/components/vgpu-canvas'
+import { LazyVgpuCanvas } from '@/components/lazy-vgpu-canvas'
 
 /**
  * Decorative stage behind marketing/app pages.
@@ -63,7 +63,7 @@ export function BlueprintStage({
         <span />
         <span />
       </div>
-      {ready && !staticBackground ? <VgpuCanvas paused={reduceMotion} /> : null}
+      {ready && !staticBackground ? <LazyVgpuCanvas paused={reduceMotion} /> : null}
     </div>
   )
 }

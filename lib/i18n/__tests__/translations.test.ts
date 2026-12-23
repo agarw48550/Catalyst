@@ -12,6 +12,7 @@ const ALLOW_IDENTICAL = new Set([
   'resume.pdfButton',
   'resume.downloadDocx',
   'resume.googleDocsPlaceholder',
+  'resume.canvaPlaceholder',
   'coldEmail.toPlaceholder',
 ])
 
