@@ -107,7 +107,12 @@ export function JobResumeStep({
   }
 
   async function parsePdfFile(file: File) {
-    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+    const lower = file.name.toLowerCase()
+    const isPdf = file.type === 'application/pdf' || lower.endsWith('.pdf')
+    const isDocx =
+      lower.endsWith('.docx') ||
+      file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    if (!isPdf && !isDocx) {
       setError(t('resume.errorNonPdf'))
       return
     }
@@ -185,7 +190,11 @@ export function JobResumeStep({
   }
 
   async function downloadSavedPdf(text: string) {
-    await downloadResumePdf(text, resumePdfFilename({ name: guessResumeName(text) }))
+    try {
+      await downloadResumePdf(text, resumePdfFilename({ name: guessResumeName(text) }))
+    } catch {
+      setError('Could not download the PDF. Try again.')
+    }
   }
 
   if (mode === 'ready' && resumeText.trim()) {
@@ -367,7 +376,7 @@ export function JobResumeStep({
           <input
             ref={fileInputRef}
             type="file"
-            accept="application/pdf,.pdf"
+            accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             className="hidden"
             onChange={handlePdfUpload}
           />

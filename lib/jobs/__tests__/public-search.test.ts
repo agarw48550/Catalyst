@@ -62,6 +62,8 @@ describe('searchPublicJobs', () => {
 
     expect(result.ok).toBe(true)
     expect(result.total).toBe(2)
+    expect(result.pageCount).toBe(1)
+    expect(result.entryCount).toBeGreaterThanOrEqual(0)
     expect(result.jobs).toHaveLength(2)
     expect(result.jobs[0].source).toBe('web')
     expect(result.jobs[0].title).toBe('Product designer')
@@ -72,6 +74,67 @@ describe('searchPublicJobs', () => {
       expect.objectContaining({ field: 'product designer', location: 'Singapore' }),
       expect.objectContaining({ skipEnrich: true, skipTavily: true })
     )
+  })
+
+  it('returns structured widenNotes and entryCount for experience=any', async () => {
+    mockGather.mockResolvedValueOnce({
+      candidates: [
+        {
+          title: 'Junior software engineer',
+          company: 'ACME SINGAPORE PTE. LTD.',
+          location: 'Singapore',
+          description: 'Entry role.',
+          url: 'https://boards.greenhouse.io/acme/jobs/9',
+          jobType: 'Full-Time',
+          source: 'greenhouse',
+          verifiedRemote: false,
+        },
+        {
+          title: 'Staff engineer',
+          company: 'Other Co',
+          location: 'Singapore',
+          description: 'Senior role.',
+          url: 'https://boards.greenhouse.io/other/jobs/10',
+          jobType: 'Full-Time',
+          source: 'greenhouse',
+          verifiedRemote: false,
+        },
+      ],
+      kindNote: null,
+      location: {
+        label: 'Singapore',
+        country: 'Singapore',
+        countryCode: 'SG',
+        currency: 'SGD',
+        currencySymbol: 'S$',
+        raw: 'Singapore',
+        source: 'user',
+        widenNotes: [{ type: 'no_jobs_country', place: 'Jurong', scope: 'Singapore' }],
+        widenNote: 'No jobs near Jurong; showing roles across Singapore.',
+      },
+      sourceHealth: [],
+    })
+
+    const { searchPublicJobs } = await import('../public-search')
+    const result = await searchPublicJobs(
+      {
+        query: 'software engineer',
+        location: 'Jurong',
+        workplace: 'any',
+        jobType: 'any',
+        experience: 'any',
+        salaryMin: null,
+        salaryMax: null,
+        postedWithin: 'any',
+        page: 1,
+      },
+      { skipValidate: true }
+    )
+
+    expect(result.ok).toBe(true)
+    expect(result.widenNotes?.[0]).toMatchObject({ type: 'no_jobs_country', place: 'Jurong' })
+    expect(result.entryCount).toBe(1)
+    expect(result.jobs.some((job) => /Acme Singapore/i.test(job.company))).toBe(true)
   })
 })
 

@@ -22,7 +22,7 @@ export const resumeCheckerResultSchema = z.object({
     before: z.string(),
     after: z.string(),
     why: z.string(),
-  })).max(5),
+  })).max(20),
   suggestions: z.array(z.string()),
   summary: z.string(),
 })

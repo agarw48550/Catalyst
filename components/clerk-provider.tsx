@@ -7,6 +7,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -18,12 +19,18 @@ type ClerkBootState = {
    * App routes are always ready; marketing waits for a session cookie or auth CTA.
    */
   ready: boolean
+  /**
+   * Session cookie suggests a signed-in visitor — keep the nav auth slot reserved
+   * (no Login/Get started flash) until Clerk confirms.
+   */
+  expectSession: boolean
   /** Force auth islands (e.g. Login / Get started click). */
   ensureReady: () => void
 }
 
 const ClerkBootContext = createContext<ClerkBootState>({
   ready: true,
+  expectSession: false,
   ensureReady: () => undefined,
 })
 
@@ -34,6 +41,7 @@ export function useClerkBoot() {
 function pathNeedsEagerClerk(pathname: string): boolean {
   return (
     pathname.startsWith('/auth') ||
+    pathname.startsWith('/sign-in') ||
     pathname.startsWith('/dashboard') ||
     pathname.startsWith('/applications') ||
     pathname.startsWith('/settings') ||
@@ -44,7 +52,7 @@ function pathNeedsEagerClerk(pathname: string): boolean {
   )
 }
 
-function hasSessionCookieHint(): boolean {
+export function hasSessionCookieHint(): boolean {
   if (typeof document === 'undefined') return false
   const match = document.cookie.match(/(?:^|; )__client_uat=([^;]*)/)
   if (!match) return false
@@ -73,13 +81,17 @@ export function AppClerkProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname() || '/'
   const eager = pathNeedsEagerClerk(pathname)
   const [forced, setForced] = useState(false)
-  const [sessionReady, setSessionReady] = useState(false)
+  const [sessionReady, setSessionReady] = useState(() =>
+    typeof document !== 'undefined' && document.documentElement.classList.contains('hm-expect-session'),
+  )
 
   const ensureReady = useCallback(() => {
     setForced(true)
   }, [])
 
-  useEffect(() => {
+  // Layout effect: reserve the signed-in nav slot before paint (useEffect was ~176–293ms CLS).
+  const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
+  useIsomorphicLayoutEffect(() => {
     if (eager || forced) return
     if (hasSessionCookieHint()) {
       setSessionReady(true)
@@ -89,7 +101,11 @@ export function AppClerkProvider({ children }: { children: ReactNode }) {
   // Marketing islands only after session hint or auth CTA — never on arbitrary
   // pointerdown (that remounted the whole page when ClerkProvider was conditional).
   const ready = eager || forced || sessionReady
-  const value = useMemo(() => ({ ready, ensureReady }), [ready, ensureReady])
+  const expectSession = sessionReady || (eager && hasSessionCookieHint())
+  const value = useMemo(
+    () => ({ ready, expectSession, ensureReady }),
+    [ready, expectSession, ensureReady]
+  )
 
   return (
     <ClerkBootContext.Provider value={value}>

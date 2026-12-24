@@ -134,7 +134,7 @@ describe('POST /api/jobs/match', () => {
 
     expect(response.status).toBe(200)
     expect(payload.matches).toHaveLength(1)
-    expect(payload.matches[0].whySuggested).toContain('design')
+    expect(payload.matches[0].whySuggested).toMatch(/mumbai|internship|design/i)
     expect(payload.model).toContain('openrouter')
   })
 

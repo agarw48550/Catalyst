@@ -17,6 +17,9 @@ import {
 } from '@/lib/jobs/filters'
 import { computeKeywordFit, fitBand } from '@/lib/jobs/fit'
 import { formatPostedAgo } from '@/lib/jobs/listing-extract'
+import { formatPublicCompanyName } from '@/lib/jobs/location-match'
+import type { JobWidenNote } from '@/lib/jobs/widen-note'
+import { translateWidenNotes } from '@/lib/jobs/widen-note'
 import { useLanguage } from '@/lib/i18n/context'
 import type { TranslationKey } from '@/lib/i18n/translations'
 import { JobAdviceBlocks } from '@/components/job-advice-blocks'
@@ -34,10 +37,14 @@ interface SearchResponse {
   page: number
   hasMore: boolean
   total?: number
+  entryCount?: number
+  pageCount?: number
   notice: JobSearchNotice
   adzunaConfigured: boolean
+  /** @deprecated Prefer widenNotes. */
   widenNote?: string | null
   kindNote?: string | null
+  widenNotes?: JobWidenNote[] | null
   location?: {
     label?: string
     country?: string
@@ -129,7 +136,11 @@ export function PublicJobBoard() {
   const [adzunaConfigured, setAdzunaConfigured] = useState(true)
   const [countryCode, setCountryCode] = useState<string>('')
   const [currencyCode, setCurrencyCode] = useState('')
-  const [widenNote, setWidenNote] = useState<string | null>(null)
+  const [widenNotes, setWidenNotes] = useState<JobWidenNote[] | null>(null)
+  const [legacyWidenNote, setLegacyWidenNote] = useState<string | null>(null)
+  const [total, setTotal] = useState(0)
+  const [entryCount, setEntryCount] = useState(0)
+  const [pageCount, setPageCount] = useState(0)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [resumeText, setResumeText] = useState('')
   const [resumeNote, setResumeNote] = useState<string | null>(null)
@@ -194,6 +205,13 @@ export function PublicJobBoard() {
     ? fillTemplate(t('jobs.salaryHint'), localeVars)
     : t('jobs.salaryHintGeneric')
 
+  const widenNoteText = useMemo(() => {
+    if (widenNotes && widenNotes.length > 0) {
+      return translateWidenNotes(widenNotes, (key) => t(key as TranslationKey), fillTemplate)
+    }
+    return legacyWidenNote
+  }, [widenNotes, legacyWidenNote, t])
+
   function noticeText(key: Exclude<JobSearchNotice, null>) {
     return fillTemplate(t(NOTICE_KEYS[key]), localeVars)
   }
@@ -257,18 +275,39 @@ export function PublicJobBoard() {
       if (payload.location?.label && !filters.location.trim()) {
         setFilters((current) => ({ ...current, location: payload.location!.label! }))
       }
-      setWidenNote(payload.widenNote || payload.kindNote || null)
+      if (Array.isArray(payload.widenNotes) && payload.widenNotes.length > 0) {
+        setWidenNotes(payload.widenNotes)
+        setLegacyWidenNote(null)
+      } else {
+        setWidenNotes(null)
+        const legacy = [payload.widenNote, payload.kindNote].filter(Boolean).join(' ').trim()
+        setLegacyWidenNote(legacy || null)
+      }
       if (!response.ok && !payload.notice) {
         throw new Error(payload.error || t('jobs.notice.error'))
       }
       setJobs(payload.jobs || [])
       setHasMore(Boolean(payload.hasMore))
+      setTotal(typeof payload.total === 'number' ? payload.total : payload.jobs?.length || 0)
+      setEntryCount(typeof payload.entryCount === 'number' ? payload.entryCount : 0)
+      setPageCount(
+        typeof payload.pageCount === 'number'
+          ? payload.pageCount
+          : payload.hasMore
+            ? nextPage + 1
+            : nextPage
+      )
       setNotice(payload.notice ?? (payload.ok ? null : 'error'))
       setPage(nextPage)
       if (!payload.ok) setSearchError(t('jobs.notice.error'))
     } catch (error: unknown) {
       setJobs([])
       setHasMore(false)
+      setTotal(0)
+      setEntryCount(0)
+      setPageCount(0)
+      setWidenNotes(null)
+      setLegacyWidenNote(null)
       setNotice('error')
       if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
         setSearchError(t('jobs.searchTimeout'))
@@ -482,9 +521,9 @@ export function PublicJobBoard() {
             {noticeText('needs_adzuna')}
           </p>
         ) : null}
-        {widenNote ? (
+        {widenNoteText ? (
           <p className="hm-jobs__notice" role="status">
-            {widenNote}
+            {widenNoteText}
           </p>
         ) : null}
         {notice ? (
@@ -506,6 +545,14 @@ export function PublicJobBoard() {
             <div>
               <h2>{t('jobs.results')}</h2>
               <p>{t('jobs.fitHint')}</p>
+              {!searching && searched && total > 0 && filters.experience === 'any' ? (
+                <p className="hm-jobs__hint" role="status">
+                  {fillTemplate(t('jobs.entryShare'), {
+                    entryCount: String(entryCount),
+                    total: String(total),
+                  })}
+                </p>
+              ) : null}
             </div>
           </div>
 
@@ -543,7 +590,9 @@ export function PublicJobBoard() {
                         <CompanyLogo company={job.company} url={job.url} />
                         <div>
                           <h3>{job.title}</h3>
-                          <p className="hm-jobs__company">{job.company}</p>
+                          <p className="hm-jobs__company">
+                            {formatPublicCompanyName(job.company) || job.company}
+                          </p>
                           {job.linkUnverified && !/linkedin\.com\/jobs\/view\//i.test(job.url || '') ? (
                             <p className="hm-jobs__hint">{t('jobs.linkUnverified')}</p>
                           ) : null}
@@ -612,6 +661,13 @@ export function PublicJobBoard() {
               <button type="button" className="hm-btn hm-btn--ghost" disabled={page <= 1 || searching} onClick={() => runSearch(null, page - 1)}>
                 {t('jobs.pagePrev')}
               </button>
+              <p className="hm-jobs__pager-status" role="status">
+                {fillTemplate(t('jobs.pageStatus'), {
+                  page: String(page),
+                  pageCount: String(Math.max(pageCount, page)),
+                  total: String(total),
+                })}
+              </p>
               <button type="button" className="hm-btn hm-btn--ghost" disabled={!hasMore || searching} onClick={() => runSearch(null, page + 1)}>
                 {t('jobs.pageNext')}
               </button>

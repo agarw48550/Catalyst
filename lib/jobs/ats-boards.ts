@@ -57,13 +57,13 @@ export const ATS_BOARD_SEEDS: AtsBoardSeed[] = [
   { provider: 'lever', slug: 'meesho', company: 'Meesho', regions: ['IN'], fields: ['software', 'engineer', 'product', 'data', 'design'], cities: ['Bengaluru'] },
   { provider: 'lever', slug: 'cred', company: 'CRED', regions: ['IN'], fields: ['software', 'engineer', 'product', 'data'], cities: ['Bengaluru', 'Hyderabad', 'Delhi'] },
   { provider: 'lever', slug: 'mindtickle', company: 'Mindtickle', regions: ['IN'], fields: ['software', 'engineer', 'product', 'data'], cities: ['Pune', 'Bengaluru'] },
-  { provider: 'smartrecruiters', slug: 'Freshworks', company: 'Freshworks', regions: ['IN', 'OTHER'], fields: ['software', 'engineer', 'product', 'support', 'data'], cities: ['Chennai', 'Coimbatore', 'Madurai', 'Bengaluru', 'Hyderabad'] },
-  { provider: 'smartrecruiters', slug: 'Swiggy', company: 'Swiggy', regions: ['IN'], fields: ['software', 'engineer', 'product', 'data', 'design'], cities: ['Bengaluru', 'Hyderabad', 'Mumbai', 'Chennai', 'Coimbatore'] },
-  { provider: 'smartrecruiters', slug: 'BoschGroup', company: 'Bosch', regions: ['IN', 'OTHER'], fields: ['software', 'engineer', 'manufacturing', 'electronics', 'data'], cities: ['Bengaluru', 'Coimbatore', 'Hosur', 'Pune'] },
-  { provider: 'smartrecruiters', slug: 'RobertBosch', company: 'Robert Bosch', regions: ['IN', 'OTHER'], fields: ['software', 'engineer', 'manufacturing', 'hr'], cities: ['Mysuru', 'Bengaluru', 'Hosur'] },
+  { provider: 'smartrecruiters', slug: 'Freshworks', company: 'Freshworks', regions: ['IN', 'OTHER'], fields: ['software', 'engineer', 'product', 'support', 'data', 'intern', 'fresher', 'graduate', 'trainee'], cities: ['Chennai', 'Coimbatore', 'Madurai', 'Bengaluru', 'Hyderabad'] },
+  { provider: 'smartrecruiters', slug: 'Swiggy', company: 'Swiggy', regions: ['IN'], fields: ['software', 'engineer', 'product', 'data', 'design', 'intern', 'fresher'], cities: ['Bengaluru', 'Hyderabad', 'Mumbai', 'Chennai', 'Coimbatore'] },
+  { provider: 'smartrecruiters', slug: 'BoschGroup', company: 'Bosch', regions: ['IN', 'OTHER'], fields: ['software', 'engineer', 'manufacturing', 'electronics', 'data', 'intern', 'trainee', 'apprentice', 'fresher'], cities: ['Bengaluru', 'Coimbatore', 'Hosur', 'Pune'] },
+  { provider: 'smartrecruiters', slug: 'RobertBosch', company: 'Robert Bosch', regions: ['IN', 'OTHER'], fields: ['software', 'engineer', 'manufacturing', 'hr', 'intern', 'trainee', 'apprentice'], cities: ['Mysuru', 'Bengaluru', 'Hosur'] },
   { provider: 'smartrecruiters', slug: 'Unacademy', company: 'Unacademy', regions: ['IN'], fields: ['software', 'engineer', 'product', 'education'], cities: ['Bengaluru'] },
   { provider: 'smartrecruiters', slug: 'Upstox', company: 'Upstox', regions: ['IN'], fields: ['software', 'engineer', 'finance', 'data'], cities: ['Sikar', 'Mumbai'] },
-  { provider: 'smartrecruiters', slug: 'GenpactIndia', company: 'Genpact', regions: ['IN'], fields: ['software', 'engineer', 'data', 'consulting'], cities: ['Hyderabad'] },
+  { provider: 'smartrecruiters', slug: 'GenpactIndia', company: 'Genpact', regions: ['IN'], fields: ['software', 'engineer', 'data', 'consulting', 'fresher', 'trainee'], cities: ['Hyderabad', 'Chennai', 'Bengaluru'] },
 
   // —— Global tech / finance / infra with substantial India hiring (verified) ——
   { provider: 'greenhouse', slug: 'squarepointcapital', company: 'Squarepoint Capital', regions: ['SG', 'IN', 'GB', 'US'], fields: ['software', 'quant', 'engineer', 'developer'], cities: ['Singapore', 'Bengaluru'] },

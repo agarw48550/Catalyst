@@ -13,11 +13,10 @@ const CLERK_PROVIDER_PROPS = {
 /**
  * ClerkProvider scoped to marketing auth islands — never wraps page content,
  * so Login/Search cannot remount the board.
+ *
+ * Always allow UI components: signed-in visitors need UserButton, and this
+ * island only mounts after a session cookie or auth CTA (`ready`).
  */
 export default function MarketingClerkIslandInner({ children }: { children: ReactNode }) {
-  return (
-    <ClerkProvider {...CLERK_PROVIDER_PROPS} prefetchUI={false}>
-      {children}
-    </ClerkProvider>
-  )
+  return <ClerkProvider {...CLERK_PROVIDER_PROPS}>{children}</ClerkProvider>
 }

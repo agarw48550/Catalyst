@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic'
 import { Suspense, lazy, type ReactNode } from 'react'
 import { useLanguage } from '@/lib/i18n/context'
 import { MarketingClerkIsland, useClerkBoot } from '@/components/clerk-provider'
+import { AuthErrorBoundary } from '@/components/auth-error-boundary'
 
 const ClerkNavActions = dynamic(
   () => import('@/components/marketing-auth-clerk').then((mod) => mod.ClerkNavActions),
@@ -27,6 +28,16 @@ const ClerkGetStartedLink = lazy(() =>
 
 function WithFallback({ fallback, children }: { fallback: ReactNode; children: ReactNode }) {
   return <Suspense fallback={fallback}>{children}</Suspense>
+}
+
+/** Reserved nav slot while Clerk loads for a likely signed-in visitor — avoids CTA flash / CLS. */
+function NavAuthPending() {
+  return (
+    <span
+      className="hm-auth-slot hm-auth-slot--nav hm-auth-slot--pending"
+      aria-hidden="true"
+    />
+  )
 }
 
 function SignedOutNavActions({ onNavigate }: { onNavigate?: () => void }) {
@@ -108,52 +119,56 @@ function SignedOutFooterActions() {
   )
 }
 
+function wrapIsland(fallback: ReactNode, island: ReactNode) {
+  return (
+    <AuthErrorBoundary fallback={fallback}>
+      <WithFallback fallback={fallback}>
+        <MarketingClerkIsland>{island}</MarketingClerkIsland>
+      </WithFallback>
+    </AuthErrorBoundary>
+  )
+}
+
 /** Nav auth cluster — SSR signed-out CTAs, swap once Clerk boots. */
 export function MarketingNavAuth({ onNavigate }: { onNavigate?: () => void }) {
-  const { ready } = useClerkBoot()
+  const { ready, expectSession } = useClerkBoot()
   const signedOut = <SignedOutNavActions onNavigate={onNavigate} />
+  const pending = <NavAuthPending />
+  const reserve = expectSession ? pending : <span className="hm-auth-slot hm-auth-slot--nav">{signedOut}</span>
 
-  if (!ready) {
-    return <span className="hm-auth-slot hm-auth-slot--nav">{signedOut}</span>
-  }
+  if (!ready) return reserve
 
-  return (
-    <WithFallback fallback={<span className="hm-auth-slot hm-auth-slot--nav">{signedOut}</span>}>
-      <MarketingClerkIsland>
-        <ClerkNavActions signedOut={signedOut} />
-      </MarketingClerkIsland>
-    </WithFallback>
+  return wrapIsland(
+    reserve,
+    <ClerkNavActions signedOut={signedOut} expectSession={expectSession} pending={pending} />
   )
 }
 
 export function MarketingSheetAuth({ onNavigate }: { onNavigate?: () => void }) {
-  const { ready } = useClerkBoot()
+  const { ready, expectSession } = useClerkBoot()
   const signedOut = <SignedOutSheetActions onNavigate={onNavigate} />
-  if (!ready) return signedOut
-  return (
-    <WithFallback fallback={signedOut}>
-      <MarketingClerkIsland>
-        <ClerkSheetActions signedOut={signedOut} onNavigate={onNavigate} />
-      </MarketingClerkIsland>
-    </WithFallback>
+  const fallback = expectSession ? null : signedOut
+  if (!ready) return <>{fallback}</>
+  return wrapIsland(
+    fallback,
+    <ClerkSheetActions signedOut={signedOut} onNavigate={onNavigate} expectSession={expectSession} />
   )
 }
 
 export function MarketingFooterAuth() {
-  const { ready } = useClerkBoot()
+  const { ready, expectSession } = useClerkBoot()
   const signedOut = <SignedOutFooterActions />
+  const reserve = expectSession ? (
+    <span className="hm-auth-slot hm-auth-slot--footer hm-auth-slot--pending" aria-hidden="true" />
+  ) : (
+    <span className="hm-auth-slot hm-auth-slot--footer">{signedOut}</span>
+  )
 
-  if (!ready) {
-    return <span className="hm-auth-slot hm-auth-slot--footer">{signedOut}</span>
-  }
+  if (!ready) return reserve
 
   return (
     <span className="hm-auth-slot hm-auth-slot--footer">
-      <WithFallback fallback={signedOut}>
-        <MarketingClerkIsland>
-          <ClerkFooterActions signedOut={signedOut} />
-        </MarketingClerkIsland>
-      </WithFallback>
+      {wrapIsland(reserve, <ClerkFooterActions signedOut={signedOut} expectSession={expectSession} />)}
     </span>
   )
 }
@@ -161,7 +176,7 @@ export function MarketingFooterAuth() {
 /** Hero/body primary CTA with reserved size before Clerk loads. */
 export function MarketingGetStartedLink({ className = 'hm-btn hm-btn--primary' }: { className?: string }) {
   const { t } = useLanguage()
-  const { ready, ensureReady } = useClerkBoot()
+  const { ready, ensureReady, expectSession } = useClerkBoot()
 
   const signedOut = (
     <Link href="/auth/signup" prefetch={false} className={className} onClick={ensureReady}>
@@ -169,17 +184,21 @@ export function MarketingGetStartedLink({ className = 'hm-btn hm-btn--primary' }
     </Link>
   )
 
-  if (!ready) {
-    return <span className="hm-auth-slot hm-auth-slot--hero">{signedOut}</span>
-  }
+  const reserve = expectSession ? (
+    <span className={`hm-auth-slot hm-auth-slot--hero hm-auth-slot--pending`}>
+      <span className={className} aria-hidden="true">
+        {t('nav.dashboard')}
+      </span>
+    </span>
+  ) : (
+    <span className="hm-auth-slot hm-auth-slot--hero">{signedOut}</span>
+  )
+
+  if (!ready) return reserve
 
   return (
     <span className="hm-auth-slot hm-auth-slot--hero">
-      <WithFallback fallback={signedOut}>
-        <MarketingClerkIsland>
-          <ClerkGetStartedLink className={className} />
-        </MarketingClerkIsland>
-      </WithFallback>
+      {wrapIsland(reserve, <ClerkGetStartedLink className={className} />)}
     </span>
   )
 }

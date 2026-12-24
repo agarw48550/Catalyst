@@ -183,7 +183,39 @@ export function displayCompanyName(raw: string | null | undefined): string {
   if (/^[a-z0-9]{8,}$/i.test(trimmed) && ATS_COMPANY_DISPLAY[trimmed.toLowerCase()]) {
     return ATS_COMPANY_DISPLAY[trimmed.toLowerCase()]
   }
-  return trimmed
+  return formatPublicCompanyName(trimmed)
+}
+
+const SG_LEGAL_SUFFIX =
+  /\s*(?:,?\s*)?(?:pte\.?\s*ltd\.?|private\s+limited|pvt\.?\s*ltd\.?|ltd\.?|llc\.?|inc\.?|llp\.?)\s*$/i
+
+/**
+ * Title-case shouting Singapore-style employers and strip legal suffixes for cards
+ * ("NTT SINGAPORE PTE. LTD." → "Ntt Singapore").
+ */
+export function formatPublicCompanyName(raw: string): string {
+  let value = String(raw || '').replace(/\s+/g, ' ').trim()
+  if (!value) return ''
+  value = value.replace(SG_LEGAL_SUFFIX, '').replace(/[.,\s]+$/g, '').trim() || value
+  const letters = value.replace(/[^A-Za-z]/g, '')
+  const mostlyUpper = letters.length >= 3 && letters === letters.toUpperCase()
+  if (!mostlyUpper && !/\bPTE\.?\s*LTD\b/i.test(raw)) {
+    // Still strip suffix even when casing is fine.
+    return value.replace(SG_LEGAL_SUFFIX, '').replace(/[.,\s]+$/g, '').trim() || value
+  }
+  const small = new Set(['of', 'and', 'the', 'for', 'to', 'in', 'at', 'on'])
+  return value
+    .split(/\s+/)
+    .map((word, index) => {
+      const clean = word.replace(/[^A-Za-z0-9&.-]/g, '')
+      if (!clean) return word
+      if (/^(?:ai|ui|ux|it|hr|sde|ml|qa|ntt|ibm|aws)$/i.test(clean)) return clean.toUpperCase()
+      if (clean.length <= 3 && /^[A-Z0-9]+$/.test(clean)) return clean.toUpperCase()
+      const lower = clean.toLowerCase()
+      if (index > 0 && small.has(lower)) return lower
+      return lower.charAt(0).toUpperCase() + lower.slice(1)
+    })
+    .join(' ')
 }
 
 /** Format admin2 for UI: avoid reading as a Bengaluru neighbourhood. */
@@ -449,11 +481,11 @@ export function distanceKm(
   return haversineKm(search.latitude, search.longitude, coords.latitude, coords.longitude)
 }
 
-/** Pick a human nearest-city phrase for radius widen notes. */
+/** Pick a structured nearest-city note for radius widen. */
 export function nearestPlaceNote(
   original: string,
   listings: Array<{ location: string; km?: number | null }>
-): string {
+): import('./widen-note').JobWidenNote {
   const withKm = listings
     .map((row) => ({
       city: extractListingCityHint(row.location),
@@ -462,12 +494,17 @@ export function nearestPlaceNote(
     .filter((row) => row.city && row.km != null && row.km > 0)
     .sort((a, b) => (a.km || 0) - (b.km || 0))
   const best = withKm[0]
-  if (best && best.km != null) {
-    return `No jobs in ${original}; nearest roles are in ${best.city}, ${Math.round(best.km)} km away`
+  if (best && best.km != null && best.city) {
+    return {
+      type: 'nearest_km',
+      place: original,
+      scope: best.city,
+      km: Math.round(best.km),
+    }
   }
   const anyCity = extractListingCityHint(listings[0]?.location || '')
   if (anyCity) {
-    return `No jobs in ${original}; showing nearby roles around ${anyCity}`
+    return { type: 'nearby_around', place: original, scope: anyCity }
   }
-  return `No jobs in ${original}; showing nearby roles`
+  return { type: 'nearby_generic', place: original }
 }

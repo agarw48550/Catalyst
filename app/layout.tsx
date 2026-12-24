@@ -57,6 +57,12 @@ export default function RootLayout({
     <html lang="en" dir="ltr" suppressHydrationWarning className={fontVariables}>
       <head>
         <link rel="icon" href="/favicon.ico" sizes="any" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{var m=document.cookie.match(/(?:^|; )__client_uat=([^;]*)/);var v=m?decodeURIComponent(m[1]||'').trim():'';if(v&&v!=='0')document.documentElement.classList.add('hm-expect-session')}catch(e){}})()",
+          }}
+        />
       </head>
       <body className="antialiased">
         <ThemeProvider>

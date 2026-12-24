@@ -1635,6 +1635,12 @@ html[dir='rtl'] .hm-path__join--line {
   align-items: center;
 }
 
+.hm-jobs__pager-status {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
 .hm-jobs__hint,
 .hm-jobs__source,
 .hm-jobs__saved {
@@ -1965,6 +1971,25 @@ html[dir='rtl'] .hm-path__join--line {
   display: none;
 }
 
+/* Signed-in visitors: reserve the nav auth slot before React hydrates. */
+html.hm-expect-session .hm-nav__actions {
+  min-width: 2.75rem;
+  min-height: 44px;
+}
+html.hm-expect-session .hm-nav__login,
+html.hm-expect-session .hm-nav__cta--desktop {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+@media (min-width: 64rem) {
+  html.hm-expect-session .hm-nav__actions {
+    min-width: 13.5rem;
+  }
+}
+
 /* Reserved auth CTA slots — avoid CLS while Clerk boots.
    Never reserve min-width on phones: auth links are hidden and the
    hamburger must stay on-screen (320–480px). */
@@ -1980,12 +2005,33 @@ html[dir='rtl'] .hm-path__join--line {
   min-height: 44px;
 }
 
+/* Signed-in pending / UserButton — keep width so Clerk swap does not CLS the nav. */
+.hm-auth-slot--pending,
+.hm-auth-slot--user {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 2.75rem;
+  min-height: 44px;
+}
+
+.hm-auth-slot--user .cl-userButtonBox,
+.hm-auth-slot--user .cl-userButtonTrigger {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
 @media (min-width: 64rem) {
   .hm-auth-slot {
     min-width: 12.5rem;
   }
 
   .hm-auth-slot--nav {
+    min-width: 13.5rem;
+  }
+
+  .hm-auth-slot--pending,
+  .hm-auth-slot--user {
     min-width: 13.5rem;
   }
 }

@@ -17,6 +17,11 @@ import {
   type ResumeBuilderData,
 } from '@/lib/resume/builder-schema'
 import {
+  BUILDER_DRAFT_KEY,
+  serializeResumeBuilderPreview,
+  storeTemplate,
+} from '@/lib/resume/builder-preview'
+import {
   fetchWithTimeout,
   IMPROVE_TIMEOUT_MS,
   ResumeRequestTimeoutError,
@@ -137,11 +142,39 @@ export function ResumeBuilderWizard({
   const [aiChoices, setAiChoices] = useState<string[]>([])
   const placeholders = useMemo(() => ageAwarePlaceholders(userAge ?? null), [userAge])
 
-  const serializedResume = useMemo(() => {
+  const serializedResume = useMemo(() => serializeResumeBuilderPreview(data), [data])
+  const canFinish = useMemo(() => {
     const filtered = filterEmptyExperience(data)
-    const result = resumeBuilderSchema.safeParse(filtered)
-    return result.success ? serializeResumeBuilderData(result.data) : ''
+    return resumeBuilderSchema.safeParse(filtered).success
   }, [data])
+
+  useEffect(() => {
+    if (initialStructured) return
+    try {
+      const raw = window.localStorage.getItem(BUILDER_DRAFT_KEY)
+      if (!raw) return
+      const parsed = JSON.parse(raw) as {
+        data?: ResumeBuilderData
+        skillsText?: string
+        languagesText?: string
+        step?: number
+      }
+      if (parsed.data) setData(defaultBuilderData(parsed.data))
+      if (typeof parsed.skillsText === 'string') setSkillsText(parsed.skillsText)
+      if (typeof parsed.languagesText === 'string') setLanguagesText(parsed.languagesText)
+      if (typeof parsed.step === 'number') setStep(Math.max(0, Math.min(parsed.step, STEP_KEYS.length - 1)))
+    } catch {
+      // Ignore a corrupt draft.
+    }
+  }, [initialStructured])
+
+  useEffect(() => {
+    window.localStorage.setItem(
+      BUILDER_DRAFT_KEY,
+      JSON.stringify({ data, skillsText, languagesText, step }),
+    )
+    storeTemplate(data.templateId)
+  }, [data, skillsText, languagesText, step])
 
   useEffect(() => {
     if (userAgeProp !== undefined) return
@@ -283,7 +316,18 @@ export function ResumeBuilderWizard({
     if (step === 2) return validateExperienceStep()
     if (step === 3) return validateEducationStep()
     if (step === 4) return validateSkillsStep()
-    if (step === EXTRAS_STEP_INDEX) return true
+    if (step === EXTRAS_STEP_INDEX) {
+      const sections = ['projects', 'volunteering', 'awards', 'activities', 'certifications'] as const
+      for (const key of sections) {
+        const bad = data[key].findIndex((entry) => !entry.title.trim() && Boolean(entry.detail?.trim()))
+        if (bad >= 0) {
+          setFieldErrors({ [`${key}.${bad}.title`]: t('builder.completeField'), _first: `${key}.${bad}.title` })
+          setError('Add a title for that extra section, or clear the details.')
+          return false
+        }
+      }
+      return true
+    }
     return true
   }
 
@@ -314,7 +358,8 @@ export function ResumeBuilderWizard({
         IMPROVE_TIMEOUT_MS,
       )
       if (!response.ok) {
-        setError(t('apiError.REVIEW_FAILED'))
+        const payload = await response.json().catch(() => ({}))
+        setError(typeof payload.error === 'string' ? payload.error : t('apiError.REVIEW_FAILED'))
         return
       }
       const payload = await response.json()
@@ -336,12 +381,29 @@ export function ResumeBuilderWizard({
   }
 
   function finishWizard() {
-    const filtered = filterEmptyExperience(data)
+    const namedKeys = ['projects', 'volunteering', 'awards', 'activities', 'certifications'] as const
+    for (const key of namedKeys) {
+      const bad = data[key].find((entry) => !entry.title.trim() && Boolean(entry.detail?.trim()))
+      if (bad) {
+        setError('Add a title for that extra section, or clear the details.')
+        return
+      }
+    }
+    const filtered = filterEmptyExperience({
+      ...data,
+      projects: data.projects.filter((entry) => entry.title.trim()),
+      volunteering: data.volunteering.filter((entry) => entry.title.trim()),
+      awards: data.awards.filter((entry) => entry.title.trim()),
+      activities: data.activities.filter((entry) => entry.title.trim()),
+      certifications: data.certifications.filter((entry) => entry.title.trim()),
+    })
     const parsed = resumeBuilderSchema.safeParse(filtered)
     if (!parsed.success) {
       setError(t('builder.required'))
       return
     }
+    storeTemplate(parsed.data.templateId)
+    window.localStorage.removeItem(BUILDER_DRAFT_KEY)
     onComplete(serializeResumeBuilderData(parsed.data))
   }
 
@@ -713,7 +775,10 @@ export function ResumeBuilderWizard({
 
               <TemplatePicker
                 value={data.templateId}
-                onChange={(templateId) => setData((c) => ({ ...c, templateId }))}
+                onChange={(templateId) => {
+                  storeTemplate(templateId)
+                  setData((c) => ({ ...c, templateId }))
+                }}
                 t={t}
               />
             </div>
@@ -728,6 +793,7 @@ export function ResumeBuilderWizard({
 
         <PreviewPane
           serialized={serializedResume}
+          templateId={data.templateId}
           hiddenOnMobile={mobilePane === 'edit'}
           label={t('builder.resumePreview')}
         />
@@ -750,7 +816,7 @@ export function ResumeBuilderWizard({
         onNext={goNext}
         onUseExisting={onUseExisting}
         onFinish={finishWizard}
-        canFinish={Boolean(serializedResume)}
+        canFinish={step === STEP_KEYS.length - 1 || canFinish}
         backLabel={t('builder.back')}
         nextLabel={t('builder.next')}
         useExistingLabel={t('apps.useExistingResume')}
@@ -986,21 +1052,30 @@ function TemplatePicker({
 
 function PreviewPane({
   serialized,
+  templateId,
   hiddenOnMobile,
   label,
 }: {
   serialized: string
+  templateId: ResumeBuilderData['templateId']
   hiddenOnMobile: boolean
   label: string
 }) {
+  const templateClass =
+    templateId === 'compact'
+      ? 'text-xs leading-4 p-3'
+      : templateId === 'modern'
+        ? 'text-sm leading-7 p-6 border-l-4 border-primary'
+        : 'text-sm leading-6 p-5 font-serif'
   return (
     <div className={hiddenOnMobile ? 'hidden lg:block' : ''}>
       <Label>{label}</Label>
       <pre
-        className="mt-2 max-h-[min(70vh,32rem)] overflow-auto whitespace-pre-wrap rounded-lg border bg-muted/40 p-4 text-sm"
+        className={`mt-2 max-h-[min(70vh,32rem)] overflow-auto whitespace-pre-wrap rounded-lg border bg-muted/40 ${templateClass}`}
         data-testid="resume-live-preview"
+        data-template={templateId}
       >
-        {serialized || '…'}
+        {serialized || 'Start typing to fill this preview.'}
       </pre>
     </div>
   )

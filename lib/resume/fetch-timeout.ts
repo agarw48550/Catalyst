@@ -31,6 +31,6 @@ export async function fetchWithTimeout(
   }
 }
 
-export const REVIEW_TIMEOUT_MS = 90_000
-export const TAILOR_TIMEOUT_MS = 120_000
+export const REVIEW_TIMEOUT_MS = 45_000
+export const TAILOR_TIMEOUT_MS = 45_000
 export const IMPROVE_TIMEOUT_MS = 45_000

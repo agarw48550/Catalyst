@@ -1,3 +1,4 @@
+import { extractLastJsonObject } from '@/lib/ai/extract-json'
 import { generateWithFallback } from '@/lib/ai/gemini'
 import { callOpenRouter, cleanAIResponse, RESUME_VL_MODEL, type OpenRouterImagePart } from '@/lib/ai/openrouter'
 
@@ -16,13 +17,16 @@ export async function runResumeTextAi(opts: {
       maxTokens: opts.maxTokens,
       images: opts.images,
     })
-    return { text: cleanAIResponse(result.text), model: result.model }
+    const parsed = extractLastJsonObject(result.text)
+    return { text: JSON.stringify(parsed), model: result.model }
   }
 
   const result = await generateWithFallback({
     prompt: opts.prompt,
     temperature: 0.25,
     maxTokens: opts.maxTokens,
+    timeoutMs: 12_000,
   })
-  return { text: cleanAIResponse(result.text), model: result.model }
+  const parsed = extractLastJsonObject(result.text)
+  return { text: JSON.stringify(parsed), model: result.model }
 }

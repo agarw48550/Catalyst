@@ -30,6 +30,15 @@ describe('resume PDF download bytes', () => {
     expect(bytes.byteLength).toBeGreaterThan(1000)
   })
 
+  it('changes layout bytes for compact and modern templates', async () => {
+    const text = 'Jane Doe\nExperience\nBuilt a school project'
+    const classic = await generateResumePdfBytes(text, 'classic')
+    const compact = await generateResumePdfBytes(text, 'compact')
+    const modern = await generateResumePdfBytes(text, 'modern')
+    expect(Buffer.from(classic).equals(Buffer.from(compact))).toBe(false)
+    expect(Buffer.from(classic).equals(Buffer.from(modern))).toBe(false)
+  })
+
   it('returns an application/pdf blob for browser download', async () => {
     const blob = await resumePdfBlob('नमस्ते\nHello')
     expect(blob.type).toBe('application/pdf')

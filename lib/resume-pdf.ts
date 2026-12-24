@@ -3,15 +3,19 @@
  */
 import 'regenerator-runtime/runtime'
 import { PDFDocument, rgb, type PDFFont } from 'pdf-lib'
-import * as fontkit from '@pdf-lib/fontkit'
+import fontkit from '@pdf-lib/fontkit'
 
 const PAGE_WIDTH = 612
 const PAGE_HEIGHT = 792
-const MARGIN_X = 54
 const MARGIN_TOP = 54
 const MARGIN_BOTTOM = 54
-const FONT_SIZE = 11
-const LINE_HEIGHT = 15
+export type ResumePdfTemplate = 'classic' | 'compact' | 'modern'
+
+const TEMPLATE_STYLE: Record<ResumePdfTemplate, { fontSize: number; lineHeight: number; marginX: number }> = {
+  classic: { fontSize: 11, lineHeight: 15, marginX: 54 },
+  compact: { fontSize: 10, lineHeight: 13, marginX: 42 },
+  modern: { fontSize: 11, lineHeight: 16, marginX: 60 },
+}
 
 const FONT_FILES = [
   'NotoSans-Regular.ttf',
@@ -136,7 +140,11 @@ function pickFont(fonts: PDFFont[], text: string): PDFFont {
 /**
  * Build a multi-page Unicode PDF. Long lines wrap; em/en dashes and bullets keep.
  */
-export async function generateResumePdfBytes(text: string): Promise<Uint8Array> {
+export async function generateResumePdfBytes(
+  text: string,
+  template: ResumePdfTemplate = 'classic',
+): Promise<Uint8Array> {
+  const style = TEMPLATE_STYLE[template] || TEMPLATE_STYLE.classic
   const normalized = normalizeResumeGlyphs(text)
   const sourceLines = normalized.split('\n')
 
@@ -146,40 +154,40 @@ export async function generateResumePdfBytes(text: string): Promise<Uint8Array> 
   const fontBytes = await Promise.all(FONT_FILES.map((file) => loadFontBytes(file)))
   const fonts = await Promise.all(fontBytes.map((bytes) => pdfDoc.embedFont(bytes, { subset: true })))
 
-  const maxWidth = PAGE_WIDTH - MARGIN_X * 2
+  const maxWidth = PAGE_WIDTH - style.marginX * 2
   const wrapped: { text: string; font: PDFFont }[] = []
   for (const line of sourceLines) {
     const font = pickFont(fonts, line)
-    for (const part of wrapLine(line, font, FONT_SIZE, maxWidth)) {
+    for (const part of wrapLine(line, font, style.fontSize, maxWidth)) {
       wrapped.push({ text: part, font: pickFont(fonts, part) })
     }
   }
   if (wrapped.length === 0) wrapped.push({ text: '', font: fonts[0] })
 
-  const linesPerPage = Math.max(1, Math.floor((PAGE_HEIGHT - MARGIN_TOP - MARGIN_BOTTOM) / LINE_HEIGHT))
+  const linesPerPage = Math.max(1, Math.floor((PAGE_HEIGHT - MARGIN_TOP - MARGIN_BOTTOM) / style.lineHeight))
   for (let offset = 0; offset < wrapped.length; offset += linesPerPage) {
     const pageLines = wrapped.slice(offset, offset + linesPerPage)
     const page = pdfDoc.addPage([PAGE_WIDTH, PAGE_HEIGHT])
-    let y = PAGE_HEIGHT - MARGIN_TOP - FONT_SIZE
+    let y = PAGE_HEIGHT - MARGIN_TOP - style.fontSize
     for (const row of pageLines) {
       if (row.text) {
         page.drawText(row.text, {
-          x: MARGIN_X,
+          x: style.marginX,
           y,
-          size: FONT_SIZE,
+          size: style.fontSize,
           font: row.font,
           color: rgb(0.12, 0.12, 0.12),
         })
       }
-      y -= LINE_HEIGHT
+      y -= style.lineHeight
     }
   }
 
   return pdfDoc.save()
 }
 
-export async function resumePdfBlob(text: string): Promise<Blob> {
-  const bytes = await generateResumePdfBytes(text)
+export async function resumePdfBlob(text: string, template: ResumePdfTemplate = 'classic'): Promise<Blob> {
+  const bytes = await generateResumePdfBytes(text, template)
   const copy = new Uint8Array(bytes.byteLength)
   copy.set(bytes)
   return new Blob([copy], { type: 'application/pdf' })

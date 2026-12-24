@@ -34,6 +34,25 @@ describe('location-context', () => {
     ).toBeGreaterThan(proximityScore({ listingRemote: true, search }))
   })
 
+  it('ranks an in-state city above remote for a Karnataka village search', () => {
+    const search = {
+      raw: 'Hosahalli',
+      label: 'Hosahalli, Hassan district, Karnataka, India',
+      city: 'Hosahalli',
+      originalPlace: 'Hosahalli',
+      region: 'Karnataka',
+      admin1: 'Karnataka',
+      country: 'India',
+      countryCode: 'IN' as const,
+      currency: 'INR',
+      currencySymbol: '₹',
+      source: 'user' as const,
+    }
+    expect(
+      proximityScore({ listingLocation: 'Bengaluru, India', search }),
+    ).toBeGreaterThan(proximityScore({ listingRemote: true, listingLocation: 'Remote, India', search }))
+  })
+
   it('suggests locations via Open-Meteo-shaped payloads', async () => {
     clearGeocodeCache()
     const fetchImpl = vi.fn(async () =>
@@ -120,9 +139,20 @@ describe('location-context', () => {
     expect(steps[0]?.note).toBeNull()
     expect(steps[1]?.scope).toBe('radius')
     expect(steps[1]?.maxKm).toBe(80)
-    expect(steps[2]?.note).toMatch(/Hassan/i)
-    expect(steps[3]?.note).toMatch(/Karnataka/i)
-    expect(steps[4]?.note).toMatch(/India/i)
+    expect(steps[2]?.note).toMatchObject({ type: 'no_jobs_district', place: 'Hosahalli' })
+    expect(String(steps[2]?.note && 'scope' in steps[2].note ? steps[2].note.scope : '')).toMatch(
+      /Hassan/i
+    )
+    expect(steps[3]?.note).toMatchObject({
+      type: 'no_jobs_state',
+      place: 'Hosahalli',
+      scope: 'Karnataka',
+    })
+    expect(steps[4]?.note).toMatchObject({
+      type: 'no_jobs_country',
+      place: 'Hosahalli',
+      scope: 'India',
+    })
     expect(steps[5]?.allowRemote).toBe(true)
   })
 

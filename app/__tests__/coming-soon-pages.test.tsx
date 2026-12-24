@@ -62,10 +62,10 @@ describe('coming soon product pages', () => {
     expect(screen.queryByText(/coming soon/i)).not.toBeInTheDocument()
   })
 
-  it('renders public job search before signup', () => {
+  it('renders public job search before signup', async () => {
     render(<JobsPage />)
 
-    expect(screen.getByRole('heading', { name: /job search/i })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /job search/i })).toBeInTheDocument()
     expect(screen.getByLabelText(/role or keywords/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /find a job\/internship/i })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /sign in to find a job or internship/i })).not.toBeInTheDocument()

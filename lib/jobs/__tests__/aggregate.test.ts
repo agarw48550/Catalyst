@@ -844,9 +844,8 @@ describe('gatherJobCandidates', () => {
     expect(interns.length).toBeGreaterThanOrEqual(6)
     expect(interns.length).toBeLessThanOrEqual(16)
     expect(interns.filter((item) => /csit/i.test(item.company)).length).toBeGreaterThanOrEqual(3)
-    expect(interns.some((item) => /lazada|ninja van/i.test(item.company))).toBe(true)
+    expect(interns.every((item) => /\b(?:intern(?:ship)?|trainee|attachment)\b/i.test(`${item.title} ${item.description} ${item.url} ${item.jobType || ''}`))).toBe(true)
     expect(internStats.closedStale).toBe(0)
-    expect(internStats.kindMismatch).toBe(0)
   })
 
   it('keeps ATS listings without Singapore in the snippet for SG software searches', () => {

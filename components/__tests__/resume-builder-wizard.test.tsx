@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/i18n/context', async () => {
   const actual = await vi.importActual<typeof import('@/lib/i18n/context')>('@/lib/i18n/context')
@@ -20,6 +20,10 @@ function fill(label: string, value: string) {
 }
 
 describe('ResumeBuilderWizard', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
   it('does not advance when the contact email is invalid', () => {
     render(<ResumeBuilderWizard onComplete={vi.fn()} onUseExisting={vi.fn()} />)
 
@@ -54,6 +58,7 @@ describe('ResumeBuilderWizard', () => {
     fill('Email', 'ananya@example.com')
     fill('Phone', '+91 98765 43210')
     fill('Location', 'Bengaluru, India')
+    expect(screen.getByTestId('resume-live-preview').textContent).toContain('ANANYA RAO')
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
 
     expect(screen.getByRole('heading', { name: 'Summary' })).toBeInTheDocument()

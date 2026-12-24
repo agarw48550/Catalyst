@@ -2,9 +2,10 @@ import { NextResponse } from 'next/server'
 import { clerkClient } from '@clerk/nextjs/server'
 import { apiErrorBody } from '@/lib/api/error-codes'
 import { runResumeTextAi } from '@/lib/resume/run-text-ai'
+import { looksLikeJobDescription, looksLikeResume } from '@/lib/resume/looks-like-resume'
 import { resumeReviewResultSchema } from '@/lib/resume/review-schema'
 import { buildResumeVisualMetrics } from '@/lib/resume/visual-metrics'
-import { resumeReviewSchema, type ResumeOutputLanguage } from '@/lib/validations'
+import { resumeReviewSchema, RESUME_INPUT_MAX_CHARS, type ResumeOutputLanguage } from '@/lib/validations'
 import { LANGUAGE_NAMES } from '@/lib/i18n/languages'
 import { ageFromMetadata } from '@/lib/jobs/eligibility'
 import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
@@ -49,6 +50,9 @@ async function resolveJobContext(
   }
 
   if (!jobDescription) return { error: 'JOB_DESCRIPTION_REQUIRED' as const }
+  if (!looksLikeJobDescription(jobDescription)) {
+    return { error: 'JOB_DESCRIPTION_REQUIRED' as const }
+  }
   return { jobTitle, company, jobDescription }
 }
 
@@ -56,15 +60,28 @@ export async function POST(request: Request) {
   try {
     const { requireClerkUserId } = await import('@/lib/supabase-clerk')
     const userId = await requireClerkUserId()
-    const parsed = resumeReviewSchema.safeParse(await request.json())
+    const raw = await request.json()
+    if (typeof raw?.resumeText === 'string' && raw.resumeText.length > RESUME_INPUT_MAX_CHARS) {
+      return NextResponse.json(
+        apiErrorBody('INVALID_INPUT', 'Resume text must be 20,000 characters or fewer.'),
+        { status: 400 },
+      )
+    }
+    const parsed = resumeReviewSchema.safeParse(raw)
     if (!parsed.success) {
       return NextResponse.json(
-        apiErrorBody('INVALID_INPUT', parsed.error.issues[0]?.message || 'Invalid input'),
+        apiErrorBody('INVALID_INPUT', 'Paste a resume with your experience, education, or skills.'),
         { status: 400 },
       )
     }
 
     const { resumeText, resumeLanguage, applicationId, pageCount, pageImages } = parsed.data
+    if (!looksLikeResume(resumeText)) {
+      return NextResponse.json(
+        apiErrorBody('INVALID_INPUT', 'That text does not look like a resume. Paste your resume and try again.'),
+        { status: 400 },
+      )
+    }
     const context = await resolveJobContext(parsed.data, userId)
     if ('error' in context) {
       const code = context.error
@@ -134,7 +151,7 @@ Return ONLY JSON:
     if (!validation.success) {
       return NextResponse.json(
         apiErrorBody('AI_INVALID_FORMAT', 'AI response did not match the resume review format. Please try again.'),
-        { status: 500 },
+        { status: 502 },
       )
     }
     if (validation.data.offTopic) {
@@ -155,7 +172,10 @@ Return ONLY JSON:
     const message = error instanceof Error ? error.message : 'Failed to review resume'
     const status = message === 'Unauthorized' ? 401 : 500
     return NextResponse.json(
-      apiErrorBody(status === 401 ? 'UNAUTHORIZED' : 'REVIEW_FAILED', message),
+      apiErrorBody(
+        status === 401 ? 'UNAUTHORIZED' : 'REVIEW_FAILED',
+        status === 401 ? 'Please sign in again.' : 'Could not review this resume. Try again in a moment.',
+      ),
       { status }
     )
   }

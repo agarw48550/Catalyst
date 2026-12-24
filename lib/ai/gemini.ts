@@ -38,6 +38,7 @@ export interface GeminiRequest {
   temperature?: number
   maxTokens?: number
   systemInstruction?: string
+  timeoutMs?: number
 }
 
 export interface GeminiResponse {
@@ -69,6 +70,7 @@ interface GeminiContentsRequest {
   temperature?: number
   maxTokens?: number
   systemInstruction?: string
+  timeoutMs?: number
 }
 
 export const RESUME_MODEL_CANDIDATES = [
@@ -110,6 +112,7 @@ async function generateContentWithCandidates({
   temperature,
   maxTokens,
   systemInstruction,
+  timeoutMs,
 }: GeminiContentsRequest): Promise<GeminiResponse> {
   if (modelCandidates.length === 0) {
     throw new Error('At least one Gemini model candidate is required.')
@@ -132,13 +135,21 @@ async function generateContentWithCandidates({
           systemInstruction,
         })
 
-        const result = await generativeModel.generateContent({
+        const generatePromise = generativeModel.generateContent({
           contents,
           generationConfig: {
             temperature: temperature ?? 0.7,
             maxOutputTokens: maxTokens ?? 2048,
           },
         } as any)
+        const result = timeoutMs
+          ? await Promise.race([
+              generatePromise,
+              new Promise<never>((_, reject) => {
+                setTimeout(() => reject(Object.assign(new Error(`Model timeout after ${timeoutMs}ms`), { status: 504 })), timeoutMs)
+              }),
+            ])
+          : await generatePromise
 
         const response = await result.response
         const text = response.text()
@@ -284,6 +295,7 @@ export async function generateWithFallback(request: GeminiRequest): Promise<Gemi
     return await generateGeminiOnly({
       ...request,
       modelCandidates: [...RESUME_MODEL_CANDIDATES],
+      timeoutMs: request.timeoutMs ?? 12_000,
     })
   } catch (geminiError: any) {
     console.warn(`Gemini failed: ${geminiError.message?.slice(0, 150)}`)
@@ -314,6 +326,7 @@ export async function generateGeminiOnly(
     temperature: request.temperature,
     maxTokens: request.maxTokens,
     systemInstruction: request.systemInstruction,
+    timeoutMs: request.timeoutMs,
   })
 }
 

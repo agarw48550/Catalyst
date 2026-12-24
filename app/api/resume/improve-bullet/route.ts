@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { apiErrorBody } from '@/lib/api/error-codes'
+import { extractLastJsonObject } from '@/lib/ai/extract-json'
 import { generateWithFallback } from '@/lib/ai/gemini'
-import { cleanAIResponse } from '@/lib/ai/openrouter'
 import { requireClerkUserId } from '@/lib/supabase-clerk'
 
 const bodySchema = z.object({
@@ -48,14 +48,33 @@ ${text || ''}`
       prompt,
       temperature: 0.3,
       maxTokens: 1024,
+      timeoutMs: 12_000,
     })
-    const json = JSON.parse(cleanAIResponse(result.text))
+    const json = extractLastJsonObject(result.text) as {
+      suggestion?: string
+      suggestions?: string[]
+    }
+    if (mode === 'improve' && typeof json.suggestion !== 'string') {
+      return NextResponse.json(
+        apiErrorBody('AI_INVALID_FORMAT', 'The rewrite did not come back in a usable format. Try again.'),
+        { status: 502 },
+      )
+    }
+    if (mode === 'suggest' && !Array.isArray(json.suggestions)) {
+      return NextResponse.json(
+        apiErrorBody('AI_INVALID_FORMAT', 'Suggestions did not come back in a usable format. Try again.'),
+        { status: 502 },
+      )
+    }
     return NextResponse.json(json, { headers: { 'X-AI-Model': result.model } })
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to improve bullet'
     const status = message === 'Unauthorized' ? 401 : 500
     return NextResponse.json(
-      apiErrorBody(status === 401 ? 'UNAUTHORIZED' : 'REVIEW_FAILED', message),
+      apiErrorBody(
+        status === 401 ? 'UNAUTHORIZED' : 'REVIEW_FAILED',
+        status === 401 ? 'Please sign in again.' : 'Could not improve that bullet. Try again in a moment.',
+      ),
       { status },
     )
   }

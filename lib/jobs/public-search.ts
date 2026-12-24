@@ -16,6 +16,8 @@ import type { JobPoll } from './poll'
 import { listingIdentityKey } from './listing-url'
 import { validateListingUrls } from './url-validate'
 import { displayCompanyName } from './location-match'
+import { shouldDropForYouthOrInternship } from './filters'
+import type { JobWidenNote } from './widen-note'
 
 export interface PublicJobSearchResult {
   ok: boolean
@@ -24,11 +26,17 @@ export interface PublicJobSearchResult {
   hasMore: boolean
   /** Total matches after validation / dedupe, before pagination. */
   total: number
+  /** Count of entry/junior-like titles in the full (pre-page) set. */
+  entryCount: number
+  /** Total pages for the current result set. */
+  pageCount: number
   notice: JobSearchNotice
   adzunaConfigured: boolean
   sources: string[]
+  /** @deprecated Prefer widenNotes for i18n. */
   widenNote?: string | null
   kindNote?: string | null
+  widenNotes?: JobWidenNote[] | null
   location: Pick<
     ResolvedLocation,
     'label' | 'country' | 'countryCode' | 'currency' | 'currencySymbol'
@@ -135,7 +143,7 @@ function dedupeListings(listings: JobListing[]): JobListing[] {
   return out
 }
 
-function juniorScore(title: string): number {
+export function juniorScore(title: string): number {
   if (/\b(?:intern|trainee|graduate|fresher|apprentice|junior|jr\.?|entry|associate|campus|early[\s-]?career)\b/i.test(title)) {
     return 40
   }
@@ -144,6 +152,10 @@ function juniorScore(title: string): number {
   }
   if (/\b(?:software engineer|developer|sde|analyst)\b/i.test(title)) return 12
   return 0
+}
+
+export function isEntryLikeTitle(title: string): boolean {
+  return juniorScore(title) >= 40
 }
 
 /** Soft-prefer junior/entry titles for the student-focused public board. */
@@ -165,6 +177,7 @@ export async function searchPublicJobs(
     fetchImpl?: typeof fetch
     resolvedLocation?: ResolvedLocation
     skipValidate?: boolean
+    age?: number | null
   } = {}
 ): Promise<PublicJobSearchResult> {
   const env = jobSearchEnvFromProcess()
@@ -185,6 +198,8 @@ export async function searchPublicJobs(
       page: filters.page,
       hasMore: false,
       total: 0,
+      entryCount: 0,
+      pageCount: 0,
       notice: 'error',
       adzunaConfigured: hasAdzuna,
       sources: [],
@@ -199,10 +214,26 @@ export async function searchPublicJobs(
       resolvedLocation: options.resolvedLocation,
       skipEnrich: true,
       skipTavily: true,
+      age: options.age ?? null,
     })
 
     let listings = detailed.candidates.map((row) => candidateToListing(row, poll))
     listings = dedupeListings(listings)
+    if (options.age != null && options.age < 18) {
+      listings = listings.filter(
+        (job) =>
+          !shouldDropForYouthOrInternship(job, {
+            age: options.age,
+            kind: poll.kind,
+            experience: filters.experience,
+          }),
+      )
+    }
+    if (filters.jobType === 'internship') {
+      listings = listings.filter((job) =>
+        /\b(?:intern(?:ship)?|trainee|attachment)\b/i.test(`${job.title} ${job.description} ${job.url} ${job.jobType || ''}`),
+      )
+    }
 
     if (!options.skipValidate && listings.length > 0) {
       listings = await validateListingUrls(listings, {
@@ -218,12 +249,18 @@ export async function searchPublicJobs(
       )
     }
 
-    listings = rankPublicListings(listings, filters.experience)
+    // Gather already ranks nearest first. Keep that order for village searches.
+    if (!filters.location.trim()) {
+      listings = rankPublicListings(listings, filters.experience)
+    }
 
     const page = Math.max(1, filters.page || 1)
     const start = (page - 1) * JOB_PAGE_SIZE
     const pageJobs = listings.slice(start, start + JOB_PAGE_SIZE)
     const sources = [...new Set(detailed.candidates.map((row) => row.source))]
+    const entryCount = listings.filter((job) => isEntryLikeTitle(job.title)).length
+    const pageCount = listings.length === 0 ? 0 : Math.ceil(listings.length / JOB_PAGE_SIZE)
+    const widenNotes = detailed.location.widenNotes || null
 
     return {
       ok: true,
@@ -231,11 +268,14 @@ export async function searchPublicJobs(
       page,
       hasMore: start + JOB_PAGE_SIZE < listings.length,
       total: listings.length,
+      entryCount,
+      pageCount,
       notice: noticeForPool(detailed.candidates, hasAdzuna),
       adzunaConfigured: hasAdzuna,
       sources,
       widenNote: detailed.location.widenNote || null,
       kindNote: detailed.kindNote || null,
+      widenNotes,
       location: {
         label: detailed.location.label,
         country: detailed.location.country || detailed.location.label,
@@ -251,6 +291,8 @@ export async function searchPublicJobs(
       page: filters.page,
       hasMore: false,
       total: 0,
+      entryCount: 0,
+      pageCount: 0,
       notice: 'error',
       adzunaConfigured: hasAdzuna,
       sources: [],

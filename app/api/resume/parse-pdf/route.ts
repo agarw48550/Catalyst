@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { extractText, getDocumentProxy } from 'unpdf'
+import mammoth from 'mammoth'
 import { apiErrorBody } from '@/lib/api/error-codes'
 import { generateGeminiOnlyWithContents, RESUME_MODEL_CANDIDATES } from '@/lib/ai/gemini'
 import { joinPdfPageTexts } from '@/lib/resume/join-pdf-pages'
@@ -8,6 +9,18 @@ import { parseStructuredResume } from '@/lib/resume/parse-structured'
 // Below this many characters, a "text" extraction is treated as a scanned/image-only
 // PDF (no real text layer) and we fall back to the slower vision-LLM path.
 const MIN_VIABLE_TEXT_LENGTH = 40
+
+function isPdf(file: File): boolean {
+  return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
+}
+
+function isDocx(file: File): boolean {
+  const name = file.name.toLowerCase()
+  return (
+    name.endsWith('.docx') ||
+    file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  )
+}
 
 // Defensive strip for the rare LLM-vision fallback path: drop a leading line if it
 // looks like the model echoing its own instructions instead of the PDF's content.
@@ -62,8 +75,11 @@ export async function POST(request: Request) {
       return NextResponse.json(apiErrorBody('NO_FILE', 'No file uploaded'), { status: 400 })
     }
 
-    if (file.type !== 'application/pdf') {
-      return NextResponse.json(apiErrorBody('NOT_PDF', 'Only PDF files are accepted'), { status: 400 })
+    if (!isPdf(file) && !isDocx(file)) {
+      return NextResponse.json(
+        apiErrorBody('NOT_PDF', 'Upload a PDF or Word .docx resume.'),
+        { status: 400 },
+      )
     }
 
     if (file.size > 5 * 1024 * 1024) {
@@ -71,6 +87,21 @@ export async function POST(request: Request) {
     }
 
     const arrayBuffer = await file.arrayBuffer()
+
+    if (isDocx(file)) {
+      const extracted = await mammoth.extractRawText({ buffer: Buffer.from(arrayBuffer) })
+      const text = (extracted.value || '').trim()
+      if (!text) {
+        return NextResponse.json(
+          apiErrorBody('PDF_EXTRACT_FAILED', 'Could not read text from that Word file.'),
+          { status: 422 },
+        )
+      }
+      return NextResponse.json(
+        { text, pageCount: null, structured: parseStructuredResume(text) },
+        { headers: { 'X-Extraction-Method': 'docx' } },
+      )
+    }
 
     let text = ''
     let pageCount: number | null = null
@@ -86,7 +117,15 @@ export async function POST(request: Request) {
 
     if (text.length < MIN_VIABLE_TEXT_LENGTH) {
       usedFallback = true
-      text = await extractViaVisionModel(arrayBuffer)
+      try {
+        text = await extractViaVisionModel(arrayBuffer)
+      } catch (visionError) {
+        console.warn('Vision PDF extraction failed:', visionError)
+        return NextResponse.json(
+          apiErrorBody('PDF_EXTRACT_FAILED', 'Could not extract text from this PDF. Try a text PDF or a Word .docx file.'),
+          { status: 422 },
+        )
+      }
     }
 
     if (!text || text.trim().length === 0) {
@@ -102,11 +141,11 @@ export async function POST(request: Request) {
       { text: trimmed, pageCount, structured },
       { headers: { 'X-Extraction-Method': usedFallback ? 'vision-model' : 'local' } }
     )
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('PDF parse error:', error)
     return NextResponse.json(
-      apiErrorBody('PDF_PARSE_FAILED', error.message || 'Failed to parse PDF'),
-      { status: 500 },
+      apiErrorBody('PDF_PARSE_FAILED', 'Could not read that file. Upload a PDF or Word .docx resume.'),
+      { status: 400 },
     )
   }
 }

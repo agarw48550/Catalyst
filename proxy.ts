@@ -17,7 +17,7 @@ const isProtectedRoute = createRouteMatcher([
   '/api/profile(.*)',
 ])
 
-const isSignedInRedirectRoute = createRouteMatcher(['/auth(.*)'])
+const isSignedInRedirectRoute = createRouteMatcher(['/auth(.*)', '/sign-in(.*)'])
 
 const bypassAuth = process.env.E2E_AUTH_BYPASS === '1'
 
@@ -51,6 +51,7 @@ export const config = {
     '/interview',
     '/interview/(.*)',
     '/auth(.*)',
+    '/sign-in(.*)',
     '/check-email(.*)',
     '/api(.*)',
     '/trpc(.*)',

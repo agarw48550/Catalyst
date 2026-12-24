@@ -12,6 +12,7 @@ describe('tailor change helpers', () => {
     expect(applyTailorChanges('Intro\nBuilt APIs\nEnd', accepted)).toContain('Built TypeScript APIs')
 
     const rejected = [{ ...changes[0], status: 'rejected' as const }]
-    expect(applyTailorChanges('Intro\nBuilt TypeScript APIs\nEnd', rejected)).toContain('Built APIs')
+    expect(applyTailorChanges('Intro\nBuilt APIs\nEnd', rejected)).toContain('Built APIs')
+    expect(applyTailorChanges('Intro\nBuilt APIs\nEnd', changes)).toContain('Built APIs')
   })
 })

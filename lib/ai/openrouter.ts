@@ -21,6 +21,7 @@ export interface OpenRouterRequest {
   jsonSchema?: Record<string, unknown>
   /** Ask reasoning models to put the answer in message.content. */
   excludeReasoning?: boolean
+  timeoutMs?: number
 }
 
 export interface OpenRouterResponse {
@@ -114,6 +115,7 @@ export async function callOpenRouter(request: OpenRouterRequest): Promise<OpenRo
       'X-Title': 'Project Catalyst',
     },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(request.timeoutMs ?? 15_000),
   })
 
   const rawBody = await response.text()

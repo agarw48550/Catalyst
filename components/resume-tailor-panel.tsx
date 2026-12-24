@@ -28,9 +28,10 @@ import {
 import { guessResumeName, resumePdfFilename } from '@/lib/resume/pdf-filename'
 import {
   applyTailorChanges,
-  changesFromBulletRewrites,
+  changesFromResumeDiff,
   type TailorChange,
 } from '@/lib/resume/tailor-changes'
+import { looksLikeResume } from '@/lib/resume/looks-like-resume'
 import {
   clearResumeDraft,
   listResumeVersions,
@@ -79,6 +80,7 @@ export function ResumeTailorPanel({
   const [wantsRewrite, setWantsRewrite] = useState(false)
   const [acknowledged, setAcknowledged] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [progressStage, setProgressStage] = useState<string | null>(null)
   const [pdfLoading, setPdfLoading] = useState(false)
   const [savedPdfLoading, setSavedPdfLoading] = useState(false)
   const [pdfFileName, setPdfFileName] = useState<string | null>(null)
@@ -176,7 +178,12 @@ export function ResumeTailorPanel({
   }
 
   async function parsePdfFile(file: File) {
-    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+    const lower = file.name.toLowerCase()
+    const isPdf = file.type === 'application/pdf' || lower.endsWith('.pdf')
+    const isDocx =
+      lower.endsWith('.docx') ||
+      file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    if (!isPdf && !isDocx) {
       setError(t('resume.errorNonPdf'))
       return
     }
@@ -298,7 +305,16 @@ export function ResumeTailorPanel({
     event?.preventDefault()
     const textForReview = pendingImport ?? draftText
     if (!textForReview.trim()) return
+    if (textForReview.length > RESUME_INPUT_MAX_CHARS) {
+      setError('Resume text must be 20,000 characters or fewer.')
+      return
+    }
+    if (!looksLikeResume(textForReview)) {
+      setError('That text does not look like a resume. Paste your resume and try again.')
+      return
+    }
     setLoading(true)
+    setProgressStage('Checking the resume')
     setError(null)
     setTimeoutMessage(false)
     setRetryAction(null)
@@ -324,6 +340,7 @@ export function ResumeTailorPanel({
         const payload = await response.json()
         throw new Error(resolveApiError(payload, t, 'apiError.REVIEW_FAILED'))
       }
+      setProgressStage('Writing review notes')
       setReview(await response.json())
     } catch (reviewError: unknown) {
       if (reviewError instanceof ResumeRequestTimeoutError) {
@@ -335,13 +352,19 @@ export function ResumeTailorPanel({
       }
     } finally {
       setLoading(false)
+      setProgressStage(null)
     }
   }
 
   async function handleRewrite() {
     if (!acknowledged) return
     const textForTailor = pendingImport ?? draftText
+    if (!looksLikeResume(textForTailor)) {
+      setError('That text does not look like a resume. Paste your resume and try again.')
+      return
+    }
     setRewriteLoading(true)
+    setProgressStage('Reading your resume and the job')
     setError(null)
     setTimeoutMessage(false)
     setRetryAction(null)
@@ -366,11 +389,12 @@ export function ResumeTailorPanel({
         const payload = await response.json()
         throw new Error(resolveApiError(payload, t, 'apiError.TAILOR_FAILED'))
       }
+      setProgressStage('Checking that every fact is already in your resume')
       const payload = (await response.json()) as ResumeCheckerResult
       setResult(payload)
-      const changes = changesFromBulletRewrites(payload.bulletRewrites || [])
+      const changes = changesFromResumeDiff(textForTailor, payload.tailoredResume, payload.bulletRewrites || [])
       setTailorChanges(changes)
-      setTailoredDraft(applyTailorChanges(payload.tailoredResume, changes))
+      setTailoredDraft(textForTailor)
     } catch (rewriteError: unknown) {
       if (rewriteError instanceof ResumeRequestTimeoutError) {
         setTimeoutMessage(true)
@@ -381,16 +405,17 @@ export function ResumeTailorPanel({
       }
     } finally {
       setRewriteLoading(false)
+      setProgressStage(null)
     }
   }
 
   function updateChangeStatus(id: string, status: 'accepted' | 'rejected') {
-    if (!result) return
+    const original = pendingImport ?? draftText
     const nextChanges = tailorChanges.map((change) =>
       change.id === id ? { ...change, status } : change,
     )
     setTailorChanges(nextChanges)
-    setTailoredDraft(applyTailorChanges(result.tailoredResume, nextChanges))
+    setTailoredDraft(applyTailorChanges(original, nextChanges))
   }
 
   async function saveTailoredToJob() {
@@ -423,24 +448,32 @@ export function ResumeTailorPanel({
 
   async function handleDownloadPdf() {
     if (!tailoredDraft.trim()) return
-    await downloadResumePdf(
-      tailoredDraft,
-      resumePdfFilename({
-        name: guessResumeName(tailoredDraft),
-        company,
-      }),
-    )
+    setError(null)
+    try {
+      await downloadResumePdf(
+        tailoredDraft,
+        resumePdfFilename({
+          name: guessResumeName(tailoredDraft),
+          company,
+        }),
+      )
+    } catch {
+      setError('Could not download the PDF. Try again.')
+    }
   }
 
   async function handleDownloadSavedPdf() {
     const text = savedResumeText.trim()
     if (!text) return
     setSavedPdfLoading(true)
+    setError(null)
     try {
       await downloadResumePdf(
         text,
         resumePdfFilename({ name: guessResumeName(text) }),
       )
+    } catch {
+      setError('Could not download the PDF. Try again.')
     } finally {
       setSavedPdfLoading(false)
     }
@@ -565,7 +598,7 @@ export function ResumeTailorPanel({
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="application/pdf,.pdf"
+                accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                 className="hidden"
                 onChange={handlePdfUpload}
               />
@@ -699,11 +732,14 @@ export function ResumeTailorPanel({
         {(loading || rewriteLoading) && (
           <Card className="border-0 shadow-sm">
             <CardContent className="pt-6">
-              <LoadingBar
-                active
-                estimatedTime={rewriteLoading ? 75 : 45}
-                label={rewriteLoading ? t('resume.progressTailor') : t('resume.progressReview')}
-              />
+              <p className="text-sm font-medium" role="status">
+                {progressStage || (rewriteLoading ? 'Tailoring from your resume only' : 'Reviewing your resume')}
+              </p>
+              <ol className="mt-3 space-y-1 text-xs text-muted-foreground">
+                <li>1. Check the resume and job description</li>
+                <li>2. Ask the model, then the next model if that one is busy</li>
+                <li>3. {rewriteLoading ? 'Keep only facts from your resume' : 'Show review notes'}</li>
+              </ol>
             </CardContent>
           </Card>
         )}

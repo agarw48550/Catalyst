@@ -52,8 +52,14 @@ describe('POST /api/resume/review', () => {
     })
 
     const response = await POST(makeRequest({
-      resumeText: 'Graduate resume with projects and internships listed clearly.',
-      jobDescription: 'Design intern role using Figma and research.',
+      resumeText: `Priya Shah
+priya@example.com
+Graduate resume with projects and internships listed clearly.
+Education
+B.Des Interaction Design
+Skills
+Figma, research`,
+      jobDescription: 'Design intern role using Figma and research for a Bengaluru studio team.',
       pageCount: 2,
     }))
     const payload = await response.json()

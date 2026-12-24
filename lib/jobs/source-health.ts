@@ -15,6 +15,7 @@ export type JobSourceName =
   | 'tavily'
   | 'brave'
   | 'duckduckgo'
+  | 'internshala'
 
 export interface SourceHealthEntry {
   source: JobSourceName

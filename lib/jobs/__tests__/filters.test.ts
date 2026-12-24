@@ -372,6 +372,15 @@ describe('listing text cleanup and youth filters', () => {
     ).toBe(true)
   })
 
+  it('drops senior roles for a 16-year-old even when experience is any', () => {
+    expect(
+      shouldDropForYouthOrInternship(
+        { title: 'Senior Software Engineer', description: 'Lead a team.' },
+        { age: 16, kind: 'job', experience: 'any' },
+      ),
+    ).toBe(true)
+  })
+
   it('drops senior and multi-year roles for under-18 and internship searches', () => {
     expect(
       shouldDropForYouthOrInternship(

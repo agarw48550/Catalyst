@@ -3,8 +3,11 @@
 import {
   cityAliasesFor,
   formatDistrictLabel,
+  listingMatchesState,
   normalizeCityKey,
 } from './location-match'
+import type { JobWidenNote } from './widen-note'
+import { formatWidenNotesEnglish } from './widen-note'
 
 export type JobCountryCode = 'SG' | 'IN' | 'US' | 'GB' | 'AU' | 'CA' | 'OTHER'
 
@@ -27,7 +30,10 @@ export interface ResolvedLocation {
   featureCode?: string
   /** True when we widened from a village/locality to a larger admin area. */
   widened?: boolean
+  /** English join for logs / legacy clients. Prefer `widenNotes`. */
   widenNote?: string
+  /** Structured widen / kind notes for client i18n. */
+  widenNotes?: JobWidenNote[]
   currency: string
   currencySymbol: string
   source: 'user' | 'geo' | 'geocode' | 'default'
@@ -39,7 +45,7 @@ export interface LocationWidenStep {
   scope: LocationWidenScope
   matchLocation: string
   allowRemote: boolean
-  note: string | null
+  note: JobWidenNote | null
   label: string
   /** Radius tier max distance in km. */
   maxKm?: number
@@ -451,7 +457,7 @@ export async function geocodeLocation(
       .filter(Boolean)
       .join(', ')
     let widened = false
-    let widenNote: string | undefined
+    let widenNotes: JobWidenNote[] | undefined
     let city = displayCity
     let region = best.admin1 || best.admin2
     let originalPlace: string | undefined
@@ -471,7 +477,7 @@ export async function geocodeLocation(
         .filter(Boolean)
         .join(', ')
       // Soft note until gather confirms; aggregate overwrites with truthful tier note.
-      widenNote = `Searching near ${originalPlace} (${district})`
+      widenNotes = [{ type: 'searching_near', place: originalPlace, scope: district }]
     }
 
     const resolved: ResolvedLocation = {
@@ -488,7 +494,8 @@ export async function geocodeLocation(
       longitude: typeof best.longitude === 'number' ? best.longitude : known?.longitude,
       featureCode: best.feature_code,
       widened,
-      widenNote,
+      widenNotes,
+      widenNote: formatWidenNotesEnglish(widenNotes) || undefined,
       currency: money.currency,
       currencySymbol: money.symbol,
       source: 'geocode',
@@ -712,7 +719,7 @@ export function buildLocationWidenSteps(location: ResolvedLocation): LocationWid
       scope: 'radius',
       matchLocation: city || original,
       allowRemote: false,
-      note: `No jobs in ${original}; showing roles within about 80 km`,
+      note: { type: 'no_jobs_radius', place: original, km: 80 },
       label: [city || original, state, country].filter(Boolean).join(', '),
       maxKm: 80,
       cityAliases: aliases,
@@ -723,16 +730,22 @@ export function buildLocationWidenSteps(location: ResolvedLocation): LocationWid
       scope: 'district',
       matchLocation: districtRaw || district,
       allowRemote: false,
-      note: `No jobs in ${original}; showing roles in ${district}`,
+      note: { type: 'no_jobs_district', place: original, scope: district },
       label: [district, state && state !== districtRaw ? state : null, country].filter(Boolean).join(', '),
     })
   }
   if (state && normalizeLoose(state) !== normalizeLoose(districtRaw || district || '')) {
+    // Non-metro / village searches may take remote India roles at the state
+    // step so Bengaluru ATS does not fill the floor before remote is tried.
+    const metroSearch =
+      /\b(?:bengaluru|bangalore|mumbai|delhi|new delhi|hyderabad|pune|chennai|kolkata|singapore)\b/i.test(
+        original
+      )
     steps.push({
       scope: 'state',
       matchLocation: state,
-      allowRemote: false,
-      note: `No jobs in ${original}; showing roles across ${state}`,
+      allowRemote: location.countryCode === 'IN' && !metroSearch,
+      note: { type: 'no_jobs_state', place: original, scope: state },
       label: [state, country].filter(Boolean).join(', '),
     })
   }
@@ -740,7 +753,7 @@ export function buildLocationWidenSteps(location: ResolvedLocation): LocationWid
     scope: 'country',
     matchLocation: country,
     allowRemote: false,
-    note: `No jobs near ${original}; showing roles across ${country}`,
+    note: { type: 'no_jobs_country', place: original, scope: country },
     label: country,
   })
   // Remote is last-resort only; note is applied only when kept results are actually remote.
@@ -748,7 +761,7 @@ export function buildLocationWidenSteps(location: ResolvedLocation): LocationWid
     scope: 'remote',
     matchLocation: country,
     allowRemote: true,
-    note: `No local roles near ${original}; including remote roles open to ${country}`,
+    note: { type: 'include_remote', place: original, scope: country },
     label: `Remote · ${country}`,
   })
   return steps
@@ -792,7 +805,7 @@ export function proximityScore(input: {
     if (km <= 80) return 75
     if (km <= 200) return 50
   }
-  if (region && place.includes(region)) return 55
+  if (region && (place.includes(region) || listingMatchesState(input.listingLocation || '', region))) return 55
   if (country && place.includes(country)) return 35
   if (input.search.countryCode === 'SG' && /\bsingapore\b|\bsg\b/i.test(place)) return 90
   if (input.search.countryCode === 'IN' && /\bindia\b/i.test(place)) return 30

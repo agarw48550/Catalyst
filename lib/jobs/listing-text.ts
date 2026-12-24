@@ -98,6 +98,7 @@ export function isDedicatedJobPostingUrl(url: string): boolean {
     if (/mycareersfuture\.gov\.sg$/i.test(host) && /\/job\//i.test(path)) return true
     if (/jobstreet\./i.test(host) && /\/job\//i.test(path) && !/-jobs(?:\/|$)/i.test(path)) return true
     if (/internsg\.com$/i.test(host) && /\/job\//i.test(path)) return true
+    if (/internshala\.com$/i.test(host) && /\/(?:internship|job)\/detail\//i.test(path)) return true
     return false
   } catch {
     return /linkedin\.com\/jobs\/view\//i.test(url)

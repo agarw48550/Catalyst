@@ -7,6 +7,7 @@ import {
   fetchMyCareersFutureCandidates,
   fetchRemotiveCandidates,
 } from './ats-boards'
+import { fetchInternshalaCandidates } from './internshala'
 import { fetchArbeitnowCandidates, fetchHimalayasCandidates } from './remote-boards'
 import {
   buildLocationWidenSteps,
@@ -19,6 +20,8 @@ import {
   type LocationWidenScope,
   type ResolvedLocation,
 } from './location-context'
+import type { JobWidenNote } from './widen-note'
+import { formatWidenNotesEnglish } from './widen-note'
 import { SourceHealthLog } from './source-health'
 import { pollToSearchQuery, type JobPoll } from './poll'
 import { normalizeUrl } from './match-schema'
@@ -413,7 +416,7 @@ export function listingKindFitsPoll(candidate: JobCandidate, poll: JobPoll): boo
   const normalized = String(inferred).toLowerCase().replace(/[\s-]+/g, '_')
   const title = candidate.title || ''
   const clearlyIntern = /\b(?:intern(?:ship)?|trainee|attachment|shadowing)\b/i.test(
-    `${title} ${candidate.description || ''}`
+    `${title} ${candidate.description || ''} ${candidate.url || ''} ${candidate.jobType || ''}`
   )
   const clearlyFullTime =
     /\b(?:full[\s-]?time|permanent|experienced hire)\b/i.test(
@@ -423,24 +426,8 @@ export function listingKindFitsPoll(candidate: JobCandidate, poll: JobPoll): boo
   if (poll.kind === 'internship') {
     if (clearlyFullTime && !clearlyIntern) return false
     if (normalized.includes('full_time') && clearlyFullTime && !clearlyIntern) return false
-    if (
-      clearlyIntern ||
-      normalized.includes('intern') ||
-      normalized === 'internship' ||
-      // Soft keep when boards omit type but the poll asked for internship and title is junior-friendly.
-      (/\b(?:junior|graduate|entry|intern)\b/i.test(title) && !clearlyFullTime)
-    ) {
+    if (clearlyIntern || normalized.includes('intern') || normalized === 'internship') {
       return true
-    }
-    // Ambiguous "Software Engineer" on InternSG / MCF / ATS hosts: keep for internship polls.
-    const url = candidate.url || ''
-    if (
-      !clearlyFullTime &&
-      (isPreferredAtsHost(url) ||
-        isSingaporeBoardHost(url) ||
-        /(?:internsg\.com|mycareersfuture\.gov\.sg)/i.test(url))
-    ) {
-      return !/\b(?:senior|staff|principal|lead|director|manager|mid[\s-]?senior)\b/i.test(title)
     }
     return false
   }
@@ -1441,10 +1428,13 @@ export async function gatherJobCandidatesDetailed(
   const wantRemoteFeeds =
     pollRemote || locatedPoll.workplace === 'remote' || locatedPoll.workplace === 'any'
 
-  // Primary layer: keyless structured sources (ATS, MCF, Remotive, Himalayas, Arbeitnow) + keyed boards.
-  const [ats, mcf, remotive, himalayas, arbeitnow, board] = await Promise.all([
+  // Primary layer: keyless structured sources (ATS, MCF, Internshala, Remotive, Himalayas, Arbeitnow) + keyed boards.
+  const [ats, mcf, internshala, remotive, himalayas, arbeitnow, board] = await Promise.all([
     fetchAtsSeedCandidates(locatedPoll, activeLocation, { fetchImpl, health }),
     fetchMyCareersFutureCandidates(locatedPoll, activeLocation, { fetchImpl, health }),
+    activeLocation.countryCode === 'IN'
+      ? fetchInternshalaCandidates(locatedPoll, activeLocation, { fetchImpl, health })
+      : Promise.resolve([]),
     wantRemoteFeeds
       ? fetchRemotiveCandidates(locatedPoll, { fetchImpl, health, search: activeLocation })
       : Promise.resolve([]),
@@ -1465,6 +1455,7 @@ export async function gatherJobCandidatesDetailed(
   let primaryPool = dedupeCandidates([
     ...asCandidates(ats),
     ...asCandidates(mcf),
+    ...asCandidates(internshala),
     ...asCandidates(remotive),
     ...asCandidates(himalayas),
     ...asCandidates(arbeitnow),
@@ -1546,10 +1537,49 @@ export async function gatherJobCandidatesDetailed(
           ? candidateFloor + 4
           : Math.max(needed, 0) + (needed > 0 ? 4 : 0)
       if (budget <= 0) break
-      fresh = sortByProximity(fresh, activeLocation, preferJunior, experienceLevel).slice(
-        0,
-        budget
-      )
+      // Prefer same-state / nearby city listings so Coimbatore/Hosahalli top-ups
+      // are not a pure Bengaluru replay.
+      const preferState = (activeLocation.admin1 || activeLocation.region || '').toLowerCase()
+      const stateTokens = preferState
+        ? preferState
+            .split(/[^a-z]+/)
+            .filter((token) => token.length >= 4)
+        : []
+      // Common metro tokens that should lose to in-state cities on country top-up.
+      const metroPenalty = /\b(?:bengaluru|bangalore|hyderabad|mumbai|pune|delhi|gurugram|gurgaon|noida)\b/i
+      const inState = (location: string) => {
+        const lower = location.toLowerCase()
+        if (stateTokens.some((token) => lower.includes(token))) return true
+        // City-name proxies for TN / KA when the listing omits the state.
+        if (/tamil/.test(preferState) && /\b(?:chennai|coimbatore|madurai|tiruchirappalli|trichy|hosur|salem|erode)\b/i.test(lower)) {
+          return true
+        }
+        if (/karnataka/.test(preferState) && /\b(?:mysuru|mysore|mangaluru|mangalore|hubballi|hubli|belagavi|hassan)\b/i.test(lower)) {
+          return true
+        }
+        return false
+      }
+      const searchIsMetro =
+        /\b(?:bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|kolkata|singapore)\b/i.test(
+          originalPlace
+        )
+      const isBlr = (location: string) => /\b(?:bengaluru|bangalore)\b/i.test(location)
+      fresh = sortByProximity(fresh, activeLocation, preferJunior, experienceLevel)
+        .sort((a, b) => {
+          if (!preferState || step.scope === 'remote') return 0
+          const rank = (row: typeof a) => {
+            const loc = row.location || ''
+            // Village searches: nearest in-state cities first, remote last.
+            if (row.verifiedRemote || /\bremote\b/i.test(loc)) return searchIsMetro ? 3 : 4
+            if (inState(loc) && !isBlr(loc)) return 0
+            if (!searchIsMetro && /karnataka/.test(preferState) && isBlr(loc)) return 1
+            if (inState(loc)) return searchIsMetro ? 0 : 1
+            if (metroPenalty.test(loc)) return 3
+            return 2
+          }
+          return rank(a) - rank(b)
+        })
+        .slice(0, budget)
     }
 
     for (const candidate of fresh) {
@@ -1566,6 +1596,7 @@ export async function gatherJobCandidatesDetailed(
       activeLocation = {
         ...activeLocation,
         widenNote: undefined,
+        widenNotes: undefined,
         widened: Boolean(activeLocation.originalPlace),
         label: step.label,
       }
@@ -1583,10 +1614,12 @@ export async function gatherJobCandidatesDetailed(
               )
             : null,
       }))
+      const radiusNote = nearestPlaceNote(originalPlace, withKm)
       activeLocation = {
         ...activeLocation,
         widened: true,
-        widenNote: nearestPlaceNote(originalPlace, withKm),
+        widenNotes: [radiusNote],
+        widenNote: formatWidenNotesEnglish([radiusNote]) || undefined,
         label: step.label,
       }
     } else if (step.scope === 'remote') {
@@ -1595,7 +1628,8 @@ export async function gatherJobCandidatesDetailed(
         activeLocation = {
           ...activeLocation,
           widened: true,
-          widenNote: step.note,
+          widenNotes: [step.note],
+          widenNote: formatWidenNotesEnglish([step.note]) || undefined,
           label: step.label,
         }
       }
@@ -1604,14 +1638,32 @@ export async function gatherJobCandidatesDetailed(
         activeTier.some((tier) => tier === 'city' || tier === 'radius' || tier === 'district') &&
         step.scope !== 'city'
       const cityCount = collected.filter((row) => row.locationTier === 'city').length
-      const truthfulNote =
+      const truthfulNote: JobWidenNote =
         hadTighter && cityCount > 0 && (step.scope === 'state' || step.scope === 'country')
-          ? `Only ${cityCount} role${cityCount === 1 ? '' : 's'} in ${originalPlace}; showing more across ${step.matchLocation}`
+          ? {
+              type: 'partial_city',
+              place: originalPlace,
+              scope: step.matchLocation,
+              count: cityCount,
+            }
           : step.note
+      const noteParts: JobWidenNote[] = [truthfulNote]
+      const remoteTagged = tagged.filter(
+        (row) => row.verifiedRemote || /\bremote\b/i.test(row.location || '')
+      ).length
+      // Only claim remote when this widen step did not keep any local/in-state roles.
+      if (remoteTagged > 0 && remoteTagged === tagged.length) {
+        noteParts.push({
+          type: 'include_remote',
+          place: originalPlace,
+          scope: activeLocation.country || 'India',
+        })
+      }
       activeLocation = {
         ...activeLocation,
         widened: true,
-        widenNote: truthfulNote,
+        widenNotes: noteParts,
+        widenNote: formatWidenNotesEnglish(noteParts) || undefined,
         label: step.label,
       }
     }
@@ -1619,112 +1671,39 @@ export async function gatherJobCandidatesDetailed(
     if (collected.length >= candidateFloor) break
   }
 
-  // India internship dead-end: fall back to entry-level / junior roles with a clear note.
-  // Internship ATS fetches drop regular jobs, so re-pull a job-kind pool before filtering.
+  // India internship search: retry Internshala internships only. Do not substitute full-time jobs.
   if (
     locatedPoll.kind === 'internship' &&
     activeLocation.countryCode === 'IN' &&
     collected.length < Math.min(4, candidateFloor)
   ) {
-    const entryPoll: JobPoll = { ...locatedPoll, kind: 'job', experience: 'entry' }
-    const [fallbackAts, fallbackHimalayas, fallbackArbeitnow] = await Promise.all([
-      fetchAtsSeedCandidates(entryPoll, activeLocation, { fetchImpl, health }).then(asCandidates),
-      fetchHimalayasCandidates(entryPoll, activeLocation, { fetchImpl, health }).then(asCandidates),
-      fetchArbeitnowCandidates(entryPoll, activeLocation, { fetchImpl, health }).then(asCandidates),
-    ])
-    let fallbackPool = dedupeCandidates([
-      ...primaryPool,
-      ...fallbackAts,
-      ...fallbackHimalayas,
-      ...fallbackArbeitnow,
-    ])
-    fallbackPool = await attachListingCoordinates(fallbackPool, activeLocation, fetchImpl)
-
-    const tryFallback = (preferJuniorHard: boolean, pool: JobCandidate[]) => {
-      const seenFallback = new Set<string>()
-      let fallback: JobCandidate[] = []
-      let fallbackTiers: LocationWidenScope[] = []
-      let fallbackNote: string | null = null
-      let fallbackLabel = activeLocation.label
-      for (const step of widenSteps) {
-        const filtered = filterCandidatesWithStats(
-          pool,
-          { ...entryPoll, location: step.matchLocation || entryPoll.location },
-          age,
-          `internship-fallback-${preferJuniorHard ? 'junior' : 'soft'}-${step.scope}`,
-          {
-            allowRemote: step.allowRemote,
-            scope: step.scope,
-            cityAliases: step.cityAliases || cityAliasesFor(originalPlace),
-            maxKm: step.maxKm,
-            search: activeLocation,
-            preferJunior: preferJuniorHard,
-          }
-        ).kept
-        let tierKept =
-          step.scope === 'remote'
-            ? filtered.filter((c) => c.verifiedRemote || /\bremote\b/i.test(c.location || ''))
-            : filtered
-        tierKept = tierKept.filter((candidate) => {
-          const key = listingIdentityKey(candidate.url) || normalizeUrl(candidate.url)
-          if (!key || seenFallback.has(key)) return false
-          seenFallback.add(key)
-          return true
-        })
-        if (step.scope === 'country' || step.scope === 'remote') {
-          const needed = Math.max(candidateFloor - fallback.length, 0)
-          const budget = needed + (needed > 0 ? 4 : 0)
-          if (budget <= 0) break
-          tierKept = sortByProximity(tierKept, activeLocation, true, 'entry').slice(0, budget)
-        }
-        if (tierKept.length === 0) continue
-        fallback = [
-          ...fallback,
-          ...tierKept.map((c) => ({ ...c, locationTier: step.scope })),
-        ]
-        fallbackTiers = [...fallbackTiers, step.scope]
-        if (step.scope !== 'city' && step.note) {
-          fallbackNote = step.note
-          fallbackLabel = step.label
-        }
-        if (fallback.length >= Math.min(3, candidateFloor)) break
+    const internRetry = asCandidates(
+      await fetchInternshalaCandidates(locatedPoll, activeLocation, { fetchImpl, health })
+    )
+    const internKept = filterCandidatesWithStats(
+      internRetry,
+      locatedPoll,
+      age,
+      'internship-internshala-retry',
+      {
+        allowRemote: true,
+        scope: 'country',
+        search: activeLocation,
+        preferJunior: true,
       }
-      return { fallback, fallbackTiers, fallbackNote, fallbackLabel }
-    }
-
-    let { fallback, fallbackTiers, fallbackNote, fallbackLabel } = tryFallback(true, fallbackPool)
-    if (fallback.length < 3) {
-      ;({ fallback, fallbackTiers, fallbackNote, fallbackLabel } = tryFallback(false, fallbackPool))
-    }
-    if (fallback.length > 0) {
-      const internLike = (title: string) => {
-        if (/\b(?:intern|internship|trainee|graduate|fresher|apprentice)\b/i.test(title)) return 60
-        if (/\b(?:junior|jr\.?|entry|associate|campus|early[\s-]?career)\b/i.test(title)) return 30
-        if (isSeniorHeavyTitle(title)) return -50
-        return 0
-      }
-      collected = sortByProximity(fallback, activeLocation, true, 'entry')
-        .sort((a, b) => internLike(b.title) - internLike(a.title))
-        .slice(0, 12)
-      kindNote =
-        'Few public internships matched; showing entry-level and junior roles instead.'
-      workingPoll = entryPoll
-      activeTier = fallbackTiers.length > 0 ? fallbackTiers : activeTier
-      const noteParts = [fallbackNote, kindNote]
-        .filter(Boolean)
-        .map((part) => String(part).trim().replace(/[.。]\s*$/, ''))
-      activeLocation = {
-        ...activeLocation,
-        widened: Boolean(fallbackNote) || activeLocation.widened,
-        widenNote: noteParts.length > 0 ? `${noteParts.join('. ')}.` : kindNote,
-        label: fallbackLabel || activeLocation.label,
-      }
+    ).kept
+    for (const candidate of internKept) {
+      const key = listingIdentityKey(candidate.url) || normalizeUrl(candidate.url)
+      if (!key || seenUrls.has(key)) continue
+      seenUrls.add(key)
+      collected.push({ ...candidate, locationTier: 'city' })
     }
   }
 
   console.info('[jobs.match] sources', {
     ats: ats.length,
     mcf: mcf.length,
+    internshala: internshala.length,
     remotive: remotive.length,
     himalayas: himalayas.length,
     arbeitnow: arbeitnow.length,
@@ -2023,6 +2002,22 @@ export async function gatherJobCandidatesDetailed(
   }
 
   ranked = capGlassdoorCandidates(ranked, 2)
+  const remoteOnly =
+    ranked.length > 0 &&
+    ranked.every((candidate) => candidate.verifiedRemote || /\bremote\b/i.test(candidate.location || ''))
+  if (remoteOnly && activeLocation.originalPlace) {
+    const remoteNote = {
+      type: 'include_remote' as const,
+      place: activeLocation.originalPlace,
+      scope: activeLocation.country || 'India',
+    }
+    activeLocation = {
+      ...activeLocation,
+      widened: true,
+      widenNotes: [remoteNote],
+      widenNote: formatWidenNotesEnglish([remoteNote]) || undefined,
+    }
+  }
   const tierCounts: Partial<Record<LocationWidenScope, number>> = {}
   for (const candidate of ranked) {
     const tier = candidate.locationTier || activeTier[0] || 'country'

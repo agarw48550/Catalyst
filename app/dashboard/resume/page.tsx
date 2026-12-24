@@ -9,6 +9,7 @@ import { LoadingBar } from '@/components/ui/loading-bar'
 import { downloadResumePdf } from '@/lib/resume-download'
 import { guessResumeName, resumePdfFilename } from '@/lib/resume/pdf-filename'
 import { RESUME_INPUT_MAX_CHARS } from '@/lib/validations'
+import { looksLikeResume } from '@/lib/resume/looks-like-resume'
 import { useLanguage } from '@/lib/i18n/context'
 
 export default function MasterResumePage() {
@@ -45,6 +46,11 @@ export default function MasterResumePage() {
   async function save() {
     setSaving(true)
     setError(null)
+    if (!looksLikeResume(resumeText)) {
+      setError('Save a real resume. Empty text or placeholders will not replace your saved resume.')
+      setSaving(false)
+      return
+    }
     try {
       const response = await fetch('/api/resume/master', {
         method: 'PUT',
@@ -110,7 +116,7 @@ export default function MasterResumePage() {
                 void downloadResumePdf(
                   resumeText,
                   resumePdfFilename({ name: guessResumeName(resumeText) }),
-                )
+                ).catch(() => setError('Could not download the PDF. Try again.'))
               }
             >
               {t('resume.downloadSaved')}

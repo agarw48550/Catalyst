@@ -31,6 +31,19 @@ function makeRequest(body: unknown) {
   })
 }
 
+
+const SAMPLE_RESUME = `Priya Shah
+priya@example.com
++91 98765 43210
+Experience
+Built APIs for campus tools
+Education
+B.Tech Computer Science
+Skills
+TypeScript, SQL`
+
+const SAMPLE_JD = 'We are hiring a backend engineer to build APIs with TypeScript and review code with the team.'
+
 function consented(body: Record<string, unknown>) {
   return {
     consentToAiRewrite: true,
@@ -82,7 +95,7 @@ describe('POST /api/resume/tailor', () => {
   })
 
   it('returns 400 when the user has not consented to an AI rewrite', async () => {
-    const response = await POST(makeRequest({ resumeText: 'Resume text', jobDescription: 'Backend engineer role' }))
+    const response = await POST(makeRequest({ resumeText: SAMPLE_RESUME, jobDescription: SAMPLE_JD }))
 
     expect(response.status).toBe(400)
     await expect(response.json()).resolves.toMatchObject({
@@ -92,28 +105,26 @@ describe('POST /api/resume/tailor', () => {
   })
 
   it('returns 400 when resume text is missing', async () => {
-    const response = await POST(makeRequest(consented({ resumeText: '', jobDescription: 'Backend engineer role' })))
+    const response = await POST(makeRequest(consented({ resumeText: '', jobDescription: SAMPLE_JD })))
 
     expect(response.status).toBe(400)
-    await expect(response.json()).resolves.toEqual({
+    await expect(response.json()).resolves.toMatchObject({
       errorCode: 'INVALID_INPUT',
-      error: 'String must contain at least 1 character(s)',
     })
   })
 
   it('returns 400 when job description is missing', async () => {
-    const response = await POST(makeRequest(consented({ resumeText: 'Resume text', jobDescription: '' })))
+    const response = await POST(makeRequest(consented({ resumeText: SAMPLE_RESUME, jobDescription: '' })))
 
     expect(response.status).toBe(400)
-    await expect(response.json()).resolves.toEqual({
+    await expect(response.json()).resolves.toMatchObject({
       errorCode: 'INVALID_INPUT',
-      error: 'String must contain at least 1 character(s)',
     })
   })
 
   it('returns 400 when resume text exceeds the 20,000 character limit', async () => {
     const tooLong = buildLongText('x', 21_000)
-    const response = await POST(makeRequest(consented({ resumeText: tooLong, jobDescription: 'Backend engineer role' })))
+    const response = await POST(makeRequest(consented({ resumeText: tooLong, jobDescription: SAMPLE_JD })))
 
     expect(response.status).toBe(400)
   })
@@ -151,7 +162,7 @@ describe('POST /api/resume/tailor', () => {
       model: 'gemma-4-31b-it',
     })
 
-    await POST(makeRequest(consented({ resumeText: 'Resume', jobDescription: 'Job description', resumeLanguage: 'hi' })))
+    await POST(makeRequest(consented({ resumeText: SAMPLE_RESUME, jobDescription: SAMPLE_JD, resumeLanguage: 'hi' })))
 
     const requestArg = mockRunResumeTextAi.mock.calls[0][0]
     expect(requestArg.prompt).toContain('Hindi')
@@ -163,7 +174,7 @@ describe('POST /api/resume/tailor', () => {
       model: 'gemma-4-31b-it',
     })
 
-    await POST(makeRequest(consented({ resumeText: 'Resume', jobDescription: 'Job description' })))
+    await POST(makeRequest(consented({ resumeText: SAMPLE_RESUME, jobDescription: SAMPLE_JD })))
 
     const requestArg = mockRunResumeTextAi.mock.calls[0][0]
     expect(requestArg.prompt).toContain('English')
@@ -197,7 +208,7 @@ describe('POST /api/resume/tailor', () => {
       model: 'gemma-4-31b-it',
     })
 
-    const response = await POST(makeRequest(consented({ resumeText: 'Resume', jobDescription: 'Job description' })))
+    const response = await POST(makeRequest(consented({ resumeText: SAMPLE_RESUME, jobDescription: SAMPLE_JD })))
     const payload = await response.json()
 
     expect(response.status).toBe(200)
@@ -213,9 +224,9 @@ describe('POST /api/resume/tailor', () => {
       model: 'gemma-4-31b-it',
     })
 
-    const response = await POST(makeRequest(consented({ resumeText: 'Resume', jobDescription: 'Job description' })))
+    const response = await POST(makeRequest(consented({ resumeText: SAMPLE_RESUME, jobDescription: SAMPLE_JD })))
 
-    expect(response.status).toBe(500)
+    expect(response.status).toBe(502)
   })
 
   it('returns 422 when the model flags the content as off-topic', async () => {
@@ -237,11 +248,11 @@ describe('POST /api/resume/tailor', () => {
 
     const response = await POST(makeRequest(consented({ resumeText: 'Tell me a joke about cats', jobDescription: 'lol' })))
 
-    expect(response.status).toBe(422)
-    await expect(response.json()).resolves.toEqual({
-      errorCode: 'OFF_TOPIC',
-      error: "This doesn't look like a resume and job description. Please paste real resume and job description text.",
+    expect(response.status).toBe(400)
+    await expect(response.json()).resolves.toMatchObject({
+      errorCode: 'INVALID_INPUT',
     })
+    expect(mockRunResumeTextAi).not.toHaveBeenCalled()
   })
 
   it('returns 500 when the model responds with invalid JSON', async () => {
@@ -250,7 +261,7 @@ describe('POST /api/resume/tailor', () => {
       model: 'gemma-4-31b-it',
     })
 
-    const response = await POST(makeRequest(consented({ resumeText: 'Resume', jobDescription: 'Job description' })))
+    const response = await POST(makeRequest(consented({ resumeText: SAMPLE_RESUME, jobDescription: SAMPLE_JD })))
 
     expect(response.status).toBe(500)
     await expect(response.json()).resolves.toMatchObject({
@@ -261,12 +272,11 @@ describe('POST /api/resume/tailor', () => {
   it('returns 500 when the model call fails', async () => {
     mockRunResumeTextAi.mockRejectedValue(new Error('Nemotron unavailable'))
 
-    const response = await POST(makeRequest(consented({ resumeText: 'Resume', jobDescription: 'Job description' })))
+    const response = await POST(makeRequest(consented({ resumeText: SAMPLE_RESUME, jobDescription: SAMPLE_JD })))
 
     expect(response.status).toBe(500)
-    await expect(response.json()).resolves.toEqual({
+    await expect(response.json()).resolves.toMatchObject({
       errorCode: 'TAILOR_FAILED',
-      error: 'Nemotron unavailable',
     })
   })
 
@@ -293,8 +303,8 @@ describe('POST /api/resume/tailor', () => {
     const response = await freshPost(
       makeRequest(
         consented({
-          resumeText: 'Resume text',
-          jobDescription: 'Backend engineer role',
+          resumeText: SAMPLE_RESUME,
+          jobDescription: SAMPLE_JD,
           applicationId: '11111111-1111-4111-8111-111111111111',
         })
       )
