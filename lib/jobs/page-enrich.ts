@@ -12,7 +12,11 @@ export function clearPageEnrichCache(): void {
 
 async function fetchPageHtml(
   url: string,
-  options: { fetchImpl?: typeof fetch; timeoutMs?: number } = {}
+  options: {
+    fetchImpl?: typeof fetch
+    timeoutMs?: number
+    lookupFn?: (hostname: string) => Promise<string[]>
+  } = {}
 ): Promise<string> {
   const cached = pageCache.get(url)
   if (cached != null) return cached
@@ -23,6 +27,7 @@ async function fetchPageHtml(
     const { safeFetch } = await import('@/lib/security/safe-fetch')
     const response = await safeFetch(url, {
       fetchImpl,
+      lookupFn: options.lookupFn,
       timeoutMs,
       maxBytes: 180_000,
       headers: {

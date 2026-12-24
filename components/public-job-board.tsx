@@ -25,6 +25,7 @@ import type { TranslationKey } from '@/lib/i18n/translations'
 import { JobAdviceBlocks } from '@/components/job-advice-blocks'
 import { ScrollReveal } from '@/components/scroll-reveal'
 import { CompanyLogo } from '@/components/company-logo'
+import { safeHttpHref } from '@/lib/security/http-url'
 
 const PREFS_KEY = 'catalyst-job-preferences'
 const LOCATION_STORAGE_KEY = 'catalyst-job-location'
@@ -629,9 +630,11 @@ export function PublicJobBoard() {
                       ) : null}
                     </div>
                     <div className="hm-jobs__row-actions">
-                      <a className="hm-btn" href={job.url} target="_blank" rel="noreferrer">
-                        {t('jobs.apply')}
-                      </a>
+                      {safeHttpHref(job.url) ? (
+                        <a className="hm-btn" href={safeHttpHref(job.url)!} target="_blank" rel="noreferrer">
+                          {t('jobs.apply')}
+                        </a>
+                      ) : null}
                       <button
                         type="button"
                         className="hm-btn hm-btn--primary"
@@ -645,7 +648,15 @@ export function PublicJobBoard() {
                       </Link>
                       <p className="hm-jobs__source">
                         <span className="hm-jobs__hint">{t('jobs.saveSignIn')}</span>
-                        <a href={job.source === 'jobicy' ? 'https://jobicy.com' : job.url} target="_blank" rel="noreferrer">
+                        <a
+                          href={
+                            job.source === 'jobicy'
+                              ? 'https://jobicy.com'
+                              : safeHttpHref(job.url) || '#'
+                          }
+                          target="_blank"
+                          rel="noreferrer"
+                        >
                           {sourceLabel(job.source, t)}
                         </a>
                       </p>

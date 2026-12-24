@@ -1,24 +1,21 @@
 'use client'
 
 import { useAuth } from '@clerk/nextjs'
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { clearColdEmailLocalDrafts } from '@/lib/jobs/cold-email'
 
-/** Clears device-local cold-email drafts when the Clerk session ends. */
+/**
+ * Clears device-local cold-email drafts whenever there is no Clerk session.
+ * Runs on load (post sign-out navigation) and when isSignedIn flips to false,
+ * so drafts do not survive a UserButton sign-out that remounts the tree.
+ */
 export function ClearLocalOnSignOut() {
   const { isLoaded, isSignedIn } = useAuth()
-  const wasSignedIn = useRef(false)
 
   useEffect(() => {
     if (!isLoaded) return
-    if (isSignedIn) {
-      wasSignedIn.current = true
-      return
-    }
-    if (wasSignedIn.current) {
-      wasSignedIn.current = false
-      clearColdEmailLocalDrafts(typeof window !== 'undefined' ? window.localStorage : null)
-    }
+    if (isSignedIn) return
+    clearColdEmailLocalDrafts(typeof window !== 'undefined' ? window.localStorage : null)
   }, [isLoaded, isSignedIn])
 
   return null

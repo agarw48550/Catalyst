@@ -7,10 +7,27 @@ import {
   pageLooksLikeBlogOrArticle,
   parseGreenhouseJobUrl,
   parseLeverPostingUrl,
-  validateListingUrl,
-  validateListingUrls,
+  validateListingUrl as validateListingUrlRaw,
+  validateListingUrls as validateListingUrlsRaw,
 } from '../url-validate'
 import { formatPostedAgo } from '../listing-extract'
+
+/** Fixture hosts must not hit real/sinkhole DNS during unit tests. */
+const testLookup = async () => ['203.0.113.10']
+
+function validateListingUrl(
+  url: string,
+  options: Parameters<typeof validateListingUrlRaw>[1] = {},
+) {
+  return validateListingUrlRaw(url, { lookupFn: testLookup, ...options })
+}
+
+function validateListingUrls<T extends { url: string; company?: string; title?: string; datePosted?: string }>(
+  items: T[],
+  options: Parameters<typeof validateListingUrlsRaw<T>>[1] = {},
+) {
+  return validateListingUrlsRaw(items, { lookupFn: testLookup, ...options })
+}
 
 function response(init: {
   status: number

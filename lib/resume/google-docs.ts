@@ -29,6 +29,7 @@ export type GoogleDocImportResult =
 export async function importGoogleDocByLink(
   urlOrId: string,
   fetchImpl: typeof fetch = fetch,
+  lookupFn?: (hostname: string) => Promise<string[]>,
 ): Promise<GoogleDocImportResult> {
   const docId = extractGoogleDocId(urlOrId)
   if (!docId) {
@@ -43,6 +44,7 @@ export async function importGoogleDocByLink(
     const { safeFetch } = await import('@/lib/security/safe-fetch')
     const txtResponse = await safeFetch(googleDocExportUrl(docId, 'txt'), {
       fetchImpl,
+      lookupFn,
       timeoutMs: 12_000,
       maxBytes: 500_000,
       headers: { Accept: 'text/plain,*/*' },

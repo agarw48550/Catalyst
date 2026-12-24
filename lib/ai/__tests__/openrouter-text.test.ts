@@ -12,5 +12,11 @@ describe('extractOpenRouterText', () => {
     expect(extractOpenRouterText({ content: null, reasoning: 'Greet the candidate and ask about SQL.' })).toMatch(
       /SQL/
     )
+    expect(
+      extractOpenRouterText({
+        content: null,
+        reasoning: { text: '{"scores":{"clarity":3}}' },
+      }),
+    ).toMatch(/clarity/)
   })
 })

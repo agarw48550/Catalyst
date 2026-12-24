@@ -14,6 +14,7 @@ import { LANG_CYCLE, LANG_LABELS, useLanguage } from '@/lib/i18n/context'
 import type { JobApplicationLanguage } from '@/lib/validations'
 import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { isUnknownCompany } from '@/lib/jobs/company-from-title'
+import { safeHttpHref } from '@/lib/security/http-url'
 import { CompanyLogo } from '@/components/company-logo'
 import { useToast } from '@/hooks/use-toast'
 import { ToastAction } from '@/components/ui/toast'
@@ -190,9 +191,9 @@ function ApplicationPageInner() {
               <p className="hm-dash__lead">{companyLabel}</p>
             </div>
           </div>
-          {application.source_url && (
+          {safeHttpHref(application.source_url) && (
             <a
-              href={application.source_url}
+              href={safeHttpHref(application.source_url)!}
               target="_blank"
               rel="noreferrer"
               className="hm-dash__note"

@@ -13,21 +13,51 @@ const DEFAULT_TIMEOUT_MS = 8_000
 const DEFAULT_MAX_BYTES = 1_500_000
 const DEFAULT_MAX_REDIRECTS = 3
 
-function isPrivateOrBlockedIp(ip: string): boolean {
-  const normalized = ip.trim().toLowerCase()
+/** Optional DNS override for unit tests. Production always uses real DNS. */
+export type HostLookupFn = (hostname: string) => Promise<string[]>
+
+function stripBrackets(host: string): string {
+  return host.trim().toLowerCase().replace(/^\[|\]$/g, '')
+}
+
+/** ::ffff:127.0.0.1 and URL-normalized ::ffff:7f00:1 → dotted IPv4. */
+export function ipv4FromMappedV6(host: string): string | null {
+  const normalized = stripBrackets(host)
+  const dotted = normalized.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i)
+  if (dotted?.[1]) return dotted[1]
+  const hex = normalized.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i)
+  if (!hex) return null
+  const hi = Number.parseInt(hex[1], 16)
+  const lo = Number.parseInt(hex[2], 16)
+  if (!Number.isFinite(hi) || !Number.isFinite(lo)) return null
+  return `${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`
+}
+
+function ipv4Bytes(ip: string): [number, number, number, number] | null {
+  if (net.isIP(ip) !== 4) return null
+  const parts = ip.split('.').map((part) => Number(part))
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+    return null
+  }
+  return parts as [number, number, number, number]
+}
+
+/** True for private, loopback, link-local, metadata, CGNAT, and mapped forms. */
+export function isPrivateOrBlockedIp(ip: string): boolean {
+  const normalized = stripBrackets(ip)
   if (!normalized) return true
+
+  const mapped = ipv4FromMappedV6(normalized)
+  if (mapped) return isPrivateOrBlockedIp(mapped)
 
   if (normalized === '::' || normalized === '::1') return true
   if (normalized.startsWith('fe80:') || normalized.startsWith('fc') || normalized.startsWith('fd')) {
     return true
   }
-  // IPv4-mapped IPv6 (::ffff:127.0.0.1)
-  const mapped = normalized.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/)
-  if (mapped?.[1]) return isPrivateOrBlockedIp(mapped[1])
 
-  if (net.isIP(normalized) === 4) {
-    const parts = normalized.split('.').map(Number)
-    const [a, b] = parts
+  const v4 = ipv4Bytes(normalized)
+  if (v4) {
+    const [a, b] = v4
     if (a === 10) return true
     if (a === 127) return true
     if (a === 0) return true
@@ -35,45 +65,42 @@ function isPrivateOrBlockedIp(ip: string): boolean {
     if (a === 172 && b >= 16 && b <= 31) return true
     if (a === 192 && b === 168) return true
     if (a === 100 && b >= 64 && b <= 127) return true // CGNAT
-    if (a === 198 && (b === 18 || b === 19)) return true // RFC 2544 benchmark range
+    if (a === 198 && (b === 18 || b === 19)) return true // RFC 2544 / sinkhole
     return false
   }
 
   if (net.isIP(normalized) === 6) {
-    // Unique local, link-local, loopback already partly covered.
     if (normalized === '::1') return true
+    // IPv4-mapped may appear without going through ipv4FromMappedV6 if unusual.
     return false
   }
 
   return true
 }
 
-async function assertPublicHostname(
-  hostname: string,
-  options: { skipDns?: boolean } = {},
-): Promise<void> {
-  const host = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '')
+async function defaultLookup(hostname: string): Promise<string[]> {
+  const looked = await dns.lookup(hostname, { all: true, verbatim: true })
+  return looked.map((entry) => entry.address)
+}
+
+async function assertPublicHostname(hostname: string, lookupFn: HostLookupFn): Promise<void> {
+  const host = stripBrackets(hostname)
   if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) {
     throw new SafeFetchError('Blocked host')
   }
 
-  if (net.isIP(host)) {
+  if (net.isIP(host) || ipv4FromMappedV6(host)) {
     if (isPrivateOrBlockedIp(host)) throw new SafeFetchError('Blocked IP')
     return
   }
 
-  // Injected fetchImpl (unit tests) still validates literal IPs / localhost on each hop,
-  // but skips DNS so fixture hosts like jobs.example.com do not hit sinkhole ranges.
-  if (options.skipDns) return
-
   let records: string[]
   try {
-    const looked = await dns.lookup(host, { all: true, verbatim: true })
-    records = looked.map((entry) => entry.address)
+    records = await lookupFn(host)
   } catch {
     throw new SafeFetchError('DNS lookup failed')
   }
-  if (records.length === 0) throw new SafeFetchError('DNS lookup failed')
+  if (!records.length) throw new SafeFetchError('DNS lookup failed')
   for (const address of records) {
     if (isPrivateOrBlockedIp(address)) throw new SafeFetchError('Blocked IP')
   }
@@ -87,7 +114,6 @@ async function bufferedFromMethods(response: Response, maxBytes: number): Promis
       return buf
     } catch (error) {
       if (error instanceof SafeFetchError) throw error
-      // Fall through to .text() for incomplete mocks.
     }
   }
   if (typeof response.text === 'function') {
@@ -100,7 +126,6 @@ async function bufferedFromMethods(response: Response, maxBytes: number): Promis
 }
 
 async function readBodyWithCap(response: Response, maxBytes: number): Promise<ArrayBuffer> {
-  // Vitest mocks often stub `.text()` and set a non-stream `body` placeholder.
   const stream = response.body as ReadableStream<Uint8Array> | null | undefined
   if (!stream || typeof stream.getReader !== 'function') {
     return bufferedFromMethods(response, maxBytes)
@@ -139,8 +164,10 @@ export type SafeFetchOptions = {
   timeoutMs?: number
   maxBytes?: number
   maxRedirects?: number
-  /** Injected fetch for tests. Redirects must still be validated by the helper. */
+  /** Injected fetch for tests. DNS + private-IP checks still run on every hop. */
   fetchImpl?: typeof fetch
+  /** Injected DNS for tests. Defaults to real dns.lookup. */
+  lookupFn?: HostLookupFn
 }
 
 /**
@@ -151,7 +178,7 @@ export async function safeFetch(inputUrl: string, options: SafeFetchOptions = {}
   if (!isHttpUrl(inputUrl)) throw new SafeFetchError('Only http(s) URLs are allowed')
 
   const fetchImpl = options.fetchImpl ?? fetch
-  const skipDns = Boolean(options.fetchImpl)
+  const lookupFn = options.lookupFn ?? defaultLookup
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES
   const maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS
@@ -165,7 +192,7 @@ export async function safeFetch(inputUrl: string, options: SafeFetchOptions = {}
       throw new SafeFetchError('Only http(s) URLs are allowed')
     }
     if (parsed.username || parsed.password) throw new SafeFetchError('Credentials in URL are blocked')
-    await assertPublicHostname(parsed.hostname, { skipDns })
+    await assertPublicHostname(parsed.hostname, lookupFn)
 
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), timeoutMs)
@@ -196,7 +223,6 @@ export async function safeFetch(inputUrl: string, options: SafeFetchOptions = {}
       continue
     }
 
-    // Buffer + rewrap so callers can .text() / .arrayBuffer() safely with a size cap.
     const buffer = await readBodyWithCap(response, maxBytes)
     const wrapped = new Response(buffer, {
       status: response.status,

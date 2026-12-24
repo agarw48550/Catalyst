@@ -1,8 +1,21 @@
 import { NextResponse } from 'next/server'
+import { z } from 'zod'
 import { createSupabaseServerClient, requireClerkUserId } from '@/lib/supabase-clerk'
 import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 import { apiErrorBody } from '@/lib/api/error-codes'
 import { looksLikeResume } from '@/lib/resume/looks-like-resume'
+import { resumeBuilderSchema } from '@/lib/resume/builder-schema'
+import { logAndRespond } from '@/lib/api/route-errors'
+
+const MASTER_RESUME_MAX_CHARS = 20_000
+
+/** Accept full or partial builder JSON; reject arbitrary blobs. */
+const structuredSchema = resumeBuilderSchema.partial().nullable()
+
+const putBodySchema = z.object({
+  resumeText: z.string(),
+  structured: structuredSchema.optional(),
+})
 
 export async function GET() {
   try {
@@ -15,7 +28,7 @@ export async function GET() {
       .maybeSingle()
 
     if (error) {
-      return NextResponse.json(apiErrorBody('LOAD_FAILED', 'Could not load your saved resume.'), { status: 500 })
+      return logAndRespond(error, { code: 'LOAD_FAILED', fallback: 'Could not load your saved resume.' })
     }
 
     return NextResponse.json(
@@ -28,33 +41,51 @@ export async function GET() {
     )
   } catch (error: unknown) {
     if (isMissingSupabaseEnv(error)) return dataUnavailableResponse()
-    const message = error instanceof Error ? error.message : 'Failed to load master resume'
-    const status = message === 'Unauthorized' ? 401 : 500
-    return NextResponse.json(
-      apiErrorBody(status === 401 ? 'UNAUTHORIZED' : 'LOAD_FAILED', status === 401 ? 'Please sign in again.' : 'Could not load your saved resume.'),
-      { status },
-    )
+    return logAndRespond(error, { code: 'LOAD_FAILED', fallback: 'Could not load your saved resume.' })
   }
 }
 
 export async function PUT(request: Request) {
   try {
     const userId = await requireClerkUserId()
-    const body = await request.json()
-    const resumeText = typeof body.resumeText === 'string' ? body.resumeText.trim() : ''
-    const structured = body.structured ?? null
+    let raw: unknown
+    try {
+      raw = await request.json()
+    } catch {
+      return NextResponse.json(apiErrorBody('INVALID_INPUT', 'Invalid JSON body.'), { status: 400 })
+    }
 
-    const MASTER_RESUME_MAX_CHARS = 50_000
+    const parsedBody = putBodySchema.safeParse(raw)
+    if (!parsedBody.success) {
+      return NextResponse.json(
+        apiErrorBody('INVALID_INPUT', parsedBody.error.issues[0]?.message || 'Invalid input'),
+        { status: 400 },
+      )
+    }
+
+    const resumeText = parsedBody.data.resumeText.trim()
+    const structured = parsedBody.data.structured ?? null
+
     if (!resumeText || resumeText.length > MASTER_RESUME_MAX_CHARS || !looksLikeResume(resumeText)) {
       return NextResponse.json(
         apiErrorBody(
           'INVALID_INPUT',
           resumeText.length > MASTER_RESUME_MAX_CHARS
-            ? 'Resume text must be 50,000 characters or fewer.'
+            ? 'Resume text must be 20,000 characters or fewer.'
             : 'Save a real resume. Empty text or placeholders will not replace your saved resume.',
         ),
         { status: 400 },
       )
+    }
+
+    if (structured != null) {
+      const structuredCheck = structuredSchema.safeParse(structured)
+      if (!structuredCheck.success) {
+        return NextResponse.json(
+          apiErrorBody('INVALID_INPUT', 'Structured resume data is invalid.'),
+          { status: 400 },
+        )
+      }
     }
 
     const supabase = await createSupabaseServerClient()
@@ -86,7 +117,7 @@ export async function PUT(request: Request) {
       .single()
 
     if (error) {
-      return NextResponse.json(apiErrorBody('SAVE_FAILED', 'Could not save your resume.'), { status: 500 })
+      return logAndRespond(error, { code: 'SAVE_FAILED', fallback: 'Could not save your resume.' })
     }
 
     return NextResponse.json({
@@ -96,11 +127,6 @@ export async function PUT(request: Request) {
     })
   } catch (error: unknown) {
     if (isMissingSupabaseEnv(error)) return dataUnavailableResponse()
-    const message = error instanceof Error ? error.message : 'Failed to save master resume'
-    const status = message === 'Unauthorized' ? 401 : 500
-    return NextResponse.json(
-      apiErrorBody(status === 401 ? 'UNAUTHORIZED' : 'SAVE_FAILED', status === 401 ? 'Please sign in again.' : 'Could not save your resume.'),
-      { status },
-    )
+    return logAndRespond(error, { code: 'SAVE_FAILED', fallback: 'Could not save your resume.' })
   }
 }

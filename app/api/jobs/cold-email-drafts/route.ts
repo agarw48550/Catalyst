@@ -5,6 +5,7 @@ import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabas
 import { companyKeyFromName } from '@/lib/jobs/cold-email'
 import { createSupabaseServerClient, requireClerkUserId } from '@/lib/supabase-clerk'
 import { optionalHttpUrlSchema } from '@/lib/security/http-url'
+import { logAndRespond } from '@/lib/api/route-errors'
 
 const upsertSchema = z.object({
   company: z.string().trim().min(1).max(120),
@@ -68,11 +69,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ drafts })
   } catch (error: unknown) {
     if (isMissingSupabaseEnv(error)) return dataUnavailableResponse()
-    const message = error instanceof Error ? error.message : 'Failed to load drafts'
-    const status = message === 'Unauthorized' ? 401 : 500
-    return NextResponse.json(apiErrorBody(status === 401 ? 'UNAUTHORIZED' : 'LOAD_FAILED', message), {
-      status,
-    })
+    return logAndRespond(error, { code: 'LOAD_FAILED', fallback: 'Could not load drafts.' })
   }
 }
 
@@ -114,18 +111,13 @@ export async function PUT(request: Request) {
       .maybeSingle()
 
     if (error) {
-      console.error('[cold-email-drafts] upsert failed', error.code, error.message)
-      return NextResponse.json(apiErrorBody('SAVE_FAILED', error.message), { status: 500 })
+      return logAndRespond(error, { code: 'SAVE_FAILED', fallback: 'Could not save that draft.' })
     }
 
     return NextResponse.json({ draft: data ? mapRow(data as Record<string, unknown>) : null })
   } catch (error: unknown) {
     if (isMissingSupabaseEnv(error)) return dataUnavailableResponse()
-    const message = error instanceof Error ? error.message : 'Failed to save draft'
-    const status = message === 'Unauthorized' ? 401 : 500
-    return NextResponse.json(apiErrorBody(status === 401 ? 'UNAUTHORIZED' : 'SAVE_FAILED', message), {
-      status,
-    })
+    return logAndRespond(error, { code: 'SAVE_FAILED', fallback: 'Could not save that draft.' })
   }
 }
 
@@ -144,15 +136,11 @@ export async function DELETE(request: Request) {
       .eq('user_id', userId)
       .eq('company_key', companyKey)
     if (error) {
-      return NextResponse.json(apiErrorBody('SAVE_FAILED', error.message), { status: 500 })
+      return logAndRespond(error, { code: 'SAVE_FAILED', fallback: 'Could not delete that draft.' })
     }
     return NextResponse.json({ ok: true })
   } catch (error: unknown) {
     if (isMissingSupabaseEnv(error)) return dataUnavailableResponse()
-    const message = error instanceof Error ? error.message : 'Failed to delete draft'
-    const status = message === 'Unauthorized' ? 401 : 500
-    return NextResponse.json(apiErrorBody(status === 401 ? 'UNAUTHORIZED' : 'SAVE_FAILED', message), {
-      status,
-    })
+    return logAndRespond(error, { code: 'SAVE_FAILED', fallback: 'Could not delete that draft.' })
   }
 }

@@ -3,26 +3,46 @@
 import { useEffect, useState } from 'react'
 import { useUser } from '@clerk/nextjs'
 import { Button } from '@/components/ui/button'
-import { ageFromDateOfBirth, ageFromMetadata, dateOfBirthFromMetadata, parseAge } from '@/lib/jobs/eligibility'
+import { ageFromDateOfBirth, parseAge } from '@/lib/jobs/eligibility'
 import { useLanguage } from '@/lib/i18n/context'
 
 export function ProfileAgeSettings() {
   const { user, isLoaded } = useUser()
   const { t } = useLanguage()
-  const savedAge = ageFromMetadata(user?.publicMetadata)
-  const savedDob = dateOfBirthFromMetadata(user?.publicMetadata)
-  const [age, setAge] = useState(savedAge != null ? String(savedAge) : '')
-  const [dateOfBirth, setDateOfBirth] = useState(savedDob || '')
+  const [age, setAge] = useState('')
+  const [dateOfBirth, setDateOfBirth] = useState('')
   const [busy, setBusy] = useState(false)
+  const [loadingProfile, setLoadingProfile] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
 
   useEffect(() => {
-    const nextAge = ageFromMetadata(user?.publicMetadata)
-    const nextDob = dateOfBirthFromMetadata(user?.publicMetadata)
-    setAge(nextAge != null ? String(nextAge) : '')
-    setDateOfBirth(nextDob || '')
-  }, [user?.publicMetadata])
+    if (!isLoaded || !user) {
+      queueMicrotask(() => setLoadingProfile(false))
+      return
+    }
+    let cancelled = false
+    queueMicrotask(() => {
+      if (!cancelled) setLoadingProfile(true)
+    })
+    void (async () => {
+      try {
+        const response = await fetch('/api/profile', { cache: 'no-store' })
+        if (!response.ok) return
+        const data = (await response.json()) as { age?: number | null; dateOfBirth?: string | null }
+        if (cancelled) return
+        setAge(data.age != null ? String(data.age) : '')
+        setDateOfBirth(data.dateOfBirth || '')
+      } catch {
+        /* keep empty form */
+      } finally {
+        if (!cancelled) setLoadingProfile(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [isLoaded, user])
 
   async function save() {
     setBusy(true)
@@ -59,6 +79,8 @@ export function ProfileAgeSettings() {
       if (!response.ok) {
         throw new Error(data.error || t('auth.ageSaveFailed'))
       }
+      setAge(data.age != null ? String(data.age) : '')
+      setDateOfBirth(data.dateOfBirth || '')
       await user?.reload()
       setSaved(true)
     } catch (saveError: unknown) {
@@ -68,7 +90,7 @@ export function ProfileAgeSettings() {
     }
   }
 
-  if (!isLoaded) return null
+  if (!isLoaded || loadingProfile) return null
 
   return (
     <section className="hm-dash__form-card mb-6 w-full max-w-3xl" aria-labelledby="settings-age-heading">

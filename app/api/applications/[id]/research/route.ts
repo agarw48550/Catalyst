@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server'
 import { createSupabaseServerClient, requireClerkUserId } from '@/lib/supabase-clerk'
 import { researchCompany } from '@/lib/research/company-research'
 import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
+import { apiErrorBody } from '@/lib/api/error-codes'
+import { logAndRespond, parseUuidParam } from '@/lib/api/route-errors'
+import { enforceRateLimit, rateLimitHeaders } from '@/lib/security/rate-limit'
 
 interface RouteParams {
   params: Promise<{ id: string }>
@@ -10,7 +13,23 @@ interface RouteParams {
 export async function POST(_request: Request, { params }: RouteParams) {
   try {
     const userId = await requireClerkUserId()
-    const { id } = await params
+    const limited = await enforceRateLimit({
+      key: `research:${userId}`,
+      limit: 10,
+      windowMs: 60 * 60 * 1000,
+    })
+    if (!limited.allowed) {
+      return NextResponse.json(
+        apiErrorBody('INVALID_INPUT', 'Too many research requests. Please try again later.'),
+        { status: 429, headers: rateLimitHeaders(limited, 10) },
+      )
+    }
+
+    const { id: rawId } = await params
+    const id = parseUuidParam(rawId)
+    if (!id) {
+      return NextResponse.json(apiErrorBody('INVALID_INPUT', 'Invalid application id.'), { status: 400 })
+    }
     const supabase = await createSupabaseServerClient()
 
     const { data: app, error: fetchError } = await supabase
@@ -18,10 +37,10 @@ export async function POST(_request: Request, { params }: RouteParams) {
       .select('*')
       .eq('id', id)
       .eq('user_id', userId)
-      .single()
+      .maybeSingle()
 
     if (fetchError || !app) {
-      return NextResponse.json({ error: 'Application not found' }, { status: 404 })
+      return NextResponse.json(apiErrorBody('APPLICATION_NOT_FOUND', 'Application not found'), { status: 404 })
     }
 
     await supabase
@@ -41,10 +60,13 @@ export async function POST(_request: Request, { params }: RouteParams) {
         .eq('id', id)
         .eq('user_id', userId)
         .select('*')
-        .single()
+        .maybeSingle()
 
       if (error) {
-        return NextResponse.json({ error: error.message }, { status: 500 })
+        return logAndRespond(error, { code: 'SAVE_FAILED', fallback: 'Could not save company research.' })
+      }
+      if (!data) {
+        return NextResponse.json(apiErrorBody('APPLICATION_NOT_FOUND', 'Application not found'), { status: 404 })
       }
 
       return NextResponse.json({ application: data })
@@ -61,8 +83,6 @@ export async function POST(_request: Request, { params }: RouteParams) {
     if (isMissingSupabaseEnv(error)) {
       return dataUnavailableResponse()
     }
-    const message = error instanceof Error ? error.message : 'Research failed'
-    const status = message === 'Unauthorized' ? 401 : 500
-    return NextResponse.json({ error: message }, { status })
+    return logAndRespond(error, { fallback: 'Could not research that company.' })
   }
 }

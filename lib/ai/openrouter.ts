@@ -58,7 +58,17 @@ export function extractOpenRouterText(message: unknown): string {
   if (typeof content === 'string') text = content
   else if (Array.isArray(content)) text = content.map(partText).join('')
   if (text.trim()) return text
+  // Reasoning models often return content: null with the answer in `reasoning`.
   if (typeof record.reasoning === 'string' && record.reasoning.trim()) return record.reasoning
+  if (Array.isArray(record.reasoning)) {
+    const joined = record.reasoning.map(partText).join('')
+    if (joined.trim()) return joined
+  }
+  if (record.reasoning && typeof record.reasoning === 'object') {
+    const nested = record.reasoning as { text?: unknown; content?: unknown }
+    if (typeof nested.text === 'string' && nested.text.trim()) return nested.text
+    if (typeof nested.content === 'string' && nested.content.trim()) return nested.content
+  }
   if (typeof record.reasoning_content === 'string' && record.reasoning_content.trim()) {
     return record.reasoning_content
   }

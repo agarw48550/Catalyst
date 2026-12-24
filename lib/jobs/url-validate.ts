@@ -363,7 +363,8 @@ async function request(
   url: string,
   method: 'HEAD' | 'GET',
   fetchImpl: typeof fetch,
-  timeoutMs: number
+  timeoutMs: number,
+  lookupFn?: (hostname: string) => Promise<string[]>,
 ): Promise<Response> {
   const { safeFetch } = await import('@/lib/security/safe-fetch')
   return safeFetch(url, {
@@ -371,6 +372,7 @@ async function request(
     timeoutMs,
     maxBytes: 250_000,
     fetchImpl,
+    lookupFn,
     headers: {
       Accept: 'text/html,application/xhtml+xml',
       'User-Agent':
@@ -381,7 +383,12 @@ async function request(
 
 export async function validateListingUrl(
   url: string,
-  options: { fetchImpl?: typeof fetch; timeoutMs?: number } = {}
+  options: {
+    fetchImpl?: typeof fetch
+    timeoutMs?: number
+    /** Test-only DNS override; production always uses real DNS via safeFetch. */
+    lookupFn?: (hostname: string) => Promise<string[]>
+  } = {}
 ): Promise<LinkCheckResult> {
   const trimmed = url.trim()
   const hit = cached(trimmed)
@@ -400,6 +407,7 @@ export async function validateListingUrl(
   }
 
   const fetchImpl = options.fetchImpl ?? fetch
+  const lookupFn = options.lookupFn
   const timeoutMs =
     options.timeoutMs ??
     (/internsg\.com/i.test(trimmed) ? 5_000 : URL_VALIDATE_TIMEOUT_MS)
@@ -433,7 +441,7 @@ export async function validateListingUrl(
     let response: Response | null = null
     let usedHead = false
     try {
-      response = await request(trimmed, 'HEAD', fetchImpl, timeoutMs)
+      response = await request(trimmed, 'HEAD', fetchImpl, timeoutMs, lookupFn)
       usedHead = true
       if (response.status === 405 || response.status === 501 || response.status === 403) {
         response = null
@@ -446,7 +454,7 @@ export async function validateListingUrl(
 
     if (!response) {
       try {
-        response = await request(trimmed, 'GET', fetchImpl, timeoutMs)
+        response = await request(trimmed, 'GET', fetchImpl, timeoutMs, lookupFn)
       } catch {
         return remember(trimmed, {
           url: trimmed,
@@ -487,7 +495,7 @@ export async function validateListingUrl(
     }
 
     try {
-      const getResponse = usedHead ? await request(trimmed, 'GET', fetchImpl, timeoutMs) : response
+      const getResponse = usedHead ? await request(trimmed, 'GET', fetchImpl, timeoutMs, lookupFn) : response
       if (DEAD_STATUS.has(getResponse.status)) {
         return remember(trimmed, { url: trimmed, status: 'dead', reason: String(getResponse.status) })
       }
@@ -594,6 +602,7 @@ export async function validateListingUrls<
     timeoutMs?: number
     budgetMs?: number
     minKeep?: number
+    lookupFn?: (hostname: string) => Promise<string[]>
   } = {}
 ): Promise<
   Array<

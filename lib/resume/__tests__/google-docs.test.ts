@@ -24,6 +24,8 @@ describe('extractGoogleDocId', () => {
   })
 })
 
+const testLookup = async () => ['203.0.113.10']
+
 describe('importGoogleDocByLink', () => {
   it('returns text for a shared doc export', async () => {
     const fetchImpl = vi.fn().mockResolvedValue({
@@ -34,7 +36,8 @@ describe('importGoogleDocByLink', () => {
     })
     const result = await importGoogleDocByLink(
       'https://docs.google.com/document/d/abc123def456ghi789jkl012mno345pq/edit',
-      fetchImpl as unknown as typeof fetch
+      fetchImpl as unknown as typeof fetch,
+      testLookup,
     )
     expect(result.ok).toBe(true)
     if (result.ok) {
@@ -56,7 +59,8 @@ describe('importGoogleDocByLink', () => {
     })
     const result = await importGoogleDocByLink(
       'https://docs.google.com/document/d/abc123def456ghi789jkl012mno345pq/edit',
-      fetchImpl as unknown as typeof fetch
+      fetchImpl as unknown as typeof fetch,
+      testLookup,
     )
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.code).toBe('GOOGLE_DOC_NOT_SHARED')

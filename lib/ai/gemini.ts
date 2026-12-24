@@ -267,7 +267,8 @@ async function callOpenRouter(request: GeminiRequest): Promise<GeminiResponse> {
   }
 
   const data = await response.json()
-  const text = data.choices?.[0]?.message?.content || ''
+  const { extractOpenRouterText } = await import('@/lib/ai/openrouter')
+  const text = extractOpenRouterText(data.choices?.[0]?.message)
 
   await logApiCall({
     service: 'openrouter',

@@ -1,20 +1,32 @@
 import nextVitals from 'eslint-config-next/core-web-vitals'
 
+/**
+ * Next 16.5 ships stricter React Compiler hook rules. They are re-enabled as
+ * warnings (not silenced) so regressions show up without blocking CI while
+ * intentional patterns remain:
+ *
+ * - react-hooks/set-state-in-effect: safe for one-shot client hydration from
+ *   localStorage, URL search params, Clerk metadata, and matchMedia (boot
+ *   sync before paint). Prefer lazy useState(() => …) when rewriting.
+ * - react-hooks/preserve-manual-memoization: fires when Compiler cannot prove
+ *   deps are immutable (e.g. match object fields). Values are read-only props.
+ * - react-hooks/refs + immutability: voice-interview uses refs for media /
+ *   WebSocket lifetime; cleanup ordering is intentional.
+ * - react-hooks/globals: module-level session caches in supabase-browser /
+ *   auth helpers; single-tab write, not concurrent React state.
+ */
 const config = [
   {
     ignores: ['.next/**', 'node_modules/**', 'out/**', 'build/**', 'coverage/**'],
   },
   ...nextVitals,
   {
-    // Next 16.5 react-hooks plugin adds strict rules that fire on existing patterns
-    // (module caches, sync setState in effects for cookie/boot hints). Keep core vitals;
-    // do not block the security upgrade on a full hooks rewrite.
     rules: {
-      'react-hooks/globals': 'off',
-      'react-hooks/set-state-in-effect': 'off',
-      'react-hooks/refs': 'off',
-      'react-hooks/immutability': 'off',
-      'react-hooks/preserve-manual-memoization': 'off',
+      'react-hooks/globals': 'warn',
+      'react-hooks/set-state-in-effect': 'warn',
+      'react-hooks/refs': 'warn',
+      'react-hooks/immutability': 'warn',
+      'react-hooks/preserve-manual-memoization': 'warn',
     },
   },
   {

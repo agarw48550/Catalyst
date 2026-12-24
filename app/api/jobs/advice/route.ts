@@ -63,12 +63,15 @@ function withAdviceTimeout<T>(promise: Promise<T>): Promise<T> {
   })
 }
 
-function adviceCacheKey(job: z.infer<typeof adviceSchema>['job'], language: string): string {
+/** Cache key includes resume + prefs so personalised advice never crosses users. */
+function adviceCacheKey(input: z.infer<typeof adviceSchema>): string {
   const material = [
-    language,
-    job.title.trim().toLowerCase(),
-    job.company.trim().toLowerCase(),
-    (job.description || '').slice(0, 2000),
+    input.language,
+    input.job.title.trim().toLowerCase(),
+    input.job.company.trim().toLowerCase(),
+    (input.job.description || '').slice(0, 2000),
+    (input.resumeText || '').trim().slice(0, 8000),
+    JSON.stringify(input.preferences || {}),
   ].join('|')
   return hashRateKey(['advice', createHash('sha256').update(material).digest('hex')])
 }
@@ -87,30 +90,28 @@ export async function POST(request: Request) {
     )
   }
 
-  const budget = await consumeDailyBudget({ name: 'job-advice', limit: DAILY_BUDGET })
-  if (!budget.allowed) {
-    return NextResponse.json(
-      apiErrorBody('JOB_ADVICE_FAILED', 'Daily advice budget reached. Please try again tomorrow.'),
-      { status: 429, headers: rateLimitHeaders(budget, DAILY_BUDGET) },
-    )
-  }
-
   let json: unknown
   try {
     json = await request.json()
   } catch {
-    return NextResponse.json({ error: 'Invalid input. Please check your entries and try again.' }, { status: 400 })
+    return NextResponse.json(
+      apiErrorBody('INVALID_INPUT', 'Invalid input. Please check your entries and try again.'),
+      { status: 400 },
+    )
   }
 
   const parsed = adviceSchema.safeParse(json)
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || 'Invalid input. Please check your entries and try again.' },
-      { status: 400 }
+      apiErrorBody(
+        'INVALID_INPUT',
+        parsed.error.issues[0]?.message || 'Invalid input. Please check your entries and try again.',
+      ),
+      { status: 400 },
     )
   }
 
-  const cacheKey = adviceCacheKey(parsed.data.job, parsed.data.language)
+  const cacheKey = adviceCacheKey(parsed.data)
   if (supabaseAdmin) {
     try {
       const { data: cached } = await supabaseAdmin
@@ -129,9 +130,18 @@ export async function POST(request: Request) {
           { headers: { 'Cache-Control': 'private, max-age=60' } },
         )
       }
-    } catch (error) {
+    } catch {
       console.error('[jobs.advice] cache read failed')
     }
+  }
+
+  // Only spend the daily AI budget on cache misses that will call the model.
+  const budget = await consumeDailyBudget({ name: 'job-advice', limit: DAILY_BUDGET })
+  if (!budget.allowed) {
+    return NextResponse.json(
+      apiErrorBody('JOB_ADVICE_FAILED', 'Daily advice budget reached. Please try again tomorrow.'),
+      { status: 429, headers: rateLimitHeaders(budget, DAILY_BUDGET) },
+    )
   }
 
   const { systemInstruction, prompt } = buildJobAdvicePrompt({

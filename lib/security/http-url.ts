@@ -17,3 +17,10 @@ export const httpUrlSchema = z
   .refine(isHttpUrl, { message: 'URL must start with http:// or https://' })
 
 export const optionalHttpUrlSchema = httpUrlSchema.optional().nullable()
+
+/** Safe href for rendering: http(s) only, else null (skip javascript:/data:). */
+export function safeHttpHref(value: string | null | undefined): string | null {
+  if (!value || typeof value !== 'string') return null
+  const trimmed = value.trim()
+  return isHttpUrl(trimmed) ? trimmed : null
+}

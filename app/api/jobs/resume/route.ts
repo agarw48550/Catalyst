@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createSupabaseServerClient, requireClerkUserId } from '@/lib/supabase-clerk'
 import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
+import { apiErrorBody } from '@/lib/api/error-codes'
+import { logAndRespond } from '@/lib/api/route-errors'
 
 export async function GET() {
   try {
@@ -14,7 +16,7 @@ export async function GET() {
       .maybeSingle()
 
     if (masterError) {
-      return NextResponse.json({ error: masterError.message }, { status: 500 })
+      return logAndRespond(masterError, { code: 'LOAD_FAILED', fallback: 'Could not load your resume.' })
     }
 
     const masterText = master?.resume_text?.trim() || ''
@@ -34,7 +36,7 @@ export async function GET() {
       .limit(8)
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return logAndRespond(error, { code: 'LOAD_FAILED', fallback: 'Could not load your resume.' })
     }
 
     const resumeText = (data ?? []).map((row) => row.resume_text?.trim() || '').find(Boolean) || null
@@ -46,8 +48,9 @@ export async function GET() {
     if (isMissingSupabaseEnv(error)) {
       return dataUnavailableResponse()
     }
-    const message = error instanceof Error ? error.message : 'Failed to load resume'
-    const status = message === 'Unauthorized' ? 401 : 500
-    return NextResponse.json({ error: message }, { status })
+    return logAndRespond(error, {
+      code: 'LOAD_FAILED',
+      fallback: 'Could not load your resume.',
+    })
   }
 }
