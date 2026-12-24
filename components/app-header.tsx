@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 import Link from 'next/link'
-import { Briefcase, FileText, LayoutDashboard, Menu, X } from 'lucide-react'
+import { Briefcase, FileText, KanbanSquare, LayoutDashboard, Menu, X } from 'lucide-react'
 import { Show, UserButton } from '@clerk/nextjs'
 import { useLanguage, LanguageToggle } from '@/lib/i18n/context'
 import { ThemeToggle } from '@/components/theme-toggle'
@@ -11,6 +11,7 @@ import '@/app/marketing.css'
 
 const navItems = [
   { href: '/dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard },
+  { href: '/dashboard/tracker', labelKey: 'nav.tracker', icon: KanbanSquare },
   { href: '/dashboard/resume', labelKey: 'nav.resume', icon: FileText },
   { href: '/dashboard/find', labelKey: 'nav.jobs', icon: Briefcase },
 ] as const

@@ -4163,3 +4163,272 @@ html.dark .hm-jobs__logo {
     grid-template-columns: 1fr;
   }
 }
+
+/* —— Onboarding wizard —— */
+.hm-onboarding-wrap {
+  padding-block: var(--space-xl) var(--space-3xl);
+}
+
+.hm-onboarding {
+  max-width: 36rem;
+  margin-inline: auto;
+  width: 100%;
+}
+
+.hm-onboarding__header {
+  display: grid;
+  gap: var(--space-md);
+  margin-bottom: var(--space-xl);
+}
+
+.hm-onboarding__skip {
+  justify-self: start;
+  font-size: var(--text-sm);
+}
+
+.hm-onboarding__steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-sm);
+}
+
+.hm-onboarding__steps li {
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--color-ink-2) 35%, transparent);
+  color: var(--color-ink-2);
+}
+
+.hm-onboarding__steps li.is-active {
+  border-color: var(--color-mint);
+  color: var(--color-ink);
+  background: color-mix(in oklab, var(--color-mint) 18%, var(--color-paper));
+  font-weight: 600;
+}
+
+.hm-onboarding__panel h1 {
+  margin: 0 0 var(--space-md);
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 3vw + 0.5rem, 2rem);
+  letter-spacing: var(--tracking-display);
+}
+
+.hm-onboarding__privacy {
+  margin: 0 0 var(--space-md);
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+  line-height: 1.5;
+}
+
+.hm-onboarding__age-grid {
+  display: grid;
+  gap: var(--space-md);
+}
+
+@media (min-width: 30rem) {
+  .hm-onboarding__age-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.hm-onboarding__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-top: var(--space-lg);
+}
+
+.hm-onboarding__nav .hm-btn--primary {
+  margin-inline-start: auto;
+}
+
+.hm-onboarding__details label {
+  margin-top: var(--space-md);
+}
+
+.hm-onboarding__resume {
+  width: 100%;
+  min-height: 7rem;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-input);
+  border: 1px solid color-mix(in oklab, var(--color-ink-2) 35%, transparent);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font: inherit;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.hm-onboarding__resume:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.hm-onboarding__gate-status {
+  text-align: center;
+  padding: var(--space-lg);
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+}
+
+/* ── Tracker / follow-ups ─────────────────────────────────────────── */
+.hm-tracker-status {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0.35rem;
+}
+
+.hm-tracker-status__label {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-ink-2);
+}
+
+.hm-tracker-status__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.hm-tracker-chip {
+  min-height: 2rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--color-ink-2) 35%, transparent);
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.hm-tracker-chip.is-active {
+  border-color: var(--color-mint);
+  background: color-mix(in oklab, var(--color-mint) 18%, var(--color-paper));
+  font-weight: 600;
+}
+
+.hm-tracker-chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.hm-tracker-status__follow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+.hm-tracker-status__follow input[type='date'] {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-input);
+  border: 1px solid color-mix(in oklab, var(--color-ink-2) 35%, transparent);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.hm-followups {
+  margin-bottom: var(--space-lg);
+}
+
+.hm-followups__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.hm-followups__head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.hm-followups__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.hm-followups__list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.hm-followups__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.hm-followups__draft {
+  margin-top: 0.85rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid color-mix(in oklab, var(--color-ink-2) 22%, transparent);
+}
+
+.hm-followups__body {
+  white-space: pre-wrap;
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  margin: 0.5rem 0 0.75rem;
+  max-height: 12rem;
+  overflow: auto;
+}
+
+.hm-tracker-board {
+  display: grid;
+  gap: var(--space-lg);
+}
+
+.hm-tracker-column h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.hm-tracker-column__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.hm-dash__card-actions--stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.hm-cold__tracker {
+  margin: 0.75rem 0;
+}
+
+@media (min-width: 48rem) {
+  .hm-tracker-board {
+    gap: var(--space-xl);
+  }
+}
+
+@media (min-width: 64rem) and (orientation: landscape), (min-width: 84rem) {
+  .hm-tracker-column__list {
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  }
+}

@@ -10,6 +10,8 @@ import { parseJsonBody } from '@/lib/api/parse-json-body'
 import { isMissingColumnError, missingColumnName } from '@/lib/jobs/missing-column'
 
 const FULL_SELECT =
+  'id, job_title, company, job_description, language, research_status, created_at, updated_at, resume_text, listing_kind, source_url, tracker_status, follow_up_at, follow_up_note'
+const TRACKER_FALLBACK_SELECT =
   'id, job_title, company, job_description, language, research_status, created_at, updated_at, resume_text, listing_kind, source_url'
 const BASE_SELECT = 'id, job_title, company, job_description, language, research_status, created_at, updated_at, resume_text'
 
@@ -47,14 +49,50 @@ export async function GET() {
         column: missingColumnName(error),
         code: error.code,
       })
-      const retry = await supabase
-        .from('job_applications')
-        .select(BASE_SELECT)
-        .eq('user_id', userId)
-        .gte('updated_at', cutoff)
-        .order('updated_at', { ascending: false })
-      data = (retry.data ?? []).map((row) => ({ ...row, listing_kind: null, source_url: null }))
+      const missing = missingColumnName(error) || ''
+      const useTrackerFallback = /tracker_status|follow_up_at|follow_up_note/.test(missing)
+      const retry = useTrackerFallback
+        ? await supabase
+            .from('job_applications')
+            .select(TRACKER_FALLBACK_SELECT)
+            .eq('user_id', userId)
+            .gte('updated_at', cutoff)
+            .order('updated_at', { ascending: false })
+        : await supabase
+            .from('job_applications')
+            .select(BASE_SELECT)
+            .eq('user_id', userId)
+            .gte('updated_at', cutoff)
+            .order('updated_at', { ascending: false })
+      data = (retry.data ?? []).map((row) => {
+        const base = row as unknown as Record<string, unknown>
+        return {
+          ...base,
+          listing_kind: (base.listing_kind as string | null | undefined) ?? null,
+          source_url: (base.source_url as string | null | undefined) ?? null,
+          tracker_status: (base.tracker_status as string | undefined) ?? 'saved',
+          follow_up_at: (base.follow_up_at as string | null | undefined) ?? null,
+          follow_up_note: (base.follow_up_note as string | null | undefined) ?? null,
+        }
+      }) as typeof data
       error = retry.error
+      if (error && isMissingColumnError(error)) {
+        const baseRetry = await supabase
+          .from('job_applications')
+          .select(BASE_SELECT)
+          .eq('user_id', userId)
+          .gte('updated_at', cutoff)
+          .order('updated_at', { ascending: false })
+        data = (baseRetry.data ?? []).map((row) => ({
+          ...(row as unknown as Record<string, unknown>),
+          listing_kind: null,
+          source_url: null,
+          tracker_status: 'saved',
+          follow_up_at: null,
+          follow_up_note: null,
+        })) as typeof data
+        error = baseRetry.error
+      }
     }
 
     if (error) {
@@ -142,7 +180,16 @@ export async function POST(request: Request) {
         .insert(basePayload)
         .select(BASE_SELECT)
         .single()
-      data = retry.data ? { ...retry.data, listing_kind: null, source_url: null } : null
+      data = retry.data
+        ? ({
+            ...retry.data,
+            listing_kind: null,
+            source_url: null,
+            tracker_status: 'saved',
+            follow_up_at: null,
+            follow_up_note: null,
+          } as typeof data)
+        : null
       error = retry.error
     }
 

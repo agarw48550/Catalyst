@@ -67,7 +67,7 @@ export function OutreachCompanyCard({ company }: { company: OutreachCompany }) {
         <Button type="button" className="gap-1.5" asChild>
           <Link href={composeHref(company)}>
             <Mail className="h-4 w-4" />
-            {t('jobs.outreach.draftEmail')}
+            {t('onboarding.startColdEmail')}
           </Link>
         </Button>
         {company.contact.kind === 'page' && safeHttpHref(company.contact.value) ? (

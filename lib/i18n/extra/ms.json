@@ -795,5 +795,13 @@
   "jobs.widen.include_remote": "Tiada peranan tempatan berhampiran {place}; termasuk jawatan jauh terbuka ke {scope}",
   "jobs.widen.internship_entry": "Sedikit latihan industri awam dipadankan; menunjukkan peranan peringkat masuk/junior sebaliknya",
   "jobs.poll.reachOutHintYouth": "Majikan yang pernah menerima pelajar menengah, JC atau IB",
-  "jobs.poll.reachOutHintAdult": "Majikan yang mengambil intern dan pemohon awal kerjaya"
+  "jobs.poll.reachOutHintAdult": "Majikan yang mengambil intern dan pemohon awal kerjaya",
+  "apps.applicationSections": "Bahagian permohonan",
+  "apps.nextReview": "Teruskan ke semakan & sunting",
+  "apps.stepReview": "Semakan & sunting",
+  "home.paper.reachOut": "Bawah 18: hubungi syarikat yang menerima pelajar sekolah",
+  "home.roadmap.gmail": "Hantar Gmail (pilihan)",
+  "home.roadmap.onboarding": "Onboarding berasaskan matlamat",
+  "home.roadmap.tailor": "Semakan dan sunting resume yang boleh dipercayai",
+  "resume.pdfNeedsText": "Tambah teks resume sebelum memuat turun PDF."
 }

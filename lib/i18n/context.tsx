@@ -12,6 +12,7 @@ import { translations, type TranslationKey } from './translations'
 import { isExtraLanguage, loadExtraLocale } from './extra-translations'
 import { applyHomeLanding } from './home-landing'
 import { applyResumeQaStrings } from './resume-qa-strings'
+import { applyTrackerOnboardingStrings } from './tracker-onboarding-strings'
 import {
     LANGUAGES,
     LANGUAGE_LABELS,
@@ -75,8 +76,12 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
             ) as Record<Language, Record<string, string>>
             empty[lang] = dict
             const applied = applyResumeQaStrings(applyHomeLanding(empty))
+            const withTracker = {
+                ...applied,
+                [lang]: applyTrackerOnboardingStrings(lang, applied[lang]),
+            }
             setExtraDicts((current) =>
-                current[lang] ? current : { ...current, [lang]: applied[lang] }
+                current[lang] ? current : { ...current, [lang]: withTracker[lang] }
             )
         })
         return () => {

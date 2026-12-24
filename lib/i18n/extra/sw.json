@@ -795,5 +795,13 @@
   "jobs.widen.include_remote": "Hakuna majukumu ya karibu karibu na {place}; tunaongeza ya mbali yanayofunguliwa kwa {scope}",
   "jobs.widen.internship_entry": "Magombezi machache ya umma yamepatikana; tunaonyesha majukumu ya kuanzia/junior badala yake",
   "jobs.poll.reachOutHintYouth": "Waajiri waliowahi kupokea wanafunzi wa sekondari, JC au IB",
-  "jobs.poll.reachOutHintAdult": "Waajiri wanaoajiri wanafunzi wa mafunzo na waombaji wa kazi za awali"
+  "jobs.poll.reachOutHintAdult": "Waajiri wanaoajiri wanafunzi wa mafunzo na waombaji wa kazi za awali",
+  "apps.applicationSections": "Sehemu za maombi",
+  "apps.nextReview": "Endelea kwa ukaguzi na urekebishaji",
+  "apps.stepReview": "Ukaguzi na urekebishaji",
+  "home.paper.reachOut": "Chini ya 18: wasiliana na kampuni zinazopokea wanafunzi wa shule",
+  "home.roadmap.gmail": "Tuma Gmail (hiari)",
+  "home.roadmap.onboarding": "Usajili wa kwanza kulingana na lengo",
+  "home.roadmap.tailor": "Ukaguzi na urekebishaji wa wasifu unaotegemewa",
+  "resume.pdfNeedsText": "Ongeza maandishi ya wasifu kabla ya kupakua PDF."
 }

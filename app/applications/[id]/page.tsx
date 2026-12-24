@@ -17,6 +17,8 @@ import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { isUnknownCompany } from '@/lib/jobs/company-from-title'
 import { safeHttpHref } from '@/lib/security/http-url'
 import { CompanyLogo } from '@/components/company-logo'
+import { JobTrackerStatusControl } from '@/components/tracker-status-control'
+import { isJobTrackerStatus } from '@/lib/tracker/status'
 import { useToast } from '@/hooks/use-toast'
 import { ToastAction } from '@/components/ui/toast'
 import '@/app/marketing.css'
@@ -29,6 +31,8 @@ interface JobApplication {
   resume_text: string
   language: string
   source_url?: string | null
+  tracker_status?: string | null
+  follow_up_at?: string | null
 }
 
 type AppSection = 'resume' | 'review' | 'interview'
@@ -220,6 +224,30 @@ function ApplicationPageInner() {
           )}
         </div>
       </section>
+
+      <div className="hm-dash__form-card" style={{ marginTop: 0 }}>
+        <JobTrackerStatusControl
+          value={
+            isJobTrackerStatus(application.tracker_status)
+              ? application.tracker_status
+              : 'saved'
+          }
+          followUpAt={application.follow_up_at}
+          onChange={async (next) => {
+            const res = await fetch(`/api/applications/${application.id}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(next),
+            })
+            if (!res.ok) {
+              const payload = await res.json().catch(() => ({}))
+              throw new Error(resolveApiError(payload, t, 'apps.createError'))
+            }
+            const data = await res.json()
+            setApplication(data.application)
+          }}
+        />
+      </div>
 
       <div className="hm-dash__form-card" style={{ marginTop: 0 }}>
         <Label htmlFor="applicationLanguage">{t('apps.applicationLanguage')}</Label>

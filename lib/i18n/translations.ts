@@ -2,6 +2,10 @@ export type { Language } from './languages'
 import type { Language } from './languages'
 import { applyHomeLanding, type HomeLandingKey } from './home-landing'
 import { applyResumeQaStrings, type ResumeQaKey } from './resume-qa-strings'
+import {
+  applyTrackerOnboardingStrings,
+  type TrackerOnboardingKey,
+} from './tracker-onboarding-strings'
 
 /** Extra locales (zh/ta/ms/es/fr/ar/sw) load on demand via `loadExtraLocale`. */
 
@@ -858,11 +862,19 @@ const translationsBase = {
     },
 } as const
 
-export type TranslationKey = keyof typeof translationsBase.en | HomeLandingKey | ResumeQaKey
+export type TranslationKey =
+  | keyof typeof translationsBase.en
+  | HomeLandingKey
+  | ResumeQaKey
+  | TrackerOnboardingKey
 
-const coreTranslations = applyResumeQaStrings(
+const withLandingAndResume = applyResumeQaStrings(
   applyHomeLanding(translationsBase as unknown as Record<Language, Record<string, string>>),
-) as Record<'en', Record<TranslationKey, string>>
+)
+
+const coreTranslations = {
+  en: applyTrackerOnboardingStrings('en', withLandingAndResume.en),
+} as Record<'en', Record<TranslationKey, string>>
 
 /**
  * English always in the client bundle. Other locales load on demand via

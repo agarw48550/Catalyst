@@ -8,6 +8,7 @@ import { translations } from '../translations'
 import { EXTRA_LANGUAGES, loadAllExtraTranslations } from '../extra-translations'
 import { applyHomeLanding } from '../home-landing'
 import { applyResumeQaStrings } from '../resume-qa-strings'
+import { applyTrackerOnboardingStrings } from '../tracker-onboarding-strings'
 
 const enKeys = Object.keys(translations.en).sort()
 const ALLOW_IDENTICAL = new Set([
@@ -47,9 +48,12 @@ beforeAll(async () => {
     en: translations.en,
     ...extras,
   } as Record<Language, Dict>
-  allTranslations = applyResumeQaStrings(
+  const withLanding = applyResumeQaStrings(
     applyHomeLanding(merged as Record<Language, Record<string, string>>)
   ) as Record<Language, Dict>
+  allTranslations = Object.fromEntries(
+    LANGUAGES.map((lang) => [lang, applyTrackerOnboardingStrings(lang, withLanding[lang])]),
+  ) as unknown as Record<Language, Dict>
 })
 
 describe('translations completeness', () => {

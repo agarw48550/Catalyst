@@ -77,12 +77,35 @@ export const interviewSessionSchema = z.object({
 })
 export type InterviewSessionInput = z.infer<typeof interviewSessionSchema>
 
-export const jobApplicationUpdateSchema = z.object({
-    resumeText: safeString(RESUME_INPUT_MAX_CHARS).optional(),
-    language: jobApplicationLanguageSchema.optional(),
-}).refine((data) => data.resumeText !== undefined || data.language !== undefined, {
-    message: 'At least one field is required',
-})
+export const jobTrackerStatusSchema = z.enum([
+    'saved',
+    'applied',
+    'interviewing',
+    'offer',
+    'rejected',
+])
+export const outreachTrackerStatusSchema = z.enum(['draft', 'sent', 'replied', 'no_reply'])
+export const onboardingGoalSchema = z.enum(['internship', 'job', 'reach_out', 'resume'])
+
+export const jobApplicationUpdateSchema = z
+    .object({
+        resumeText: safeString(RESUME_INPUT_MAX_CHARS).optional(),
+        language: jobApplicationLanguageSchema.optional(),
+        trackerStatus: jobTrackerStatusSchema.optional(),
+        followUpAt: z.string().datetime().nullable().optional(),
+        followUpNote: z.string().trim().max(400).nullable().optional(),
+        /** When true with Applied, set follow_up_at to +7 days if not already set. */
+        suggestFollowUp: z.boolean().optional(),
+    })
+    .refine(
+        (data) =>
+            data.resumeText !== undefined ||
+            data.language !== undefined ||
+            data.trackerStatus !== undefined ||
+            data.followUpAt !== undefined ||
+            data.followUpNote !== undefined,
+        { message: 'At least one field is required' },
+    )
 export type JobApplicationUpdateInput = z.infer<typeof jobApplicationUpdateSchema>
 
 export const interviewSessionUpdateSchema = z.object({

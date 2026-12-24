@@ -175,6 +175,9 @@ export type Database = {
           updated_at: string
           source_url?: string | null
           listing_kind?: string | null
+          tracker_status?: string
+          follow_up_at?: string | null
+          follow_up_note?: string | null
         }
         Insert: {
           id?: string
@@ -190,6 +193,9 @@ export type Database = {
           updated_at?: string
           source_url?: string | null
           listing_kind?: string | null
+          tracker_status?: string
+          follow_up_at?: string | null
+          follow_up_note?: string | null
         }
         Update: {
           id?: string
@@ -205,6 +211,9 @@ export type Database = {
           updated_at?: string
           source_url?: string | null
           listing_kind?: string | null
+          tracker_status?: string
+          follow_up_at?: string | null
+          follow_up_note?: string | null
         }
         Relationships: []
       }
@@ -275,6 +284,10 @@ export type Database = {
           resume_attached: boolean
           updated_at: string
           created_at: string
+          outreach_status?: string
+          follow_up_at?: string | null
+          follow_up_note?: string | null
+          sent_at?: string | null
         }
         Insert: {
           id?: string
@@ -291,6 +304,10 @@ export type Database = {
           resume_attached?: boolean
           updated_at?: string
           created_at?: string
+          outreach_status?: string
+          follow_up_at?: string | null
+          follow_up_note?: string | null
+          sent_at?: string | null
         }
         Update: {
           id?: string
@@ -307,6 +324,43 @@ export type Database = {
           resume_attached?: boolean
           updated_at?: string
           created_at?: string
+          outreach_status?: string
+          follow_up_at?: string | null
+          follow_up_note?: string | null
+          sent_at?: string | null
+        }
+        Relationships: []
+      }
+      user_onboarding: {
+        Row: {
+          user_id: string
+          completed_at: string | null
+          skipped_at: string | null
+          goal: string | null
+          field: string | null
+          location: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          user_id: string
+          completed_at?: string | null
+          skipped_at?: string | null
+          goal?: string | null
+          field?: string | null
+          location?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          user_id?: string
+          completed_at?: string | null
+          skipped_at?: string | null
+          goal?: string | null
+          field?: string | null
+          location?: string | null
+          created_at?: string
+          updated_at?: string
         }
         Relationships: []
       }

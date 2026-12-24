@@ -37,6 +37,8 @@ This repository does not publish a license file.
 | **Reach-out mode under 18** | From age 12, students can look up companies that have hosted school interns and draft a cold email to send themselves. |
 | **Resume builder, review, and tailor** | Build a resume in steps, upload a PDF or Word `.docx`, or paste text. Review comes first. Tailor suggests edits you can accept or reject. |
 | **Cold-email studio** | Draft and check a short outreach email. Catalyst does not send it for you unless Gmail send is explicitly enabled. |
+| **Application and outreach tracker** | One-tap status on saved jobs (Saved → Offer) and cold emails (Draft → No reply), 7-day follow-up reminders, and a mobile-first board on `/dashboard/tracker`. |
+| **Goal-based onboarding** | Skippable three-step start after sign-in (age, goal, field/location), then first listings or companies to reach out to, with a cold-email starter. Redo from Settings. |
 | **Interview practice** | Live voice or text practice for a saved role, with difficulty, progress, and a written report. |
 | **11 languages** | English, Hindi, Marathi, Odia, Chinese, Tamil, Malay, Spanish, French, Arabic, and Swahili. |
 
@@ -198,8 +200,8 @@ proxy.ts             Clerk route protection
 ## Roadmap
 
 1. Reliable resume review and tailor
-2. Application and outreach tracker with follow-ups
-3. Goal-based onboarding with a cold-email starter
+2. ~~Application and outreach tracker with follow-ups~~ — shipped (this PR; apply `config/migrations/008_tracker_and_onboarding.sql`)
+3. ~~Goal-based onboarding with a cold-email starter~~ — shipped (this PR)
 4. Gmail send (later: Google Docs / Canva import)
 
 ## Contributing

@@ -795,5 +795,13 @@
   "jobs.widen.include_remote": "{place} के पास स्थानीय भूमिकाएँ नहीं; {scope} के लिए खुली रिमोट भूमिकाएँ शामिल",
   "jobs.widen.internship_entry": "कुछ ही सार्वजनिक इंटर्नशिप मिलीं; इसके बजाय शुरुआती और जूनियर भूमिकाएँ दिखा रहे हैं",
   "jobs.poll.reachOutHintYouth": "ऐसे नियोक्ता जिन्होंने सेकंडरी, JC या IB छात्रों को पहले होस्ट किया हो",
-  "jobs.poll.reachOutHintAdult": "ऐसे नियोक्ता जो इंटर्न और शुरुआती करियर वाले उम्मीदवारों को रखते हैं"
+  "jobs.poll.reachOutHintAdult": "ऐसे नियोक्ता जो इंटर्न और शुरुआती करियर वाले उम्मीदवारों को रखते हैं",
+  "apps.applicationSections": "आवेदन अनुभाग",
+  "apps.nextReview": "समीक्षा और टेलर पर जारी रखें",
+  "apps.stepReview": "समीक्षा और टेलर",
+  "home.paper.reachOut": "18 से कम: स्कूल छात्रों को लेने वाली कंपनियों से संपर्क करें",
+  "home.roadmap.gmail": "Gmail भेजना (वैकल्पिक)",
+  "home.roadmap.onboarding": "लक्ष्य-आधारित ऑनबोर्डिंग",
+  "home.roadmap.tailor": "विश्वसनीय रिज़्यूमे समीक्षा और टेलर",
+  "resume.pdfNeedsText": "PDF डाउनलोड करने से पहले रिज़्यूमे टेक्स्ट जोड़ें।"
 }

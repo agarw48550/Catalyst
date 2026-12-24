@@ -17,6 +17,7 @@ vi.mock('@/lib/i18n/context', () => ({
     t: (key: string) =>
       ({
         'nav.dashboard': 'Dashboard',
+        'nav.tracker': 'Tracker',
         'nav.resume': 'Resume',
         'nav.jobs': 'Jobs',
         'nav.login': 'Login',
@@ -38,6 +39,9 @@ describe('AppHeader', () => {
     render(<AppHeader />)
 
     expect(screen.getAllByRole('link', { name: /dashboard/i }).length).toBeGreaterThan(0)
+    const trackerLinks = screen.getAllByRole('link', { name: /^tracker$/i })
+    expect(trackerLinks.length).toBeGreaterThan(0)
+    expect(trackerLinks[0]).toHaveAttribute('href', '/dashboard/tracker')
     const jobLinks = screen.getAllByRole('link', { name: /^jobs$/i })
     expect(jobLinks.length).toBeGreaterThan(0)
     expect(jobLinks[0]).toHaveAttribute('href', '/dashboard/find')

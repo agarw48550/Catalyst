@@ -795,5 +795,13 @@
   "jobs.widen.include_remote": "لا أدوار محلية قرب {place}؛ تضمين أدوار عن بُعد مفتوحة لـ {scope}",
   "jobs.widen.internship_entry": "قليل من التدريبات العامة تطابقت؛ عرض أدوار للمبتدئين والمبتدئين بدلاً من ذلك",
   "jobs.poll.reachOutHintYouth": "أصحاب عمل استضافوا طلاب المرحلة الثانوية أو JC أو IB من قبل",
-  "jobs.poll.reachOutHintAdult": "أصحاب عمل يوظفون المتدربين والمتقدمين في بداية المسار المهني"
+  "jobs.poll.reachOutHintAdult": "أصحاب عمل يوظفون المتدربين والمتقدمين في بداية المسار المهني",
+  "apps.applicationSections": "أقسام الطلب",
+  "apps.nextReview": "تابع إلى المراجعة والتعديل",
+  "apps.stepReview": "المراجعة والتعديل",
+  "home.paper.reachOut": "دون 18: تواصل مع شركات تستضيف طلاب المدارس",
+  "home.roadmap.gmail": "إرسال عبر Gmail (اختياري)",
+  "home.roadmap.onboarding": "تهيئة حسب الهدف",
+  "home.roadmap.tailor": "مراجعة وتعديل موثوق للسيرة",
+  "resume.pdfNeedsText": "أضف نص السيرة قبل تنزيل PDF."
 }

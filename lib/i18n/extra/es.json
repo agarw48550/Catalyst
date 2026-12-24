@@ -795,5 +795,13 @@
   "jobs.widen.include_remote": "No hay roles locales cerca de {place}; incluyendo remotos abiertos a {scope}",
   "jobs.widen.internship_entry": "Pocas prácticas públicas coinciden; mostrando roles de nivel inicial y junior",
   "jobs.poll.reachOutHintYouth": "Empleadores que han acogido a estudiantes de secundaria, JC o IB",
-  "jobs.poll.reachOutHintAdult": "Empleadores que contratan becarios y perfiles junior"
+  "jobs.poll.reachOutHintAdult": "Empleadores que contratan becarios y perfiles junior",
+  "apps.applicationSections": "Secciones de la solicitud",
+  "apps.nextReview": "Continuar a revisar y adaptar",
+  "apps.stepReview": "Revisar y adaptar",
+  "home.paper.reachOut": "Menores de 18: contacta empresas que reciben estudiantes",
+  "home.roadmap.gmail": "Envío por Gmail (opcional)",
+  "home.roadmap.onboarding": "Incorporación según tu objetivo",
+  "home.roadmap.tailor": "Revisión y adaptación fiable del currículum",
+  "resume.pdfNeedsText": "Añade el texto del currículum antes de descargar el PDF."
 }

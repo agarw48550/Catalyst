@@ -5,6 +5,11 @@ import { jobApplicationUpdateSchema } from '@/lib/validations'
 import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 import { apiErrorBody } from '@/lib/api/error-codes'
 import { logAndRespond, parseUuidParam } from '@/lib/api/route-errors'
+import {
+  defaultFollowUpAt,
+  jobStatusSuggestsFollowUp,
+  type JobTrackerStatus,
+} from '@/lib/tracker/status'
 
 interface RouteParams {
   params: Promise<{ id: string }>
@@ -67,6 +72,26 @@ export async function PATCH(request: Request, { params }: RouteParams) {
     const updates: Record<string, unknown> = {}
     if (parsed.data.resumeText !== undefined) updates.resume_text = parsed.data.resumeText
     if (parsed.data.language !== undefined) updates.language = parsed.data.language
+    if (parsed.data.trackerStatus !== undefined) updates.tracker_status = parsed.data.trackerStatus
+    if (parsed.data.followUpAt !== undefined) updates.follow_up_at = parsed.data.followUpAt
+    if (parsed.data.followUpNote !== undefined) updates.follow_up_note = parsed.data.followUpNote
+
+    if (
+      parsed.data.trackerStatus &&
+      jobStatusSuggestsFollowUp(parsed.data.trackerStatus as JobTrackerStatus) &&
+      (parsed.data.suggestFollowUp !== false) &&
+      parsed.data.followUpAt === undefined
+    ) {
+      const { data: existing } = await supabase
+        .from('job_applications')
+        .select('follow_up_at')
+        .eq('id', id)
+        .eq('user_id', userId)
+        .maybeSingle()
+      if (!existing?.follow_up_at) {
+        updates.follow_up_at = defaultFollowUpAt()
+      }
+    }
 
     const { data, error } = await supabase
       .from('job_applications')

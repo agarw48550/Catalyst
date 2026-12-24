@@ -15,6 +15,8 @@ const bodySchema = z.object({
   evidenceUrl: optionalHttpUrlSchema,
   contactValue: z.string().trim().max(200).optional(),
   applicationId: z.string().uuid().optional(),
+  /** Optional pasted resume from onboarding session — never invent beyond this. */
+  resumeText: z.string().trim().max(8000).optional(),
 })
 
 function cleanText(text: string): string {
@@ -60,8 +62,8 @@ export async function POST(request: Request) {
       return NextResponse.json(apiErrorBody('INVALID_INPUT', 'Age required'), { status: 403 })
     }
 
-    let resumeExcerpt = ''
-    if (parsed.data.applicationId) {
+    let resumeExcerpt = String(parsed.data.resumeText || '').slice(0, 1200)
+    if (!resumeExcerpt && parsed.data.applicationId) {
       const supabase = await createSupabaseServerClient()
       const { data } = await supabase
         .from('job_applications')

@@ -33,12 +33,9 @@ function pollFromSearchParams(params: URLSearchParams, language: JobPoll['langua
   const kind = params.get('kind') === 'job' ? 'job' : 'internship'
   const workplace =
     /\bremote\b/i.test(location) || params.get('workplace') === 'remote' ? 'remote' : 'any'
+  const modeParam = params.get('mode') || params.get('resultMode')
   const resultMode =
-    params.get('mode') === 'listings'
-      ? 'listings'
-      : params.get('mode') === 'reach_out'
-        ? 'reach_out'
-        : undefined
+    modeParam === 'listings' ? 'listings' : modeParam === 'reach_out' ? 'reach_out' : undefined
   return {
     ...EMPTY_POLL,
     kind,
@@ -78,12 +75,24 @@ export function JobResearch() {
   const abortRef = useRef<AbortController | null>(null)
   const searchParamsKey = searchParams.toString()
 
+  const autoRanKey = useRef<string | null>(null)
+
   useEffect(() => {
     const next = pollFromSearchParams(searchParams, lang)
     if (next.field) setPoll(next)
     // Only hydrate from the URL when the query string changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParamsKey, lang])
+
+  useEffect(() => {
+    const next = pollFromSearchParams(searchParams, lang)
+    if (!next.field || next.field.trim().length < 2) return
+    if (autoRanKey.current === searchParamsKey) return
+    autoRanKey.current = searchParamsKey
+    void runMatch(next)
+    // Auto-run once after onboarding lands with field/location query params.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParamsKey, lang, age])
 
   useEffect(() => {
     if (age != null && age < 18) {
@@ -402,6 +411,9 @@ export function JobResearch() {
         {outreach && outreach.length > 0 && (
           <>
             <h2>{t('jobs.outreach.results')}</h2>
+            {searchParams.get('mode') === 'reach_out' || searchParams.get('resultMode') === 'reach_out' ? (
+              <p className="hm-dash__note">{t('onboarding.landingLead')}</p>
+            ) : null}
             <p className="hm-dash__note">{t('jobs.outreach.resultsLead')}</p>
             <div className="hm-jobs__list">
               {outreach.map((company) => (

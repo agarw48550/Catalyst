@@ -795,5 +795,13 @@
   "jobs.widen.include_remote": "Pas de rôles locaux près de {place} ; inclusion des postes à distance ouverts à {scope}",
   "jobs.widen.internship_entry": "Peu de stages publics correspondent ; affichage des postes débutants et juniors",
   "jobs.poll.reachOutHintYouth": "Employeurs ayant déjà accueilli des élèves du secondaire, JC ou IB",
-  "jobs.poll.reachOutHintAdult": "Employeurs qui recrutent des stagiaires et des profils débutants"
+  "jobs.poll.reachOutHintAdult": "Employeurs qui recrutent des stagiaires et des profils débutants",
+  "apps.applicationSections": "Sections de candidature",
+  "apps.nextReview": "Continuer vers revue et adaptation",
+  "apps.stepReview": "Revue et adaptation",
+  "home.paper.reachOut": "Moins de 18 ans : contactez des entreprises qui accueillent des lycéens",
+  "home.roadmap.gmail": "Envoi Gmail (optionnel)",
+  "home.roadmap.onboarding": "Onboarding selon l’objectif",
+  "home.roadmap.tailor": "Revue et adaptation de CV fiables",
+  "resume.pdfNeedsText": "Ajoutez le texte du CV avant de télécharger un PDF."
 }

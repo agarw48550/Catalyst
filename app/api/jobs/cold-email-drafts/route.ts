@@ -6,6 +6,13 @@ import { companyKeyFromName } from '@/lib/jobs/cold-email'
 import { createSupabaseServerClient, requireClerkUserId } from '@/lib/supabase-clerk'
 import { optionalHttpUrlSchema } from '@/lib/security/http-url'
 import { logAndRespond } from '@/lib/api/route-errors'
+import {
+  defaultFollowUpAt,
+  outreachStatusSuggestsFollowUp,
+  type OutreachTrackerStatus,
+} from '@/lib/tracker/status'
+import { outreachTrackerStatusSchema } from '@/lib/validations'
+import { isMissingColumnError } from '@/lib/jobs/missing-column'
 
 const upsertSchema = z.object({
   company: z.string().trim().min(1).max(120),
@@ -18,7 +25,16 @@ const upsertSchema = z.object({
   evidenceUrl: optionalHttpUrlSchema,
   resumeApplicationId: z.string().uuid().nullable().optional(),
   resumeAttached: z.boolean().optional().default(false),
+  outreachStatus: outreachTrackerStatusSchema.optional(),
+  followUpAt: z.string().datetime().nullable().optional(),
+  followUpNote: z.string().trim().max(400).nullable().optional(),
+  suggestFollowUp: z.boolean().optional(),
 })
+
+const SELECT_FULL =
+  'id, company_key, company, to_address, subject, body, contact_page, interests, evidence_url, resume_application_id, resume_attached, outreach_status, follow_up_at, follow_up_note, sent_at, updated_at, created_at'
+const SELECT_BASE =
+  'id, company_key, company, to_address, subject, body, contact_page, interests, evidence_url, resume_application_id, resume_attached, updated_at, created_at'
 
 function mapRow(row: Record<string, unknown>) {
   return {
@@ -33,6 +49,10 @@ function mapRow(row: Record<string, unknown>) {
     evidenceUrl: row.evidence_url ?? null,
     resumeApplicationId: row.resume_application_id ?? null,
     resumeAttached: Boolean(row.resume_attached),
+    outreachStatus: (row.outreach_status as string) || 'draft',
+    followUpAt: row.follow_up_at ?? null,
+    followUpNote: row.follow_up_note ?? null,
+    sentAt: row.sent_at ?? null,
     updatedAt: row.updated_at,
     createdAt: row.created_at,
   }
@@ -47,18 +67,27 @@ export async function GET(request: Request) {
 
     let query = supabase
       .from('cold_email_drafts')
-      .select(
-        'id, company_key, company, to_address, subject, body, contact_page, interests, evidence_url, resume_application_id, resume_attached, updated_at, created_at'
-      )
+      .select(SELECT_FULL)
       .eq('user_id', userId)
       .order('updated_at', { ascending: false })
 
     if (companyKey) query = query.eq('company_key', companyKey).limit(1)
 
-    const { data, error } = await query
+    let { data, error } = await query
+    if (error && isMissingColumnError(error)) {
+      let fallback = supabase
+        .from('cold_email_drafts')
+        .select(SELECT_BASE)
+        .eq('user_id', userId)
+        .order('updated_at', { ascending: false })
+      if (companyKey) fallback = fallback.eq('company_key', companyKey).limit(1)
+      const retry = await fallback
+      data = (retry.data || null) as typeof data
+      error = retry.error
+    }
+
     if (error) {
       console.error('[cold-email-drafts] list failed', error.code, error.message)
-      // Table may not exist yet on older Preview DBs — return empty rather than hard-fail.
       return NextResponse.json({ drafts: [] })
     }
 
@@ -87,6 +116,26 @@ export async function PUT(request: Request) {
 
     const companyKey = parsed.data.companyKey || companyKeyFromName(parsed.data.company)
     const supabase = await createSupabaseServerClient()
+    const outreachStatus = parsed.data.outreachStatus
+    let followUpAt = parsed.data.followUpAt
+    let sentAt: string | undefined
+
+    if (
+      outreachStatus &&
+      outreachStatusSuggestsFollowUp(outreachStatus as OutreachTrackerStatus) &&
+      parsed.data.suggestFollowUp !== false &&
+      followUpAt === undefined
+    ) {
+      const { data: existing } = await supabase
+        .from('cold_email_drafts')
+        .select('follow_up_at')
+        .eq('user_id', userId)
+        .eq('company_key', companyKey)
+        .maybeSingle()
+      if (!existing?.follow_up_at) followUpAt = defaultFollowUpAt()
+      sentAt = new Date().toISOString()
+    }
+
     const row = {
       user_id: userId,
       company_key: companyKey,
@@ -100,15 +149,34 @@ export async function PUT(request: Request) {
       resume_application_id: parsed.data.resumeApplicationId || null,
       resume_attached: parsed.data.resumeAttached,
       updated_at: new Date().toISOString(),
+      ...(outreachStatus !== undefined ? { outreach_status: outreachStatus } : {}),
+      ...(followUpAt !== undefined ? { follow_up_at: followUpAt } : {}),
+      ...(parsed.data.followUpNote !== undefined ? { follow_up_note: parsed.data.followUpNote } : {}),
+      ...(sentAt ? { sent_at: sentAt } : {}),
     }
 
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('cold_email_drafts')
       .upsert(row, { onConflict: 'user_id,company_key' })
-      .select(
-        'id, company_key, company, to_address, subject, body, contact_page, interests, evidence_url, resume_application_id, resume_attached, updated_at, created_at'
-      )
+      .select(SELECT_FULL)
       .maybeSingle()
+
+    if (error && isMissingColumnError(error)) {
+      const {
+        outreach_status: _o,
+        follow_up_at: _f,
+        follow_up_note: _n,
+        sent_at: _s,
+        ...baseRow
+      } = row
+      const retry = await supabase
+        .from('cold_email_drafts')
+        .upsert(baseRow, { onConflict: 'user_id,company_key' })
+        .select(SELECT_BASE)
+        .maybeSingle()
+      data = retry.data as typeof data
+      error = retry.error
+    }
 
     if (error) {
       return logAndRespond(error, { code: 'SAVE_FAILED', fallback: 'Could not save that draft.' })

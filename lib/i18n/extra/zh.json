@@ -795,5 +795,13 @@
   "jobs.widen.include_remote": "{place} 附近无本地岗位；包含面向 {scope} 的远程职位",
   "jobs.widen.internship_entry": "匹配到的公开实习较少；改为显示初级和初级岗位",
   "jobs.poll.reachOutHintYouth": "曾接待中学、JC 或 IB 学生的雇主",
-  "jobs.poll.reachOutHintAdult": "招聘实习生和早期职业求职者的雇主"
+  "jobs.poll.reachOutHintAdult": "招聘实习生和早期职业求职者的雇主",
+  "apps.applicationSections": "申请分区",
+  "apps.nextReview": "继续审阅与定制",
+  "apps.stepReview": "审阅与定制",
+  "home.paper.reachOut": "未满18岁：联系招收在校学生的公司",
+  "home.roadmap.gmail": "Gmail 发送（可选）",
+  "home.roadmap.onboarding": "目标导向入门",
+  "home.roadmap.tailor": "可靠的简历审阅与定制",
+  "resume.pdfNeedsText": "下载 PDF 前请先添加简历文本。"
 }
