@@ -223,6 +223,8 @@ export async function POST(request: Request) {
     if (isMissingSupabaseEnv(error)) {
       return dataUnavailableResponse()
     }
+    const { aiBusyResponse, isAiBusyError } = await import('@/lib/api/ai-busy')
+    if (isAiBusyError(error)) return aiBusyResponse()
     const message = error instanceof Error ? error.message : 'Failed to generate report'
     const status = message === 'Unauthorized' ? 401 : 500
     return NextResponse.json(

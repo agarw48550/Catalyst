@@ -679,7 +679,7 @@
   "jobs.poll.resultMode": "我们要找什么？",
   "jobs.poll.resultModeHint": "未满 18 岁的学生，联系曾接待中学生的公司，往往比只招大学生的岗位更合适。",
   "jobs.poll.reachOut": "可联系的公司",
-  "jobs.poll.reachOutHint": "曾接待中学、初级学院或 IB 学生的雇主",
+  "jobs.poll.reachOutHint": "曾接待中学、JC 或 IB 学生的雇主",
   "jobs.poll.listings": "开放职位",
   "jobs.poll.listingsHint": "可在线申请的岗位",
   "jobs.outreach.results": "可联系的公司",
@@ -793,5 +793,7 @@
   "jobs.widen.partial_city": "{place} 仅有 {count} 个职位；在 {scope} 显示更多",
   "jobs.widen.partial_city_one": "{place} 仅有 {count} 个职位；在 {scope} 显示更多",
   "jobs.widen.include_remote": "{place} 附近无本地岗位；包含面向 {scope} 的远程职位",
-  "jobs.widen.internship_entry": "匹配到的公开实习较少；改为显示初级和初级岗位"
+  "jobs.widen.internship_entry": "匹配到的公开实习较少；改为显示初级和初级岗位",
+  "jobs.poll.reachOutHintYouth": "曾接待中学、JC 或 IB 学生的雇主",
+  "jobs.poll.reachOutHintAdult": "招聘实习生和早期职业求职者的雇主"
 }

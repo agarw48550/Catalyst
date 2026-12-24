@@ -22,6 +22,14 @@ export function resumePdfFilename(opts: {
   return `${name}-Resume.pdf`
 }
 
+/** Same slug rules as PDF: `Jane-Doe-Resume.docx`. */
+export function resumeDocxFilename(opts: {
+  name?: string | null
+  company?: string | null
+}): string {
+  return resumePdfFilename(opts).replace(/\.pdf$/i, '.docx')
+}
+
 /** Best-effort name from the first non-empty resume line. */
 export function guessResumeName(text: string): string {
   for (const line of text.split(/\r?\n/)) {

@@ -679,7 +679,7 @@
   "jobs.poll.resultMode": "நாம் எதைத் தேட வேண்டும்?",
   "jobs.poll.resultModeHint": "18 வயதிற்குக் கீழ் உள்ள மாணவர்களுக்கு, பல்கலைக்கழகப் பட்டியல்களை விட நிறுவனத் தொடர்பு பெரும்பாலும் சிறந்தது.",
   "jobs.poll.reachOut": "தொடர்பு கொள்ள நிறுவனங்கள்",
-  "jobs.poll.reachOutHint": "முன்பு மேல்நிலை, JC அல்லது IB மாணவர்களை வைத்திருந்த முதலாளிகள்",
+  "jobs.poll.reachOutHint": "முன்பு மேல்நிலை / JC / IB மாணவர்களை வரவேற்ற முதலாளிகள்",
   "jobs.poll.listings": "திறந்த பட்டியல்கள்",
   "jobs.poll.listingsHint": "ஆன்லைனில் விண்ணப்பிக்க இணைப்பு உள்ள பதவிகள்",
   "jobs.outreach.results": "தொடர்பு கொள்ள நிறுவனங்கள்",
@@ -793,5 +793,7 @@
   "jobs.widen.partial_city": "{place}-இல் {count} பதவிகள் மட்டும்; {scope} முழுவதும் மேலும்",
   "jobs.widen.partial_city_one": "{place}-இல் {count} பதவி மட்டும்; {scope} முழுவதும் மேலும்",
   "jobs.widen.include_remote": "{place} அருகே உள்ளூர் பதவிகள் இல்லை; {scope}-க்கு திறந்த தொலைநிலை பதவிகள்",
-  "jobs.widen.internship_entry": "பொது இன்டர்ன்ஷிப்புகள் குறைவு; அதற்குப் பதிலாக நுழைவு/ஜூனியர் பதவிகள்"
+  "jobs.widen.internship_entry": "பொது இன்டர்ன்ஷிப்புகள் குறைவு; அதற்குப் பதிலாக நுழைவு/ஜூனியர் பதவிகள்",
+  "jobs.poll.reachOutHintYouth": "முன்பு மேல்நிலை / JC / IB மாணவர்களை வரவேற்ற முதலாளிகள்",
+  "jobs.poll.reachOutHintAdult": "இன்டர்ன் மற்றும் ஆரம்பக் கல்வி வாழ்க்கை விண்ணப்பதாரர்களை நியமிக்கும் முதலாளிகள்"
 }

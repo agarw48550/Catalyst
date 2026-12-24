@@ -7,6 +7,12 @@ import {
 } from '../listing-text'
 
 describe('cleanListingText', () => {
+  it('keeps C# / F# tokens and repairs (C ) titles', () => {
+    expect(cleanListingText('Software Engineer (C#)')).toBe('Software Engineer (C#)')
+    expect(cleanListingText('Software Engineer (C )')).toBe('Software Engineer (C#)')
+    expect(cleanListingText('F# developer')).toBe('F# developer')
+  })
+
   it('cleans the Round 7 QA scraped strings', () => {
     expect(cleanListingText('projects. # Key Highlights - Programme…')).toBe(
       'projects. Key Highlights - Programme…'

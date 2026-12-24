@@ -5,6 +5,7 @@ import { apiErrorBody } from '@/lib/api/error-codes'
 import { parseJsonBody } from '@/lib/api/parse-json-body'
 import { extractLastJsonObject } from '@/lib/ai/extract-json'
 import { generateWithFallback } from '@/lib/ai/gemini'
+import { stripInventedResumeFacts } from '@/lib/resume/truth-guard'
 import { requireClerkUserId } from '@/lib/supabase-clerk'
 
 const bodySchema = z.object({
@@ -50,15 +51,16 @@ export async function POST(request: Request) {
           ? 'Write for a recent graduate or early-career applicant. Prefer internships, campus projects, part-time work.'
           : 'Write for an early-career professional. Do not invent employers or metrics.'
 
+    const source = [context || '', text || ''].filter(Boolean).join('\n')
     const prompt =
       mode === 'improve'
-        ? `Improve this resume bullet. Keep facts; never invent. Return ONLY JSON {"suggestion":"..."}.
+        ? `Improve this resume bullet. Rephrase only. Never invent employers, tools, dates, metrics, or projects not already in the CONTEXT or BULLET. Return ONLY JSON {"suggestion":"..."}.
 AGE GUIDANCE: ${ageHint}
 SECTION: ${section || 'experience'}
 CONTEXT: ${context || ''}
 BULLET:
 ${text || ''}`
-        : `Suggest 3 truthful resume bullets for this section. Never invent employers or metrics. Return ONLY JSON {"suggestions":["...","...","..."]}.
+        : `Suggest 3 truthful resume bullets for this section. Use only facts from CONTEXT/SEED. Never invent employers, tools, dates, metrics, or projects. Return ONLY JSON {"suggestions":["...","...","..."]}.
 AGE GUIDANCE: ${ageHint}
 SECTION: ${section || 'experience'}
 CONTEXT: ${context || ''}
@@ -87,6 +89,15 @@ ${text || ''}`
         apiErrorBody('AI_INVALID_FORMAT', 'Suggestions did not come back in a usable format. Try again.'),
         { status: 502 },
       )
+    }
+    if (mode === 'improve' && typeof json.suggestion === 'string') {
+      json.suggestion = stripInventedResumeFacts(source, json.suggestion).trim() || json.suggestion
+    }
+    if (mode === 'suggest' && Array.isArray(json.suggestions)) {
+      json.suggestions = json.suggestions
+        .map((item) => (typeof item === 'string' ? stripInventedResumeFacts(source, item).trim() || item : ''))
+        .filter(Boolean)
+        .slice(0, 3)
     }
     return NextResponse.json(json, { headers: { 'X-AI-Model': result.model } })
   } catch (error: unknown) {

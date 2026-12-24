@@ -679,7 +679,7 @@
   "jobs.poll.resultMode": "¿Qué debemos buscar?",
   "jobs.poll.resultModeHint": "Para menores de 18 años, contactar empresas suele ser mejor que anuncios solo universitarios.",
   "jobs.poll.reachOut": "Empresas para contactar",
-  "jobs.poll.reachOutHint": "Empleadores que han acogido alumnos de secundaria, JC o IB",
+  "jobs.poll.reachOutHint": "Empleadores que han acogido a estudiantes de secundaria, JC o IB",
   "jobs.poll.listings": "Ofertas abiertas",
   "jobs.poll.listingsHint": "Puestos con enlace para postular en línea",
   "jobs.outreach.results": "Empresas para contactar",
@@ -793,5 +793,7 @@
   "jobs.widen.partial_city": "Solo {count} puestos en {place}; mostrando más en {scope}",
   "jobs.widen.partial_city_one": "Solo {count} puesto en {place}; mostrando más en {scope}",
   "jobs.widen.include_remote": "No hay roles locales cerca de {place}; incluyendo remotos abiertos a {scope}",
-  "jobs.widen.internship_entry": "Pocas prácticas públicas coinciden; mostrando roles de nivel inicial y junior"
+  "jobs.widen.internship_entry": "Pocas prácticas públicas coinciden; mostrando roles de nivel inicial y junior",
+  "jobs.poll.reachOutHintYouth": "Empleadores que han acogido a estudiantes de secundaria, JC o IB",
+  "jobs.poll.reachOutHintAdult": "Empleadores que contratan becarios y perfiles junior"
 }

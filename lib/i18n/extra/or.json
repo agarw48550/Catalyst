@@ -623,7 +623,7 @@
   "jobs.poll.resultMode": "ଆମେ କଣ ଖୋଜିବୁ?",
   "jobs.poll.resultModeHint": "୧୮ ବର୍ଷରୁ କମ୍ ଛାତ୍ରଙ୍କ ପାଇଁ କମ୍ପାନୀ ସମ୍ପର୍କ ପ୍ରାୟତଃ ବିଶ୍ୱବିଦ୍ୟାଳୟ-କେବଳ ତାଲିକା ଠାରୁ ଭଲ।",
   "jobs.poll.reachOut": "ସମ୍ପର୍କ କରିବାକୁ କମ୍ପାନୀ",
-  "jobs.poll.reachOutHint": "ଯେଉଁ ନିଯୋକ୍ତା ପୂର୍ବରୁ ସେକେଣ୍ଡାରୀ, JC କିମ୍ବା IB ଛାତ୍ରଙ୍କୁ ରଖିଛନ୍ତି",
+  "jobs.poll.reachOutHint": "ଯେଉଁ ନିଯୁକ୍ତିଦାତା ପୂର୍ବରୁ ସେକେଣ୍ଡାରୀ, JC କିମ୍ବା IB ଛାତ୍ରଙ୍କୁ ହୋଷ୍ଟ କରିଛନ୍ତି",
   "jobs.poll.listings": "ଖୋଲା ତାଲିକା",
   "jobs.poll.listingsHint": "ଅନଲାଇନ୍ ଆବେଦନ ଲିଙ୍କ୍ ଥିବା ଭୂମିକା",
   "jobs.outreach.results": "ସମ୍ପର୍କ କରିବାକୁ କମ୍ପାନୀ",
@@ -793,5 +793,7 @@
   "jobs.widen.partial_city": "{place} ରେ କେବଳ {count} ଭୂମିକା; {scope} ସାରା ଅଧିକ ଦେଖାଯାଉଛି",
   "jobs.widen.partial_city_one": "{place} ରେ କେବଳ {count} ଭୂମିକା; {scope} ସାରା ଅଧିକ ଦେଖାଯାଉଛି",
   "jobs.widen.include_remote": "{place} ନିକଟରେ ସ୍ଥାନୀୟ ଭୂମିକା ନାହିଁ; {scope} ପାଇଁ ଖୋଲା ରିମୋଟ୍ ଭୂମିକା ଅନ୍ତର୍ଭୁକ୍ତ",
-  "jobs.widen.internship_entry": "ଅଳ୍ପ ସାର୍ବଜନୀନ ଇଣ୍ଟର୍ନସିପ୍ ମିଳିଛି; ଏହା ପରିବର୍ତ୍ତେ ପ୍ରବେଶ ଓ ଜୁନିଅର୍ ଭୂମିକା ଦେଖାଯାଉଛି"
+  "jobs.widen.internship_entry": "ଅଳ୍ପ ସାର୍ବଜନୀନ ଇଣ୍ଟର୍ନସିପ୍ ମିଳିଛି; ଏହା ପରିବର୍ତ୍ତେ ପ୍ରବେଶ ଓ ଜୁନିଅର୍ ଭୂମିକା ଦେଖାଯାଉଛି",
+  "jobs.poll.reachOutHintYouth": "ଯେଉଁ ନିଯୁକ୍ତିଦାତା ପୂର୍ବରୁ ସେକେଣ୍ଡାରୀ, JC କିମ୍ବା IB ଛାତ୍ରଙ୍କୁ ହୋଷ୍ଟ କରିଛନ୍ତି",
+  "jobs.poll.reachOutHintAdult": "ଇଣ୍ଟର୍ନ ଓ ପ୍ରାରମ୍ଭିକ କ୍ୟାରିୟର ଆବେଦନକାରୀଙ୍କୁ ନିଯୁକ୍ତି ଦେଉଥିବା ନିଯୁକ୍ତିଦାତା"
 }

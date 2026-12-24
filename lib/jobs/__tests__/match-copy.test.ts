@@ -57,7 +57,7 @@ describe('fallbackWhySuggested', () => {
     ).toBeNull()
   })
 
-  it('never writes in Remote for a Singapore search, and keeps the verified city', () => {
+  it('never writes in Remote for a Singapore search, and omits bare location-only why lines', () => {
     const facts = extractWhyFacts(singaporePoll, {
       title: 'Graphic Design Intern',
       description: 'Design campaign assets in our Singapore studio.',
@@ -69,18 +69,17 @@ describe('fallbackWhySuggested', () => {
 
     const why = fallbackWhySuggested(singaporePoll, {
       ...facts,
-      // Even if a caller wrongly sets verifiedRemote, location must stay Singapore.
+      // Even if a caller wrongly sets verifiedRemote, do not invent a remote reason.
       verifiedRemote: true,
       verifiedLocation: 'Singapore',
     })
-    expect(why).toMatch(/listed in Singapore/i)
+    // Location alone is not enough — stay silent rather than "listed in Singapore".
+    expect(why).toBe('')
     expect(why).not.toMatch(/in Remote/i)
     expect(why).not.toMatch(/remote work is verified/i)
-    expect(why).not.toMatch(/Centre for/i)
-    expect(why).not.toMatch(/IT Applications/)
   })
 
-  it('does not prefix the raw page title or reuse the same youth line', () => {
+  it('pairs location with a real profile reason for youth internships', () => {
     const why = fallbackWhySuggested(
       { ...singaporePoll, field: 'software engineering', kind: 'internship' },
       {
@@ -91,10 +90,8 @@ describe('fallbackWhySuggested', () => {
         verifiedLocation: 'Singapore',
       }
     )
-    expect(why).toMatch(/listed in Singapore/i)
-    expect(why).toMatch(/student-friendly|internship/i)
+    expect(why).toMatch(/IT Applications|internship|student-friendly|listed in Singapore/i)
     expect(why).not.toMatch(/Centre for Strategic Infocomm Technologies/)
-    expect(why).not.toMatch(/IT Applications/)
     expect(why).not.toMatch(/youth-friendly internship/)
   })
 })

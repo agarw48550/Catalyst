@@ -623,7 +623,7 @@
   "jobs.poll.resultMode": "हम क्या खोजें?",
   "jobs.poll.resultModeHint": "18 से कम उम्र के छात्रों के लिए कंपनी से संपर्क अक्सर विश्वविद्यालय-केवल लिस्टिंग से बेहतर होता है।",
   "jobs.poll.reachOut": "संपर्क करने योग्य कंपनियाँ",
-  "jobs.poll.reachOutHint": "जिन नियोक्ताओं ने पहले सेकेंडरी, JC या IB छात्रों को रखा है",
+  "jobs.poll.reachOutHint": "ऐसे नियोक्ता जिन्होंने सेकंडरी, JC या IB छात्रों को पहले होस्ट किया हो",
   "jobs.poll.listings": "खुली लिस्टिंग",
   "jobs.poll.listingsHint": "वे भूमिकाएँ जहाँ ऑनलाइन आवेदन लिंक है",
   "jobs.outreach.results": "संपर्क करने योग्य कंपनियाँ",
@@ -793,5 +793,7 @@
   "jobs.widen.partial_city": "{place} में केवल {count} भूमिकाएँ; {scope} भर में और दिखा रहे हैं",
   "jobs.widen.partial_city_one": "{place} में केवल {count} भूमिका; {scope} भर में और दिखा रहे हैं",
   "jobs.widen.include_remote": "{place} के पास स्थानीय भूमिकाएँ नहीं; {scope} के लिए खुली रिमोट भूमिकाएँ शामिल",
-  "jobs.widen.internship_entry": "कुछ ही सार्वजनिक इंटर्नशिप मिलीं; इसके बजाय शुरुआती और जूनियर भूमिकाएँ दिखा रहे हैं"
+  "jobs.widen.internship_entry": "कुछ ही सार्वजनिक इंटर्नशिप मिलीं; इसके बजाय शुरुआती और जूनियर भूमिकाएँ दिखा रहे हैं",
+  "jobs.poll.reachOutHintYouth": "ऐसे नियोक्ता जिन्होंने सेकंडरी, JC या IB छात्रों को पहले होस्ट किया हो",
+  "jobs.poll.reachOutHintAdult": "ऐसे नियोक्ता जो इंटर्न और शुरुआती करियर वाले उम्मीदवारों को रखते हैं"
 }

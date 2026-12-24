@@ -679,7 +679,7 @@
   "jobs.poll.resultMode": "ماذا نبحث عنه؟",
   "jobs.poll.resultModeHint": "للطلاب دون 18 عاماً، التواصل مع الشركات غالباً أفضل من إعلانات الجامعات فقط.",
   "jobs.poll.reachOut": "شركات للتواصل معها",
-  "jobs.poll.reachOutHint": "أرباب عمل استضافوا طلاب المرحلة الثانوية أو JC أو IB من قبل",
+  "jobs.poll.reachOutHint": "أصحاب عمل استضافوا طلاب المرحلة الثانوية أو JC أو IB من قبل",
   "jobs.poll.listings": "قوائم مفتوحة",
   "jobs.poll.listingsHint": "أدوار بروابط تقديم عبر الإنترنت",
   "jobs.outreach.results": "شركات للتواصل معها",
@@ -793,5 +793,7 @@
   "jobs.widen.partial_city": "فقط {count} أدوار في {place}؛ عرض المزيد عبر {scope}",
   "jobs.widen.partial_city_one": "فقط {count} دور في {place}؛ عرض المزيد عبر {scope}",
   "jobs.widen.include_remote": "لا أدوار محلية قرب {place}؛ تضمين أدوار عن بُعد مفتوحة لـ {scope}",
-  "jobs.widen.internship_entry": "قليل من التدريبات العامة تطابقت؛ عرض أدوار للمبتدئين والمبتدئين بدلاً من ذلك"
+  "jobs.widen.internship_entry": "قليل من التدريبات العامة تطابقت؛ عرض أدوار للمبتدئين والمبتدئين بدلاً من ذلك",
+  "jobs.poll.reachOutHintYouth": "أصحاب عمل استضافوا طلاب المرحلة الثانوية أو JC أو IB من قبل",
+  "jobs.poll.reachOutHintAdult": "أصحاب عمل يوظفون المتدربين والمتقدمين في بداية المسار المهني"
 }

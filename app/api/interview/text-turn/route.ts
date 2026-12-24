@@ -184,6 +184,8 @@ Reply as the interviewer only.`
     return NextResponse.json({ reply, model })
   } catch (error: unknown) {
     if (isMissingSupabaseEnv(error)) return dataUnavailableResponse()
+    const { aiBusyResponse, isAiBusyError } = await import('@/lib/api/ai-busy')
+    if (isAiBusyError(error)) return aiBusyResponse()
     const message = error instanceof Error ? error.message : 'Interview turn failed'
     if (message === 'Unauthorized') {
       return NextResponse.json(apiErrorBody('UNAUTHORIZED', 'Please sign in and try again.'), { status: 401 })

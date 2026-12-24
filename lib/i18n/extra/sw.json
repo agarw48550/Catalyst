@@ -679,7 +679,7 @@
   "jobs.poll.resultMode": "Tunatafuta nini?",
   "jobs.poll.resultModeHint": "Kwa wanafunzi chini ya miaka 18, kuwasiliana na kampuni mara nyingi ni bora kuliko orodha za chuo kikuu pekee.",
   "jobs.poll.reachOut": "Kampuni za kuwasiliana nazo",
-  "jobs.poll.reachOutHint": "Waajiri ambao wamewahi kupokea wanafunzi wa secondary, JC au IB",
+  "jobs.poll.reachOutHint": "Waajiri waliowahi kupokea wanafunzi wa sekondari, JC au IB",
   "jobs.poll.listings": "Orodha wazi",
   "jobs.poll.listingsHint": "Nafasi zenye kiungo cha kuomba mtandaoni",
   "jobs.outreach.results": "Kampuni za kuwasiliana nazo",
@@ -793,5 +793,7 @@
   "jobs.widen.partial_city": "Majukumu {count} tu katika {place}; tunaonyesha zaidi katika {scope}",
   "jobs.widen.partial_city_one": "Jukumu {count} tu katika {place}; tunaonyesha zaidi katika {scope}",
   "jobs.widen.include_remote": "Hakuna majukumu ya karibu karibu na {place}; tunaongeza ya mbali yanayofunguliwa kwa {scope}",
-  "jobs.widen.internship_entry": "Magombezi machache ya umma yamepatikana; tunaonyesha majukumu ya kuanzia/junior badala yake"
+  "jobs.widen.internship_entry": "Magombezi machache ya umma yamepatikana; tunaonyesha majukumu ya kuanzia/junior badala yake",
+  "jobs.poll.reachOutHintYouth": "Waajiri waliowahi kupokea wanafunzi wa sekondari, JC au IB",
+  "jobs.poll.reachOutHintAdult": "Waajiri wanaoajiri wanafunzi wa mafunzo na waombaji wa kazi za awali"
 }

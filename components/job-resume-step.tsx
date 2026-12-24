@@ -10,7 +10,7 @@ import { ResumeTailorPanel } from '@/components/resume-tailor-panel'
 import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { downloadResumeDocx, downloadResumePdf } from '@/lib/resume-download'
 import type { ResumeBuilderData } from '@/lib/resume/builder-schema'
-import { guessResumeName, resumePdfFilename } from '@/lib/resume/pdf-filename'
+import { guessResumeName, resumeDocxFilename, resumePdfFilename } from '@/lib/resume/pdf-filename'
 import { RESUME_INPUT_MAX_CHARS, type ResumeOutputLanguage } from '@/lib/validations'
 import { useLanguage } from '@/lib/i18n/context'
 
@@ -23,6 +23,7 @@ export function JobResumeStep({
   company,
   language,
   onResumeSaved,
+  resumeOnly = false,
 }: {
   applicationId: string
   initialResumeText: string
@@ -30,6 +31,8 @@ export function JobResumeStep({
   company: string
   language: ResumeOutputLanguage
   onResumeSaved: (resumeText: string) => void
+  /** When true, skip embedding the review/tailor panel (parent shows it in another tab). */
+  resumeOnly?: boolean
 }) {
   const { t } = useLanguage()
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -43,9 +46,6 @@ export function JobResumeStep({
   const [pdfLoading, setPdfLoading] = useState(false)
   const [pdfFileName, setPdfFileName] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState(false)
-  const [docsUrl, setDocsUrl] = useState('')
-  const [docsLoading, setDocsLoading] = useState(false)
-  const [docsPdfUrl, setDocsPdfUrl] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -162,33 +162,6 @@ export function JobResumeStep({
     if (file) void parsePdfFile(file)
   }
 
-  async function importGoogleDoc() {
-    if (!docsUrl.trim()) return
-    setDocsLoading(true)
-    setError(null)
-    try {
-      const response = await fetch('/api/resume/import-google-doc', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: docsUrl.trim() }),
-      })
-      const payload = await response.json()
-      if (!response.ok) {
-        throw new Error(resolveApiError(payload, t, 'apiError.GOOGLE_DOC_IMPORT_FAILED'))
-      }
-      const extracted = String(payload.text || '').trim().slice(0, RESUME_INPUT_MAX_CHARS)
-      if (!extracted) throw new Error(t('apiError.GOOGLE_DOC_IMPORT_FAILED'))
-      setResumeText(extracted)
-      setDocsPdfUrl(typeof payload.pdfExportUrl === 'string' ? payload.pdfExportUrl : null)
-      setMode('have')
-    } catch (importError: unknown) {
-      setError(importError instanceof Error ? importError.message : t('apiError.GOOGLE_DOC_IMPORT_FAILED'))
-      setDocsPdfUrl(null)
-    } finally {
-      setDocsLoading(false)
-    }
-  }
-
   async function downloadSavedPdf(text: string) {
     try {
       await downloadResumePdf(text, resumePdfFilename({ name: guessResumeName(text) }))
@@ -224,21 +197,33 @@ export function JobResumeStep({
               variant="outline"
               size="sm"
               className="gap-1.5"
-              onClick={() => downloadResumeDocx(resumeText, 'resume.docx')}
+              onClick={() =>
+                downloadResumeDocx(
+                  resumeText,
+                  resumeDocxFilename({ name: guessResumeName(resumeText) }),
+                )
+              }
             >
               <Download className="h-3.5 w-3.5" />
               {t('resume.downloadDocx')}
             </Button>
           </div>
         </div>
-        <ResumeTailorPanel
-          applicationId={applicationId}
-          initialResumeText={resumeText}
-          jobTitle={jobTitle}
-          company={company}
-          defaultLanguage={language}
-          onResumeSaved={onResumeSaved}
-        />
+        {!resumeOnly && (
+          <ResumeTailorPanel
+            applicationId={applicationId}
+            initialResumeText={resumeText}
+            jobTitle={jobTitle}
+            company={company}
+            defaultLanguage={language}
+            onResumeSaved={onResumeSaved}
+          />
+        )}
+        {resumeOnly && (
+          <Button type="button" variant="outline" onClick={() => setMode('have')}>
+            {t('apps.haveResume')}
+          </Button>
+        )}
       </div>
     )
   }
@@ -381,31 +366,6 @@ export function JobResumeStep({
             onChange={handlePdfUpload}
           />
           {pdfLoading && <LoadingBar active estimatedTime={4} label={t('resume.parsingLabel')} />}
-          <div className="space-y-2">
-            <Label htmlFor="job-google-docs-url">{t('resume.googleDocsLabel')}</Label>
-            <p className="text-xs text-muted-foreground">{t('resume.googleDocsHint')}</p>
-            <input
-              id="job-google-docs-url"
-              type="url"
-              className="min-h-11 h-11 w-full rounded-[var(--radius-input)] border bg-background px-3 text-sm"
-              placeholder={t('resume.googleDocsPlaceholder')}
-              value={docsUrl}
-              onChange={(event) => setDocsUrl(event.target.value)}
-            />
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" disabled={docsLoading || !docsUrl.trim()} onClick={() => void importGoogleDoc()}>
-                {docsLoading ? t('resume.googleDocsImporting') : t('resume.googleDocsImport')}
-              </Button>
-              {docsPdfUrl && (
-                <Button type="button" variant="outline" asChild>
-                  <a href={docsPdfUrl} target="_blank" rel="noreferrer">
-                    {t('resume.googleDocsPdf')}
-                  </a>
-                </Button>
-              )}
-            </div>
-          </div>
-          {docsLoading && <LoadingBar active estimatedTime={4} label={t('resume.googleDocsImporting')} />}
           <textarea
             id="job-resume-text"
             className="min-h-[220px] w-full resize-y rounded-[var(--radius-input)] border bg-background p-3 text-sm"

@@ -251,6 +251,9 @@ const KNOWN_EMPLOYER_FIXES: Array<[RegExp, string]> = [
   [/^databricks$/i, 'Databricks'],
   [/^mongodb$/i, 'MongoDB'],
   [/^stripe\.?\s*we$/i, 'Stripe'],
+  [/^j\.?\s*p\.?\s*morgan(?:\s+chase)?(?:\s+bank)?(?:\s+n\.?\s*a\.?)?$/i, 'JPMorgan Chase'],
+  [/^jpmorgan(?:\s+chase)?(?:\s+bank)?(?:\s+n\.?\s*a\.?)?$/i, 'JPMorgan Chase'],
+  [/^jobster(?:\s+private(?:\s+limited)?)?$/i, 'Jobster'],
 ]
 
 /** Token → display form for known acronyms (never title-cased). */

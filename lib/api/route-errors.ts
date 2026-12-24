@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { aiBusyResponse, isAiBusyError } from '@/lib/api/ai-busy'
 import { apiErrorBody, type ApiErrorCode } from '@/lib/api/error-codes'
 
 /** Log details server-side; return a stable generic message to the client. */
@@ -10,6 +11,7 @@ export function logAndRespond(
     status?: number
   },
 ) {
+  if (isAiBusyError(error)) return aiBusyResponse()
   const detail = error instanceof Error ? error.message : String(error)
   console.error('[api]', options.fallback, detail)
   const status = options.status ?? (detail === 'Unauthorized' ? 401 : 500)

@@ -58,7 +58,11 @@ export default function SettingsPage() {
                   profileSection: 'flex flex-col gap-3 py-4 border-t border-border first:border-t-0',
                   profileSectionTitle: 'w-full',
                   profileSectionTitleText: 'text-base font-semibold block w-full text-foreground',
-                  profileSectionContent: 'w-full',
+                  profileSectionContent: 'w-full min-w-0 max-w-full break-words',
+                  profileSectionPrimaryButton: 'max-w-full',
+                  accordionTriggerButton: 'max-w-full text-left',
+                  identityPreviewText: 'max-w-full break-words [overflow-wrap:anywhere]',
+                  identityPreviewEditButton: 'shrink-0',
                 },
               }}
             />

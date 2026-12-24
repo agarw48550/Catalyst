@@ -1,7 +1,12 @@
 import { readFile } from 'fs/promises'
 import { join } from 'path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { generateResumePdfBytes, normalizeResumeGlyphs, resumePdfBlob } from '@/lib/resume-pdf'
+import {
+  generateResumePdfBytes,
+  isResumeSectionHeading,
+  normalizeResumeGlyphs,
+  resumePdfBlob,
+} from '@/lib/resume-pdf'
 import { guessResumeName, resumePdfFilename } from '@/lib/resume/pdf-filename'
 
 beforeAll(() => {
@@ -30,13 +35,38 @@ describe('resume PDF download bytes', () => {
     expect(bytes.byteLength).toBeGreaterThan(1000)
   })
 
-  it('changes layout bytes for compact and modern templates', async () => {
-    const text = 'Jane Doe\nExperience\nBuilt a school project'
+  it('generates distinct classic, compact, and modern template PDFs', async () => {
+    const text = [
+      'Jane Doe',
+      'jane@example.com | (555) 010-2345',
+      '',
+      'PROFESSIONAL SUMMARY',
+      'Focused student.',
+      'EXPERIENCE',
+      'Built a school project with mentors.',
+    ].join('\n')
     const classic = await generateResumePdfBytes(text, 'classic')
     const compact = await generateResumePdfBytes(text, 'compact')
     const modern = await generateResumePdfBytes(text, 'modern')
+
+    for (const bytes of [classic, compact, modern]) {
+      expect(Buffer.from(bytes).toString('latin1').startsWith('%PDF')).toBe(true)
+    }
+
     expect(Buffer.from(classic).equals(Buffer.from(compact))).toBe(false)
     expect(Buffer.from(classic).equals(Buffer.from(modern))).toBe(false)
+    expect(Buffer.from(compact).equals(Buffer.from(modern))).toBe(false)
+    expect(classic.byteLength).not.toBe(compact.byteLength)
+    expect(compact.byteLength).not.toBe(modern.byteLength)
+  })
+
+  it('detects section headings per template heuristics', () => {
+    expect(isResumeSectionHeading('EXPERIENCE')).toBe(true)
+    expect(isResumeSectionHeading('Work Experience')).toBe(true)
+    expect(isResumeSectionHeading('CERTIFICATIONS')).toBe(true)
+    expect(isResumeSectionHeading('jane@example.com')).toBe(false)
+    expect(isResumeSectionHeading('555-010-2345')).toBe(false)
+    expect(isResumeSectionHeading('Built APIs at Acme for three years')).toBe(false)
   })
 
   it('returns an application/pdf blob for browser download', async () => {

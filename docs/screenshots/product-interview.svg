@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" role="img">
+  <rect width="960" height="540" fill="#e9eef6"/>
+  <rect x="0" y="0" width="960" height="56" fill="#243140"/>
+  <text x="28" y="36" fill="#f4f7f1" font-family="Georgia, serif" font-size="22">Catalyst · Interview practice</text>
+  <rect x="28" y="84" width="904" height="72" rx="12" fill="#fff" stroke="#c9d6c4"/>
+  <text x="48" y="128" fill="#1b2430" font-family="ui-sans-serif, system-ui, sans-serif" font-size="16">Text practice · Normal · ~12 minutes · 6 questions left</text>
+  <rect x="28" y="176" width="904" height="300" rx="16" fill="#fff" stroke="#c9d6c4"/>
+  <text x="48" y="224" fill="#1f6b3a" font-family="ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="700">Interviewer</text>
+  <text x="48" y="260" fill="#243140" font-family="ui-sans-serif, system-ui, sans-serif" font-size="17">Tell me about a project you built at school.</text>
+  <text x="48" y="320" fill="#8a4b1f" font-family="ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="700">You (demo)</text>
+  <text x="48" y="356" fill="#243140" font-family="ui-sans-serif, system-ui, sans-serif" font-size="16">I built a line-following robot in the robotics club using Python.</text>
+  <rect x="48" y="400" width="180" height="40" rx="10" fill="#1f6b3a"/>
+  <text x="78" y="426" fill="#f4f7f1" font-family="ui-sans-serif, system-ui, sans-serif" font-size="15">Send answer</text>
+</svg>

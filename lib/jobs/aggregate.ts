@@ -875,6 +875,8 @@ export function filterCandidatesWithStats(
 
 function preferredExperience(poll: JobPoll, age: number | null | undefined): ExperienceLevel {
   if (poll.kind === 'internship' || (age != null && age < 18)) return 'entry'
+  // Early-career adults on "Any level": still prefer entry/junior ranking.
+  if ((poll.experience || 'any') === 'any' && age != null && age <= 25) return 'entry'
   return poll.experience || 'any'
 }
 
@@ -1407,7 +1409,7 @@ export async function gatherJobCandidatesDetailed(
   const preferJunior =
     locatedPoll.kind === 'internship' ||
     preferredExperience(locatedPoll, age) === 'entry' ||
-    (age != null && age < 18)
+    (age != null && age <= 25)
   const experienceLevel = preferredExperience(locatedPoll, age)
 
   // Progressive location widen: city → radius → district → state → country → remote.

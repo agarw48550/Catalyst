@@ -177,40 +177,40 @@ export function fallbackWhySuggested(
       ? options.matchedSkill
       : null
 
-  // One concrete listing detail — omit templated "mentions X because exploring X".
+  // Prefer skill / remote / duration / salary / company over bare location.
   const listingDetail = concreteSkill
     ? `It mentions ${concreteSkill}`
     : options.verifiedRemote && wantsRemote
       ? 'Remote work is verified on the listing'
-      : location
-        ? `It is listed in ${location}`
-        : options.duration
-          ? `It runs about ${options.duration}`
-          : options.salary
-            ? `Pay is listed around ${options.salary}`
-            : options.company
-              ? `It is at ${options.company}`
-              : poll.kind === 'internship'
-                ? 'It is posted as an internship'
-                : null
+      : options.duration
+        ? `It runs about ${options.duration}`
+        : options.salary
+          ? `Pay is listed around ${options.salary}`
+          : options.company
+            ? `It is at ${options.company}`
+            : poll.kind === 'internship'
+              ? 'It is posted as an internship'
+              : null
 
   // One concrete profile detail — skills first; skip when it would echo the field.
   const profileDetail = pollSkill
     ? `you want to use ${pollSkill}`
     : options.age != null && options.age < 18
       ? 'you are looking for student-friendly roles'
-      : poll.kind === 'internship'
-        ? 'you are looking for an internship'
-        : null
+      : options.age != null && options.age <= 25
+        ? 'you are looking for early-career roles'
+        : poll.kind === 'internship'
+          ? 'you are looking for an internship'
+          : null
 
   if (langOf(poll) === 'en') {
     if (listingDetail && profileDetail) {
       return `${listingDetail}, which fits because ${profileDetail}.`
     }
     if (listingDetail) return `${listingDetail}.`
-    if (location) return `This role is listed in ${location}.`
-    if (options.company) return `This role is at ${options.company}.`
-    // Prefer silence over a tautology like "exploring software engineer".
+    // Location alone is not a real reason — omit the line.
+    if (location && profileDetail) return `It is listed in ${location}, which fits because ${profileDetail}.`
+    // Prefer silence over a tautology like "exploring software engineer" or bare location.
     return ''
   }
 

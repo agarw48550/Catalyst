@@ -109,6 +109,7 @@ export function PaperStage() {
           <p className="hm-sheet__line-text">{t('home.paper.lineExperience')}</p>
           <p className="hm-sheet__section">{t('home.paper.sectionSkills')}</p>
           <p className="hm-sheet__line-text">{t('home.paper.lineSkills')}</p>
+          <p className="hm-sheet__line-text hm-sheet__reach">{t('home.paper.reachOut')}</p>
         </div>
       </div>
     </div>

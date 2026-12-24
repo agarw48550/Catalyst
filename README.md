@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="Catalyst — build a resume for the job, then practice the interview" width="920" />
+  <img src="docs/banner.svg" alt="Catalyst — resume, reach-out, and interview practice for India and Singapore" width="920" />
 </p>
 
 <h1 align="center">Catalyst</h1>
 
-<p align="center"><strong>A free career workspace for India: save a role, shape the resume, and rehearse the interview.</strong></p>
+<p align="center"><strong>A free career workspace for India and Singapore: save a role, shape the resume, reach out when you are under 18, and rehearse the interview.</strong></p>
 
 <p align="center">
   <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16-111111?logo=nextdotjs&logoColor=white" />
@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/home.png" alt="Catalyst home page with the resume and interview pitch" width="860" />
+  <img src="docs/screenshots/home.png" alt="Catalyst home page with a student resume sample and under-18 reach-out path" width="860" />
 </p>
 
 ## Why Catalyst
@@ -22,7 +22,7 @@
 Most career tools treat every applicant the same. Catalyst starts from the role you actually want, then keeps the resume, outreach draft, and interview practice attached to that application.
 
 - Search jobs and internships with location, including villages that have no local listings.
-- Keep senior and degree-gated roles out of under-18 results.
+- Keep senior and degree-gated roles out of under-18 results; early-career adults see junior roles first.
 - Review a resume before any rewrite, and accept or reject each change.
 - Practice a live or text interview and read a report afterward.
 - Use the site in 11 languages.
@@ -33,12 +33,38 @@ This repository does not publish a license file.
 
 | | |
 | --- | --- |
-| **Location-aware job search** | Search by keyword and place. If a village has no listings, Catalyst says so and shows the wider area, nearest roles first. Internship searches keep real internships. |
+| **Location-aware job search** | Search by keyword and place. If a village has no listings, Catalyst says so and shows the wider area, nearest roles first. Internship searches keep real internships and widen across the state when a city is thin. |
 | **Reach-out mode under 18** | From age 12, students can look up companies that have hosted school interns and draft a cold email to send themselves. |
-| **Resume builder, review, and tailor** | Build a resume in steps, upload a PDF or Word `.docx`, or paste text. Review comes first. Tailor only rephrases facts already on the resume. |
+| **Resume builder, review, and tailor** | Build a resume in steps, upload a PDF or Word `.docx`, or paste text. Review comes first. Tailor suggests edits you can accept or reject. |
 | **Cold-email studio** | Draft and check a short outreach email. Catalyst does not send it for you unless Gmail send is explicitly enabled. |
 | **Interview practice** | Live voice or text practice for a saved role, with difficulty, progress, and a written report. |
 | **11 languages** | English, Hindi, Marathi, Odia, Chinese, Tamil, Malay, Spanish, French, Arabic, and Swahili. |
+
+### Signed-in product (demo account / fake data)
+
+Illustrative UI from a demo path (`demo@catalyst.test`, fictional student resume). Not a live user account.
+
+<p align="center">
+  <img src="docs/screenshots/product-builder.svg" alt="Resume builder with a student demo profile" width="720" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/product-review.svg" alt="Resume review strengths and gaps" width="720" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/product-tailor.svg" alt="Tailor change list with accept and reject" width="720" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/product-interview.svg" alt="Text interview practice turn" width="720" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/product-cold-email.svg" alt="Under-18 cold email draft copy-only" width="720" />
+</p>
+
+### Marketing / public search
 
 <p align="center">
   <img src="docs/screenshots/jobs-hosahalli.png" alt="Job search for Hosahalli showing the Karnataka widen note" width="860" />
@@ -56,7 +82,7 @@ This repository does not publish a license file.
   <img src="docs/screenshots/about.png" alt="About page listing what is live and what is still on the roadmap" width="860" />
 </p>
 
-Screenshots are from a local production build. Sample resume names on the home page are marketing placeholders, not user accounts.
+Screenshots mix a local production build with SVG product mocks using fake demo data.
 
 ## Architecture
 
@@ -165,17 +191,16 @@ proxy.ts             Clerk route protection
 - Accounts accept ages 10 to 100. Job and internship search opens at 12.
 - Age or date of birth only shapes eligibility and under-18 results. It is not shown to employers.
 - Under 18, even an Experience = Any search drops senior roles. Reach-out mode lists companies to contact yourself.
-- Resume tailor may rephrase or reorder the source resume. It should not add skills, tools, numbers, or projects that were not already there.
+- Resume tailor may rephrase or reorder the source resume. Treat invented skills, tools, numbers, or projects as bugs — reject those changes.
 - AI rewrite runs only after you agree. You can accept or reject each change.
 - After 23 days without activity, Catalyst sends a warning. After 30 days, stored app data is deleted. The Clerk sign-in account is kept.
 
 ## Roadmap
 
-The About page marks these as not live yet:
-
-- Career research
-- Account settings beyond the current signed-in workspace
-- Direct Gmail send, which stays behind `NEXT_PUBLIC_GMAIL_SEND_ENABLED` until that connection is configured
+1. Reliable resume review and tailor
+2. Application and outreach tracker with follow-ups
+3. Goal-based onboarding with a cold-email starter
+4. Gmail send (later: Google Docs / Canva import)
 
 ## Contributing
 

@@ -308,16 +308,21 @@ function internshalaUrls(poll: JobPoll, slug: string): string[] {
   const urls: string[] = []
   const nearby =
     KA_SLUGS.has(slug) && slug !== 'mysore'
-      ? ['mysore', 'mangalore']
+      ? ['mysore', 'mangalore', 'karnataka']
       : TN_SLUGS.has(slug) && slug !== 'chennai'
-        ? ['chennai']
-        : []
+        ? ['chennai', 'tamil-nadu']
+        : slug === 'chennai'
+          ? ['tamil-nadu']
+          : slug === 'mysore' || slug === 'bangalore'
+            ? ['karnataka']
+            : []
 
   if (poll.kind === 'internship') {
     urls.push(`https://internshala.com/internships/${fields.internship}-internship-in-${slug}`)
     urls.push(`https://internshala.com/internships/internship-in-${slug}`)
     for (const city of nearby) {
       urls.push(`https://internshala.com/internships/${fields.internship}-internship-in-${city}`)
+      urls.push(`https://internshala.com/internships/internship-in-${city}`)
     }
   } else {
     urls.push(`https://internshala.com/jobs/${fields.internship}-jobs-in-${slug}`)
@@ -335,7 +340,7 @@ function internshalaUrls(poll: JobPoll, slug: string): string[] {
   if (/\bapprentice/i.test(`${poll.field} ${poll.kind}`)) {
     urls.push('https://internshala.com/internships/keywords-apprenticeship')
   }
-  return [...new Set(urls)].slice(0, 6)
+  return [...new Set(urls)].slice(0, 8)
 }
 
 /**

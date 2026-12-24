@@ -108,7 +108,15 @@ export function JobPollForm({
       return
     }
     suggestTimer.current = window.setTimeout(() => {
-      void fetch(`/api/jobs/location/suggest?q=${encodeURIComponent(query.trim())}`)
+      const q = query.trim()
+      const loc = `${q} ${pollRef.current.location || ''}`.toLowerCase()
+      const countryHint = /\bsingapore\b|\bsg\b/.test(loc)
+        ? 'SG'
+        : /\bindia\b|\bbengaluru\b|\bbangalore\b|\bchennai\b|\bmumbai\b|\bdelhi\b|\btamil\b|\bkarnataka\b/.test(loc)
+          ? 'IN'
+          : ''
+      const countryParam = countryHint ? `&country=${countryHint}` : ''
+      void fetch(`/api/jobs/location/suggest?q=${encodeURIComponent(q)}${countryParam}`)
         .then(async (response) => {
           if (!response.ok) return
           const payload = (await response.json()) as { suggestions?: LocationSuggestion[] }
@@ -337,7 +345,13 @@ export function JobPollForm({
               onChange={() => update('resultMode', 'reach_out')}
             />
             <span className="hm-choice__title">{t('jobs.poll.reachOut')}</span>
-            <span className="hm-choice__copy">{t('jobs.poll.reachOutHint')}</span>
+            <span className="hm-choice__copy">
+              {t(
+                (age != null && age < 18
+                  ? 'jobs.poll.reachOutHintYouth'
+                  : 'jobs.poll.reachOutHintAdult') as TranslationKey,
+              )}
+            </span>
           </label>
           <label className={`hm-choice__card${resultMode === 'listings' ? ' is-selected' : ''}`}>
             <input

@@ -793,5 +793,7 @@
   "jobs.widen.partial_city": "Seulement {count} postes à {place} ; davantage dans {scope}",
   "jobs.widen.partial_city_one": "Seulement {count} poste à {place} ; davantage dans {scope}",
   "jobs.widen.include_remote": "Pas de rôles locaux près de {place} ; inclusion des postes à distance ouverts à {scope}",
-  "jobs.widen.internship_entry": "Peu de stages publics correspondent ; affichage des postes débutants et juniors"
+  "jobs.widen.internship_entry": "Peu de stages publics correspondent ; affichage des postes débutants et juniors",
+  "jobs.poll.reachOutHintYouth": "Employeurs ayant déjà accueilli des élèves du secondaire, JC ou IB",
+  "jobs.poll.reachOutHintAdult": "Employeurs qui recrutent des stagiaires et des profils débutants"
 }

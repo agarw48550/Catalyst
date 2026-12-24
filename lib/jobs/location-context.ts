@@ -311,9 +311,14 @@ function rankGeocodeResults(
     const code = row.feature_code || ''
 
     if (countryHint && countryHint !== 'OTHER') {
-      if (countryCodeFromIso(row.country_code) === countryHint) s += 20
+      if (countryCodeFromIso(row.country_code) === countryHint) s += 40
       else s -= 40
     }
+
+    // Exact country match (e.g. query "Singapore" → country Singapore over SA place).
+    const countryName = normalizeCityKey(row.country || '')
+    if (placeToken && countryName === placeToken && name === placeToken) s += 200
+    else if (placeToken && countryName === placeToken) s += 90
 
     if (name === placeToken) s += 120
     else if (name.startsWith(placeToken + ' ') || name.endsWith(' ' + placeToken)) s += 25
@@ -537,7 +542,7 @@ export async function geocodeLocation(
 
 export async function suggestLocations(
   query: string,
-  options: { fetchImpl?: typeof fetch; limit?: number } = {}
+  options: { fetchImpl?: typeof fetch; limit?: number; countryHint?: JobCountryCode } = {}
 ): Promise<Array<{ label: string; city?: string; region?: string; country?: string; countryCode: JobCountryCode }>> {
   const trimmed = query.replace(/\s+/g, ' ').trim()
   if (trimmed.length < 2) return []
@@ -545,7 +550,7 @@ export async function suggestLocations(
   const limit = options.limit ?? 6
   const url = new URL('https://geocoding-api.open-meteo.com/v1/search')
   url.searchParams.set('name', trimmed)
-  url.searchParams.set('count', String(Math.min(12, limit * 2)))
+  url.searchParams.set('count', String(Math.min(16, limit * 3)))
   url.searchParams.set('language', 'en')
   url.searchParams.set('format', 'json')
   try {
@@ -556,8 +561,8 @@ export async function suggestLocations(
     if (!response.ok) return []
     const payload = (await response.json()) as { results?: OpenMeteoResult[] }
     const results = Array.isArray(payload.results) ? payload.results : []
-    const ranked = rankGeocodeResults(results, trimmed)
-    // Dedupe by label so many Hosahallis stay distinguishable by district/state.
+    const ranked = rankGeocodeResults(results, trimmed, options.countryHint)
+    // Dedupe by name + region + country so near-identical hits collapse.
     const seen = new Set<string>()
     const out: Array<{
       label: string
@@ -569,16 +574,16 @@ export async function suggestLocations(
     for (const row of ranked) {
       const countryCode = countryCodeFromIso(row.country_code)
       const district = formatDistrictLabel(row.admin2, row.admin1)
-      const label = [row.name, district || row.admin2, row.admin1, row.country]
-        .filter(Boolean)
-        .join(', ')
-      const key = label.toLowerCase()
+      const region = district || row.admin2 || row.admin1 || ''
+      const label = [row.name, region, row.country].filter(Boolean).join(', ')
+      const key = [normalizeCityKey(row.name || ''), normalizeCityKey(region), normalizeCityKey(row.country || ''), countryCode]
+        .join('|')
       if (seen.has(key)) continue
       seen.add(key)
       out.push({
         label,
         city: row.name,
-        region: district || row.admin2 || row.admin1,
+        region: region || undefined,
         country: row.country,
         countryCode,
       })

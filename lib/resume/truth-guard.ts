@@ -1,7 +1,11 @@
 const NUMBER_RE = /\b\d+(?:[.,]\d+)?%?\+?\b/g
+const DATE_RE =
+  /\b(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{4}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}|\d{4}\s*[–-]\s*(?:\d{4}|present|now|current))\b/gi
+const EMPLOYER_HINT_RE =
+  /\b(?:at|for|with)\s+([A-Z][A-Za-z0-9&.''-]{2,}(?:\s+[A-Z][A-Za-z0-9&.''-]{1,}){0,4})\b/g
 
 const TOOL_RE =
-  /(?:(?<![A-Za-z0-9])c\+\+(?![A-Za-z0-9+])|(?<![A-Za-z0-9])c#(?![A-Za-z0-9])|\b(?:arduino(?:\s+ide)?|vs\s*code|visual studio code|python|java(?:script)?|typescript|react|node\.?js|docker|kubernetes|aws|azure|gcp|figma|sql|html|css|git|linux|excel|tableau|power\s*bi)\b)/gi
+  /(?:(?<![A-Za-z0-9])c\+\+(?![A-Za-z0-9+])|(?<![A-Za-z0-9])(?:c#|f#)(?![A-Za-z0-9])|\b(?:arduino(?:\s+ide)?|vs\s*code|visual studio code|python|java(?:script)?|typescript|react(?:\s*native)?|next\.?js|node\.?js|docker|kubernetes|aws|azure|gcp|figma|sql|mysql|postgres(?:ql)?|mongodb|html|css|git|github|linux|excel|tableau|power\s*bi|kotlin|swift|golang|rust|pytorch|tensorflow|spark|hadoop|jira|notion|canva)\b)/gi
 
 function normalize(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9+#.]+/g, ' ').replace(/\s+/g, ' ').trim()
@@ -21,6 +25,19 @@ function toolsIn(text: string): string[] {
   return text.match(TOOL_RE) || []
 }
 
+function datesIn(text: string): string[] {
+  return text.match(DATE_RE) || []
+}
+
+function employersIn(text: string): string[] {
+  const found: string[] = []
+  for (const match of text.matchAll(EMPLOYER_HINT_RE)) {
+    const name = (match[1] || '').trim()
+    if (name.length >= 3) found.push(name)
+  }
+  return found
+}
+
 function lineIsGrounded(source: string, line: string): boolean {
   const inventedNumbers = numbersIn(line).filter(
     (num) => !source.includes(num) && !normalize(source).includes(normalize(num)),
@@ -28,6 +45,10 @@ function lineIsGrounded(source: string, line: string): boolean {
   if (inventedNumbers.length > 0) return false
   const inventedTools = toolsIn(line).filter((tool) => !sourceHas(source, tool))
   if (inventedTools.length > 0) return false
+  const inventedDates = datesIn(line).filter((date) => !sourceHas(source, date))
+  if (inventedDates.length > 0) return false
+  const inventedEmployers = employersIn(line).filter((name) => !sourceHas(source, name))
+  if (inventedEmployers.length > 0) return false
   return true
 }
 

@@ -358,6 +358,11 @@ export function JobResearch() {
           <div className="hm-jobs__loading" role="status">
             <h2>{t('jobs.searching')}</h2>
             <p>{stageLabel}</p>
+            <div className="hm-jobs__results-skeleton" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </div>
           </div>
         )}
         {empty && (

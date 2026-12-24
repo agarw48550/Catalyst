@@ -1663,6 +1663,73 @@ html[dir='rtl'] .hm-path__join--line {
 
 .hm-jobs__results {
   margin-top: var(--space-2xl);
+  min-height: 28rem;
+}
+
+.hm-jobs__results-skeleton {
+  display: grid;
+  gap: var(--space-md);
+  min-height: 22rem;
+}
+
+.hm-jobs__results-skeleton > span {
+  display: block;
+  min-height: 5.5rem;
+  border-radius: var(--radius-card, 1rem);
+  background: color-mix(in oklab, var(--color-edge) 55%, var(--color-card));
+  animation: hm-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes hm-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.hm-app-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0 0 var(--space-md);
+  padding: 0.25rem;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--radius-input, 0.75rem);
+  background: var(--color-card);
+}
+
+.hm-app-tabs__tab {
+  flex: 1 1 auto;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.85rem;
+  border: 0;
+  border-radius: calc(var(--radius-input, 0.75rem) - 0.15rem);
+  background: transparent;
+  color: var(--color-ink-2);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hm-app-tabs__tab.is-active {
+  background: color-mix(in oklab, var(--color-pear, #b7e04a) 35%, var(--color-card));
+  color: var(--color-ink);
+}
+
+.hm-app-tabs__tab:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.hm-sheet__reach {
+  margin-top: 0.65rem;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--color-ink-2, #3d4a3a);
 }
 
 .hm-jobs__results-head {
@@ -2909,6 +2976,18 @@ html.hm-expect-session .hm-nav__cta--desktop {
   max-width: 100%;
   min-width: 0;
   overflow-x: clip;
+}
+
+/* Clerk email / identity rows: wrap at phone widths instead of mid-glyph overflow. */
+.hm-settings-stack .cl-profileSectionContent,
+.hm-settings-stack .cl-profileSectionContent p,
+.hm-settings-stack .cl-userPreviewMainIdentifier,
+.hm-settings-stack .cl-formFieldInput,
+.hm-settings-stack [data-localization-key*='email'] {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .hm-jobs__list {

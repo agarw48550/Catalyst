@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" role="img">
+  <rect width="960" height="540" fill="#f3f6f1"/>
+  <rect x="0" y="0" width="960" height="56" fill="#1f6b3a"/>
+  <text x="28" y="36" fill="#f4f7f1" font-family="Georgia, serif" font-size="22">Catalyst · Resume builder</text>
+  <text x="760" y="36" fill="#d7ead2" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14">demo@catalyst.test</text>
+  <rect x="28" y="84" width="280" height="420" rx="16" fill="#fff" stroke="#c9d6c4"/>
+  <text x="48" y="120" fill="#1b2430" font-family="ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="700">Steps</text>
+  <text x="48" y="156" fill="#1f6b3a" font-family="ui-sans-serif, system-ui, sans-serif" font-size="15">1 Contact</text>
+  <text x="48" y="186" fill="#1f6b3a" font-family="ui-sans-serif, system-ui, sans-serif" font-size="15">2 Summary</text>
+  <rect x="40" y="204" width="256" height="36" rx="8" fill="#e8f4d8"/>
+  <text x="56" y="228" fill="#122018" font-family="ui-sans-serif, system-ui, sans-serif" font-size="15">3 Experience (optional)</text>
+  <text x="48" y="268" fill="#5a6758" font-family="ui-sans-serif, system-ui, sans-serif" font-size="15">4 Education</text>
+  <text x="48" y="298" fill="#5a6758" font-family="ui-sans-serif, system-ui, sans-serif" font-size="15">5 Skills</text>
+  <rect x="332" y="84" width="600" height="420" rx="16" fill="#fff" stroke="#c9d6c4"/>
+  <text x="360" y="128" fill="#1b2430" font-family="Georgia, serif" font-size="28">Riya Sharma</text>
+  <text x="360" y="158" fill="#5a6758" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14">Class 11 · Coimbatore · demo data</text>
+  <text x="360" y="210" fill="#1b2430" font-family="ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="700">PROJECTS</text>
+  <text x="360" y="240" fill="#243140" font-family="ui-sans-serif, system-ui, sans-serif" font-size="15">School robotics club — Python sensors</text>
+  <text x="360" y="280" fill="#1b2430" font-family="ui-sans-serif, system-ui, sans-serif" font-size="16" font-weight="700">EDUCATION</text>
+  <text x="360" y="310" fill="#243140" font-family="ui-sans-serif, system-ui, sans-serif" font-size="15">PSG Public School · Expected 2027</text>
+</svg>

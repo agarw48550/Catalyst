@@ -143,12 +143,17 @@ export function cleanListingText(value: string): string {
   if (!value) return ''
   let text = stripHtml(value, { preserveBreaks: true })
   text = text.replace(/\r\n?/g, '\n')
+  // Protect C# / F# before markdown strippers treat `#` as a heading marker.
+  text = text.replace(/\b([CF])#(?=[\s),./-]|$)/gi, '§§$1SHARP§§')
   text = removeMarkdown(text, { stripListLeaders: true, useImgAltText: true, gfm: true })
   // Unescape markdown backslashes: "\ Squarepoint" / "\# heading"
   text = text.replace(/\\([\\`*_{}[\]()#+.!|>-])/g, '$1')
   text = text.replace(/\\+/g, ' ')
   // Mid-string or leftover heading markers / list junk
   text = text.replace(/#+\s*/g, ' ')
+  text = text.replace(/§§([CF])SHARP§§/gi, '$1#')
+  // Repair titles that lost `#` from earlier sanitizers: "Software Engineer (C )"
+  text = text.replace(/\(([CF])\s*\)/gi, '($1#)')
   text = text.replace(/\[\.{0,3}\]/g, ' ')
   text = text.replace(/[*_]{1,2}/g, '')
   text = text.replace(/(^|\n)\s*[-*+]\s+/g, '$1')

@@ -23,6 +23,11 @@ export async function GET(request: Request) {
   }
   const { searchParams } = new URL(request.url)
   const q = (searchParams.get('q') || '').trim()
+  const countryHintRaw = (searchParams.get('country') || '').trim().toUpperCase()
+  const countryHint =
+    countryHintRaw === 'IN' || countryHintRaw === 'SG' || countryHintRaw === 'OTHER'
+      ? countryHintRaw
+      : undefined
   if (q.length > 200) {
     return NextResponse.json(
       apiErrorBody('INVALID_INPUT', 'Query must be 200 characters or fewer.'),
@@ -32,6 +37,6 @@ export async function GET(request: Request) {
   if (q.length < 2) {
     return NextResponse.json({ suggestions: [] })
   }
-  const suggestions = await suggestLocations(q, { limit: 6 })
+  const suggestions = await suggestLocations(q, { limit: 6, countryHint })
   return NextResponse.json({ suggestions })
 }

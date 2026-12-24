@@ -793,5 +793,7 @@
   "jobs.widen.partial_city": "Hanya {count} jawatan di {place}; menunjukkan lebih di {scope}",
   "jobs.widen.partial_city_one": "Hanya {count} jawatan di {place}; menunjukkan lebih di {scope}",
   "jobs.widen.include_remote": "Tiada peranan tempatan berhampiran {place}; termasuk jawatan jauh terbuka ke {scope}",
-  "jobs.widen.internship_entry": "Sedikit latihan industri awam dipadankan; menunjukkan peranan peringkat masuk/junior sebaliknya"
+  "jobs.widen.internship_entry": "Sedikit latihan industri awam dipadankan; menunjukkan peranan peringkat masuk/junior sebaliknya",
+  "jobs.poll.reachOutHintYouth": "Majikan yang pernah menerima pelajar menengah, JC atau IB",
+  "jobs.poll.reachOutHintAdult": "Majikan yang mengambil intern dan pemohon awal kerjaya"
 }
