@@ -3,7 +3,6 @@ import { createSupabaseServerClient, requireClerkUserId } from '@/lib/supabase-c
 import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 import { apiErrorBody } from '@/lib/api/error-codes'
 import { looksLikeResume } from '@/lib/resume/looks-like-resume'
-import { RESUME_INPUT_MAX_CHARS } from '@/lib/validations'
 
 export async function GET() {
   try {
@@ -45,9 +44,15 @@ export async function PUT(request: Request) {
     const resumeText = typeof body.resumeText === 'string' ? body.resumeText.trim() : ''
     const structured = body.structured ?? null
 
-    if (!resumeText || resumeText.length > RESUME_INPUT_MAX_CHARS || !looksLikeResume(resumeText)) {
+    const MASTER_RESUME_MAX_CHARS = 50_000
+    if (!resumeText || resumeText.length > MASTER_RESUME_MAX_CHARS || !looksLikeResume(resumeText)) {
       return NextResponse.json(
-        apiErrorBody('INVALID_INPUT', 'Save a real resume. Empty text or placeholders will not replace your saved resume.'),
+        apiErrorBody(
+          'INVALID_INPUT',
+          resumeText.length > MASTER_RESUME_MAX_CHARS
+            ? 'Resume text must be 50,000 characters or fewer.'
+            : 'Save a real resume. Empty text or placeholders will not replace your saved resume.',
+        ),
         { status: 400 },
       )
     }

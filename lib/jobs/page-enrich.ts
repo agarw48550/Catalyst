@@ -20,13 +20,15 @@ async function fetchPageHtml(
   const fetchImpl = options.fetchImpl ?? fetch
   const timeoutMs = options.timeoutMs ?? PAGE_ENRICH_TIMEOUT_MS
   try {
-    const response = await fetchImpl(url, {
-      redirect: 'follow',
+    const { safeFetch } = await import('@/lib/security/safe-fetch')
+    const response = await safeFetch(url, {
+      fetchImpl,
+      timeoutMs,
+      maxBytes: 180_000,
       headers: {
         Accept: 'text/html,application/xhtml+xml',
         'User-Agent': 'CatalystJobResearch/1.0',
       },
-      signal: AbortSignal.timeout(timeoutMs),
     })
     if (!response.ok) {
       pageCache.set(url, '')

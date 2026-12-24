@@ -63,19 +63,8 @@ function resolveMatchCompany(match: { company?: string; title?: string; url?: st
 
 export const maxDuration = 30
 
-const hits = new Map<string, { count: number; resetAt: number }>()
 const OPENROUTER_MATCH_TIMEOUT_MS = 2_500
-
-function rateLimited(key: string) {
-  const now = Date.now()
-  const current = hits.get(key)
-  if (!current || current.resetAt < now) {
-    hits.set(key, { count: 1, resetAt: now + 60_000 })
-    return false
-  }
-  current.count += 1
-  return current.count > 8
-}
+const MATCH_IP_LIMIT = 8
 
 function wantsNdjson(request: Request): boolean {
   return (request.headers.get('accept') || '').includes('application/x-ndjson')
@@ -561,10 +550,20 @@ function ndjsonStream(run: (emit: (event: Record<string, unknown>) => void) => P
 
 export async function POST(request: Request) {
   try {
-    await requireClerkUserId()
-    const ip = request.headers.get('x-forwarded-for') || 'local'
-    if (rateLimited(ip)) {
-      return NextResponse.json(apiErrorBody('JOB_MATCH_FAILED', 'Too many job searches. Wait a minute and try again.'), { status: 429 })
+    const userId = await requireClerkUserId()
+    const { clientIpFromRequest } = await import('@/lib/security/request-ip')
+    const { enforceRateLimit, rateLimitHeaders } = await import('@/lib/security/rate-limit')
+    const ip = clientIpFromRequest(request)
+    const limited = await enforceRateLimit({
+      key: `jobs:match:ip:${ip}`,
+      limit: MATCH_IP_LIMIT,
+      windowMs: 60_000,
+    })
+    if (!limited.allowed) {
+      return NextResponse.json(
+        apiErrorBody('JOB_MATCH_FAILED', 'Too many job searches. Wait a minute and try again.'),
+        { status: 429, headers: rateLimitHeaders(limited, MATCH_IP_LIMIT) },
+      )
     }
 
     const parsed = jobPollSchema.safeParse(await request.json())
@@ -573,10 +572,10 @@ export async function POST(request: Request) {
     }
 
     const poll = parsed.data
-    const userId = await requireClerkUserId()
     const client = await clerkClient()
     const user = await client.users.getUser(userId)
-    const age = ageFromMetadata(user.publicMetadata)
+    const { userAgeFromClerkUser } = await import('@/lib/jobs/user-age')
+    const age = userAgeFromClerkUser(user)
     const eligibility = eligibilityForAge(age)
     if (!eligibility.ok) {
       return NextResponse.json(

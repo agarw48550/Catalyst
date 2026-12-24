@@ -3,10 +3,14 @@ import { config } from './index'
 
 // Client-side Supabase client (uses anon key)
 // Only create if environment variables are available
-export const supabase = config.supabase.url && config.supabase.anonKey
+const supabaseUrl = config.supabase?.url || ''
+const supabaseAnonKey = config.supabase?.anonKey || ''
+const supabaseServiceRoleKey = config.supabase?.serviceRoleKey || ''
+
+export const supabase = supabaseUrl && supabaseAnonKey
   ? createClient(
-      config.supabase.url,
-      config.supabase.anonKey,
+      supabaseUrl,
+      supabaseAnonKey,
       {
         auth: {
           persistSession: true,
@@ -17,8 +21,8 @@ export const supabase = config.supabase.url && config.supabase.anonKey
   : null
 
 // Server-side Supabase client (uses service role key for admin operations)
-export const supabaseAdmin = config.supabase.url && config.supabase.serviceRoleKey
-  ? createClient(config.supabase.url, config.supabase.serviceRoleKey, {
+export const supabaseAdmin = supabaseUrl && supabaseServiceRoleKey
+  ? createClient(supabaseUrl, supabaseServiceRoleKey, {
       auth: {
         persistSession: false,
         autoRefreshToken: false,

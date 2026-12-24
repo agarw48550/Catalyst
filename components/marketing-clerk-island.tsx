@@ -2,6 +2,7 @@
 
 import { ClerkProvider } from '@clerk/nextjs'
 import type { ReactNode } from 'react'
+import { ClearLocalOnSignOut } from '@/components/clear-local-on-signout'
 
 const CLERK_PROVIDER_PROPS = {
   signInUrl: '/auth/login',
@@ -18,5 +19,10 @@ const CLERK_PROVIDER_PROPS = {
  * island only mounts after a session cookie or auth CTA (`ready`).
  */
 export default function MarketingClerkIslandInner({ children }: { children: ReactNode }) {
-  return <ClerkProvider {...CLERK_PROVIDER_PROPS}>{children}</ClerkProvider>
+  return (
+    <ClerkProvider {...CLERK_PROVIDER_PROPS}>
+      <ClearLocalOnSignOut />
+      {children}
+    </ClerkProvider>
+  )
 }

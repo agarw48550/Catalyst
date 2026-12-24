@@ -1,13 +1,26 @@
+import { createHash } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { apiErrorBody } from '@/lib/api/error-codes'
 import { executeAITask } from '@/lib/ai'
+import { supabaseAdmin } from '@/config/supabase'
 import { buildJobAdvicePrompt, type AdviceLanguage } from '@/lib/jobs/advice'
 import { EXPERIENCE_LEVELS, JOB_TYPES, POSTED_WITHIN, WORKPLACES } from '@/lib/jobs/filters'
+import { clientIpFromRequest } from '@/lib/security/request-ip'
+import {
+  consumeDailyBudget,
+  enforceRateLimit,
+  hashRateKey,
+  rateLimitHeaders,
+} from '@/lib/security/rate-limit'
 
 export const maxDuration = 30
 
 const ADVICE_AI_TIMEOUT_MS = 25_000
+const ADVICE_CACHE_TTL_MS = 24 * 60 * 60 * 1000
+const IP_LIMIT = 8
+const IP_WINDOW_MS = 60_000
+const DAILY_BUDGET = 400
 
 const adviceSchema = z.object({
   language: z.enum(['en', 'hi', 'mr', 'or', 'zh', 'ta', 'ms', 'es', 'fr', 'ar', 'sw']).default('en'),
@@ -50,7 +63,38 @@ function withAdviceTimeout<T>(promise: Promise<T>): Promise<T> {
   })
 }
 
+function adviceCacheKey(job: z.infer<typeof adviceSchema>['job'], language: string): string {
+  const material = [
+    language,
+    job.title.trim().toLowerCase(),
+    job.company.trim().toLowerCase(),
+    (job.description || '').slice(0, 2000),
+  ].join('|')
+  return hashRateKey(['advice', createHash('sha256').update(material).digest('hex')])
+}
+
 export async function POST(request: Request) {
+  const ip = clientIpFromRequest(request)
+  const ipLimit = await enforceRateLimit({
+    key: `advice:ip:${ip}`,
+    limit: IP_LIMIT,
+    windowMs: IP_WINDOW_MS,
+  })
+  if (!ipLimit.allowed) {
+    return NextResponse.json(
+      apiErrorBody('INVALID_INPUT', 'Too many advice requests. Please wait a minute and try again.'),
+      { status: 429, headers: rateLimitHeaders(ipLimit, IP_LIMIT) },
+    )
+  }
+
+  const budget = await consumeDailyBudget({ name: 'job-advice', limit: DAILY_BUDGET })
+  if (!budget.allowed) {
+    return NextResponse.json(
+      apiErrorBody('JOB_ADVICE_FAILED', 'Daily advice budget reached. Please try again tomorrow.'),
+      { status: 429, headers: rateLimitHeaders(budget, DAILY_BUDGET) },
+    )
+  }
+
   let json: unknown
   try {
     json = await request.json()
@@ -64,6 +108,30 @@ export async function POST(request: Request) {
       { error: parsed.error.issues[0]?.message || 'Invalid input. Please check your entries and try again.' },
       { status: 400 }
     )
+  }
+
+  const cacheKey = adviceCacheKey(parsed.data.job, parsed.data.language)
+  if (supabaseAdmin) {
+    try {
+      const { data: cached } = await supabaseAdmin
+        .from('job_advice_cache')
+        .select('advice, model, expires_at')
+        .eq('cache_key', cacheKey)
+        .maybeSingle()
+      if (cached?.advice && new Date(cached.expires_at).getTime() > Date.now()) {
+        return NextResponse.json(
+          {
+            advice: cached.advice,
+            model: cached.model || 'cache',
+            usedResume: Boolean(parsed.data.resumeText?.trim()),
+            cached: true,
+          },
+          { headers: { 'Cache-Control': 'private, max-age=60' } },
+        )
+      }
+    } catch (error) {
+      console.error('[jobs.advice] cache read failed')
+    }
   }
 
   const { systemInstruction, prompt } = buildJobAdvicePrompt({
@@ -81,6 +149,24 @@ export async function POST(request: Request) {
         maxTokens: 1400,
       })
     )
+
+    if (supabaseAdmin && result.text) {
+      try {
+        await supabaseAdmin.from('job_advice_cache').upsert(
+          {
+            cache_key: cacheKey,
+            advice: result.text,
+            model: result.model,
+            created_at: new Date().toISOString(),
+            expires_at: new Date(Date.now() + ADVICE_CACHE_TTL_MS).toISOString(),
+          },
+          { onConflict: 'cache_key' },
+        )
+      } catch {
+        console.error('[jobs.advice] cache write failed')
+      }
+    }
+
     return NextResponse.json(
       {
         advice: result.text,

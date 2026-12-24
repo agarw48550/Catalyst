@@ -5,8 +5,8 @@ export const dynamic = 'force-dynamic'
 
 export async function GET(request: NextRequest) {
   try {
-    // Check if debug dashboard is enabled
-    if (process.env.NEXT_PUBLIC_ENABLE_DEBUG_DASHBOARD !== 'true') {
+    const { debugRoutesEnabled } = await import('@/lib/security/is-production')
+    if (!debugRoutesEnabled()) {
       return NextResponse.json(
         { error: 'Debug dashboard is not enabled' },
         { status: 403 }
@@ -21,10 +21,10 @@ export async function GET(request: NextRequest) {
     const logs = await getApiLogs({ service, limit, offset })
 
     return NextResponse.json({ logs, count: logs.length })
-  } catch (error: any) {
-    console.error('Failed to fetch API logs:', error)
+  } catch (error: unknown) {
+    console.error('Failed to fetch API logs')
     return NextResponse.json(
-      { error: error.message || 'Failed to fetch logs' },
+      { error: 'Failed to fetch logs' },
       { status: 500 }
     )
   }

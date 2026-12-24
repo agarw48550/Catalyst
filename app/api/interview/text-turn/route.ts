@@ -117,6 +117,18 @@ async function generateInterviewReply(prompt: string): Promise<{ reply: string; 
 export async function POST(request: Request) {
   try {
     const userId = await requireClerkUserId()
+    const { enforceRateLimit, rateLimitHeaders } = await import('@/lib/security/rate-limit')
+    const limited = await enforceRateLimit({
+      key: `interview:text-turn:${userId}`,
+      limit: 20,
+      windowMs: 60 * 60 * 1000,
+    })
+    if (!limited.allowed) {
+      return NextResponse.json(
+        apiErrorBody('INVALID_INPUT', 'Too many interview turns. Please try again later.'),
+        { status: 429, headers: rateLimitHeaders(limited, 20) },
+      )
+    }
     const parsed = bodySchema.safeParse(await request.json())
     if (!parsed.success) {
       return NextResponse.json(apiErrorBody('INVALID_INPUT', 'Invalid interview turn'), { status: 400 })

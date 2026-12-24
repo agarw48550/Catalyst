@@ -286,12 +286,15 @@ export function filterInternshalaForSearch(
 
 async function fetchPage(url: string, fetchImpl: typeof fetch): Promise<string | null> {
   try {
-    const response = await fetchImpl(url, {
+    const { safeFetch } = await import('@/lib/security/safe-fetch')
+    const response = await safeFetch(url, {
+      fetchImpl,
+      timeoutMs: 6_000,
+      maxBytes: 400_000,
       headers: {
         Accept: 'text/html,application/xhtml+xml',
         'User-Agent': UA,
       },
-      signal: AbortSignal.timeout(6_000),
     })
     if (!response.ok) return null
     return await response.text()

@@ -36,8 +36,8 @@ function getEmailProviderStatus() {
 
 export async function GET(request: NextRequest) {
   try {
-    // Check if debug dashboard is enabled
-    if (process.env.NEXT_PUBLIC_ENABLE_DEBUG_DASHBOARD !== 'true') {
+    const { debugRoutesEnabled } = await import('@/lib/security/is-production')
+    if (!debugRoutesEnabled()) {
       return NextResponse.json(
         { error: 'Debug dashboard is not enabled' },
         { status: 403 }

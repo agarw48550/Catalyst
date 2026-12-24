@@ -15,6 +15,18 @@ import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabas
 export async function POST(request: Request) {
   try {
     const userId = await requireClerkUserId()
+    const { enforceRateLimit, rateLimitHeaders } = await import('@/lib/security/rate-limit')
+    const limited = await enforceRateLimit({
+      key: `interview:voice-session:${userId}`,
+      limit: 20,
+      windowMs: 60 * 60 * 1000,
+    })
+    if (!limited.allowed) {
+      return NextResponse.json(
+        { error: 'Too many interview sessions. Please try again later.' },
+        { status: 429, headers: rateLimitHeaders(limited, 20) },
+      )
+    }
 
     if (!config.features.voiceInterview) {
       return NextResponse.json({ error: 'Voice interview is disabled' }, { status: 403 })

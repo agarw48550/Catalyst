@@ -4,6 +4,7 @@ import { apiErrorBody } from '@/lib/api/error-codes'
 import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 import { companyKeyFromName } from '@/lib/jobs/cold-email'
 import { createSupabaseServerClient, requireClerkUserId } from '@/lib/supabase-clerk'
+import { optionalHttpUrlSchema } from '@/lib/security/http-url'
 
 const upsertSchema = z.object({
   company: z.string().trim().min(1).max(120),
@@ -11,9 +12,9 @@ const upsertSchema = z.object({
   toAddress: z.string().trim().max(200).optional().default(''),
   subject: z.string().trim().max(200).optional().default(''),
   body: z.string().trim().max(8000).optional().default(''),
-  contactPage: z.string().trim().max(500).nullable().optional(),
+  contactPage: optionalHttpUrlSchema,
   interests: z.string().trim().max(240).nullable().optional(),
-  evidenceUrl: z.string().trim().max(500).nullable().optional(),
+  evidenceUrl: optionalHttpUrlSchema,
   resumeApplicationId: z.string().uuid().nullable().optional(),
   resumeAttached: z.boolean().optional().default(false),
 })

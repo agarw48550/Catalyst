@@ -47,8 +47,11 @@ export async function importGoogleDocByLink(
   }
 
   try {
-    const txtResponse = await fetchImpl(googleDocExportUrl(docId, 'txt'), {
-      redirect: 'follow',
+    const { safeFetch } = await import('@/lib/security/safe-fetch')
+    const txtResponse = await safeFetch(googleDocExportUrl(docId, 'txt'), {
+      fetchImpl,
+      timeoutMs: 12_000,
+      maxBytes: 500_000,
       headers: { Accept: 'text/plain,*/*' },
     })
 

@@ -7,7 +7,7 @@ import { resumeReviewResultSchema } from '@/lib/resume/review-schema'
 import { buildResumeVisualMetrics } from '@/lib/resume/visual-metrics'
 import { resumeReviewSchema, RESUME_INPUT_MAX_CHARS, type ResumeOutputLanguage } from '@/lib/validations'
 import { LANGUAGE_NAMES } from '@/lib/i18n/languages'
-import { ageFromMetadata } from '@/lib/jobs/eligibility'
+import { userAgeFromClerkUser } from '@/lib/jobs/user-age'
 import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 
 type JobContext =
@@ -60,6 +60,18 @@ export async function POST(request: Request) {
   try {
     const { requireClerkUserId } = await import('@/lib/supabase-clerk')
     const userId = await requireClerkUserId()
+    const { enforceRateLimit, rateLimitHeaders } = await import('@/lib/security/rate-limit')
+    const limited = await enforceRateLimit({
+      key: `resume:review:${userId}`,
+      limit: 20,
+      windowMs: 60 * 60 * 1000,
+    })
+    if (!limited.allowed) {
+      return NextResponse.json(
+        apiErrorBody('INVALID_INPUT', 'Too many resume reviews. Please try again later.'),
+        { status: 429, headers: rateLimitHeaders(limited, 20) },
+      )
+    }
     const raw = await request.json()
     if (typeof raw?.resumeText === 'string' && raw.resumeText.length > RESUME_INPUT_MAX_CHARS) {
       return NextResponse.json(
@@ -93,7 +105,7 @@ export async function POST(request: Request) {
 
     const client = await clerkClient()
     const user = await client.users.getUser(userId)
-    const age = ageFromMetadata(user.publicMetadata)
+    const age = userAgeFromClerkUser(user)
     const audience = audienceLabel(age)
 
     const metrics = buildResumeVisualMetrics({ resumeText, pageCount })

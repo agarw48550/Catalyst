@@ -42,6 +42,35 @@ const nextConfig = {
       },
     ],
   },
+  async headers() {
+    // Report-Only first so Clerk challenge / WebGL / fonts can be verified without locking pages.
+    const clerkCsp = [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.clerk.accounts.dev https://*.clerk.com https://challenges.cloudflare.com https://*.protect.clerk.com",
+      "connect-src 'self' https://*.clerk.accounts.dev https://*.clerk.com https://*.protect.clerk.com:* https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://openrouter.ai https://vercel.live https://*.vercel-insights.com https://*.clerk.services https://accounts.google.com",
+      "frame-src 'self' https://challenges.cloudflare.com https://*.protect.clerk.com https://*.clerk.accounts.dev https://accounts.google.com",
+      "worker-src 'self' blob:",
+      "img-src 'self' data: blob: https://img.clerk.com https://*.supabase.co https://*.googleusercontent.com https:",
+      "style-src 'self' 'unsafe-inline'",
+      "font-src 'self' data:",
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "form-action 'self' https://accounts.google.com https://*.clerk.accounts.dev",
+    ].join('; ')
+
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Permissions-Policy', value: 'camera=(), geolocation=(), microphone=(self)' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Content-Security-Policy-Report-Only', value: clerkCsp },
+        ],
+      },
+    ]
+  },
 }
 
 module.exports = nextConfig

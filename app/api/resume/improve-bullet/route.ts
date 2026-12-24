@@ -10,18 +10,35 @@ const bodySchema = z.object({
   text: z.string().max(2000).optional(),
   section: z.string().max(80).optional(),
   context: z.string().max(4000).optional(),
-  age: z.number().int().min(13).max(100).nullable().optional(),
 })
 
 export async function POST(request: Request) {
   try {
-    await requireClerkUserId()
+    const userId = await requireClerkUserId()
+    const { enforceRateLimit, rateLimitHeaders } = await import('@/lib/security/rate-limit')
+    const limited = await enforceRateLimit({
+      key: `resume:improve-bullet:${userId}`,
+      limit: 20,
+      windowMs: 60 * 60 * 1000,
+    })
+    if (!limited.allowed) {
+      return NextResponse.json(
+        apiErrorBody('INVALID_INPUT', 'Too many bullet requests. Please try again later.'),
+        { status: 429, headers: rateLimitHeaders(limited, 20) },
+      )
+    }
     const parsed = bodySchema.safeParse(await request.json())
     if (!parsed.success) {
       return NextResponse.json(apiErrorBody('INVALID_INPUT', 'Invalid bullet request'), { status: 400 })
     }
 
-    const { mode, text, section, context, age } = parsed.data
+    const { mode, text, section, context } = parsed.data
+    // Age must come from the signed-in profile, not the client body.
+    const { clerkClient } = await import('@clerk/nextjs/server')
+    const { userAgeFromClerkUser } = await import('@/lib/jobs/user-age')
+    const client = await clerkClient()
+    const user = await client.users.getUser(userId)
+    const age = userAgeFromClerkUser(user)
     const ageHint =
       age != null && age < 18
         ? 'Write for a teen / secondary-school applicant. Prefer school clubs, CCA, volunteering.'

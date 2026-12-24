@@ -365,15 +365,17 @@ async function request(
   fetchImpl: typeof fetch,
   timeoutMs: number
 ): Promise<Response> {
-  return fetchImpl(url, {
+  const { safeFetch } = await import('@/lib/security/safe-fetch')
+  return safeFetch(url, {
     method,
-    redirect: 'follow',
+    timeoutMs,
+    maxBytes: 250_000,
+    fetchImpl,
     headers: {
       Accept: 'text/html,application/xhtml+xml',
       'User-Agent':
         'Mozilla/5.0 (compatible; CatalystJobResearch/1.0; +https://catalyst.local)',
     },
-    signal: AbortSignal.timeout(timeoutMs),
   })
 }
 

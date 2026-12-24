@@ -3,11 +3,10 @@ import { clerkClient } from '@clerk/nextjs/server'
 import { apiErrorBody } from '@/lib/api/error-codes'
 import {
   ageFromDateOfBirth,
-  ageFromMetadata,
-  dateOfBirthFromMetadata,
   eligibilityForAge,
   parseAge,
 } from '@/lib/jobs/eligibility'
+import { userAgeFromClerkUser, userDobFromClerkUser } from '@/lib/jobs/user-age'
 import { requireClerkUserId } from '@/lib/supabase-clerk'
 
 export async function GET() {
@@ -15,8 +14,8 @@ export async function GET() {
     const userId = await requireClerkUserId()
     const client = await clerkClient()
     const user = await client.users.getUser(userId)
-    const age = ageFromMetadata(user.publicMetadata)
-    const dateOfBirth = dateOfBirthFromMetadata(user.publicMetadata)
+    const age = userAgeFromClerkUser(user)
+    const dateOfBirth = userDobFromClerkUser(user)
     return NextResponse.json({
       age,
       dateOfBirth,
@@ -25,7 +24,10 @@ export async function GET() {
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Could not load profile'
     const status = message === 'Unauthorized' ? 401 : 500
-    return NextResponse.json(apiErrorBody(status === 401 ? 'UNAUTHORIZED' : 'INVALID_INPUT', message), { status })
+    return NextResponse.json(
+      apiErrorBody(status === 401 ? 'UNAUTHORIZED' : 'INVALID_INPUT', status === 401 ? 'Please sign in again.' : 'Could not load profile.'),
+      { status },
+    )
   }
 }
 
@@ -35,9 +37,9 @@ export async function PATCH(request: Request) {
     const body = await request.json().catch(() => null)
     const dobRaw = typeof body?.dateOfBirth === 'string' ? body.dateOfBirth.trim() : ''
     const fromDob = dobRaw ? ageFromDateOfBirth(dobRaw) : null
-    const age = fromDob ?? parseAge(body?.age)
+    const requestedAge = fromDob ?? parseAge(body?.age)
 
-    if (age == null) {
+    if (requestedAge == null) {
       return NextResponse.json(
         apiErrorBody('INVALID_INPUT', 'Enter a valid age or date of birth.'),
         { status: 400 }
@@ -46,28 +48,52 @@ export async function PATCH(request: Request) {
 
     const client = await clerkClient()
     const existing = await client.users.getUser(userId)
-    const nextMetadata: Record<string, unknown> = {
+    const previousAge = userAgeFromClerkUser(existing)
+
+    // Once an age is set, do not allow lowering it via a bare integer (minors gaming rules).
+    // Lowering is only allowed when a DOB is supplied that computes that age.
+    if (previousAge != null && requestedAge < previousAge && fromDob == null) {
+      return NextResponse.json(
+        apiErrorBody(
+          'INVALID_INPUT',
+          'To lower your age, enter your date of birth so we can confirm it.',
+        ),
+        { status: 400 },
+      )
+    }
+
+    const nextPublic: Record<string, unknown> = {
       ...(existing.publicMetadata || {}),
-      age,
+      age: requestedAge,
+    }
+    // Migrate: strip DOB from public metadata if it was stored there.
+    delete nextPublic.dateOfBirth
+
+    const nextPrivate: Record<string, unknown> = {
+      ...(existing.privateMetadata || {}),
     }
     if (fromDob != null && dobRaw) {
-      nextMetadata.dateOfBirth = dobRaw
+      nextPrivate.dateOfBirth = dobRaw
     } else if (body?.dateOfBirth === null || body?.clearDateOfBirth === true) {
-      delete nextMetadata.dateOfBirth
+      delete nextPrivate.dateOfBirth
     }
 
     await client.users.updateUserMetadata(userId, {
-      publicMetadata: nextMetadata,
+      publicMetadata: nextPublic,
+      privateMetadata: nextPrivate,
     })
 
     return NextResponse.json({
-      age,
-      dateOfBirth: typeof nextMetadata.dateOfBirth === 'string' ? nextMetadata.dateOfBirth : null,
-      eligibility: eligibilityForAge(age),
+      age: requestedAge,
+      dateOfBirth: typeof nextPrivate.dateOfBirth === 'string' ? nextPrivate.dateOfBirth : null,
+      eligibility: eligibilityForAge(requestedAge),
     })
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Could not save age'
     const status = message === 'Unauthorized' ? 401 : 500
-    return NextResponse.json(apiErrorBody(status === 401 ? 'UNAUTHORIZED' : 'INVALID_INPUT', message), { status })
+    return NextResponse.json(
+      apiErrorBody(status === 401 ? 'UNAUTHORIZED' : 'INVALID_INPUT', status === 401 ? 'Please sign in again.' : 'Could not save age.'),
+      { status },
+    )
   }
 }

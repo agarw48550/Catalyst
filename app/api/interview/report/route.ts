@@ -155,7 +155,19 @@ async function generateCoachingReport(prompt: string): Promise<{ report: Intervi
 
 export async function POST(request: Request) {
   try {
-    await requireClerkUserId()
+    const userId = await requireClerkUserId()
+    const { enforceRateLimit, rateLimitHeaders } = await import('@/lib/security/rate-limit')
+    const limited = await enforceRateLimit({
+      key: `interview:report:${userId}`,
+      limit: 20,
+      windowMs: 60 * 60 * 1000,
+    })
+    if (!limited.allowed) {
+      return NextResponse.json(
+        apiErrorBody('INVALID_INPUT', 'Too many interview reports. Please try again later.'),
+        { status: 429, headers: rateLimitHeaders(limited, 20) },
+      )
+    }
     const raw = await request.json()
     const parsed = reportRequestSchema.safeParse(raw)
     if (!parsed.success) {
@@ -192,6 +204,7 @@ export async function POST(request: Request) {
             completed_at: new Date().toISOString(),
           })
           .eq('id', sessionId)
+          .eq('user_id', userId)
       } catch (error) {
         if (isMissingSupabaseEnv(error)) {
           // Text practice can still return a report when voice session storage is offline.
@@ -213,7 +226,10 @@ export async function POST(request: Request) {
     const message = error instanceof Error ? error.message : 'Failed to generate report'
     const status = message === 'Unauthorized' ? 401 : 500
     return NextResponse.json(
-      apiErrorBody(status === 401 ? 'UNAUTHORIZED' : 'REPORT_FAILED', message),
+      apiErrorBody(
+        status === 401 ? 'UNAUTHORIZED' : 'REPORT_FAILED',
+        status === 401 ? 'Please sign in again.' : 'Could not generate the interview report.',
+      ),
       { status },
     )
   }

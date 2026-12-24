@@ -12,6 +12,18 @@ function ndjsonLine(payload: unknown): string {
 export async function POST(request: Request) {
   try {
     const userId = await requireClerkUserId()
+    const { enforceRateLimit, rateLimitHeaders } = await import('@/lib/security/rate-limit')
+    const limited = await enforceRateLimit({
+      key: `jobs:outreach:${userId}`,
+      limit: 10,
+      windowMs: 60_000,
+    })
+    if (!limited.allowed) {
+      return Response.json(
+        apiErrorBody('INVALID_INPUT', 'Too many outreach searches. Please wait a minute.'),
+        { status: 429, headers: rateLimitHeaders(limited, 10) },
+      )
+    }
 
     const raw = await request.json().catch(() => null)
     const parsed = jobPollSchema.safeParse(raw)
@@ -24,7 +36,8 @@ export async function POST(request: Request) {
 
     const client = await clerkClient()
     const user = await client.users.getUser(userId)
-    const age = ageFromMetadata(user.publicMetadata)
+    const { userAgeFromClerkUser } = await import('@/lib/jobs/user-age')
+    const age = userAgeFromClerkUser(user)
     const eligibility = eligibilityForAge(age)
     if (!eligibility.ok || age == null) {
       return Response.json(

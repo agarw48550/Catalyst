@@ -1,10 +1,16 @@
 /** @vitest-environment node */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockGenerateGeminiOnlyWithContents, mockExtractText, mockGetDocumentProxy } = vi.hoisted(() => ({
+const {
+  mockGenerateGeminiOnlyWithContents,
+  mockExtractText,
+  mockGetDocumentProxy,
+  mockRequireClerkUserId,
+} = vi.hoisted(() => ({
   mockGenerateGeminiOnlyWithContents: vi.fn(),
   mockExtractText: vi.fn(),
   mockGetDocumentProxy: vi.fn(),
+  mockRequireClerkUserId: vi.fn(),
 }))
 
 vi.mock('@/lib/ai/gemini', () => ({
@@ -17,7 +23,21 @@ vi.mock('unpdf', () => ({
   getDocumentProxy: mockGetDocumentProxy,
 }))
 
+vi.mock('@/lib/supabase-clerk', () => ({
+  requireClerkUserId: mockRequireClerkUserId,
+}))
+
+vi.mock('@/lib/security/rate-limit', () => ({
+  enforceRateLimit: vi.fn(async () => ({ allowed: true, remaining: 9, resetAt: Date.now() + 60_000 })),
+  rateLimitHeaders: () => ({}),
+}))
+
 import { POST } from '../parse-pdf/route'
+
+/** Minimal bytes that pass the `%PDF-` magic-byte gate. */
+function pdfFile(contents = 'pdf-bytes', name = 'resume.pdf') {
+  return new File([`%PDF-1.4\n${contents}`], name, { type: 'application/pdf' })
+}
 
 function makeRequest(file?: File) {
   const formData = new FormData()
@@ -34,6 +54,7 @@ function makeRequest(file?: File) {
 describe('POST /api/resume/parse-pdf', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockRequireClerkUserId.mockResolvedValue('user_test')
     mockGetDocumentProxy.mockResolvedValue({})
   })
 
@@ -97,7 +118,7 @@ describe('POST /api/resume/parse-pdf', () => {
     const extracted = ['  Jane Doe\nSoftware Engineer\n5 years of experience building web applications.  ']
     mockExtractText.mockResolvedValue({ totalPages: 1, text: extracted })
 
-    const file = new File(['pdf-bytes'], 'resume.pdf', { type: 'application/pdf' })
+    const file = pdfFile()
     const response = await POST(makeRequest(file))
     const payload = await response.json()
 
@@ -115,7 +136,7 @@ describe('POST /api/resume/parse-pdf', () => {
       text: ['Jane Doe\nEXPERIENCE\n- Intern at Acme', 'EDUCATION\n- Secondary 4'],
     })
 
-    const file = new File(['pdf-bytes'], 'resume.pdf', { type: 'application/pdf' })
+    const file = pdfFile()
     const response = await POST(makeRequest(file))
     const payload = await response.json()
 
@@ -134,7 +155,7 @@ describe('POST /api/resume/parse-pdf', () => {
       keyUsed: 'primary',
     })
 
-    const file = new File(['pdf-bytes'], 'resume.pdf', { type: 'application/pdf' })
+    const file = pdfFile()
     const response = await POST(makeRequest(file))
     const payload = await response.json()
 
@@ -155,7 +176,7 @@ describe('POST /api/resume/parse-pdf', () => {
       keyUsed: 'primary',
     })
 
-    const file = new File(['pdf-bytes'], 'resume.pdf', { type: 'application/pdf' })
+    const file = pdfFile()
     const response = await POST(makeRequest(file))
     const payload = await response.json()
 
@@ -171,7 +192,7 @@ describe('POST /api/resume/parse-pdf', () => {
       keyUsed: 'primary',
     })
 
-    const file = new File(['pdf-bytes'], 'resume.pdf', { type: 'application/pdf' })
+    const file = pdfFile()
     const response = await POST(makeRequest(file))
 
     expect(response.status).toBe(200)
@@ -187,7 +208,7 @@ describe('POST /api/resume/parse-pdf', () => {
       keyUsed: 'primary',
     })
 
-    const file = new File(['pdf-bytes'], 'resume.pdf', { type: 'application/pdf' })
+    const file = pdfFile()
     const response = await POST(makeRequest(file))
 
     expect(response.status).toBe(422)
@@ -201,12 +222,19 @@ describe('POST /api/resume/parse-pdf', () => {
     mockExtractText.mockResolvedValue({ totalPages: 1, text: '' })
     mockGenerateGeminiOnlyWithContents.mockRejectedValue(new Error('Gemma PDF extraction failed'))
 
-    const file = new File(['pdf-bytes'], 'resume.pdf', { type: 'application/pdf' })
+    const file = pdfFile()
     const response = await POST(makeRequest(file))
 
     expect(response.status).toBe(422)
     await expect(response.json()).resolves.toMatchObject({
       errorCode: 'PDF_EXTRACT_FAILED',
     })
+  })
+
+  it('rejects non-PDF magic bytes even when type says application/pdf', async () => {
+    const file = new File(['not-a-pdf'], 'resume.pdf', { type: 'application/pdf' })
+    const response = await POST(makeRequest(file))
+    expect(response.status).toBe(400)
+    await expect(response.json()).resolves.toMatchObject({ errorCode: 'NOT_PDF' })
   })
 })

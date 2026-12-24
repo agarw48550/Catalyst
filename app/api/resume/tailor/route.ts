@@ -7,13 +7,25 @@ import { resumeTailorSchema, RESUME_INPUT_MAX_CHARS, type ResumeOutputLanguage }
 import { looksLikeJobDescription, looksLikeResume } from '@/lib/resume/looks-like-resume'
 import { groundedSkills, stripInventedResumeFacts } from '@/lib/resume/truth-guard'
 import { LANGUAGE_NAMES } from '@/lib/i18n/languages'
-import { ageFromMetadata } from '@/lib/jobs/eligibility'
+import { userAgeFromClerkUser } from '@/lib/jobs/user-age'
 import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 
 export async function POST(request: Request) {
   try {
     const { createSupabaseServerClient, requireClerkUserId } = await import('@/lib/supabase-clerk')
     const userId = await requireClerkUserId()
+    const { enforceRateLimit, rateLimitHeaders } = await import('@/lib/security/rate-limit')
+    const limited = await enforceRateLimit({
+      key: `resume:tailor:${userId}`,
+      limit: 20,
+      windowMs: 60 * 60 * 1000,
+    })
+    if (!limited.allowed) {
+      return NextResponse.json(
+        apiErrorBody('INVALID_INPUT', 'Too many tailor requests. Please try again later.'),
+        { status: 429, headers: rateLimitHeaders(limited, 20) },
+      )
+    }
     const raw = await request.json()
     if (typeof raw?.resumeText === 'string' && raw.resumeText.length > RESUME_INPUT_MAX_CHARS) {
       return NextResponse.json(
@@ -74,7 +86,7 @@ export async function POST(request: Request) {
 
     const client = await clerkClient()
     const user = await client.users.getUser(userId)
-    const age = ageFromMetadata(user.publicMetadata)
+    const age = userAgeFromClerkUser(user)
 
     const languageName = LANGUAGE_NAMES[resumeLanguage as ResumeOutputLanguage]
     const prompt = `You are an expert resume coach. The applicant asked you to improve the resume and understands the AI can make mistakes.
