@@ -30,6 +30,7 @@
   "apiError.OFF_TOPIC": "Esto no parece un currículum y una descripción de puesto. Pega textos reales.",
   "apiError.AI_INVALID_JSON": "La respuesta de la IA no fue válida. Prueba con un currículum o descripción más cortos.",
   "apiError.AI_INVALID_FORMAT": "La respuesta de la IA no coincidió con el formato esperado. Inténtalo de nuevo.",
+  "apiError.AI_BUSY": "La IA está ocupada; inténtalo más tarde.",
   "apiError.TAILOR_FAILED": "No se pudo mejorar el currículum.",
   "apiError.REPORT_FAILED": "No se pudo crear el informe de la entrevista.",
   "apiError.UNAUTHORIZED": "Inicia sesión e inténtalo de nuevo.",

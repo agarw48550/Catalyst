@@ -21,6 +21,11 @@ export interface OpenRouterRequest {
   jsonSchema?: Record<string, unknown>
   /** Ask reasoning models to put the answer in message.content. */
   excludeReasoning?: boolean
+  /**
+   * When content is empty, allow `reasoning` only if it contains a parseable JSON object.
+   * Free-text callers must leave this false so chain-of-thought never reaches users.
+   */
+  allowReasoningJson?: boolean
   timeoutMs?: number
 }
 
@@ -45,20 +50,54 @@ function partText(part: unknown): string {
   return ''
 }
 
-/** Read assistant text from content, content parts, or reasoning fields. */
-export function extractOpenRouterText(message: unknown): string {
-  if (!message || typeof message !== 'object') return ''
-  const record = message as {
-    content?: unknown
-    reasoning?: unknown
-    reasoning_content?: unknown
+/** True when `text` contains at least one outermost parseable JSON object. */
+function containsJsonObject(text: string): boolean {
+  const cleaned = cleanProseResponse(text)
+  for (let start = 0; start < cleaned.length; start += 1) {
+    if (cleaned[start] !== '{') continue
+    let depth = 0
+    let inString = false
+    let escape = false
+    for (let i = start; i < cleaned.length; i += 1) {
+      const char = cleaned[i]
+      if (inString) {
+        if (escape) {
+          escape = false
+          continue
+        }
+        if (char === '\\') {
+          escape = true
+          continue
+        }
+        if (char === '"') inString = false
+        continue
+      }
+      if (char === '"') {
+        inString = true
+        continue
+      }
+      if (char === '{') depth += 1
+      else if (char === '}') {
+        depth -= 1
+        if (depth === 0) {
+          try {
+            JSON.parse(cleaned.slice(start, i + 1))
+            return true
+          } catch {
+            break
+          }
+        }
+        if (depth < 0) break
+      }
+    }
   }
-  const content = record.content
-  let text = ''
-  if (typeof content === 'string') text = content
-  else if (Array.isArray(content)) text = content.map(partText).join('')
-  if (text.trim()) return text
-  // Reasoning models often return content: null with the answer in `reasoning`.
+  return false
+}
+
+function extractReasoningText(record: {
+  reasoning?: unknown
+  reasoning_content?: unknown
+}): string {
   if (typeof record.reasoning === 'string' && record.reasoning.trim()) return record.reasoning
   if (Array.isArray(record.reasoning)) {
     const joined = record.reasoning.map(partText).join('')
@@ -72,6 +111,32 @@ export function extractOpenRouterText(message: unknown): string {
   if (typeof record.reasoning_content === 'string' && record.reasoning_content.trim()) {
     return record.reasoning_content
   }
+  return ''
+}
+
+/**
+ * Read assistant text from `content` (and content parts).
+ * Reasoning is never returned for free-text; JSON callers may opt in when
+ * reasoning contains a parseable object (never raw chain-of-thought alone).
+ */
+export function extractOpenRouterText(
+  message: unknown,
+  options?: { allowReasoningJson?: boolean },
+): string {
+  if (!message || typeof message !== 'object') return ''
+  const record = message as {
+    content?: unknown
+    reasoning?: unknown
+    reasoning_content?: unknown
+  }
+  const content = record.content
+  let text = ''
+  if (typeof content === 'string') text = content
+  else if (Array.isArray(content)) text = content.map(partText).join('')
+  if (text.trim()) return text
+  if (!options?.allowReasoningJson) return ''
+  const reasoning = extractReasoningText(record)
+  if (reasoning && containsJsonObject(reasoning)) return reasoning
   return ''
 }
 
@@ -151,7 +216,9 @@ export async function callOpenRouter(request: OpenRouterRequest): Promise<OpenRo
 
   const choice = data.choices?.[0]
   const finishReason = choice?.finish_reason || null
-  const text = extractOpenRouterText(choice?.message)
+  const text = extractOpenRouterText(choice?.message, {
+    allowReasoningJson: request.allowReasoningJson,
+  })
   console.info('[openrouter] reply', {
     status: response.status,
     model,

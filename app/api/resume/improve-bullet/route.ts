@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import { aiBusyResponse, isAiBusyError } from '@/lib/api/ai-busy'
 import { apiErrorBody } from '@/lib/api/error-codes'
+import { parseJsonBody } from '@/lib/api/parse-json-body'
 import { extractLastJsonObject } from '@/lib/ai/extract-json'
 import { generateWithFallback } from '@/lib/ai/gemini'
 import { requireClerkUserId } from '@/lib/supabase-clerk'
@@ -27,7 +29,9 @@ export async function POST(request: Request) {
         { status: 429, headers: rateLimitHeaders(limited, 20) },
       )
     }
-    const parsed = bodySchema.safeParse(await request.json())
+    const body = await parseJsonBody(request)
+    if (!body.ok) return body.response
+    const parsed = bodySchema.safeParse(body.value)
     if (!parsed.success) {
       return NextResponse.json(apiErrorBody('INVALID_INPUT', 'Invalid bullet request'), { status: 400 })
     }
@@ -66,6 +70,7 @@ ${text || ''}`
       temperature: 0.3,
       maxTokens: 1024,
       timeoutMs: 12_000,
+      expectJson: true,
     })
     const json = extractLastJsonObject(result.text) as {
       suggestion?: string
@@ -85,6 +90,7 @@ ${text || ''}`
     }
     return NextResponse.json(json, { headers: { 'X-AI-Model': result.model } })
   } catch (error: unknown) {
+    if (isAiBusyError(error)) return aiBusyResponse()
     const message = error instanceof Error ? error.message : 'Failed to improve bullet'
     const status = message === 'Unauthorized' ? 401 : 500
     return NextResponse.json(

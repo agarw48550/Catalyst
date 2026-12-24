@@ -30,6 +30,7 @@
   "apiError.OFF_TOPIC": "Ini tidak kelihatan seperti resume dan huraian kerja. Sila tampal resume sebenar dan teks huraian kerja.",
   "apiError.AI_INVALID_JSON": "Jawapan AI tidak sah. Sila cuba lagi dengan resume atau huraian kerja yang lebih pendek.",
   "apiError.AI_INVALID_FORMAT": "Jawapan AI tidak sepadan dengan format penyemak resume. Sila cuba lagi.",
+  "apiError.AI_BUSY": "AI sedang sibuk, cuba lagi kemudian.",
   "apiError.TAILOR_FAILED": "Gagal menyesuaikan resume.",
   "apiError.REPORT_FAILED": "Gagal menjana laporan temu duga.",
   "apiError.UNAUTHORIZED": "Sila log masuk dan cuba lagi.",

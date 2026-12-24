@@ -30,6 +30,7 @@
   "apiError.OFF_TOPIC": "这看起来不像简历和职位描述。请粘贴真实内容。",
   "apiError.AI_INVALID_JSON": "AI 回复无效。请用更短的简历或职位描述重试。",
   "apiError.AI_INVALID_FORMAT": "AI 回复格式不正确。请重试。",
+  "apiError.AI_BUSY": "AI 正忙，请稍后再试。",
   "apiError.TAILOR_FAILED": "无法改写简历。",
   "apiError.REPORT_FAILED": "无法生成面试报告。",
   "apiError.UNAUTHORIZED": "请先登录再重试。",

@@ -30,6 +30,7 @@
   "apiError.OFF_TOPIC": "Hii haionekani kama wasifu na maelezo ya kazi. Tafadhali bandika maandishi ya wasifu halisi na maelezo ya kazi.",
   "apiError.AI_INVALID_JSON": "AI jibu halikuwa sahihi. Tafadhali jaribu tena na wasifu mfupi zaidi au maelezo ya kazi.",
   "apiError.AI_INVALID_FORMAT": "AI jibu halikulingana na umbizo la kikagua resume. Tafadhali jaribu tena.",
+  "apiError.AI_BUSY": "AI ina shughuli, jaribu tena baadaye.",
   "apiError.TAILOR_FAILED": "Imeshindwa kurekebisha wasifu.",
   "apiError.REPORT_FAILED": "Imeshindwa kutoa ripoti ya mahojiano.",
   "apiError.UNAUTHORIZED": "Tafadhali ingia na ujaribu tena.",

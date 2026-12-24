@@ -506,7 +506,7 @@ Rules:
 
   try {
     const ai = await withTimeout(
-      generateWithFallback({ prompt, maxTokens: 1600, temperature: 0.25 }),
+      generateWithFallback({ prompt, maxTokens: 1600, temperature: 0.25, expectJson: true }),
       Math.min(OUTREACH_AI_TIMEOUT_MS, remaining()),
       'outreach-ai'
     )

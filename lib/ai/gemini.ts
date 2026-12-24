@@ -39,6 +39,11 @@ export interface GeminiRequest {
   maxTokens?: number
   systemInstruction?: string
   timeoutMs?: number
+  /**
+   * When true, OpenRouter may use `reasoning` only if it contains a JSON object.
+   * Leave false for free-text so chain-of-thought never reaches users.
+   */
+  expectJson?: boolean
 }
 
 export interface GeminiResponse {
@@ -293,7 +298,12 @@ async function callOpenRouter(request: GeminiRequest): Promise<GeminiResponse> {
 
   const data = await response.json()
   const { extractOpenRouterText } = await import('@/lib/ai/openrouter')
-  const text = extractOpenRouterText(data.choices?.[0]?.message)
+  const text = extractOpenRouterText(data.choices?.[0]?.message, {
+    allowReasoningJson: Boolean(request.expectJson),
+  })
+  if (!text.trim()) {
+    throw Object.assign(new Error('OpenRouter returned empty content'), { status: 502 })
+  }
 
   await logApiCall({
     service: 'openrouter',
@@ -332,7 +342,8 @@ export async function generateWithFallback(request: GeminiRequest): Promise<Gemi
       return await callOpenRouter(request)
     } catch (orError: any) {
       console.warn(`OpenRouter failed: ${orError.message?.slice(0, 150)}`)
-      throw new Error('All AI providers exhausted (Gemini, OpenRouter). Please try again later.')
+      const { AI_PROVIDERS_BUSY_MESSAGE } = await import('@/lib/api/ai-busy')
+      throw new Error(AI_PROVIDERS_BUSY_MESSAGE)
     }
   }
 }

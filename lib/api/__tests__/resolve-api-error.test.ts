@@ -20,4 +20,10 @@ describe('resolveApiError', () => {
   it('falls back to the provided translation key', () => {
     expect(resolveApiError({}, t, 'apiError.REPORT_FAILED')).toBe(hi['apiError.REPORT_FAILED'])
   })
+
+  it('maps AI_BUSY to the busy copy', () => {
+    expect(resolveApiError({ errorCode: 'AI_BUSY' }, t, 'apiError.REVIEW_FAILED')).toBe(
+      hi['apiError.AI_BUSY'],
+    )
+  })
 })

@@ -82,7 +82,7 @@ Return ONLY valid JSON with this structure:
 
 Base your answer on the search results. If information is limited, note that and provide general industry-relevant guidance.`
 
-  const result = await generateWithFallback({ prompt, maxTokens: 4096 })
+  const result = await generateWithFallback({ prompt, maxTokens: 4096, expectJson: true })
   const cleaned = cleanAIResponse(result.text)
 
   try {

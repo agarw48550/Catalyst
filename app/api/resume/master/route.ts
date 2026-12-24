@@ -9,8 +9,8 @@ import { logAndRespond } from '@/lib/api/route-errors'
 
 const MASTER_RESUME_MAX_CHARS = 20_000
 
-/** Accept full or partial builder JSON; reject arbitrary blobs. */
-const structuredSchema = resumeBuilderSchema.partial().nullable()
+/** Accept full or partial builder JSON; reject unknown keys (strict). */
+const structuredSchema = resumeBuilderSchema.partial().strict().nullable()
 
 const putBodySchema = z.object({
   resumeText: z.string(),

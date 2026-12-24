@@ -109,3 +109,9 @@ export function storeTemplate(template: 'classic' | 'compact' | 'modern') {
   if (typeof window === 'undefined') return
   window.localStorage.setItem(RESUME_TEMPLATE_KEY, template)
 }
+
+/** Remove the in-progress builder draft from device storage (call on sign-out). */
+export function clearResumeBuilderLocalDraft(storage?: Storage | null): void {
+  if (!storage) return
+  storage.removeItem(BUILDER_DRAFT_KEY)
+}

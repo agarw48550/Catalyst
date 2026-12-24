@@ -30,6 +30,7 @@
   "apiError.OFF_TOPIC": "Cela ne ressemble pas à un CV et une offre. Collez de vrais textes.",
   "apiError.AI_INVALID_JSON": "La réponse de l’IA n’était pas valide. Réessayez avec un CV ou une offre plus courts.",
   "apiError.AI_INVALID_FORMAT": "La réponse de l’IA ne correspondait pas au format attendu. Réessayez.",
+  "apiError.AI_BUSY": "L'IA est occupée, réessayez plus tard.",
   "apiError.TAILOR_FAILED": "Impossible d’améliorer le CV.",
   "apiError.REPORT_FAILED": "Impossible de créer le rapport d’entretien.",
   "apiError.UNAUTHORIZED": "Connectez-vous puis réessayez.",

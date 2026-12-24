@@ -65,9 +65,9 @@ export async function PATCH(request: Request) {
     const nextPublic: Record<string, unknown> = {
       ...(existing.publicMetadata || {}),
       age: requestedAge,
+      // Clerk merges metadata — set null so a legacy public DOB is cleared.
+      dateOfBirth: null,
     }
-    // Migrate: strip DOB from public metadata if it was stored there.
-    delete nextPublic.dateOfBirth
 
     const nextPrivate: Record<string, unknown> = {
       ...(existing.privateMetadata || {}),
@@ -75,7 +75,9 @@ export async function PATCH(request: Request) {
     if (fromDob != null && dobRaw) {
       nextPrivate.dateOfBirth = dobRaw
     } else if (body?.dateOfBirth === null || body?.clearDateOfBirth === true) {
-      delete nextPrivate.dateOfBirth
+      // Clerk merges metadata — delete is a no-op; null clears the stored DOB.
+      nextPrivate.dateOfBirth = null
+      nextPrivate.age = requestedAge
     }
 
     await client.users.updateUserMetadata(userId, {

@@ -4,12 +4,14 @@ import { interviewSessionUpdateSchema } from '@/lib/validations'
 import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 import { logAndRespond } from '@/lib/api/route-errors'
 import { apiErrorBody } from '@/lib/api/error-codes'
+import { parseJsonBody } from '@/lib/api/parse-json-body'
 
 export async function PATCH(request: Request) {
   try {
     const userId = await requireClerkUserId()
-    const raw = await request.json()
-    const parsed = interviewSessionUpdateSchema.safeParse(raw)
+    const body = await parseJsonBody(request)
+    if (!body.ok) return body.response
+    const parsed = interviewSessionUpdateSchema.safeParse(body.value)
 
     if (!parsed.success) {
       return NextResponse.json(

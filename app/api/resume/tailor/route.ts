@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { clerkClient } from '@clerk/nextjs/server'
+import { aiBusyResponse, isAiBusyError } from '@/lib/api/ai-busy'
 import { apiErrorBody } from '@/lib/api/error-codes'
+import { parseJsonBody } from '@/lib/api/parse-json-body'
 import { runResumeTextAi } from '@/lib/resume/run-text-ai'
 import { resumeCheckerResultSchema } from '@/lib/resume/checker-schema'
 import { resumeTailorSchema, RESUME_INPUT_MAX_CHARS, type ResumeOutputLanguage } from '@/lib/validations'
@@ -29,7 +31,9 @@ export async function POST(request: Request) {
         { status: 429, headers: rateLimitHeaders(limited, 20) },
       )
     }
-    const raw = await request.json()
+    const body = await parseJsonBody(request)
+    if (!body.ok) return body.response
+    const raw = body.value as { resumeText?: unknown }
     if (typeof raw?.resumeText === 'string' && raw.resumeText.length > RESUME_INPUT_MAX_CHARS) {
       return NextResponse.json(
         apiErrorBody('INVALID_INPUT', 'Resume text must be 20,000 characters or fewer.'),
@@ -167,6 +171,7 @@ Return ONLY this JSON object:
     if (isMissingSupabaseEnv(error)) {
       return dataUnavailableResponse()
     }
+    if (isAiBusyError(error)) return aiBusyResponse()
     const message = error instanceof Error ? error.message : 'Failed to tailor resume'
     const status = message === 'Unauthorized' ? 401 : 500
     return NextResponse.json(

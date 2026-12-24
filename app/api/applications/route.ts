@@ -6,6 +6,7 @@ import { clerkClient } from '@clerk/nextjs/server'
 import { ageFromMetadata, canUseListingKind, eligibilityForAge } from '@/lib/jobs/eligibility'
 import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 import { apiErrorBody } from '@/lib/api/error-codes'
+import { parseJsonBody } from '@/lib/api/parse-json-body'
 import { isMissingColumnError, missingColumnName } from '@/lib/jobs/missing-column'
 
 const FULL_SELECT =
@@ -80,8 +81,9 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const userId = await requireClerkUserId()
-    const raw = await request.json()
-    const parsed = jobApplicationCreateSchema.safeParse(raw)
+    const body = await parseJsonBody(request)
+    if (!body.ok) return body.response
+    const parsed = jobApplicationCreateSchema.safeParse(body.value)
 
     if (!parsed.success) {
       return NextResponse.json(

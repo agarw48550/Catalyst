@@ -31,6 +31,7 @@ export async function runResumeTextAi(opts: {
       maxTokens: opts.maxTokens,
       images: opts.images,
       timeoutMs: opts.timeoutMs ?? 45_000,
+      allowReasoningJson: true,
     })
     const parsed = pick(result.text)
     return { text: JSON.stringify(parsed), model: result.model }
@@ -41,6 +42,7 @@ export async function runResumeTextAi(opts: {
     temperature: 0.25,
     maxTokens: opts.maxTokens,
     timeoutMs: opts.timeoutMs ?? RESUME_TEXT_MODEL_TIMEOUT_MS,
+    expectJson: true,
   })
   const parsed = pick(result.text)
   return { text: JSON.stringify(parsed), model: result.model }

@@ -186,6 +186,8 @@ export async function POST(request: Request) {
       { headers: { 'Cache-Control': 'no-store' } }
     )
   } catch (error: unknown) {
+    const { aiBusyResponse, isAiBusyError } = await import('@/lib/api/ai-busy')
+    if (isAiBusyError(error)) return aiBusyResponse()
     const timedOut = error instanceof Error && error.message === 'JOB_ADVICE_TIMEOUT'
     return NextResponse.json(
       apiErrorBody(

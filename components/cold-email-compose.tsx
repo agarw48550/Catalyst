@@ -28,6 +28,7 @@ import {
   type ColdEmailDraft,
   type ColdEmailSuggestion,
 } from '@/lib/jobs/cold-email'
+import { safeHttpHref } from '@/lib/security/http-url'
 import { heuristicColdEmailSuggestions } from '@/lib/jobs/cold-email-heuristics'
 import { useLanguage } from '@/lib/i18n/context'
 import { useToast } from '@/hooks/use-toast'
@@ -440,10 +441,10 @@ export function ColdEmailCompose(props: ColdEmailComposeProps) {
                   autoComplete="email"
                 />
               </label>
-              {!toAddress && props.contactPage && (
+              {!toAddress && safeHttpHref(props.contactPage) && (
                 <p className="hm-cold__hint">
                   {t('coldEmail.noPublicEmail')}{' '}
-                  <a href={props.contactPage} target="_blank" rel="noreferrer">
+                  <a href={safeHttpHref(props.contactPage)!} target="_blank" rel="noreferrer">
                     {t('coldEmail.openContactPage')}
                   </a>
                 </p>

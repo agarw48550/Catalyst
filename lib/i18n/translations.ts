@@ -45,6 +45,7 @@ const translationsBase = {
         'apiError.OFF_TOPIC': "This doesn't look like a resume and job description. Please paste real resume and job description text.",
         'apiError.AI_INVALID_JSON': 'AI response was not valid. Please try again with a shorter resume or job description.',
         'apiError.AI_INVALID_FORMAT': 'AI response did not match the resume checker format. Please try again.',
+        'apiError.AI_BUSY': 'AI is busy, try again later.',
         'apiError.TAILOR_FAILED': 'Failed to tailor resume.',
         'apiError.REPORT_FAILED': 'Failed to generate interview report.',
         'apiError.UNAUTHORIZED': 'Please sign in and try again.',

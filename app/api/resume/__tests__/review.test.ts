@@ -72,4 +72,18 @@ Figma, research`,
     expect(mockRunResumeTextAi.mock.calls[0][0].prompt).toContain('recent graduate')
     expect(mockRunResumeTextAi.mock.calls[0][0].prompt).not.toMatch(/kind resume coach for students/)
   })
+
+  it('returns 400 for malformed JSON bodies', async () => {
+    const response = await POST(
+      new Request('http://localhost/api/resume/review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{not-json',
+      }),
+    )
+    const payload = await response.json()
+    expect(response.status).toBe(400)
+    expect(payload.errorCode).toBe('INVALID_INPUT')
+    expect(mockRunResumeTextAi).not.toHaveBeenCalled()
+  })
 })
