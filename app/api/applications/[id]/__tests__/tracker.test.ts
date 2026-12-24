@@ -32,6 +32,11 @@ vi.mock('@/lib/supabase-clerk', () => ({
   })),
 }))
 
+vi.mock('@/lib/security/rate-limit', () => ({
+  enforceRateLimit: vi.fn().mockResolvedValue({ allowed: true, remaining: 59, resetAt: Date.now() }),
+  rateLimitHeaders: () => ({}),
+}))
+
 import { PATCH } from '../route'
 
 describe('PATCH /api/applications/[id] tracker', () => {
@@ -107,5 +112,17 @@ describe('PATCH /api/applications/[id] tracker', () => {
       { params: Promise.resolve({ id: '550e8400-e29b-41d4-a716-446655440000' }) },
     )
     expect(response.status).toBeGreaterThanOrEqual(400)
+  })
+
+  it('returns 400 for malformed JSON', async () => {
+    const response = await PATCH(
+      new Request('http://localhost/api/applications/550e8400-e29b-41d4-a716-446655440000', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{not-json',
+      }),
+      { params: Promise.resolve({ id: '550e8400-e29b-41d4-a716-446655440000' }) },
+    )
+    expect(response.status).toBe(400)
   })
 })

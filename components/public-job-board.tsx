@@ -133,6 +133,7 @@ export function PublicJobBoard() {
   const [searchError, setSearchError] = useState<string | null>(null)
   const [searching, setSearching] = useState(false)
   const [searched, setSearched] = useState(false)
+  const [eligibilityBlocked, setEligibilityBlocked] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [adzunaConfigured, setAdzunaConfigured] = useState(true)
   const [countryCode, setCountryCode] = useState<string>('')
@@ -284,6 +285,21 @@ export function PublicJobBoard() {
         const legacy = [payload.widenNote, payload.kindNote].filter(Boolean).join(' ').trim()
         setLegacyWidenNote(legacy || null)
       }
+      if (response.status === 403) {
+        const message = String(payload.error || '')
+        setEligibilityBlocked(
+          /age|12|settings/i.test(message) ? message : t('eligibility.tooYoung'),
+        )
+        setJobs([])
+        setHasMore(false)
+        setTotal(0)
+        setEntryCount(0)
+        setPageCount(0)
+        setNotice(null)
+        setSearching(false)
+        return
+      }
+      setEligibilityBlocked(null)
       if (!response.ok && !payload.notice) {
         throw new Error(payload.error || t('jobs.notice.error'))
       }
@@ -542,6 +558,17 @@ export function PublicJobBoard() {
         ) : null}
 
         <section className="hm-jobs__results" aria-busy={searching} aria-live="polite">
+          {eligibilityBlocked ? (
+            <div className="hm-jobs__empty" role="status">
+              <h2>{t('eligibility.ageRequired')}</h2>
+              <p>{eligibilityBlocked}</p>
+              <p>
+                <a href="/settings" className="hm-btn hm-btn--ghost">
+                  {t('settings.badge')}
+                </a>
+              </p>
+            </div>
+          ) : null}
           <div className="hm-jobs__results-head">
             <div>
               <h2>{t('jobs.results')}</h2>

@@ -71,6 +71,9 @@
   justify-content: space-between;
   gap: var(--space-md);
   min-height: 64px;
+  /* Lock height so Clerk auth island swap does not collapse the header (mobile CLS). */
+  height: 64px;
+  box-sizing: border-box;
   padding: var(--space-xs) var(--space-sm) var(--space-xs) var(--space-md);
   border-radius: var(--radius-pill);
   background: var(--color-card);
@@ -230,12 +233,16 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
 
 @media (max-width: 63.99rem) {
   .hm-nav {
+    /* Stable occupied height: padding + locked pill (avoids y127→y63 CLS). */
     padding-block: 0.35rem;
+    min-height: calc(56px + 0.7rem);
   }
 
   .hm-nav__pill {
     gap: var(--space-sm);
-    min-height: 52px;
+    /* Override desktop 64px lock — keep a fixed mobile height. */
+    height: 56px;
+    min-height: 56px;
     max-height: 56px;
     padding: 0.2rem var(--space-sm);
   }
@@ -1669,10 +1676,48 @@ html[dir='rtl'] .hm-path__join--line {
   min-height: min(70vh, 42rem);
 }
 
+.hm-jobs__layout {
+  /* Keep the jobs column tall before/after search so main + footer do not jump. */
+  min-height: min(78vh, 48rem);
+}
+
 .hm-jobs__results-skeleton {
   display: grid;
   gap: var(--space-md);
   min-height: min(60vh, 36rem);
+}
+
+.hm-jobs__panel--skeleton,
+.hm-jobs__form-skeleton {
+  min-height: 12rem;
+}
+
+.hm-jobs__form-skeleton {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.hm-jobs__form-skeleton > span {
+  display: block;
+  min-height: 2.75rem;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-paper-2) 80%, var(--color-edge));
+}
+
+@media (max-width: 48rem) {
+  .hm-jobs__layout,
+  .hm-jobs__results {
+    min-height: min(85vh, 52rem);
+  }
+
+  .hm-jobs__results-skeleton {
+    min-height: min(70vh, 40rem);
+  }
+
+  .hm-jobs__panel--skeleton,
+  .hm-jobs__form-skeleton {
+    min-height: 14rem;
+  }
 }
 
 .hm-jobs__results-skeleton > span {
@@ -2987,12 +3032,19 @@ html.hm-expect-session .hm-nav__cta--desktop {
 .hm-settings-stack .cl-profileSectionContent,
 .hm-settings-stack .cl-profileSectionContent p,
 .hm-settings-stack .cl-userPreviewMainIdentifier,
+.hm-settings-stack .cl-userPreviewSecondaryIdentifier,
+.hm-settings-stack .cl-headerTitle,
+.hm-settings-stack .cl-profileSectionTitleText,
 .hm-settings-stack .cl-identityPreviewText,
+.hm-settings-stack .cl-identityPreview,
 .hm-settings-stack .cl-userButtonPopoverIdentifier,
 .hm-settings-stack .cl-formFieldInput,
 .hm-settings-stack [data-localization-key*='email'],
+.hm-settings-stack [data-localization-key*='name'],
 .hm-settings-stack [class*='emailAddress'],
-.hm-settings-stack [class*='EmailAddress'] {
+.hm-settings-stack [class*='EmailAddress'],
+.hm-settings-stack [class*='fullName'],
+.hm-settings-stack [class*='FullName'] {
   overflow-wrap: anywhere;
   word-break: break-word;
   max-width: 100%;

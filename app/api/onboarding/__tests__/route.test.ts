@@ -10,6 +10,11 @@ vi.mock('@/lib/supabase-clerk', () => ({
   createSupabaseServerClient: vi.fn(async () => ({ from: mockFrom })),
 }))
 
+vi.mock('@/lib/security/rate-limit', () => ({
+  enforceRateLimit: vi.fn().mockResolvedValue({ allowed: true, remaining: 29, resetAt: Date.now() }),
+  rateLimitHeaders: () => ({}),
+}))
+
 import { GET, PATCH } from '../route'
 
 function thenableChain(result: { data?: unknown; error?: unknown }) {

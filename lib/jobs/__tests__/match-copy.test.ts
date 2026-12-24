@@ -93,6 +93,33 @@ describe('fallbackWhySuggested', () => {
     expect(why).not.toMatch(/Centre for Strategic Infocomm Technologies/)
     expect(why).not.toMatch(/youth-friendly internship/)
   })
+
+  it('never returns a circular field tautology for adults', () => {
+    const why = fallbackWhySuggested(
+      { ...singaporePoll, field: 'software engineering', kind: 'job', skills: '' },
+      {
+        title: 'Analyst',
+        company: 'Acme',
+        age: 23,
+        verifiedLocation: 'Singapore',
+      },
+    )
+    expect(why).not.toMatch(/lines up with software engineering.*exploring software engineering/i)
+    expect(why === '' || /listed in Singapore|internship|early-career/i.test(why)).toBe(true)
+  })
+
+  it('prefers a concrete skill overlap over field echo', () => {
+    const why = fallbackWhySuggested(
+      { ...singaporePoll, field: 'software engineering', skills: 'Python, React' },
+      {
+        title: 'Backend Engineer',
+        matchedSkill: 'Python',
+        age: 22,
+      },
+    )
+    expect(why).toMatch(/Python/i)
+    expect(why).not.toMatch(/exploring software engineering/i)
+  })
 })
 
 describe('formatDurationPhrase', () => {

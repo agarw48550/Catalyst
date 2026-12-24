@@ -10,6 +10,7 @@ import {
   jobStatusSuggestsFollowUp,
   type JobTrackerStatus,
 } from '@/lib/tracker/status'
+import { enforceRateLimit, rateLimitHeaders } from '@/lib/security/rate-limit'
 
 interface RouteParams {
   params: Promise<{ id: string }>
@@ -59,7 +60,22 @@ export async function PATCH(request: Request, { params }: RouteParams) {
     if (!id) {
       return NextResponse.json(apiErrorBody('INVALID_INPUT', 'Invalid application id.'), { status: 400 })
     }
-    const body = await request.json()
+    const limited = await enforceRateLimit({
+      key: `applications:patch:${userId}`,
+      limit: 60,
+      windowMs: 60 * 60 * 1000,
+    })
+    if (!limited.allowed) {
+      return NextResponse.json(
+        apiErrorBody('INVALID_INPUT', 'Too many updates. Please try again later.'),
+        { status: 429, headers: rateLimitHeaders(limited, 60) },
+      )
+    }
+
+    const body = await request.json().catch(() => null)
+    if (body == null || typeof body !== 'object') {
+      return NextResponse.json(apiErrorBody('INVALID_INPUT', 'Invalid JSON body.'), { status: 400 })
+    }
     const parsed = jobApplicationUpdateSchema.safeParse(body)
     if (!parsed.success) {
       return NextResponse.json(

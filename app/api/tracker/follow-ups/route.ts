@@ -23,13 +23,25 @@ const draftBodySchema = z.object({
 export async function GET() {
   try {
     const userId = await requireClerkUserId()
+    const limited = await enforceRateLimit({
+      key: `tracker-follow-ups:get:${userId}`,
+      limit: 120,
+      windowMs: 60 * 60 * 1000,
+    })
+    if (!limited.allowed) {
+      return NextResponse.json(
+        apiErrorBody('INVALID_INPUT', 'Too many follow-up checks. Please try again later.'),
+        { status: 429, headers: rateLimitHeaders(limited, 120) },
+      )
+    }
+
     const supabase = await createSupabaseServerClient()
     const now = new Date()
     const items: FollowUpItem[] = []
 
     const apps = await supabase
       .from('job_applications')
-      .select('id, job_title, company, follow_up_at')
+      .select('id, job_title, company, follow_up_at, tracker_status')
       .eq('user_id', userId)
       .not('follow_up_at', 'is', null)
       .order('follow_up_at', { ascending: true })
@@ -39,6 +51,9 @@ export async function GET() {
       for (const row of apps.data || []) {
         const followUpAt = row.follow_up_at
         if (!followUpAt || !isFollowUpDue(followUpAt, now)) continue
+        const status = String((row as { tracker_status?: string }).tracker_status || 'saved')
+        // Terminal outcomes should not keep nagging for a follow-up.
+        if (status === 'offer' || status === 'rejected') continue
         items.push({
           kind: 'job',
           id: row.id,
@@ -52,7 +67,7 @@ export async function GET() {
 
     const drafts = await supabase
       .from('cold_email_drafts')
-      .select('id, company, company_key, follow_up_at')
+      .select('id, company, company_key, follow_up_at, outreach_status')
       .eq('user_id', userId)
       .not('follow_up_at', 'is', null)
       .order('follow_up_at', { ascending: true })
@@ -62,6 +77,8 @@ export async function GET() {
       for (const row of drafts.data || []) {
         const followUpAt = row.follow_up_at
         if (!followUpAt || !isFollowUpDue(followUpAt, now)) continue
+        const status = String((row as { outreach_status?: string }).outreach_status || 'draft')
+        if (status === 'replied') continue
         items.push({
           kind: 'outreach',
           id: row.id,

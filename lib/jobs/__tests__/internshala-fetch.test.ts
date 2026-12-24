@@ -22,14 +22,11 @@ describe('Internshala fetch size cap', () => {
     const bigHtml = `<a id="job_title" href="/internship/detail/software-development-internship-in-coimbatore-at-acme123">Software Development</a>
       <p class="company-name">Acme Labs</p>${'x'.repeat(450_000)}`
 
-    vi.mocked(safeFetch).mockImplementation(async (_url, options) => {
-      expect(options?.maxBytes).toBe(INTERNSHALA_MAX_BYTES)
-      return {
-        ok: true,
-        status: 200,
-        text: async () => bigHtml,
-      } as Response
-    })
+    vi.mocked(safeFetch).mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => bigHtml,
+    } as Response)
 
     const rows = await fetchInternshalaCandidates(
       {
@@ -56,6 +53,9 @@ describe('Internshala fetch size cap', () => {
     )
 
     expect(safeFetch).toHaveBeenCalled()
+    expect(
+      vi.mocked(safeFetch).mock.calls.every(([, options]) => options?.maxBytes === INTERNSHALA_MAX_BYTES),
+    ).toBe(true)
     expect(rows.some((row) => /acme/i.test(row.company))).toBe(true)
   })
 

@@ -159,11 +159,15 @@ export function listingDisplayTitle(title: string): string {
   // Keep team suffixes like "(IT Applications)" — they distinguish CSIT tracks.
   // Only strip location / employment-type parens.
   cleaned = cleaned.replace(/\s*\((?:Remote|Singapore|SG|Full[\s-]?time|Part[\s-]?time|Hybrid)\)\s*$/i, '')
-  // "Full Stack Developer _DC_.NET + Angular_7 to 8 yrs" → drop underscore junk + trailing yrs.
+  // "Full Stack Developer _DC_.NET + Angular_7 to 8 yrs" / "Software Engineer_Full_Stack"
   cleaned = cleaned.replace(/_/g, ' ')
+  // Jobster / ATS req ids: "#1878", "Req 12345", trailing bare job numbers.
+  cleaned = cleaned.replace(/\s*#\s*\d{2,}\b/g, '')
+  cleaned = cleaned.replace(/\b(?:req(?:uisition)?|job)\s*#?\s*\d{3,}\b/gi, '')
   cleaned = cleaned.replace(/\b\d+\s*(?:to|[-–])\s*\d+\s*(?:years?|yrs?)\b/gi, '')
   cleaned = cleaned.replace(/\b\d+\s*\+?\s*(?:years?|yrs?)\b/gi, '')
   cleaned = cleaned.replace(/\s{2,}/g, ' ').trim()
+  cleaned = cleaned.replace(/[\s|·–—-]+$/g, '').trim()
   return cleaned.replace(/\s+/g, ' ').trim()
 }
 

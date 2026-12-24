@@ -294,12 +294,41 @@ export function ResumeBuilderWizard({
   }
 
   function validateExperienceStep(): boolean {
-    const nonEmpty = data.experience.filter((entry) => !isExperienceEntryEmpty(entry))
-    if (!nonEmpty.length) return true
+    const indexed = data.experience
+      .map((entry, index) => ({ entry, index }))
+      .filter(({ entry }) => !isExperienceEntryEmpty(entry))
+    if (!indexed.length) {
+      setFieldErrors({})
+      return true
+    }
     const experienceSchema = resumeBuilderSchema.shape.experience
-    const parsed = experienceSchema.safeParse(nonEmpty)
-    if (parsed.success) return true
-    setError(t('builder.completeField'))
+    const parsed = experienceSchema.safeParse(indexed.map(({ entry }) => entry))
+    if (parsed.success) {
+      setFieldErrors({})
+      return true
+    }
+    const EXP_FIELD_LABELS: Record<string, TranslationKey> = {
+      jobTitle: 'builder.jobTitle',
+      company: 'builder.company',
+      location: 'builder.experienceLocation',
+      startDate: 'builder.startDate',
+      endDate: 'builder.endDate',
+      highlights: 'builder.highlights',
+    }
+    const next: FieldErrors = {}
+    let first: string | undefined
+    for (const issue of parsed.error.issues) {
+      const row = typeof issue.path[0] === 'number' ? issue.path[0] : 0
+      const field = String(issue.path[1] || 'jobTitle')
+      const realIndex = indexed[row]?.index ?? row
+      const fieldPath = `experience.${realIndex}.${field}`
+      if (!first) first = fieldPath
+      const labelKey = EXP_FIELD_LABELS[field] || 'builder.jobTitle'
+      next[fieldPath] = t('builder.completeNamedField').replace('{field}', t(labelKey))
+    }
+    if (first) next._first = first
+    setFieldErrors(next)
+    setError(first ? next[first] || t('builder.completeField') : t('builder.completeField'))
     return false
   }
 
@@ -557,6 +586,8 @@ export function ResumeBuilderWizard({
               data={data}
               t={t}
               placeholders={placeholders}
+              fieldErrors={fieldErrors}
+              invalidClass={invalidClass}
               onUpdate={updateExperience}
               onAdd={() =>
                 setData((current) => ({
@@ -868,6 +899,8 @@ function ExperienceStep(props: {
   data: ResumeBuilderData
   t: (key: TranslationKey) => string
   placeholders: ReturnType<typeof ageAwarePlaceholders>
+  fieldErrors: FieldErrors
+  invalidClass: (path: string) => string
   onUpdate: (
     index: number,
     field: keyof ResumeBuilderData['experience'][number],
@@ -888,6 +921,8 @@ function ExperienceStep(props: {
     data,
     t,
     placeholders,
+    fieldErrors,
+    invalidClass,
     onUpdate,
     onAdd,
     onRemove,
@@ -924,46 +959,67 @@ function ExperienceStep(props: {
             )}
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={t('builder.jobTitle')}>
+            <Field label={t('builder.jobTitle')} error={fieldErrors[`experience.${index}.jobTitle`]}>
               <Input
                 aria-label={t('builder.jobTitle')}
+                data-field={`experience.${index}.jobTitle`}
+                aria-invalid={Boolean(fieldErrors[`experience.${index}.jobTitle`])}
+                className={invalidClass(`experience.${index}.jobTitle`)}
                 placeholder={placeholders.experienceTitle}
                 value={item.jobTitle}
                 onChange={(event) => onUpdate(index, 'jobTitle', event.target.value)}
               />
             </Field>
-            <Field label={t('builder.company')}>
+            <Field label={t('builder.company')} error={fieldErrors[`experience.${index}.company`]}>
               <Input
                 aria-label={t('builder.company')}
+                data-field={`experience.${index}.company`}
+                aria-invalid={Boolean(fieldErrors[`experience.${index}.company`])}
+                className={invalidClass(`experience.${index}.company`)}
                 value={item.company}
                 onChange={(event) => onUpdate(index, 'company', event.target.value)}
               />
             </Field>
-            <Field label={t('builder.experienceLocation')}>
+            <Field
+              label={t('builder.experienceLocation')}
+              error={fieldErrors[`experience.${index}.location`]}
+            >
               <Input
                 aria-label={t('builder.experienceLocation')}
+                data-field={`experience.${index}.location`}
+                aria-invalid={Boolean(fieldErrors[`experience.${index}.location`])}
+                className={invalidClass(`experience.${index}.location`)}
                 value={item.location}
                 onChange={(event) => onUpdate(index, 'location', event.target.value)}
               />
             </Field>
-            <Field label={t('builder.startDate')}>
+            <Field label={t('builder.startDate')} error={fieldErrors[`experience.${index}.startDate`]}>
               <Input
                 aria-label={t('builder.startDate')}
+                data-field={`experience.${index}.startDate`}
+                aria-invalid={Boolean(fieldErrors[`experience.${index}.startDate`])}
+                className={invalidClass(`experience.${index}.startDate`)}
                 value={item.startDate}
                 onChange={(event) => onUpdate(index, 'startDate', event.target.value)}
               />
             </Field>
-            <Field label={t('builder.endDate')}>
+            <Field label={t('builder.endDate')} error={fieldErrors[`experience.${index}.endDate`]}>
               <Input
                 aria-label={t('builder.endDate')}
+                data-field={`experience.${index}.endDate`}
+                aria-invalid={Boolean(fieldErrors[`experience.${index}.endDate`])}
+                className={invalidClass(`experience.${index}.endDate`)}
                 value={item.endDate}
                 onChange={(event) => onUpdate(index, 'endDate', event.target.value)}
               />
             </Field>
           </div>
-          <Field label={t('builder.highlights')}>
+          <Field label={t('builder.highlights')} error={fieldErrors[`experience.${index}.highlights`]}>
             <Textarea
               aria-label={t('builder.highlights')}
+              data-field={`experience.${index}.highlights`}
+              aria-invalid={Boolean(fieldErrors[`experience.${index}.highlights`])}
+              className={invalidClass(`experience.${index}.highlights`)}
               placeholder={placeholders.experienceHighlight}
               value={item.highlights}
               onChange={(event) => onUpdate(index, 'highlights', event.target.value)}

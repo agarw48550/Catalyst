@@ -194,7 +194,7 @@ export function fallbackWhySuggested(
     fieldKey.length >= 3 &&
     new RegExp(`\\b${escapeRegExp(fieldKey)}\\b`, 'i').test(String(options.title || ''))
 
-  // Prefer skill / field overlap / remote / duration / salary over bare company.
+  // Prefer concrete skill overlap; never invent a circular "lines up with X / exploring X".
   const listingDetail = concreteSkill
     ? `It mentions ${concreteSkill}`
     : fieldInListing
@@ -207,29 +207,32 @@ export function fallbackWhySuggested(
             ? `Pay is listed around ${options.salary}`
             : poll.kind === 'internship'
               ? 'It is posted as an internship'
-              : fieldKey.length >= 3
-                ? `It lines up with ${field}`
-                : options.company
-                  ? `It is at ${options.company}`
-                  : null
+              : null
 
-  // Profile detail — skills/field first; avoid generic early-career when we already named the field.
   const profileDetail = pollSkill
     ? `you want to use ${pollSkill}`
     : concreteSkill
       ? `you are building ${concreteSkill} experience`
-      : fieldKey.length >= 3 && !fieldInListing
-        ? `you are exploring ${field}`
-        : options.age != null && options.age < 18
-          ? 'you are looking for student-friendly roles'
-          : poll.kind === 'internship'
-            ? 'you are looking for an internship'
+      : options.age != null && options.age < 18
+        ? 'you are looking for student-friendly roles'
+        : poll.kind === 'internship'
+          ? 'you are looking for an internship'
+          : options.age != null && options.age <= 25
+            ? 'you are looking for early-career roles'
             : null
 
   if (langOf(poll) === 'en') {
-    // Avoid "It is at Acme, which fits because you are looking for early-career roles".
+    // Pair listing + profile only when they add different facts (no tautology).
     if (listingDetail && profileDetail && !/^It is at /.test(listingDetail)) {
-      return `${listingDetail}, which fits because ${profileDetail}.`
+      const sameFieldEcho =
+        fieldKey.length >= 3 &&
+        listingDetail.toLowerCase().includes(fieldKey) &&
+        profileDetail.toLowerCase().includes(fieldKey) &&
+        !concreteSkill &&
+        !pollSkill
+      if (!sameFieldEcho) {
+        return `${listingDetail}, which fits because ${profileDetail}.`
+      }
     }
     if (listingDetail) return `${listingDetail}.`
     if (location && profileDetail) return `It is listed in ${location}, which fits because ${profileDetail}.`

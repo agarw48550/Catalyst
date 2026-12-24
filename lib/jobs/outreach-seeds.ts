@@ -676,20 +676,45 @@ export function contactForSeed(seed: OutreachSeed): OutreachSeed['contact'] {
   return { kind: 'page', value: seed.evidence.url }
 }
 
-export function seedToOutreachCompany(seed: OutreachSeed, interests: string): OutreachCompany {
-  const evidenceTitle =
-    seed.evidence.scope === 'general_student'
+/** Rewrite school/JC evidence for adults so cards cite early-career / intern pathways. */
+export function adultizeEvidenceText(text: string): string {
+  return String(text || '')
+    .replace(/\bsecondary and JC students\b/gi, 'interns and early-career applicants')
+    .replace(/\bJC and polytechnic talent\b/gi, 'interns and early-career applicants')
+    .replace(/\bsecondary and JC\b/gi, 'early-career')
+    .replace(/\bschool students\b/gi, 'interns and early-career applicants')
+    .replace(/\bhigh[\s-]?school students\b/gi, 'interns and early-career applicants')
+    .replace(/\bsecondary school students\b/gi, 'interns and early-career applicants')
+    .replace(/\bJC students\b/gi, 'early-career applicants')
+    .replace(/\bwork attachments?\b/gi, 'internships')
+    .replace(/\bjob shadowing\b/gi, 'early-career programmes')
+    .replace(/\bstudent attachment\b/gi, 'internship')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+}
+
+export function seedToOutreachCompany(
+  seed: OutreachSeed,
+  interests: string,
+  options: { age?: number | null } = {},
+): OutreachCompany {
+  const adult = options.age != null && options.age >= 18
+  const evidenceTitle = adult
+    ? adultizeEvidenceText(seed.evidence.title) || seed.evidence.title
+    : seed.evidence.scope === 'general_student'
       ? `${seed.evidence.title} (general student programmes)`
       : seed.evidence.title
+  const snippet = adult ? adultizeEvidenceText(seed.evidence.snippet) : seed.evidence.snippet
+  const whyFits = adult ? adultizeEvidenceText(seed.whyFits) : seed.whyFits
   return {
     company: seed.company,
     companyDomain: seed.companyDomain,
-    whyFits: seed.whyFits,
+    whyFits,
     evidence: {
       title: evidenceTitle,
       url: seed.evidence.url,
-      snippet: seed.evidence.snippet,
-      scope: seed.evidence.scope,
+      snippet,
+      scope: adult ? 'general_student' : seed.evidence.scope,
     },
     contact: contactForSeed(seed),
     interests,

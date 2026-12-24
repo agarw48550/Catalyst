@@ -129,6 +129,9 @@ describe('company from title', () => {
     expect(
       listingDisplayTitle('Full Stack Developer _DC_.NET + Angular_7 to 8 yrs')
     ).toBe('Full Stack Developer DC .NET + Angular')
+    expect(listingDisplayTitle('Software Engineer_Full_Stack')).toBe('Software Engineer Full Stack')
+    expect(listingDisplayTitle('Frontend Developer #1878')).toBe('Frontend Developer')
+    expect(listingDisplayTitle('QA Engineer Req 4421')).toBe('QA Engineer')
   })
 
   it('title-cases shouting employers and keeps known acronyms', () => {

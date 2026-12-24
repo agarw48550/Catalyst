@@ -7,6 +7,7 @@ import { isMissingColumnError } from '@/lib/jobs/missing-column'
 import { isOnboardingDone } from '@/lib/onboarding/goals'
 import { createSupabaseServerClient, requireClerkUserId } from '@/lib/supabase-clerk'
 import { onboardingGoalSchema } from '@/lib/validations'
+import { enforceRateLimit, rateLimitHeaders } from '@/lib/security/rate-limit'
 
 const patchSchema = z.object({
   goal: onboardingGoalSchema.optional(),
@@ -73,6 +74,17 @@ export async function GET() {
 export async function PATCH(request: Request) {
   try {
     const userId = await requireClerkUserId()
+    const limited = await enforceRateLimit({
+      key: `onboarding:patch:${userId}`,
+      limit: 30,
+      windowMs: 60 * 60 * 1000,
+    })
+    if (!limited.allowed) {
+      return NextResponse.json(
+        apiErrorBody('INVALID_INPUT', 'Too many onboarding updates. Please try again later.'),
+        { status: 429, headers: rateLimitHeaders(limited, 30) },
+      )
+    }
     const raw = await request.json().catch(() => null)
     const parsed = patchSchema.safeParse(raw)
     if (!parsed.success) {

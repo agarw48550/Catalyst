@@ -49,6 +49,25 @@ describe('ResumeBuilderWizard', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Include a country code')
   })
 
+  it('names and highlights incomplete experience fields', () => {
+    render(<ResumeBuilderWizard onComplete={vi.fn()} onUseExisting={vi.fn()} userAge={22} />)
+
+    fill('Full name', 'Ananya Rao')
+    fill('Email', 'ananya@example.com')
+    fill('Phone', '+91 98765 43210')
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    fill('Professional summary', 'Recent graduate interested in product design internships.')
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+
+    fill('Job title', 'Intern')
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+
+    expect(screen.getByRole('alert').textContent).toMatch(
+      /Fix (Company|Job title|Start date|End date|Highlights)/i,
+    )
+    expect(document.querySelector('[aria-invalid="true"]')).toBeTruthy()
+  })
+
   it('guides users through sections, shows live preview, and allows skipping experience', () => {
     const onComplete = vi.fn()
     render(<ResumeBuilderWizard onComplete={onComplete} onUseExisting={vi.fn()} userAge={22} />)

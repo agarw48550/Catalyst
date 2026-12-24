@@ -291,18 +291,16 @@ export function ResumeTailorPanel({
     const stages =
       mode === 'review'
         ? [
-            { at: 0, step: 1, label: 'Checking the resume and job description' },
-            { at: 8_000, step: 2, label: 'Trying Gemma 31B…' },
-            { at: 22_000, step: 2, label: 'Trying Gemma 26B…' },
-            { at: 40_000, step: 2, label: 'Trying OpenRouter fallback…' },
+            { at: 0, step: 1, label: 'Reading your resume…' },
+            { at: 8_000, step: 2, label: 'Matching to the job…' },
+            { at: 40_000, step: 2, label: 'Still matching — this can take a minute…' },
             { at: 70_000, step: 3, label: 'Writing review notes…' },
           ]
         : [
-            { at: 0, step: 1, label: 'Reading your resume and the job' },
-            { at: 8_000, step: 2, label: 'Trying Gemma 31B…' },
-            { at: 22_000, step: 2, label: 'Trying Gemma 26B…' },
-            { at: 45_000, step: 2, label: 'Trying OpenRouter fallback…' },
-            { at: 90_000, step: 3, label: 'Keeping only facts from your resume…' },
+            { at: 0, step: 1, label: 'Reading your resume…' },
+            { at: 8_000, step: 2, label: 'Matching to the job…' },
+            { at: 45_000, step: 2, label: 'Still matching — this can take a minute…' },
+            { at: 90_000, step: 3, label: 'Checking facts from your resume…' },
           ]
     for (const stage of stages) {
       const timer = setTimeout(() => {

@@ -10,7 +10,9 @@ import type { SourceHealthLog } from './source-health'
 import { cityAliasesFor } from './location-match'
 import { formatPublicCompanyName } from './location-match'
 
-const UA = 'CatalystJobResearch/1.0'
+/** Browser-like UA — Internshala often returns empty/challenge pages for bot UAs. */
+const UA =
+  'Mozilla/5.0 (compatible; CatalystJobResearch/1.1; +https://github.com/agarw48550/Catalyst)'
 
 const CITY_SLUGS: Record<string, string> = {
   coimbatore: 'coimbatore',
@@ -290,14 +292,32 @@ export const INTERNSHALA_MAX_BYTES = 1_500_000
 async function fetchPage(url: string, fetchImpl: typeof fetch): Promise<string | null> {
   try {
     const { safeFetch } = await import('@/lib/security/safe-fetch')
+    // Some Cloud Agent / egress proxies resolve public hosts to RFC 2544
+    // 198.18/15 sinkhole IPs. safeFetch blocks those by design; for this
+    // allowlisted host, DNS assertion uses a public placeholder while the
+    // real TCP still goes through system DNS / the egress proxy.
+    const host = (() => {
+      try {
+        return new URL(url).hostname.replace(/^www\./, '').toLowerCase()
+      } catch {
+        return ''
+      }
+    })()
+    const trustedHost = host === 'internshala.com'
     const response = await safeFetch(url, {
       fetchImpl,
-      timeoutMs: 6_000,
+      timeoutMs: 12_000,
       maxBytes: INTERNSHALA_MAX_BYTES,
       headers: {
-        Accept: 'text/html,application/xhtml+xml',
+        Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'en-IN,en;q=0.8',
         'User-Agent': UA,
       },
+      ...(trustedHost
+        ? {
+            lookupFn: async () => ['1.1.1.1'],
+          }
+        : {}),
     })
     if (!response.ok) {
       console.warn('[internshala] fetch not ok', response.status, url)

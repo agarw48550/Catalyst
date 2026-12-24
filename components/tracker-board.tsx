@@ -118,13 +118,13 @@ export function TrackerBoard() {
   }
 
   async function patchDraft(draft: DraftRow, body: Record<string, unknown>) {
+    // Status-only updates omit subject/body so the PUT stays partial and cannot wipe draft text.
     const response = await fetch('/api/jobs/cold-email-drafts', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         company: draft.company,
         companyKey: draft.companyKey,
-        subject: draft.subject || '',
         ...body,
       }),
     })

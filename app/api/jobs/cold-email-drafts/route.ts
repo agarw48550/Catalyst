@@ -13,18 +13,20 @@ import {
 } from '@/lib/tracker/status'
 import { outreachTrackerStatusSchema } from '@/lib/validations'
 import { isMissingColumnError } from '@/lib/jobs/missing-column'
+import { enforceRateLimit, rateLimitHeaders } from '@/lib/security/rate-limit'
 
 const upsertSchema = z.object({
   company: z.string().trim().min(1).max(120),
   companyKey: z.string().trim().min(1).max(80).optional(),
-  toAddress: z.string().trim().max(200).optional().default(''),
-  subject: z.string().trim().max(200).optional().default(''),
-  body: z.string().trim().max(8000).optional().default(''),
+  // Optional without defaults — omitted fields must not overwrite existing draft text.
+  toAddress: z.string().trim().max(200).optional(),
+  subject: z.string().trim().max(200).optional(),
+  body: z.string().trim().max(8000).optional(),
   contactPage: optionalHttpUrlSchema,
   interests: z.string().trim().max(240).nullable().optional(),
   evidenceUrl: optionalHttpUrlSchema,
   resumeApplicationId: z.string().uuid().nullable().optional(),
-  resumeAttached: z.boolean().optional().default(false),
+  resumeAttached: z.boolean().optional(),
   outreachStatus: outreachTrackerStatusSchema.optional(),
   followUpAt: z.string().datetime().nullable().optional(),
   followUpNote: z.string().trim().max(400).nullable().optional(),
@@ -105,6 +107,18 @@ export async function GET(request: Request) {
 export async function PUT(request: Request) {
   try {
     const userId = await requireClerkUserId()
+    const limited = await enforceRateLimit({
+      key: `cold-email-drafts:put:${userId}`,
+      limit: 60,
+      windowMs: 60 * 60 * 1000,
+    })
+    if (!limited.allowed) {
+      return NextResponse.json(
+        apiErrorBody('INVALID_INPUT', 'Too many draft saves. Please try again later.'),
+        { status: 429, headers: rateLimitHeaders(limited, 60) },
+      )
+    }
+
     const raw = await request.json().catch(() => null)
     const parsed = upsertSchema.safeParse(raw)
     if (!parsed.success) {
@@ -136,22 +150,34 @@ export async function PUT(request: Request) {
       sentAt = new Date().toISOString()
     }
 
+    // Partial upsert: only write columns the client actually sent (plus identity keys).
+    // Typed loosely for Supabase upsert overloads; required identity fields always set.
     const row = {
       user_id: userId,
       company_key: companyKey,
       company: parsed.data.company,
-      to_address: parsed.data.toAddress || '',
-      subject: parsed.data.subject || '',
-      body: parsed.data.body || '',
-      contact_page: parsed.data.contactPage || null,
-      interests: parsed.data.interests || null,
-      evidence_url: parsed.data.evidenceUrl || null,
-      resume_application_id: parsed.data.resumeApplicationId || null,
-      resume_attached: parsed.data.resumeAttached,
       updated_at: new Date().toISOString(),
+      ...(parsed.data.toAddress !== undefined ? { to_address: parsed.data.toAddress } : {}),
+      ...(parsed.data.subject !== undefined ? { subject: parsed.data.subject } : {}),
+      ...(parsed.data.body !== undefined ? { body: parsed.data.body } : {}),
+      ...(parsed.data.contactPage !== undefined
+        ? { contact_page: parsed.data.contactPage || null }
+        : {}),
+      ...(parsed.data.interests !== undefined ? { interests: parsed.data.interests } : {}),
+      ...(parsed.data.evidenceUrl !== undefined
+        ? { evidence_url: parsed.data.evidenceUrl || null }
+        : {}),
+      ...(parsed.data.resumeApplicationId !== undefined
+        ? { resume_application_id: parsed.data.resumeApplicationId }
+        : {}),
+      ...(parsed.data.resumeAttached !== undefined
+        ? { resume_attached: parsed.data.resumeAttached }
+        : {}),
       ...(outreachStatus !== undefined ? { outreach_status: outreachStatus } : {}),
       ...(followUpAt !== undefined ? { follow_up_at: followUpAt } : {}),
-      ...(parsed.data.followUpNote !== undefined ? { follow_up_note: parsed.data.followUpNote } : {}),
+      ...(parsed.data.followUpNote !== undefined
+        ? { follow_up_note: parsed.data.followUpNote }
+        : {}),
       ...(sentAt ? { sent_at: sentAt } : {}),
     }
 

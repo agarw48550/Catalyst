@@ -389,7 +389,7 @@ const translationsBase = {
         'about.includes.bullet4': 'Live AI interview practice with a report',
         'about.removed.title': 'Coming soon',
         'about.removed.desc':
-          'Next: reliable review/tailor, goal-based onboarding, then Gmail send.',
+          'Next: more reliable review and tailor, then optional Gmail send.',
 
         // Features Page
         'featuresPage.home': 'Home',

@@ -68,7 +68,6 @@ export default function AboutPage() {
               <h2>{t('about.removed.title')}</h2>
               <ul>
                 <li>{t('home.roadmap.tailor')}</li>
-                <li>{t('home.roadmap.onboarding')}</li>
                 <li>{t('home.roadmap.gmail')}</li>
               </ul>
               <p style={{ marginTop: 'var(--space-md)' }}>{t('about.removed.desc')}</p>

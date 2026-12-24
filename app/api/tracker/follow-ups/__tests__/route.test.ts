@@ -53,11 +53,52 @@ describe('/api/tracker/follow-ups', () => {
     mockFrom.mockImplementation((table: string) => {
       if (table === 'job_applications') {
         return chain([
-          { id: 'a1', job_title: 'Intern', company: 'Acme', follow_up_at: past },
-          { id: 'a2', job_title: 'Later', company: 'Beta', follow_up_at: future },
+          {
+            id: 'a1',
+            job_title: 'Intern',
+            company: 'Acme',
+            follow_up_at: past,
+            tracker_status: 'applied',
+          },
+          {
+            id: 'a2',
+            job_title: 'Later',
+            company: 'Beta',
+            follow_up_at: future,
+            tracker_status: 'saved',
+          },
+          {
+            id: 'a3',
+            job_title: 'Rejected role',
+            company: 'Nope',
+            follow_up_at: past,
+            tracker_status: 'rejected',
+          },
+          {
+            id: 'a4',
+            job_title: 'Offer role',
+            company: 'Yes',
+            follow_up_at: past,
+            tracker_status: 'offer',
+          },
         ])
       }
-      return chain([{ id: 'd1', company: 'Gamma', company_key: 'gamma', follow_up_at: past }])
+      return chain([
+        {
+          id: 'd1',
+          company: 'Gamma',
+          company_key: 'gamma',
+          follow_up_at: past,
+          outreach_status: 'sent',
+        },
+        {
+          id: 'd2',
+          company: 'Replied Co',
+          company_key: 'replied',
+          follow_up_at: past,
+          outreach_status: 'replied',
+        },
+      ])
     })
 
     const response = await GET()
@@ -66,6 +107,10 @@ describe('/api/tracker/follow-ups', () => {
     expect(body.dueCount).toBe(2)
     expect(body.items).toHaveLength(2)
     expect(body.items.every((item: { followUpAt: string }) => item.followUpAt === past)).toBe(true)
+    expect(body.items.map((item: { company: string }) => item.company).sort()).toEqual([
+      'Acme',
+      'Gamma',
+    ])
   })
 
   it('returns 404 when drafting a follow-up for another user id', async () => {

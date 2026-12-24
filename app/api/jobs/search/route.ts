@@ -5,6 +5,7 @@ import { geoHeadersFromRequest } from '@/lib/jobs/location-context'
 import { clientIpFromRequest } from '@/lib/security/request-ip'
 import { enforceRateLimit, rateLimitHeaders } from '@/lib/security/rate-limit'
 import { userAgeFromClerkUser } from '@/lib/jobs/user-age'
+import { eligibilityForAge } from '@/lib/jobs/eligibility'
 import { apiErrorBody } from '@/lib/api/error-codes'
 
 export const runtime = 'nodejs'
@@ -56,6 +57,23 @@ export async function GET(request: Request) {
   }
 
   const age = await signedInAge()
+  // Signed-in visitors must meet the same age gate as /api/jobs/match.
+  // Anonymous visitors may still browse public listings.
+  if (age != null) {
+    const eligibility = eligibilityForAge(age)
+    if (!eligibility.ok) {
+      return NextResponse.json(
+        apiErrorBody(
+          'INVALID_INPUT',
+          eligibility.reason === 'too_young'
+            ? 'You need to be at least 12 to search for jobs or internships.'
+            : 'Add your age in Settings before searching for jobs.',
+        ),
+        { status: 403 },
+      )
+    }
+  }
+
   const result = await searchPublicJobs(parsed.filters, {
     geo: geoHeadersFromRequest(request),
     age,
