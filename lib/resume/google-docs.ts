@@ -3,16 +3,9 @@
  * via the public export endpoints (no OAuth).
  */
 
-const DOC_ID_RE =
-  /(?:docs\.google\.com\/document\/d\/|drive\.google\.com\/file\/d\/)([a-zA-Z0-9_-]+)/i
+import { extractGoogleDocId } from './google-doc-id'
 
-export function extractGoogleDocId(urlOrId: string): string | null {
-  const trimmed = urlOrId.trim()
-  if (!trimmed) return null
-  if (/^[a-zA-Z0-9_-]{20,}$/.test(trimmed) && !trimmed.includes('/')) return trimmed
-  const match = trimmed.match(DOC_ID_RE)
-  return match?.[1] || null
-}
+export { extractGoogleDocId }
 
 export function googleDocExportUrl(docId: string, format: 'txt' | 'pdf'): string {
   return `https://docs.google.com/document/d/${encodeURIComponent(docId)}/export?format=${format}`

@@ -15,7 +15,7 @@ import {
   listingDisplayTitle,
   resolveCompanyName,
 } from '@/lib/jobs/company-from-title'
-import { inferListingJobType } from '@/lib/jobs/aggregate'
+import { inferListingJobType } from '@/lib/jobs/listing-kind'
 import {
   employerFromGlassdoorUrl,
   employerFromInternSgUrl,

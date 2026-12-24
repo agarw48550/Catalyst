@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { apiErrorBody } from '@/lib/api/error-codes'
-import { extractGoogleDocId } from '@/lib/resume/google-docs'
+import { extractGoogleDocId } from '@/lib/resume/google-doc-id'
 import {
   googleDocsOAuthConfigured,
   isDocsWritebackEnabled,
