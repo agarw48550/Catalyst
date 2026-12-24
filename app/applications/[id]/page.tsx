@@ -292,6 +292,7 @@ function ApplicationPageInner() {
           </button>
         ))}
       </div>
+      {!hasResume ? <p className="hm-dash__note">{t('apps.tabsNeedResume')}</p> : null}
 
       {section === 'resume' && (
         <section

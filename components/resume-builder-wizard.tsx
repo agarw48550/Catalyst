@@ -256,6 +256,18 @@ export function ResumeBuilderWizard({
     })
   }
 
+  const CONTACT_FIELD_LABEL_KEYS: Record<string, TranslationKey> = {
+    'contact.fullName': 'builder.fullName',
+    'contact.email': 'builder.email',
+    'contact.phone': 'builder.phone',
+    'contact.location': 'builder.location',
+  }
+
+  function completeNamedFieldMessage(fieldPath: string): string {
+    const labelKey = CONTACT_FIELD_LABEL_KEYS[fieldPath] || 'builder.fullName'
+    return t('builder.completeNamedField').replace('{field}', t(labelKey))
+  }
+
   function validateContactStep(): boolean {
     const result = resumeBuilderSchema.shape.contact.safeParse(data.contact)
     if (result.success) {
@@ -265,16 +277,19 @@ export function ResumeBuilderWizard({
     const next: FieldErrors = {}
     let first: string | undefined
     for (const issue of result.error.issues) {
-      const path = `contact.${issue.path.join('.')}`.replace(/^contact\.$/, 'contact.')
       const fieldPath = issue.path.length ? `contact.${String(issue.path[0])}` : 'contact.fullName'
       if (!first) first = fieldPath
       if (issue.message === 'email_invalid') next[fieldPath] = t('builder.emailInvalid')
       else if (issue.message === 'phone_country_code') next[fieldPath] = t('builder.phoneCountryCode')
-      else next[fieldPath] = t('builder.completeField')
+      else next[fieldPath] = completeNamedFieldMessage(fieldPath)
     }
     if (first) next._first = first
     setFieldErrors(next)
-    setError(next['contact.email'] || next['contact.phone'] || t('builder.completeField'))
+    setError(
+      next['contact.email'] ||
+        next['contact.phone'] ||
+        (first ? completeNamedFieldMessage(first) : t('builder.completeField'))
+    )
     return false
   }
 

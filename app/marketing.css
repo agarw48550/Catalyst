@@ -1207,7 +1207,7 @@ html[dir='rtl'] .hm-path__join--line {
   align-content: start;
   grid-auto-rows: min-content;
   gap: 0.18rem;
-  overflow: hidden;
+  overflow: visible;
   background:
     linear-gradient(165deg, color-mix(in oklab, var(--color-card) 88%, var(--color-paper-2)), var(--color-card));
 }
@@ -1264,9 +1264,11 @@ html[dir='rtl'] .hm-path__join--line {
 }
 
 .hm-sheet__line-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow: visible;
+  text-overflow: unset;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1663,13 +1665,14 @@ html[dir='rtl'] .hm-path__join--line {
 
 .hm-jobs__results {
   margin-top: var(--space-2xl);
-  min-height: 28rem;
+  /* Reserve space so footer does not jump when results/skeletons swap (CLS). */
+  min-height: min(70vh, 42rem);
 }
 
 .hm-jobs__results-skeleton {
   display: grid;
   gap: var(--space-md);
-  min-height: 22rem;
+  min-height: min(60vh, 36rem);
 }
 
 .hm-jobs__results-skeleton > span {
@@ -1728,8 +1731,10 @@ html[dir='rtl'] .hm-path__join--line {
 .hm-sheet__reach {
   margin-top: 0.65rem;
   font-size: 0.72rem;
-  line-height: 1.35;
+  line-height: 1.4;
   color: var(--color-ink-2, #3d4a3a);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .hm-jobs__results-head {
@@ -2982,12 +2987,19 @@ html.hm-expect-session .hm-nav__cta--desktop {
 .hm-settings-stack .cl-profileSectionContent,
 .hm-settings-stack .cl-profileSectionContent p,
 .hm-settings-stack .cl-userPreviewMainIdentifier,
+.hm-settings-stack .cl-identityPreviewText,
+.hm-settings-stack .cl-userButtonPopoverIdentifier,
 .hm-settings-stack .cl-formFieldInput,
-.hm-settings-stack [data-localization-key*='email'] {
+.hm-settings-stack [data-localization-key*='email'],
+.hm-settings-stack [class*='emailAddress'],
+.hm-settings-stack [class*='EmailAddress'] {
   overflow-wrap: anywhere;
   word-break: break-word;
   max-width: 100%;
   min-width: 0;
+  white-space: normal !important;
+  text-overflow: unset !important;
+  overflow: visible !important;
 }
 
 .hm-jobs__list {

@@ -82,9 +82,9 @@ export function AppClerkProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname() || '/'
   const eager = pathNeedsEagerClerk(pathname)
   const [forced, setForced] = useState(false)
-  const [sessionReady, setSessionReady] = useState(() =>
-    typeof document !== 'undefined' && document.documentElement.classList.contains('hm-expect-session'),
-  )
+  // Always false on first render so SSR and the client hydration pass match; layout effect
+  // promotes to true when a session cookie hint is present.
+  const [sessionReady, setSessionReady] = useState(false)
 
   const ensureReady = useCallback(() => {
     setForced(true)

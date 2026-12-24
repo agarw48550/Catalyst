@@ -39,7 +39,11 @@ const COMMON_TOOLS = [
   'JavaScript',
   'TypeScript',
   'React',
+  'Angular',
+  '.NET',
+  'Node',
   'Java',
+  'GitLab',
   'R',
   'AWS',
   'Salesforce',
@@ -76,7 +80,10 @@ export function extractWhyFacts(
   },
   profile: { age?: number | null; interests?: string | null; title?: string | null; company?: string | null } = {}
 ): WhySuggestedOptions {
-  const haystack = `${listing.title || ''} ${listing.description || ''}`
+  const haystack = `${listing.title || ''} ${listing.description || ''}`.replace(
+    /\bgit\s+lab\b/gi,
+    'GitLab',
+  )
   const skillBits = (poll.skills || '')
     .split(/[,;/|]/)
     .map((bit) => bit.trim())
@@ -85,9 +92,14 @@ export function extractWhyFacts(
     .split(/[,;/|]/)
     .map((bit) => bit.trim())
     .filter((bit) => bit.length >= 2)
+  const fieldBits = String(poll.field || '')
+    .split(/[\s,/|]+/)
+    .map((bit) => bit.trim())
+    .filter((bit) => bit.length >= 3 && !/^(and|the|for|with|job|role)$/i.test(bit))
   const matchedSkill =
     skillBits.find((skill) => new RegExp(`\\b${escapeRegExp(skill)}\\b`, 'i').test(haystack)) ||
     interestBits.find((skill) => new RegExp(`\\b${escapeRegExp(skill)}\\b`, 'i').test(haystack)) ||
+    fieldBits.find((skill) => new RegExp(`\\b${escapeRegExp(skill)}\\b`, 'i').test(haystack)) ||
     COMMON_TOOLS.find((tool) => new RegExp(`\\b${escapeRegExp(tool)}\\b`, 'i').test(haystack)) ||
     null
 
@@ -177,40 +189,50 @@ export function fallbackWhySuggested(
       ? options.matchedSkill
       : null
 
-  // Prefer skill / remote / duration / salary / company over bare location.
+  // Only use the listing title here — options.interests may just echo the poll field.
+  const fieldInListing =
+    fieldKey.length >= 3 &&
+    new RegExp(`\\b${escapeRegExp(fieldKey)}\\b`, 'i').test(String(options.title || ''))
+
+  // Prefer skill / field overlap / remote / duration / salary over bare company.
   const listingDetail = concreteSkill
     ? `It mentions ${concreteSkill}`
-    : options.verifiedRemote && wantsRemote
-      ? 'Remote work is verified on the listing'
-      : options.duration
-        ? `It runs about ${options.duration}`
-        : options.salary
-          ? `Pay is listed around ${options.salary}`
-          : options.company
-            ? `It is at ${options.company}`
+    : fieldInListing
+      ? `It matches your search for ${field}`
+      : options.verifiedRemote && wantsRemote
+        ? 'Remote work is verified on the listing'
+        : options.duration
+          ? `It runs about ${options.duration}`
+          : options.salary
+            ? `Pay is listed around ${options.salary}`
             : poll.kind === 'internship'
               ? 'It is posted as an internship'
-              : null
+              : fieldKey.length >= 3
+                ? `It lines up with ${field}`
+                : options.company
+                  ? `It is at ${options.company}`
+                  : null
 
-  // One concrete profile detail — skills first; skip when it would echo the field.
+  // Profile detail — skills/field first; avoid generic early-career when we already named the field.
   const profileDetail = pollSkill
     ? `you want to use ${pollSkill}`
-    : options.age != null && options.age < 18
-      ? 'you are looking for student-friendly roles'
-      : options.age != null && options.age <= 25
-        ? 'you are looking for early-career roles'
-        : poll.kind === 'internship'
-          ? 'you are looking for an internship'
-          : null
+    : concreteSkill
+      ? `you are building ${concreteSkill} experience`
+      : fieldKey.length >= 3 && !fieldInListing
+        ? `you are exploring ${field}`
+        : options.age != null && options.age < 18
+          ? 'you are looking for student-friendly roles'
+          : poll.kind === 'internship'
+            ? 'you are looking for an internship'
+            : null
 
   if (langOf(poll) === 'en') {
-    if (listingDetail && profileDetail) {
+    // Avoid "It is at Acme, which fits because you are looking for early-career roles".
+    if (listingDetail && profileDetail && !/^It is at /.test(listingDetail)) {
       return `${listingDetail}, which fits because ${profileDetail}.`
     }
     if (listingDetail) return `${listingDetail}.`
-    // Location alone is not a real reason — omit the line.
     if (location && profileDetail) return `It is listed in ${location}, which fits because ${profileDetail}.`
-    // Prefer silence over a tautology like "exploring software engineer" or bare location.
     return ''
   }
 

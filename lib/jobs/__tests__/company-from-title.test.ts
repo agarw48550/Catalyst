@@ -126,6 +126,9 @@ describe('company from title', () => {
     ).toBe('Software Engineering Intern')
     expect(listingDisplayTitle('Corporate360 - Data Scientists')).toBe('Data Scientists')
     expect(listingDisplayTitle('Backend Engineer in APAC')).toBe('Backend Engineer')
+    expect(
+      listingDisplayTitle('Full Stack Developer _DC_.NET + Angular_7 to 8 yrs')
+    ).toBe('Full Stack Developer DC .NET + Angular')
   })
 
   it('title-cases shouting employers and keeps known acronyms', () => {

@@ -5,8 +5,10 @@ vi.mock('next/link', () => ({
   default: ({ href, children, ...props }: any) => <a href={href} {...props}>{children}</a>,
 }))
 
+const replace = vi.fn()
+
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useRouter: () => ({ replace, push: vi.fn() }),
 }))
 
 vi.mock('@clerk/nextjs', () => ({
@@ -71,10 +73,11 @@ describe('coming soon product pages', () => {
     expect(screen.queryByRole('heading', { name: /sign in to find a job or internship/i })).not.toBeInTheDocument()
   })
 
-  it('renders the career research roadmap page', () => {
+  it('redirects the legacy research URL to the application tracker', () => {
+    replace.mockReset()
     render(<ResearchPage />)
 
-    expect(screen.getByRole('heading', { name: /career research is on the roadmap/i })).toBeInTheDocument()
+    expect(replace).toHaveBeenCalledWith('/dashboard/tracker')
   })
 
   it('opens Clerk account management on settings', () => {

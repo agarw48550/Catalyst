@@ -79,7 +79,7 @@ const translationsBase = {
         'home.paper.lineExperience': 'School robotics club · Python',
         'home.paper.sectionSkills': 'Looking for',
         'home.paper.lineSkills': 'Work shadow · Holiday attachment',
-        'home.paper.reachOut': 'Under 18: reach out to companies that host school students',
+        'home.paper.reachOut': 'Under 18: companies that host school students',
         'interview.publicLead': 'After you sign in, save a role, draft a resume for it, and start a live AI interview with a coaching report.',
         'interview.signInToPractice': 'Sign in to practice the interview',
         'comingSoon.backToHome': 'Back to home',
@@ -113,7 +113,7 @@ const translationsBase = {
         'home.footer.desc': 'Saved jobs, resume drafts, and live interview practice.',
         'home.footer.statement': 'Steady help for the next interview.',
         'home.footer.status.title': 'Status',
-        'home.footer.status.desc': 'Saved jobs, resume drafts, and live interview practice are live. Career research is still ahead.',
+        'home.footer.status.desc': 'Saved jobs, resume drafts, application tracker, and live interview practice are live.',
 
         // Auth
         'auth.backHome': 'Back to Home',
@@ -381,7 +381,7 @@ const translationsBase = {
         'about.card2.title': 'Straightforward marketing',
         'about.card2.desc': 'Pages say what is live today — not what we hope to ship later.',
         'about.card3.title': 'Roadmap, not hype',
-        'about.card3.desc': 'Career research is still on the roadmap. Job search is live.',
+        'about.card3.desc': 'The application tracker and job search are live. Gmail send is still ahead.',
         'about.includes.title': "What's live",
         'about.includes.bullet1': 'Save the jobs and internships you plan to apply for',
         'about.includes.bullet2': 'Review look, length, and wording for a job',
@@ -389,14 +389,14 @@ const translationsBase = {
         'about.includes.bullet4': 'Live AI interview practice with a report',
         'about.removed.title': 'Coming soon',
         'about.removed.desc':
-          'Next: reliable review/tailor, an application tracker, goal-based onboarding, then Gmail send.',
+          'Next: reliable review/tailor, goal-based onboarding, then Gmail send.',
 
         // Features Page
         'featuresPage.home': 'Home',
         'featuresPage.badge': 'Current product surface',
         'featuresPage.title': 'What you can use today.',
         'featuresPage.subtitle':
-          'Saved jobs, resume drafts, and interview practice after you sign in. Tracker and Gmail send are still ahead.',
+          'Saved jobs, resume drafts, interview practice, and the application tracker after you sign in. Gmail send is still ahead.',
         'featuresPage.resume.desc': 'Upload, paste, or build a resume, then get look, length, and wording tips.',
         'featuresPage.point1.title': 'Upload or build',
         'featuresPage.point1.desc': 'Bring a PDF or text resume, or create one section by section.',
@@ -410,7 +410,8 @@ const translationsBase = {
         'featuresPage.roadmap.title': 'Still planned',
         'featuresPage.roadmap.interview.desc': 'Already live inside each job application.',
         'featuresPage.roadmap.jobs.desc': 'Answer a short poll and get matched jobs or internships with reasons and apply steps.',
-        'featuresPage.roadmap.research.desc': 'Company research is next. We are improving sources so answers are easier to check.',
+        'featuresPage.roadmap.research.desc':
+          'See every saved job and outreach note by status on the tracker board.',
 
         // Footer
         'footer.tagline': 'Empowering careers with AI technology',
@@ -704,6 +705,10 @@ const translationsBase = {
         'jobs.outreach.results': 'Companies to reach out to',
         'jobs.outreach.resultsLead':
           'Each card shows why it fits you, evidence they have hosted school students, and a public contact.',
+        'jobs.outreach.resultsLeadYouth':
+          'Each card shows why it fits you, evidence they have hosted school students, and a public contact.',
+        'jobs.outreach.resultsLeadAdult':
+          'Each card shows why it fits you, whether they hire interns or early-career roles, and a public contact.',
         'jobs.outreach.emptyTitle': 'No companies yet',
         'jobs.outreach.empty': 'Try a broader field, or switch to open listings.',
         'jobs.outreach.evidence': 'Evidence',
@@ -809,6 +814,7 @@ const translationsBase = {
         'apps.savedResumeTitle': 'Saved resume',
         'apps.stepResume': 'Resume for this job',
         'apps.stepReview': 'Review & tailor',
+        'apps.tabsNeedResume': 'Save a resume on this job first — Review and Interview unlock after that.',
         'apps.stepInterview': 'Job interview',
         'apps.applicationSections': 'Application sections',
         'apps.needResumeToInterview': 'Save a resume for this job before the interview.',

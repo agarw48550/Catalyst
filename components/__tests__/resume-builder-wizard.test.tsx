@@ -66,7 +66,7 @@ describe('ResumeBuilderWizard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
 
     expect(screen.getByRole('heading', { name: 'Experience' })).toBeInTheDocument()
-    expect(screen.getByText(/Experience is optional for students/)).toBeInTheDocument()
+    expect(screen.getByText(/Experience is optional\./)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
 
     expect(screen.getByRole('heading', { name: 'Education' })).toBeInTheDocument()

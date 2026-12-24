@@ -284,21 +284,29 @@ export function filterInternshalaForSearch(
   return [...merged, ...remote.slice(0, merged.length >= 6 ? 3 : 6)]
 }
 
+/** Internshala search pages are often 400–500 KB; keep a hard stream cap above that. */
+export const INTERNSHALA_MAX_BYTES = 1_500_000
+
 async function fetchPage(url: string, fetchImpl: typeof fetch): Promise<string | null> {
   try {
     const { safeFetch } = await import('@/lib/security/safe-fetch')
     const response = await safeFetch(url, {
       fetchImpl,
       timeoutMs: 6_000,
-      maxBytes: 400_000,
+      maxBytes: INTERNSHALA_MAX_BYTES,
       headers: {
         Accept: 'text/html,application/xhtml+xml',
         'User-Agent': UA,
       },
     })
-    if (!response.ok) return null
+    if (!response.ok) {
+      console.warn('[internshala] fetch not ok', response.status, url)
+      return null
+    }
     return await response.text()
-  } catch {
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error)
+    console.warn('[internshala] fetch failed', url, message)
     return null
   }
 }

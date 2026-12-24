@@ -64,6 +64,9 @@ const SENIOR = /\b(senior|sr\.?|lead|principal|staff|director|head)\b/i
 const ENTRY = /\b(junior|jr\.?|entry|graduate|intern|internship|associate)\b/i
 const MID = /\b(mid[-\s]?level|intermediate)\b/i
 const YEARS_EXPERIENCE = /\b(\d+)\s*\+?\s*(?:years?|yrs?)\b/i
+/** "7 to 8 yrs", "7-8 years", "5+ years" */
+const YEARS_RANGE_EXPERIENCE =
+  /\b(\d+)\s*(?:\+|to|[-–])\s*(\d+)?\s*(?:years?|yrs?)\b/i
 
 /** University / degree gates that don't fit secondary-school students. */
 const UNDER18_DEGREE_OR_UNI =
@@ -138,11 +141,34 @@ export function looksLikeJobListing(input: { title: string; url: string; descrip
   return true
 }
 
+/** Lowest years-of-experience requirement found in listing text, or null. */
+export function minYearsExperienceRequired(text: string): number | null {
+  let min: number | null = null
+  const range = text.match(YEARS_RANGE_EXPERIENCE)
+  if (range) {
+    const a = Number(range[1])
+    const b = range[2] ? Number(range[2]) : a
+    if (Number.isFinite(a)) min = Math.min(a, Number.isFinite(b) ? b : a)
+  }
+  for (const match of text.matchAll(/\b(\d+)\s*\+?\s*(?:years?|yrs?)\b/gi)) {
+    const n = Number(match[1])
+    if (!Number.isFinite(n)) continue
+    min = min == null ? n : Math.min(min, n)
+  }
+  return min
+}
+
 export function isSeniorOrExperiencedRole(text: string): boolean {
   if (SENIOR.test(text) || /\b(vp|vice president|head of)\b/i.test(text)) return true
-  const years = text.match(YEARS_EXPERIENCE)
-  if (years && Number(years[1]) >= 3) return true
+  const years = minYearsExperienceRequired(text)
+  if (years != null && years >= 3) return true
   return false
+}
+
+/** Entry / early-career adults should not see 5+ year gated roles. */
+export function requiresTooMuchExperienceForEntry(text: string, minYears = 5): boolean {
+  const years = minYearsExperienceRequired(text)
+  return years != null && years >= minYears
 }
 
 export function listingLooksUnder18Friendly(text: string): boolean {
@@ -159,17 +185,23 @@ export function listingLooksUnder18Blocked(text: string): boolean {
   return UNDER18_DEGREE_OR_UNI.test(text) || UNDER18_LONG_DURATION.test(text)
 }
 
-/** Drop senior / multi-year / uni-gated roles for under-18 users and internship searches. */
+/** Drop senior / multi-year / uni-gated roles for under-18, internship, and early-career adults. */
 export function shouldDropForYouthOrInternship(
   input: { title: string; description?: string; jobType?: string | null },
   options: { age?: number | null; kind?: 'job' | 'internship'; experience?: ExperienceLevel }
 ): boolean {
   const text = `${input.title} ${input.description || ''} ${input.jobType || ''}`
   const under18 = options.age != null && options.age < 18
+  const earlyCareerAdult =
+    options.age != null && options.age >= 18 && options.age <= 25
   const preferEntry =
-    options.kind === 'internship' || under18 || options.experience === 'entry'
-  if (!preferEntry) return false
-  if (isSeniorOrExperiencedRole(text)) return true
+    options.kind === 'internship' ||
+    under18 ||
+    options.experience === 'entry' ||
+    (earlyCareerAdult && (options.experience === 'any' || options.experience == null))
+  if (!preferEntry && !earlyCareerAdult) return false
+  if (preferEntry && isSeniorOrExperiencedRole(text)) return true
+  if ((preferEntry || earlyCareerAdult) && requiresTooMuchExperienceForEntry(text, 5)) return true
   if (under18 && listingLooksUnder18Blocked(text)) return true
   return false
 }

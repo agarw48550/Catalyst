@@ -12,10 +12,13 @@ const PublicJobBoard = dynamic(
     loading: () => (
       <div className="hm-jobs">
         <div className="hm-wrap hm-jobs__layout">
-          <div className="hm-jobs__state hm-jobs__state--loading" role="status">
-            <div className="hm-jobs__skeleton" />
-            <div className="hm-jobs__skeleton" />
-          </div>
+          <section className="hm-jobs__results" aria-busy="true">
+            <div className="hm-jobs__results-skeleton" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </div>
+          </section>
         </div>
       </div>
     ),

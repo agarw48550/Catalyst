@@ -414,7 +414,13 @@ export function JobResearch() {
             {searchParams.get('mode') === 'reach_out' || searchParams.get('resultMode') === 'reach_out' ? (
               <p className="hm-dash__note">{t('onboarding.landingLead')}</p>
             ) : null}
-            <p className="hm-dash__note">{t('jobs.outreach.resultsLead')}</p>
+            <p className="hm-dash__note">
+              {t(
+                age != null && age < 18
+                  ? 'jobs.outreach.resultsLeadYouth'
+                  : 'jobs.outreach.resultsLeadAdult'
+              )}
+            </p>
             <div className="hm-jobs__list">
               {outreach.map((company) => (
                 <OutreachCompanyCard

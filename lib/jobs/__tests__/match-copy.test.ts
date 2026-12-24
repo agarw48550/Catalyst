@@ -73,8 +73,7 @@ describe('fallbackWhySuggested', () => {
       verifiedRemote: true,
       verifiedLocation: 'Singapore',
     })
-    // Location alone is not enough — stay silent rather than "listed in Singapore".
-    expect(why).toBe('')
+    expect(why).toMatch(/matches your search for graphic design/i)
     expect(why).not.toMatch(/in Remote/i)
     expect(why).not.toMatch(/remote work is verified/i)
   })

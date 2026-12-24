@@ -306,6 +306,7 @@ export function ResumeTailorPanel({
           ]
     for (const stage of stages) {
       const timer = setTimeout(() => {
+        // Skip late "almost done" style stages if the request already finished/failed.
         setProgressStep(stage.step)
         setProgressStage(stage.label)
       }, stage.at)
@@ -352,12 +353,15 @@ export function ResumeTailorPanel({
         const payload = await response.json()
         throw new Error(resolveApiError(payload, t, 'apiError.REVIEW_FAILED'))
       }
-      const model = response.headers.get('X-AI-Model')
+      const model = response.headers?.get?.('X-AI-Model')
       if (model) setActiveModelHint(model.replace(/^openrouter\//, ''))
       setProgressStep(3)
       setProgressStage('Writing review notes')
       setReview(await response.json())
     } catch (reviewError: unknown) {
+      clearProgressTimers()
+      setProgressStage(null)
+      setProgressStep(0)
       if (reviewError instanceof ResumeRequestTimeoutError) {
         setTimeoutMessage(true)
         setRetryAction('review')
@@ -406,7 +410,7 @@ export function ResumeTailorPanel({
         const payload = await response.json()
         throw new Error(resolveApiError(payload, t, 'apiError.TAILOR_FAILED'))
       }
-      const model = response.headers.get('X-AI-Model')
+      const model = response.headers?.get?.('X-AI-Model')
       if (model) setActiveModelHint(model.replace(/^openrouter\//, ''))
       setProgressStep(3)
       setProgressStage('Checking that every fact is already in your resume')
@@ -416,6 +420,9 @@ export function ResumeTailorPanel({
       setTailorChanges(changes)
       setTailoredDraft(textForTailor)
     } catch (rewriteError: unknown) {
+      clearProgressTimers()
+      setProgressStage(null)
+      setProgressStep(0)
       if (rewriteError instanceof ResumeRequestTimeoutError) {
         setTimeoutMessage(true)
         setRetryAction('tailor')

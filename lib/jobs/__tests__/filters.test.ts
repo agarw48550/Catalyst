@@ -381,6 +381,24 @@ describe('listing text cleanup and youth filters', () => {
     ).toBe(true)
   })
 
+  it('drops 5+ year gated roles for early-career adults', () => {
+    expect(
+      shouldDropForYouthOrInternship(
+        {
+          title: 'Full Stack Developer .NET + Angular',
+          description: 'Requires 7 to 8 yrs experience in Bengaluru.',
+        },
+        { age: 23, kind: 'job', experience: 'any' },
+      ),
+    ).toBe(true)
+    expect(
+      shouldDropForYouthOrInternship(
+        { title: 'Junior Frontend Engineer', description: '0–2 years welcome.' },
+        { age: 23, kind: 'job', experience: 'any' },
+      ),
+    ).toBe(false)
+  })
+
   it('drops senior and multi-year roles for under-18 and internship searches', () => {
     expect(
       shouldDropForYouthOrInternship(
