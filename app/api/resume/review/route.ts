@@ -10,6 +10,9 @@ import { LANGUAGE_NAMES } from '@/lib/i18n/languages'
 import { userAgeFromClerkUser } from '@/lib/jobs/user-age'
 import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 
+/** Worst-case Gemma×2 + OpenRouter; keep above client REVIEW_TIMEOUT_MS. */
+export const maxDuration = 120
+
 type JobContext =
   | { error: 'APPLICATION_NOT_FOUND' | 'JOB_DESCRIPTION_REQUIRED' }
   | { jobTitle: string; company: string; jobDescription: string }
@@ -157,6 +160,7 @@ Return ONLY JSON:
       prompt,
       maxTokens: 4096,
       images: pageImages,
+      prefer: (value) => resumeReviewResultSchema.safeParse(value).success,
     })
     const json = JSON.parse(result.text)
     const validation = resumeReviewResultSchema.safeParse(json)

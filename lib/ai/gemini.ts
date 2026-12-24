@@ -198,13 +198,17 @@ async function generateContentWithCandidates({
         })
 
         // Invalid keys: try next key for the same model.
-        // Rate limits / model errors: switch to the next candidate model.
+        // 503 / 429 / model errors: abandon this model immediately (do not burn more keys).
         if (isKeyInvalid) {
           console.log(`Trying next API key for ${model}...`)
           continue
         }
 
-        console.log(`⚠ ${model} failed (${is429Error(error) ? 'rate limited' : 'error'}) — switching to next model...`)
+        const status = Number(error?.status) || 0
+        const unavailable = status === 503 || status === 502 || status === 500 || is429Error(error)
+        console.log(
+          `⚠ ${model} failed (${unavailable ? `status ${status || '429'}` : 'error'}) — switching to next model...`,
+        )
         break
       }
     }
@@ -231,6 +235,9 @@ export async function generateContent(
   })
 }
 
+/** Nemotron often needs 30–55s; keep above Gemma per-model budgets. */
+const OPENROUTER_FALLBACK_TIMEOUT_MS = 55_000
+
 /**
  * Fallback to OpenRouter Nemotron
  * Used when all Gemini keys/models are rate-limited
@@ -241,29 +248,47 @@ async function callOpenRouter(request: GeminiRequest): Promise<GeminiResponse> {
 
   const orModel = config.optional.openrouter.defaultModel
   const startTime = Date.now()
+  const timeoutMs = Math.max(request.timeoutMs ?? 0, OPENROUTER_FALLBACK_TIMEOUT_MS)
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
 
-  const response = await fetch(`${config.optional.openrouter.baseUrl}/chat/completions`, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-      'HTTP-Referer': config.app.url,
-      'X-Title': 'Project Catalyst',
-    },
-    body: JSON.stringify({
-      model: orModel,
-      messages: [
-        ...(request.systemInstruction ? [{ role: 'system', content: request.systemInstruction }] : []),
-        { role: 'user', content: request.prompt },
-      ],
-      temperature: request.temperature ?? 0.7,
-      max_tokens: request.maxTokens ?? 2048,
-    }),
-  })
+  let response: Response
+  try {
+    response = await fetch(`${config.optional.openrouter.baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': config.app.url,
+        'X-Title': 'Project Catalyst',
+      },
+      signal: controller.signal,
+      body: JSON.stringify({
+        model: orModel,
+        messages: [
+          ...(request.systemInstruction ? [{ role: 'system', content: request.systemInstruction }] : []),
+          { role: 'user', content: request.prompt },
+        ],
+        temperature: request.temperature ?? 0.7,
+        max_tokens: request.maxTokens ?? 2048,
+      }),
+    })
+  } catch (error: any) {
+    clearTimeout(timer)
+    if (error?.name === 'AbortError') {
+      throw Object.assign(new Error(`OpenRouter timeout after ${timeoutMs}ms`), { status: 504 })
+    }
+    throw error
+  } finally {
+    clearTimeout(timer)
+  }
 
   if (!response.ok) {
     const errBody = await response.text()
-    throw new Error(`OpenRouter error (${response.status}): ${errBody.slice(0, 300)}`)
+    throw Object.assign(
+      new Error(`OpenRouter error (${response.status}): ${errBody.slice(0, 300)}`),
+      { status: response.status },
+    )
   }
 
   const data = await response.json()
@@ -296,6 +321,7 @@ export async function generateWithFallback(request: GeminiRequest): Promise<Gemi
     return await generateGeminiOnly({
       ...request,
       modelCandidates: [...RESUME_MODEL_CANDIDATES],
+      // Resume review/tailor pass a longer budget; other callers keep the short default.
       timeoutMs: request.timeoutMs ?? 12_000,
     })
   } catch (geminiError: any) {

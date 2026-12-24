@@ -381,6 +381,7 @@
   "jobs.experience.entry": "Débutant",
   "jobs.experience.mid": "Confirmé",
   "jobs.experience.senior": "Expérimenté",
+  "jobs.experience.youthEntryNote": "Avant 18 ans, nous montrons toujours des postes débutants — les offres mid et senior sont filtrées pour votre sécurité.",
   "jobs.salaryMin": "Salaire annuel minimum",
   "jobs.salaryMax": "Salaire annuel maximum",
   "jobs.postedLabel": "Date de publication",

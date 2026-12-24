@@ -48,6 +48,7 @@ function pathNeedsEagerClerk(pathname: string): boolean {
     pathname.startsWith('/resume') ||
     pathname.startsWith('/interview') ||
     pathname.startsWith('/research') ||
+    pathname.startsWith('/jobs') ||
     pathname.startsWith('/e2e')
   )
 }

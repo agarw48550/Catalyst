@@ -461,6 +461,8 @@ const translationsBase = {
         'jobs.experience.entry': 'Entry',
         'jobs.experience.mid': 'Mid-level',
         'jobs.experience.senior': 'Senior',
+        'jobs.experience.youthEntryNote':
+          'Under 18, we still show entry-level roles — mid and senior listings are filtered out for your safety.',
         'jobs.salaryMin': 'Minimum yearly pay',
         'jobs.salaryMax': 'Maximum yearly pay',
         'jobs.postedLabel': 'Date posted',

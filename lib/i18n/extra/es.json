@@ -381,6 +381,7 @@
   "jobs.experience.entry": "Inicial",
   "jobs.experience.mid": "Intermedio",
   "jobs.experience.senior": "Experimentado",
+  "jobs.experience.youthEntryNote": "Si tienes menos de 18, seguimos mostrando roles de nivel inicial: las ofertas mid y senior se filtran por tu seguridad.",
   "jobs.salaryMin": "Sueldo anual mínimo",
   "jobs.salaryMax": "Sueldo anual máximo",
   "jobs.postedLabel": "Fecha de publicación",

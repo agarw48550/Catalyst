@@ -1,10 +1,13 @@
 import { cleanProseResponse } from '@/lib/ai/openrouter'
 
-function isBalancedObject(slice: string): boolean {
+/** Walk from `start` and return the end index (exclusive) of the matching `}` for that `{`. */
+function matchingObjectEnd(text: string, start: number): number | null {
+  if (text[start] !== '{') return null
   let depth = 0
   let inString = false
   let escape = false
-  for (const char of slice) {
+  for (let i = start; i < text.length; i += 1) {
+    const char = text[i]
     if (inString) {
       if (escape) {
         escape = false
@@ -22,36 +25,70 @@ function isBalancedObject(slice: string): boolean {
       continue
     }
     if (char === '{') depth += 1
-    if (char === '}') depth -= 1
-    if (depth < 0) return false
+    else if (char === '}') {
+      depth -= 1
+      if (depth === 0) return i + 1
+      if (depth < 0) return null
+    }
   }
-  return depth === 0 && !inString
+  return null
 }
 
 /**
- * Pull the last complete JSON object out of a model reply.
- * Gemma often prefixes reasoning, fences, or a partial object before the real payload.
+ * Collect outermost (top-level) JSON objects in document order.
+ * Nested `{…}` inside a parent are not returned separately.
  */
-export function extractLastJsonObject(text: string): unknown {
+export function extractTopLevelJsonObjects(text: string): unknown[] {
   const cleaned = cleanProseResponse(text)
-  const starts: number[] = []
-  for (let i = 0; i < cleaned.length; i += 1) {
-    if (cleaned[i] === '{') starts.push(i)
-  }
-
-  for (let s = starts.length - 1; s >= 0; s -= 1) {
-    const start = starts[s]
-    for (let end = cleaned.length; end > start; end -= 1) {
-      if (cleaned[end - 1] !== '}') continue
-      const slice = cleaned.slice(start, end)
-      if (!isBalancedObject(slice)) continue
-      try {
-        return JSON.parse(slice)
-      } catch {
-        // Keep scanning earlier end positions, then earlier starts.
-      }
+  const objects: unknown[] = []
+  let i = 0
+  while (i < cleaned.length) {
+    if (cleaned[i] !== '{') {
+      i += 1
+      continue
+    }
+    const end = matchingObjectEnd(cleaned, i)
+    if (end == null) {
+      i += 1
+      continue
+    }
+    const slice = cleaned.slice(i, end)
+    try {
+      objects.push(JSON.parse(slice))
+      i = end
+    } catch {
+      i += 1
     }
   }
+  return objects
+}
 
-  throw new Error('AI response did not contain a JSON object')
+/**
+ * Prefer the last outermost JSON object in a model reply.
+ * Gemma often prefixes reasoning or a partial object before the real payload;
+ * scanning nested `{` starts from the end incorrectly returns the innermost object.
+ */
+export function extractLastJsonObject(text: string): unknown {
+  const objects = extractTopLevelJsonObjects(text)
+  if (!objects.length) {
+    throw new Error('AI response did not contain a JSON object')
+  }
+  return objects[objects.length - 1]
+}
+
+/**
+ * Prefer a top-level object that passes `prefer`, else the last outermost object.
+ */
+export function extractJsonObjectPreferring(
+  text: string,
+  prefer: (value: unknown) => boolean,
+): unknown {
+  const objects = extractTopLevelJsonObjects(text)
+  if (!objects.length) {
+    throw new Error('AI response did not contain a JSON object')
+  }
+  for (let i = objects.length - 1; i >= 0; i -= 1) {
+    if (prefer(objects[i])) return objects[i]
+  }
+  return objects[objects.length - 1]
 }

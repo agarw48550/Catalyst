@@ -381,6 +381,7 @@
   "jobs.experience.entry": "入门",
   "jobs.experience.mid": "中级",
   "jobs.experience.senior": "高级",
+  "jobs.experience.youthEntryNote": "未满 18 岁时，我们仍只展示入门级岗位——中级与高级职位会为安全起见被过滤。",
   "jobs.salaryMin": "最低年薪",
   "jobs.salaryMax": "最高年薪",
   "jobs.postedLabel": "发布日期",

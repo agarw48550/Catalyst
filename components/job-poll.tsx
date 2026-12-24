@@ -282,6 +282,11 @@ export function JobPollForm({
             </button>
           ))}
         </div>
+        {age != null && age < 18 && (poll.experience === 'mid' || poll.experience === 'senior') ? (
+          <p className="hm-choice__hint" role="status">
+            {t('jobs.experience.youthEntryNote')}
+          </p>
+        ) : null}
       </fieldset>
 
       <fieldset className="hm-choice">

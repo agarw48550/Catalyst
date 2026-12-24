@@ -10,6 +10,9 @@ import { LANGUAGE_NAMES } from '@/lib/i18n/languages'
 import { userAgeFromClerkUser } from '@/lib/jobs/user-age'
 import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 
+/** Worst-case Gemma×2 + OpenRouter; keep above client TAILOR_TIMEOUT_MS. */
+export const maxDuration = 130
+
 export async function POST(request: Request) {
   try {
     const { createSupabaseServerClient, requireClerkUserId } = await import('@/lib/supabase-clerk')
@@ -128,6 +131,7 @@ Return ONLY this JSON object:
       prompt,
       maxTokens: 8192,
       images: pageImages,
+      prefer: (value) => resumeCheckerResultSchema.safeParse(value).success,
     })
     const json = JSON.parse(result.text)
     const validation = resumeCheckerResultSchema.safeParse(json)

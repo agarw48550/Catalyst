@@ -31,6 +31,7 @@ export async function fetchWithTimeout(
   }
 }
 
-export const REVIEW_TIMEOUT_MS = 45_000
-export const TAILOR_TIMEOUT_MS = 45_000
-export const IMPROVE_TIMEOUT_MS = 45_000
+/** Above worst-case server chain: Gemma×2 (20s) + OpenRouter (~55s) ≈ 95s review; tailor allows longer generation. */
+export const REVIEW_TIMEOUT_MS = 100_000
+export const TAILOR_TIMEOUT_MS = 130_000
+export const IMPROVE_TIMEOUT_MS = 60_000
