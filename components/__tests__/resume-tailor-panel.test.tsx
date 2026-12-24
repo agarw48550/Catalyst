@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/i18n/context', async () => {
   const actual = await vi.importActual<typeof import('@/lib/i18n/context')>('@/lib/i18n/context')
@@ -56,6 +56,10 @@ const checkerResult = {
 }
 
 describe('ResumeTailorPanel', () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
   afterEach(() => {
     vi.restoreAllMocks()
   })
@@ -87,8 +91,15 @@ describe('ResumeTailorPanel', () => {
 
     render(
       <ResumeTailorPanel
-        applicationId="app-1"
-        initialResumeText="Existing resume"
+        applicationId="app-review"
+        initialResumeText={`Priya Shah
+priya@example.com
+Experience
+Built a customer dashboard
+Education
+B.Tech Computer Science
+Skills
+React, TypeScript`}
         jobTitle="Frontend Engineer"
         company="Catalyst"
       />,
@@ -110,7 +121,14 @@ describe('ResumeTailorPanel', () => {
     expect(improve).not.toBeDisabled()
     fireEvent.click(improve)
 
-    await waitFor(() => expect(screen.getByText('TAILORED RESUME')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByLabelText(/editable|draft/i)).toBeInTheDocument())
+    const draft = screen.getByLabelText(/editable|draft/i) as HTMLTextAreaElement
+    expect(draft.value).toContain('Built a customer dashboard')
+    expect(draft.value).not.toContain('12 customer teams')
+    for (const button of screen.getAllByRole('button', { name: 'Accept' })) {
+      fireEvent.click(button)
+    }
+    await waitFor(() => expect(draft.value).toContain('Built a React dashboard used by 12 customer teams'))
     expect(fetchMock).toHaveBeenCalledWith('/api/resume/tailor', expect.objectContaining({
       method: 'POST',
     }))

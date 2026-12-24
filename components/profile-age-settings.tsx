@@ -1,28 +1,72 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { useUser } from '@clerk/nextjs'
 import { Button } from '@/components/ui/button'
-import { ageFromDateOfBirth, ageFromMetadata, dateOfBirthFromMetadata, parseAge } from '@/lib/jobs/eligibility'
+import { ageFromDateOfBirth, parseAge } from '@/lib/jobs/eligibility'
 import { useLanguage } from '@/lib/i18n/context'
 
 export function ProfileAgeSettings() {
+  const router = useRouter()
   const { user, isLoaded } = useUser()
   const { t } = useLanguage()
-  const savedAge = ageFromMetadata(user?.publicMetadata)
-  const savedDob = dateOfBirthFromMetadata(user?.publicMetadata)
-  const [age, setAge] = useState(savedAge != null ? String(savedAge) : '')
-  const [dateOfBirth, setDateOfBirth] = useState(savedDob || '')
+  const [age, setAge] = useState('')
+  const [dateOfBirth, setDateOfBirth] = useState('')
   const [busy, setBusy] = useState(false)
+  const [loadingProfile, setLoadingProfile] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
+  const [redoBusy, setRedoBusy] = useState(false)
 
   useEffect(() => {
-    const nextAge = ageFromMetadata(user?.publicMetadata)
-    const nextDob = dateOfBirthFromMetadata(user?.publicMetadata)
-    setAge(nextAge != null ? String(nextAge) : '')
-    setDateOfBirth(nextDob || '')
-  }, [user?.publicMetadata])
+    if (!isLoaded || !user) {
+      queueMicrotask(() => setLoadingProfile(false))
+      return
+    }
+    let cancelled = false
+    queueMicrotask(() => {
+      if (!cancelled) setLoadingProfile(true)
+    })
+    void (async () => {
+      try {
+        const response = await fetch('/api/profile', { cache: 'no-store' })
+        if (!response.ok) return
+        const data = (await response.json()) as { age?: number | null; dateOfBirth?: string | null }
+        if (cancelled) return
+        setAge(data.age != null ? String(data.age) : '')
+        setDateOfBirth(data.dateOfBirth || '')
+      } catch {
+        /* keep empty form */
+      } finally {
+        if (!cancelled) setLoadingProfile(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [isLoaded, user])
+
+  async function redoOnboarding() {
+    setRedoBusy(true)
+    setError(null)
+    try {
+      const response = await fetch('/api/onboarding', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reset: true }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        throw new Error((data as { error?: string }).error || 'Could not reset onboarding')
+      }
+      router.push('/dashboard/onboarding')
+    } catch (redoError: unknown) {
+      setError(redoError instanceof Error ? redoError.message : t('auth.ageSaveFailed'))
+    } finally {
+      setRedoBusy(false)
+    }
+  }
 
   async function save() {
     setBusy(true)
@@ -59,6 +103,8 @@ export function ProfileAgeSettings() {
       if (!response.ok) {
         throw new Error(data.error || t('auth.ageSaveFailed'))
       }
+      setAge(data.age != null ? String(data.age) : '')
+      setDateOfBirth(data.dateOfBirth || '')
       await user?.reload()
       setSaved(true)
     } catch (saveError: unknown) {
@@ -68,7 +114,7 @@ export function ProfileAgeSettings() {
     }
   }
 
-  if (!isLoaded) return null
+  if (!isLoaded || loadingProfile) return null
 
   return (
     <section className="hm-dash__form-card mb-6 w-full max-w-3xl" aria-labelledby="settings-age-heading">
@@ -121,9 +167,21 @@ export function ProfileAgeSettings() {
           {t('settings.ageSaved')}
         </p>
       )}
-      <Button type="button" className="mt-4 w-full min-w-0 sm:w-auto" disabled={busy} onClick={() => void save()}>
-        {busy ? t('auth.ageSaving') : t('settings.ageSave')}
-      </Button>
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+        <Button type="button" className="w-full min-w-0 sm:w-auto" disabled={busy} onClick={() => void save()}>
+          {busy ? t('auth.ageSaving') : t('settings.ageSave')}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full min-w-0 sm:w-auto"
+          disabled={busy || redoBusy}
+          onClick={() => void redoOnboarding()}
+        >
+          {redoBusy ? t('auth.ageSaving') : t('onboarding.redo')}
+        </Button>
+      </div>
+      <p className="hm-dash__note mt-2">{t('onboarding.redoHint')}</p>
     </section>
   )
 }

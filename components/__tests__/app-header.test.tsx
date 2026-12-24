@@ -17,6 +17,7 @@ vi.mock('@/lib/i18n/context', () => ({
     t: (key: string) =>
       ({
         'nav.dashboard': 'Dashboard',
+        'nav.tracker': 'Tracker',
         'nav.resume': 'Resume',
         'nav.jobs': 'Jobs',
         'nav.login': 'Login',
@@ -38,11 +39,16 @@ describe('AppHeader', () => {
     render(<AppHeader />)
 
     expect(screen.getAllByRole('link', { name: /dashboard/i }).length).toBeGreaterThan(0)
+    const trackerLinks = screen.getAllByRole('link', { name: /^tracker$/i })
+    expect(trackerLinks.length).toBeGreaterThan(0)
+    expect(trackerLinks[0]).toHaveAttribute('href', '/dashboard/tracker')
     const jobLinks = screen.getAllByRole('link', { name: /^jobs$/i })
     expect(jobLinks.length).toBeGreaterThan(0)
     expect(jobLinks[0]).toHaveAttribute('href', '/dashboard/find')
     expect(screen.getByRole('link', { name: /get started/i })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /resume/i })).not.toBeInTheDocument()
+    const resumeLinks = screen.getAllByRole('link', { name: /^resume$/i })
+    expect(resumeLinks.length).toBeGreaterThan(0)
+    expect(resumeLinks[0]).toHaveAttribute('href', '/dashboard/resume')
   })
 
   it('does not render removed feature links', () => {

@@ -66,7 +66,12 @@ Rules:
 - Prefer pointing at missing checklist items over stylistic rewrites.
 - If length is over ~150 words, flag it.`
 
-    const result = await generateWithFallback({ prompt, maxTokens: 1200, temperature: 0.2 })
+    const result = await generateWithFallback({
+      prompt,
+      maxTokens: 1200,
+      temperature: 0.2,
+      expectJson: true,
+    })
     const parsed = JSON.parse(cleanJson(result.text)) as {
       suggestions?: Array<Partial<ColdEmailSuggestion>>
     }

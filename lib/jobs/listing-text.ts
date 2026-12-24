@@ -78,6 +78,11 @@ export function isDedicatedJobPostingUrl(url: string): boolean {
     const path = parsed.pathname.replace(/\/+$/, '') || '/'
     if (/linkedin\.com$/i.test(host) && /\/jobs\/view\//i.test(path)) return true
     if (/jobs\.lever\.co$/i.test(host) && path.split('/').filter(Boolean).length >= 2) return true
+    if (/jobs\.smartrecruiters\.com$/i.test(host) && path.split('/').filter(Boolean).length >= 2) {
+      return true
+    }
+    if (/jobs\.ashbyhq\.com$/i.test(host) && path.split('/').filter(Boolean).length >= 2) return true
+    if (/himalayas\.app$/i.test(host) && /\/companies\/[^/]+\/jobs\//i.test(path)) return true
     if (/(?:boards|job-boards)\.greenhouse\.io$/i.test(host)) {
       if (/\/jobs\/\d+/i.test(path)) return true
       if (/\/embed\/job_app/i.test(path) && parsed.searchParams.get('token')) return true
@@ -93,6 +98,7 @@ export function isDedicatedJobPostingUrl(url: string): boolean {
     if (/mycareersfuture\.gov\.sg$/i.test(host) && /\/job\//i.test(path)) return true
     if (/jobstreet\./i.test(host) && /\/job\//i.test(path) && !/-jobs(?:\/|$)/i.test(path)) return true
     if (/internsg\.com$/i.test(host) && /\/job\//i.test(path)) return true
+    if (/internshala\.com$/i.test(host) && /\/(?:internship|job)\/detail\//i.test(path)) return true
     return false
   } catch {
     return /linkedin\.com\/jobs\/view\//i.test(url)
@@ -137,12 +143,17 @@ export function cleanListingText(value: string): string {
   if (!value) return ''
   let text = stripHtml(value, { preserveBreaks: true })
   text = text.replace(/\r\n?/g, '\n')
+  // Protect C# / F# before markdown strippers treat `#` as a heading marker.
+  text = text.replace(/\b([CF])#(?=[\s),./-]|$)/gi, '§§$1SHARP§§')
   text = removeMarkdown(text, { stripListLeaders: true, useImgAltText: true, gfm: true })
   // Unescape markdown backslashes: "\ Squarepoint" / "\# heading"
   text = text.replace(/\\([\\`*_{}[\]()#+.!|>-])/g, '$1')
   text = text.replace(/\\+/g, ' ')
   // Mid-string or leftover heading markers / list junk
   text = text.replace(/#+\s*/g, ' ')
+  text = text.replace(/§§([CF])SHARP§§/gi, '$1#')
+  // Repair titles that lost `#` from earlier sanitizers: "Software Engineer (C )"
+  text = text.replace(/\(([CF])\s*\)/gi, '($1#)')
   text = text.replace(/\[\.{0,3}\]/g, ' ')
   text = text.replace(/[*_]{1,2}/g, '')
   text = text.replace(/(^|\n)\s*[-*+]\s+/g, '$1')

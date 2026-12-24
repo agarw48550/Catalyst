@@ -13,7 +13,7 @@ export default function FeaturesPage() {
 
   return (
     <div className="hm-site">
-      <BlueprintStage />
+      <BlueprintStage quiet staticBackground />
       <MarketingNav active="features" />
 
       <main id="main-content">
@@ -69,11 +69,11 @@ export default function FeaturesPage() {
               </ScrollReveal>
 
               <ScrollReveal as="article" className="hm-card hm-bento__half" delay={180}>
-                <span className="hm-chip hm-chip--soon">{t('common.comingSoon')}</span>
+                <span className="hm-chip">{t('common.liveNow')}</span>
                 <h3>{t('home.roadmap.research')}</h3>
                 <p>{t('featuresPage.roadmap.research.desc')}</p>
                 <div className="hm-roadmap">
-                  <Link href="/research">{t('home.roadmap.research')}</Link>
+                  <Link href="/dashboard/tracker">{t('tracker.viewBoard')}</Link>
                 </div>
               </ScrollReveal>
             </div>

@@ -2,8 +2,8 @@
 
 import Link from 'next/link'
 import { FileText, Rocket, Sparkles } from 'lucide-react'
-import { Show } from '@clerk/nextjs'
 import { MarketingFooter, MarketingNav } from '@/components/marketing-chrome'
+import { GetStartedLink } from '@/components/get-started-link'
 import { Card, CardContent } from '@/components/ui/card'
 import { useLanguage } from '@/lib/i18n/context'
 import '@/app/marketing.css'
@@ -75,16 +75,7 @@ export function FeatureComingSoon({
                   </p>
 
                   <div className="mt-6 flex flex-wrap gap-3">
-                    <Show when="signed-out">
-                      <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary">
-                        {t('nav.getStarted')}
-                      </Link>
-                    </Show>
-                    <Show when="signed-in">
-                      <Link href="/dashboard" className="hm-btn hm-btn--primary">
-                        {t('nav.dashboard')}
-                      </Link>
-                    </Show>
+                    <GetStartedLink />
                     <Link href="/" className="hm-btn">
                       {t('comingSoon.backToHome')}
                     </Link>

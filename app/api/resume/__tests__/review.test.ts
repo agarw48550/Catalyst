@@ -1,13 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockCallOpenRouter } = vi.hoisted(() => ({
-  mockCallOpenRouter: vi.fn(),
+const { mockRunResumeTextAi } = vi.hoisted(() => ({
+  mockRunResumeTextAi: vi.fn(),
 }))
 
-vi.mock('@/lib/ai/openrouter', () => ({
-  callOpenRouter: mockCallOpenRouter,
-  cleanAIResponse: (text: string) => text.replace(/```json|```/g, '').trim(),
-  RESUME_VL_MODEL: 'nvidia/nemotron-3.5-super-vl:free',
+vi.mock('@/lib/resume/run-text-ai', () => ({
+  runResumeTextAi: mockRunResumeTextAi,
+}))
+
+vi.mock('@clerk/nextjs/server', () => ({
+  clerkClient: vi.fn(async () => ({
+    users: {
+      getUser: vi.fn().mockResolvedValue({ publicMetadata: { age: 22 } }),
+    },
+  })),
 }))
 
 vi.mock('@/lib/supabase-clerk', () => ({
@@ -31,7 +37,7 @@ describe('POST /api/resume/review', () => {
   })
 
   it('returns review notes and metrics without a rewritten resume', async () => {
-    mockCallOpenRouter.mockResolvedValue({
+    mockRunResumeTextAi.mockResolvedValue({
       text: JSON.stringify({
         offTopic: false,
         summary: 'Looks clear',
@@ -42,12 +48,18 @@ describe('POST /api/resume/review', () => {
         priorityFixes: [{ priority: 1, title: 'Shorten', detail: 'Cut older details' }],
         suggestions: ['Use one column'],
       }),
-      model: 'nvidia/nemotron-3.5-super-vl:free',
+      model: 'gemma-4-31b-it',
     })
 
     const response = await POST(makeRequest({
-      resumeText: 'Student resume with projects and internships listed clearly.',
-      jobDescription: 'Design intern role using Figma and research.',
+      resumeText: `Priya Shah
+priya@example.com
+Graduate resume with projects and internships listed clearly.
+Education
+B.Des Interaction Design
+Skills
+Figma, research`,
+      jobDescription: 'Design intern role using Figma and research for a Bengaluru studio team.',
       pageCount: 2,
     }))
     const payload = await response.json()
@@ -56,6 +68,22 @@ describe('POST /api/resume/review', () => {
     expect(payload.lookNotes).toEqual(['Add more space'])
     expect(payload.metrics.pageCount).toBe(2)
     expect(payload.tailoredResume).toBeUndefined()
-    expect(mockCallOpenRouter.mock.calls[0][0].prompt).toContain('Do NOT rewrite')
+    expect(mockRunResumeTextAi.mock.calls[0][0].prompt).toContain('Do NOT rewrite')
+    expect(mockRunResumeTextAi.mock.calls[0][0].prompt).toContain('recent graduate')
+    expect(mockRunResumeTextAi.mock.calls[0][0].prompt).not.toMatch(/kind resume coach for students/)
+  })
+
+  it('returns 400 for malformed JSON bodies', async () => {
+    const response = await POST(
+      new Request('http://localhost/api/resume/review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{not-json',
+      }),
+    )
+    const payload = await response.json()
+    expect(response.status).toBe(400)
+    expect(payload.errorCode).toBe('INVALID_INPUT')
+    expect(mockRunResumeTextAi).not.toHaveBeenCalled()
   })
 })

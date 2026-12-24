@@ -7,7 +7,7 @@ import { useLanguage } from '@/lib/i18n/context'
 import { JobPollForm } from '@/components/job-poll'
 import { JobMatchCard } from '@/components/job-match-card'
 import { OutreachCompanyCard } from '@/components/outreach-company-card'
-import { applySuggestionToPoll } from '@/lib/jobs/aggregate'
+import { applySuggestionToPoll } from '@/lib/jobs/listing-kind'
 import type { JobPoll } from '@/lib/jobs/poll'
 import type { JobMatchItem } from '@/lib/jobs/match-schema'
 import type { OutreachCompany } from '@/lib/jobs/outreach-companies'
@@ -33,12 +33,9 @@ function pollFromSearchParams(params: URLSearchParams, language: JobPoll['langua
   const kind = params.get('kind') === 'job' ? 'job' : 'internship'
   const workplace =
     /\bremote\b/i.test(location) || params.get('workplace') === 'remote' ? 'remote' : 'any'
+  const modeParam = params.get('mode') || params.get('resultMode')
   const resultMode =
-    params.get('mode') === 'listings'
-      ? 'listings'
-      : params.get('mode') === 'reach_out'
-        ? 'reach_out'
-        : undefined
+    modeParam === 'listings' ? 'listings' : modeParam === 'reach_out' ? 'reach_out' : undefined
   return {
     ...EMPTY_POLL,
     kind,
@@ -74,8 +71,11 @@ export function JobResearch() {
   const [matches, setMatches] = useState<JobMatchItem[] | null>(null)
   const [outreach, setOutreach] = useState<OutreachCompany[] | null>(null)
   const [suggestions, setSuggestions] = useState<string[]>([])
+  const [locationNote, setLocationNote] = useState<string | null>(null)
   const abortRef = useRef<AbortController | null>(null)
   const searchParamsKey = searchParams.toString()
+
+  const autoRanKey = useRef<string | null>(null)
 
   useEffect(() => {
     const next = pollFromSearchParams(searchParams, lang)
@@ -83,6 +83,16 @@ export function JobResearch() {
     // Only hydrate from the URL when the query string changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParamsKey, lang])
+
+  useEffect(() => {
+    const next = pollFromSearchParams(searchParams, lang)
+    if (!next.field || next.field.trim().length < 2) return
+    if (autoRanKey.current === searchParamsKey) return
+    autoRanKey.current = searchParamsKey
+    void runMatch(next)
+    // Auto-run once after onboarding lands with field/location query params.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParamsKey, lang, age])
 
   useEffect(() => {
     if (age != null && age < 18) {
@@ -113,6 +123,7 @@ export function JobResearch() {
     setErrorCode(null)
     setErrorText(null)
     setSuggestions([])
+    setLocationNote(null)
     setMatches(null)
     setOutreach(null)
     if (typeof window !== 'undefined' && requestPoll.field.trim().length >= 2) {
@@ -219,8 +230,12 @@ export function JobResearch() {
         const reader = response.body.getReader()
         const decoder = new TextDecoder()
         let buffer = ''
-        let donePayload: { matches?: JobMatchItem[]; suggestions?: unknown; error?: string } | null =
-          null
+        let donePayload: {
+          matches?: JobMatchItem[]
+          suggestions?: unknown
+          error?: string
+          location?: { label?: string; widenNote?: string; widened?: boolean }
+        } | null = null
         while (true) {
           const { value, done } = await reader.read()
           if (done) break
@@ -234,6 +249,7 @@ export function JobResearch() {
               matches?: JobMatchItem[]
               suggestions?: unknown
               error?: string
+              location?: { label?: string; widenNote?: string; widened?: boolean }
             }
             try {
               event = JSON.parse(line) as {
@@ -241,6 +257,7 @@ export function JobResearch() {
                 matches?: JobMatchItem[]
                 suggestions?: unknown
                 error?: string
+                location?: { label?: string; widenNote?: string; widened?: boolean }
               }
             } catch {
               continue
@@ -263,6 +280,12 @@ export function JobResearch() {
         setSuggestions(
           Array.isArray(donePayload?.suggestions) ? donePayload.suggestions.map(String) : []
         )
+        const widen = donePayload?.location?.widenNote?.trim()
+        const label = donePayload?.location?.label?.trim()
+        setLocationNote(widen || (label ? `${t('jobs.locationSearchingIn')} ${label}` : null))
+        if (label && typeof window !== 'undefined') {
+          window.localStorage.setItem('catalyst.jobs.location', label)
+        }
         return
       }
       const payload = await response.json()
@@ -277,6 +300,12 @@ export function JobResearch() {
       }
       setMatches(payload.matches || [])
       setSuggestions(Array.isArray(payload.suggestions) ? payload.suggestions.map(String) : [])
+      const widen = payload.location?.widenNote?.trim()
+      const label = payload.location?.label?.trim()
+      setLocationNote(widen || (label ? `${t('jobs.locationSearchingIn')} ${label}` : null))
+      if (label && typeof window !== 'undefined') {
+        window.localStorage.setItem('catalyst.jobs.location', label)
+      }
     } catch (matchError: unknown) {
       if (controller.signal.aborted) return
       setMatches(null)
@@ -333,16 +362,28 @@ export function JobResearch() {
       </section>
 
       <section className="hm-wrap hm-jobs__results" aria-live="polite">
+        {locationNote ? <p className="hm-jobs__location-note">{locationNote}</p> : null}
         {busy && !(matches && matches.length > 0) && !(outreach && outreach.length > 0) && (
           <div className="hm-jobs__loading" role="status">
             <h2>{t('jobs.searching')}</h2>
             <p>{stageLabel}</p>
+            <div className="hm-jobs__results-skeleton" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </div>
           </div>
         )}
         {empty && (
           <div className="hm-jobs__empty">
             <h2>{showingOutreach ? t('jobs.outreach.emptyTitle') : t('jobs.emptyTitle')}</h2>
-            <p>{showingOutreach ? t('jobs.outreach.empty') : t('jobs.empty')}</p>
+            <p>
+              {showingOutreach
+                ? t('jobs.outreach.empty')
+                : locationNote
+                  ? `${t('jobs.empty')} ${locationNote}`
+                  : t('jobs.empty')}
+            </p>
             {suggestions.length > 0 && (
               <>
                 <p>{t('jobs.emptySuggestions')}</p>
@@ -370,7 +411,16 @@ export function JobResearch() {
         {outreach && outreach.length > 0 && (
           <>
             <h2>{t('jobs.outreach.results')}</h2>
-            <p className="hm-dash__note">{t('jobs.outreach.resultsLead')}</p>
+            {searchParams.get('mode') === 'reach_out' || searchParams.get('resultMode') === 'reach_out' ? (
+              <p className="hm-dash__note">{t('onboarding.landingLead')}</p>
+            ) : null}
+            <p className="hm-dash__note">
+              {t(
+                age != null && age < 18
+                  ? 'jobs.outreach.resultsLeadYouth'
+                  : 'jobs.outreach.resultsLeadAdult'
+              )}
+            </p>
             <div className="hm-jobs__list">
               {outreach.map((company) => (
                 <OutreachCompanyCard

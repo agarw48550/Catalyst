@@ -1,12 +1,5 @@
 import type { Metadata } from 'next'
-import {
-  Geist_Mono,
-  Noto_Sans_Arabic,
-  Noto_Sans_Devanagari,
-  Noto_Sans_Oriya,
-  Noto_Sans_SC,
-  Noto_Sans_Tamil,
-} from 'next/font/google'
+import { Geist_Mono } from 'next/font/google'
 import { chillax } from '@/app/fonts/chillax'
 import './globals.css'
 import { Toaster } from '@/components/ui/toaster'
@@ -14,59 +7,15 @@ import { LanguageProvider } from '@/lib/i18n/context'
 import { ThemeProvider } from '@/components/theme-provider'
 import { SkipLink } from '@/components/skip-link'
 import { AppClerkProvider } from '@/components/clerk-provider'
+import { LocaleFonts } from '@/components/locale-fonts'
 
 const geistMono = Geist_Mono({
   subsets: ['latin'],
   weight: ['500', '600'],
   variable: '--font-outlier-next',
   display: 'swap',
-  preload: true,
-})
-
-const notoSansDevanagari = Noto_Sans_Devanagari({
-  subsets: ['devanagari', 'latin'],
-  weight: ['400', '600'],
-  variable: '--font-devanagari',
+  // Marketing hero uses Chillax; defer mono preload to cut render-blocking fonts.
   preload: false,
-  display: 'swap',
-  // Latin metric fallbacks break Indic shaping / paint.
-  adjustFontFallback: false,
-})
-
-const notoSansOriya = Noto_Sans_Oriya({
-  subsets: ['oriya', 'latin'],
-  weight: ['400', '600'],
-  variable: '--font-oriya',
-  preload: false,
-  display: 'swap',
-  adjustFontFallback: false,
-})
-
-const notoSansTamil = Noto_Sans_Tamil({
-  subsets: ['tamil', 'latin'],
-  weight: ['400', '600'],
-  variable: '--font-tamil',
-  preload: false,
-  display: 'swap',
-  adjustFontFallback: false,
-})
-
-const notoSansSC = Noto_Sans_SC({
-  subsets: ['latin'],
-  weight: ['400', '600'],
-  variable: '--font-sc',
-  preload: false,
-  display: 'swap',
-  adjustFontFallback: false,
-})
-
-const notoSansArabic = Noto_Sans_Arabic({
-  subsets: ['arabic', 'latin'],
-  weight: ['400', '600'],
-  variable: '--font-arabic',
-  preload: false,
-  display: 'swap',
-  adjustFontFallback: false,
 })
 
 export const viewport = {
@@ -102,17 +51,24 @@ export default function RootLayout({
 }: {
   children: React.ReactNode
 }) {
-  const fontVariables = `${chillax.variable} ${geistMono.variable} ${notoSansDevanagari.variable} ${notoSansOriya.variable} ${notoSansTamil.variable} ${notoSansSC.variable} ${notoSansArabic.variable}`
+  const fontVariables = `${chillax.variable} ${geistMono.variable}`
 
   return (
     <html lang="en" dir="ltr" suppressHydrationWarning className={fontVariables}>
       <head>
         <link rel="icon" href="/favicon.ico" sizes="any" />
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "(function(){try{var m=document.cookie.match(/(?:^|; )__client_uat=([^;]*)/);var v=m?decodeURIComponent(m[1]||'').trim():'';if(v&&v!=='0')document.documentElement.classList.add('hm-expect-session')}catch(e){}})()",
+          }}
+        />
       </head>
       <body className="antialiased">
         <ThemeProvider>
           <AppClerkProvider>
             <LanguageProvider>
+              <LocaleFonts />
               <SkipLink />
               {children}
             </LanguageProvider>

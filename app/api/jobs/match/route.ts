@@ -1,7 +1,12 @@
 import { NextResponse } from 'next/server'
 import { apiErrorBody } from '@/lib/api/error-codes'
 import { callOpenRouter, cleanAIResponse, JOBS_LIGHTNING_MODEL } from '@/lib/ai/openrouter'
-import { emptyMatchSuggestions, gatherJobCandidates, type JobCandidate } from '@/lib/jobs/aggregate'
+import {
+  emptyMatchSuggestions,
+  gatherJobCandidatesDetailed,
+  type JobCandidate,
+} from '@/lib/jobs/aggregate'
+import { geoHeadersFromRequest, type ResolvedLocation } from '@/lib/jobs/location-context'
 import { listingDisplayTitle } from '@/lib/jobs/company-from-title'
 import { cleanListingText, shouldDropForYouthOrInternship } from '@/lib/jobs/filters'
 import {
@@ -58,19 +63,8 @@ function resolveMatchCompany(match: { company?: string; title?: string; url?: st
 
 export const maxDuration = 30
 
-const hits = new Map<string, { count: number; resetAt: number }>()
 const OPENROUTER_MATCH_TIMEOUT_MS = 2_500
-
-function rateLimited(key: string) {
-  const now = Date.now()
-  const current = hits.get(key)
-  if (!current || current.resetAt < now) {
-    hits.set(key, { count: 1, resetAt: now + 60_000 })
-    return false
-  }
-  current.count += 1
-  return current.count > 8
-}
+const MATCH_IP_LIMIT = 8
 
 function wantsNdjson(request: Request): boolean {
   return (request.headers.get('accept') || '').includes('application/x-ndjson')
@@ -405,25 +399,50 @@ type MatchPayload = {
   candidates: number
   model?: string
   suggestions?: string[]
+  location?: ResolvedLocation
+  sourceHealth?: Record<string, { ok: boolean; hits: number; ms: number; role: string }>
 }
 
-async function runMatch(poll: JobPoll, age: number | null, onPartial?: (matches: JobMatchItem[]) => void): Promise<MatchPayload> {
+async function runMatch(
+  poll: JobPoll,
+  age: number | null,
+  options: {
+    onPartial?: (matches: JobMatchItem[]) => void
+    geo?: ReturnType<typeof geoHeadersFromRequest>
+  } = {}
+): Promise<MatchPayload> {
   const cacheKey = matchResultCacheKey(poll)
   const cached = readMatchResultCache(cacheKey)
+  const geo = options.geo
+  const onPartial = options.onPartial
 
-  let candidates = await gatherJobCandidates(poll, { age })
+  let detailed = await gatherJobCandidatesDetailed(poll, {
+    age,
+    geo,
+    onPrimary: (early) => {
+      // Fast first paint from structured sources while gap-filler / enrich continue.
+      const earlyMatches = fallbackMatchesFromCandidates(early, poll, age)
+      void finalizeMatches(earlyMatches).then((ready) => {
+        if (ready.length > 0) onPartial?.(ready)
+      })
+    },
+  })
+  let candidates = detailed.candidates
   if (candidates.length === 0) {
-    candidates = await gatherJobCandidates(poll, { age })
+    detailed = await gatherJobCandidatesDetailed(poll, { age, geo })
+    candidates = detailed.candidates
   }
   if (candidates.length === 0) {
     if (cached && cached.length > 0) {
       onPartial?.(cached)
-      return { matches: cached, candidates: 0 }
+      return { matches: cached, candidates: 0, location: detailed.location, sourceHealth: detailed.sourceHealth }
     }
     return {
       matches: [],
       candidates: 0,
       suggestions: emptyMatchSuggestions(poll),
+      location: detailed.location,
+      sourceHealth: detailed.sourceHealth,
     }
   }
 
@@ -455,7 +474,13 @@ async function runMatch(poll: JobPoll, age: number | null, onPartial?: (matches:
       final: matches.length,
       sample: fates.filter((row) => row.reason !== 'kept').slice(0, 16),
     })
-    return { matches, candidates: candidates.length, model }
+    return {
+      matches,
+      candidates: candidates.length,
+      model,
+      location: detailed.location,
+      sourceHealth: detailed.sourceHealth,
+    }
   }
 
   if (ai) {
@@ -480,12 +505,19 @@ async function runMatch(poll: JobPoll, age: number | null, onPartial?: (matches:
 
   if (validatedHeuristic.length === 0) {
     if (cached && cached.length > 0) {
-      return { matches: cached, candidates: candidates.length }
+      return {
+        matches: cached,
+        candidates: candidates.length,
+        location: detailed.location,
+        sourceHealth: detailed.sourceHealth,
+      }
     }
     return {
       matches: [],
       candidates: candidates.length,
       suggestions: emptyMatchSuggestions(poll),
+      location: detailed.location,
+      sourceHealth: detailed.sourceHealth,
     }
   }
   return finish(validatedHeuristic)
@@ -518,10 +550,20 @@ function ndjsonStream(run: (emit: (event: Record<string, unknown>) => void) => P
 
 export async function POST(request: Request) {
   try {
-    await requireClerkUserId()
-    const ip = request.headers.get('x-forwarded-for') || 'local'
-    if (rateLimited(ip)) {
-      return NextResponse.json(apiErrorBody('JOB_MATCH_FAILED', 'Too many job searches. Wait a minute and try again.'), { status: 429 })
+    const userId = await requireClerkUserId()
+    const { clientIpFromRequest } = await import('@/lib/security/request-ip')
+    const { enforceRateLimit, rateLimitHeaders } = await import('@/lib/security/rate-limit')
+    const ip = clientIpFromRequest(request)
+    const limited = await enforceRateLimit({
+      key: `jobs:match:ip:${ip}`,
+      limit: MATCH_IP_LIMIT,
+      windowMs: 60_000,
+    })
+    if (!limited.allowed) {
+      return NextResponse.json(
+        apiErrorBody('JOB_MATCH_FAILED', 'Too many job searches. Wait a minute and try again.'),
+        { status: 429, headers: rateLimitHeaders(limited, MATCH_IP_LIMIT) },
+      )
     }
 
     const parsed = jobPollSchema.safeParse(await request.json())
@@ -530,10 +572,10 @@ export async function POST(request: Request) {
     }
 
     const poll = parsed.data
-    const userId = await requireClerkUserId()
     const client = await clerkClient()
     const user = await client.users.getUser(userId)
-    const age = ageFromMetadata(user.publicMetadata)
+    const { userAgeFromClerkUser } = await import('@/lib/jobs/user-age')
+    const age = userAgeFromClerkUser(user)
     const eligibility = eligibilityForAge(age)
     if (!eligibility.ok) {
       return NextResponse.json(
@@ -545,17 +587,22 @@ export async function POST(request: Request) {
       return NextResponse.json(apiErrorBody('INVALID_INPUT', 'You need to be at least 12 to look for jobs or internships.'), { status: 403 })
     }
 
+    const geo = geoHeadersFromRequest(request)
+
     if (wantsNdjson(request)) {
       return ndjsonStream(async (emit) => {
         emit({ type: 'progress', stage: 'sources' })
-        const payload = await runMatch(poll, age, (matches) => {
-          emit({ type: 'partial', matches, candidates: matches.length })
+        const payload = await runMatch(poll, age, {
+          geo,
+          onPartial: (matches) => {
+            emit({ type: 'partial', matches, candidates: matches.length })
+          },
         })
         emit({ type: 'done', ...payload })
       })
     }
 
-    const payload = await runMatch(poll, age)
+    const payload = await runMatch(poll, age, { geo })
     return NextResponse.json(payload)
   } catch (error: unknown) {
     if (isMissingSupabaseEnv(error)) {

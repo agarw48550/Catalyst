@@ -9,6 +9,8 @@ import { ResumeBuilderWizard } from '@/components/resume-builder-wizard'
 import { ResumeTailorPanel } from '@/components/resume-tailor-panel'
 import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { downloadResumeDocx, downloadResumePdf } from '@/lib/resume-download'
+import type { ResumeBuilderData } from '@/lib/resume/builder-schema'
+import { guessResumeName, resumeDocxFilename, resumePdfFilename } from '@/lib/resume/pdf-filename'
 import { RESUME_INPUT_MAX_CHARS, type ResumeOutputLanguage } from '@/lib/validations'
 import { useLanguage } from '@/lib/i18n/context'
 
@@ -21,6 +23,7 @@ export function JobResumeStep({
   company,
   language,
   onResumeSaved,
+  resumeOnly = false,
 }: {
   applicationId: string
   initialResumeText: string
@@ -28,22 +31,25 @@ export function JobResumeStep({
   company: string
   language: ResumeOutputLanguage
   onResumeSaved: (resumeText: string) => void
+  /** When true, skip embedding the review/tailor panel (parent shows it in another tab). */
+  resumeOnly?: boolean
 }) {
   const { t } = useLanguage()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [resumeText, setResumeText] = useState(initialResumeText)
   const [savedResume, setSavedResume] = useState<string | null>(null)
+  const [builderSeed, setBuilderSeed] = useState<ResumeBuilderData | undefined>(undefined)
+  const [pendingSaveText, setPendingSaveText] = useState<string | null>(null)
   const [mode, setMode] = useState<'choose' | 'have' | 'build' | 'ready'>(
     initialResumeText.trim() ? 'ready' : 'choose',
   )
   const [pdfLoading, setPdfLoading] = useState(false)
   const [pdfFileName, setPdfFileName] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState(false)
-  const [docsUrl, setDocsUrl] = useState('')
-  const [docsLoading, setDocsLoading] = useState(false)
-  const [docsPdfUrl, setDocsPdfUrl] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+
+  const hasUnsavedDraft = resumeText.trim() !== initialResumeText.trim() && mode === 'have'
 
   useEffect(() => {
     if (!initialResumeText.trim()) return
@@ -80,6 +86,7 @@ export function JobResumeStep({
       setResumeText(trimmed)
       setSavedResume(trimmed)
       setMode('ready')
+      setPendingSaveText(null)
       onResumeSaved(trimmed)
     } catch (saveError: unknown) {
       setError(saveError instanceof Error ? saveError.message : t('apps.createError'))
@@ -88,8 +95,24 @@ export function JobResumeStep({
     }
   }
 
+  function requestPersist(text: string) {
+    const trimmed = text.trim()
+    if (!trimmed) return
+    const replacing = Boolean(initialResumeText.trim() || savedResume?.trim())
+    if (replacing && trimmed !== (initialResumeText.trim() || savedResume?.trim())) {
+      setPendingSaveText(trimmed)
+      return
+    }
+    void persistResume(trimmed)
+  }
+
   async function parsePdfFile(file: File) {
-    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+    const lower = file.name.toLowerCase()
+    const isPdf = file.type === 'application/pdf' || lower.endsWith('.pdf')
+    const isDocx =
+      lower.endsWith('.docx') ||
+      file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    if (!isPdf && !isDocx) {
       setError(t('resume.errorNonPdf'))
       return
     }
@@ -113,8 +136,10 @@ export function JobResumeStep({
       if (!extracted) {
         throw new Error(t('resume.errorParseFailed'))
       }
-      // Prefill for review — do not auto-save.
       setResumeText(extracted)
+      if (payload.structured && typeof payload.structured === 'object') {
+        setBuilderSeed(payload.structured as ResumeBuilderData)
+      }
       setMode('have')
     } catch (uploadError: unknown) {
       setError(uploadError instanceof Error ? uploadError.message : t('resume.errorParseFailed'))
@@ -137,30 +162,11 @@ export function JobResumeStep({
     if (file) void parsePdfFile(file)
   }
 
-  async function importGoogleDoc() {
-    if (!docsUrl.trim()) return
-    setDocsLoading(true)
-    setError(null)
+  async function downloadSavedPdf(text: string) {
     try {
-      const response = await fetch('/api/resume/import-google-doc', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: docsUrl.trim() }),
-      })
-      const payload = await response.json()
-      if (!response.ok) {
-        throw new Error(resolveApiError(payload, t, 'apiError.GOOGLE_DOC_IMPORT_FAILED'))
-      }
-      const extracted = String(payload.text || '').trim().slice(0, RESUME_INPUT_MAX_CHARS)
-      if (!extracted) throw new Error(t('apiError.GOOGLE_DOC_IMPORT_FAILED'))
-      setResumeText(extracted)
-      setDocsPdfUrl(typeof payload.pdfExportUrl === 'string' ? payload.pdfExportUrl : null)
-      setMode('have')
-    } catch (importError: unknown) {
-      setError(importError instanceof Error ? importError.message : t('apiError.GOOGLE_DOC_IMPORT_FAILED'))
-      setDocsPdfUrl(null)
-    } finally {
-      setDocsLoading(false)
+      await downloadResumePdf(text, resumePdfFilename({ name: guessResumeName(text) }))
+    } catch {
+      setError('Could not download the PDF. Try again.')
     }
   }
 
@@ -176,7 +182,13 @@ export function JobResumeStep({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => downloadResumePdf(resumeText, 'resume.pdf')}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => void downloadSavedPdf(resumeText)}
+            >
               <Download className="h-3.5 w-3.5" />
               {t('resume.downloadSaved')}
             </Button>
@@ -185,21 +197,33 @@ export function JobResumeStep({
               variant="outline"
               size="sm"
               className="gap-1.5"
-              onClick={() => downloadResumeDocx(resumeText, 'resume.docx')}
+              onClick={() =>
+                downloadResumeDocx(
+                  resumeText,
+                  resumeDocxFilename({ name: guessResumeName(resumeText) }),
+                )
+              }
             >
               <Download className="h-3.5 w-3.5" />
               {t('resume.downloadDocx')}
             </Button>
           </div>
         </div>
-        <ResumeTailorPanel
-          applicationId={applicationId}
-          initialResumeText={resumeText}
-          jobTitle={jobTitle}
-          company={company}
-          defaultLanguage={language}
-          onResumeSaved={onResumeSaved}
-        />
+        {!resumeOnly && (
+          <ResumeTailorPanel
+            applicationId={applicationId}
+            initialResumeText={resumeText}
+            jobTitle={jobTitle}
+            company={company}
+            defaultLanguage={language}
+            onResumeSaved={onResumeSaved}
+          />
+        )}
+        {resumeOnly && (
+          <Button type="button" variant="outline" onClick={() => setMode('have')}>
+            {t('apps.haveResume')}
+          </Button>
+        )}
       </div>
     )
   }
@@ -218,10 +242,15 @@ export function JobResumeStep({
                 {savedResume.length > 280 ? '…' : ''}
               </p>
               <div className="flex flex-wrap gap-2">
-                <Button type="button" onClick={() => persistResume(savedResume)} disabled={saving}>
+                <Button type="button" onClick={() => requestPersist(savedResume)} disabled={saving}>
                   {t('apps.useSavedResume')}
                 </Button>
-                <Button type="button" variant="outline" className="gap-1.5" onClick={() => downloadResumePdf(savedResume, 'resume.pdf')}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="gap-1.5"
+                  onClick={() => void downloadSavedPdf(savedResume)}
+                >
                   <Download className="h-4 w-4" />
                   {t('resume.downloadSaved')}
                 </Button>
@@ -233,7 +262,15 @@ export function JobResumeStep({
           <Button type="button" variant="outline" className="h-auto justify-start p-4 text-left" onClick={() => setMode('have')}>
             {t('apps.haveResume')}
           </Button>
-          <Button type="button" variant="outline" className="h-auto justify-start p-4 text-left" onClick={() => setMode('build')}>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto justify-start p-4 text-left"
+            onClick={() => {
+              setBuilderSeed(undefined)
+              setMode('build')
+            }}
+          >
             {t('apps.buildResume')}
           </Button>
         </div>
@@ -241,8 +278,9 @@ export function JobResumeStep({
 
       {mode === 'build' && (
         <ResumeBuilderWizard
+          initialStructured={builderSeed}
           onComplete={(generated) => {
-            void persistResume(generated)
+            requestPersist(generated)
           }}
           onUseExisting={() => setMode('have')}
         />
@@ -250,8 +288,41 @@ export function JobResumeStep({
 
       {mode === 'have' && (
         <div className="space-y-3">
-          <Label htmlFor="job-resume-text">{t('apps.resumePreviewTitle')}</Label>
+          {pendingSaveText !== null && (
+            <div className="space-y-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3" role="region">
+              <p className="text-sm font-semibold">{t('resume.confirmImportTitle')}</p>
+              <p className="text-xs text-muted-foreground">{t('resume.confirmImportLead')}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={saving}
+                  onClick={() => void persistResume(pendingSaveText)}
+                >
+                  {t('resume.confirmImportUse')}
+                </Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => setPendingSaveText(null)}>
+                  {t('resume.confirmImportDiscard')}
+                </Button>
+              </div>
+            </div>
+          )}
+
+          <Label htmlFor="job-resume-text">
+            {hasUnsavedDraft ? t('resume.extractedPreview') : t('apps.resumePreviewTitle')}
+          </Label>
           <p className="text-sm text-muted-foreground">{t('apps.resumePreviewDesc')}</p>
+          {builderSeed && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setMode('build')
+              }}
+            >
+              {t('dash.openBuilder')}
+            </Button>
+          )}
           <div
             role="button"
             tabIndex={0}
@@ -290,36 +361,11 @@ export function JobResumeStep({
           <input
             ref={fileInputRef}
             type="file"
-            accept="application/pdf,.pdf"
+            accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             className="hidden"
             onChange={handlePdfUpload}
           />
           {pdfLoading && <LoadingBar active estimatedTime={4} label={t('resume.parsingLabel')} />}
-          <div className="space-y-2">
-            <Label htmlFor="job-google-docs-url">{t('resume.googleDocsLabel')}</Label>
-            <p className="text-xs text-muted-foreground">{t('resume.googleDocsHint')}</p>
-            <input
-              id="job-google-docs-url"
-              type="url"
-              className="min-h-11 h-11 w-full rounded-[var(--radius-input)] border bg-background px-3 text-sm"
-              placeholder={t('resume.googleDocsPlaceholder')}
-              value={docsUrl}
-              onChange={(event) => setDocsUrl(event.target.value)}
-            />
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" disabled={docsLoading || !docsUrl.trim()} onClick={() => void importGoogleDoc()}>
-                {docsLoading ? t('resume.googleDocsImporting') : t('resume.googleDocsImport')}
-              </Button>
-              {docsPdfUrl && (
-                <Button type="button" variant="outline" asChild>
-                  <a href={docsPdfUrl} target="_blank" rel="noreferrer">
-                    {t('resume.googleDocsPdf')}
-                  </a>
-                </Button>
-              )}
-            </div>
-          </div>
-          {docsLoading && <LoadingBar active estimatedTime={4} label={t('resume.googleDocsImporting')} />}
           <textarea
             id="job-resume-text"
             className="min-h-[220px] w-full resize-y rounded-[var(--radius-input)] border bg-background p-3 text-sm"
@@ -327,7 +373,12 @@ export function JobResumeStep({
             value={resumeText}
             onChange={(event) => setResumeText(event.target.value.slice(0, RESUME_INPUT_MAX_CHARS))}
           />
-          <Button type="button" className="w-full" disabled={saving || !resumeText.trim()} onClick={() => persistResume(resumeText)}>
+          <Button
+            type="button"
+            className="w-full"
+            disabled={saving || !resumeText.trim()}
+            onClick={() => requestPersist(resumeText)}
+          >
             {saving ? t('apps.savingLanguage') : t('apps.resumeSaved')}
           </Button>
         </div>

@@ -4,19 +4,39 @@ import { apiErrorBody } from '@/lib/api/error-codes'
 import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 import { companyKeyFromName } from '@/lib/jobs/cold-email'
 import { createSupabaseServerClient, requireClerkUserId } from '@/lib/supabase-clerk'
+import { optionalHttpUrlSchema } from '@/lib/security/http-url'
+import { logAndRespond } from '@/lib/api/route-errors'
+import {
+  defaultFollowUpAt,
+  outreachStatusSuggestsFollowUp,
+  type OutreachTrackerStatus,
+} from '@/lib/tracker/status'
+import { outreachTrackerStatusSchema } from '@/lib/validations'
+import { isMissingColumnError } from '@/lib/jobs/missing-column'
+import { enforceRateLimit, rateLimitHeaders } from '@/lib/security/rate-limit'
 
 const upsertSchema = z.object({
   company: z.string().trim().min(1).max(120),
   companyKey: z.string().trim().min(1).max(80).optional(),
-  toAddress: z.string().trim().max(200).optional().default(''),
-  subject: z.string().trim().max(200).optional().default(''),
-  body: z.string().trim().max(8000).optional().default(''),
-  contactPage: z.string().trim().max(500).nullable().optional(),
+  // Optional without defaults — omitted fields must not overwrite existing draft text.
+  toAddress: z.string().trim().max(200).optional(),
+  subject: z.string().trim().max(200).optional(),
+  body: z.string().trim().max(8000).optional(),
+  contactPage: optionalHttpUrlSchema,
   interests: z.string().trim().max(240).nullable().optional(),
-  evidenceUrl: z.string().trim().max(500).nullable().optional(),
+  evidenceUrl: optionalHttpUrlSchema,
   resumeApplicationId: z.string().uuid().nullable().optional(),
-  resumeAttached: z.boolean().optional().default(false),
+  resumeAttached: z.boolean().optional(),
+  outreachStatus: outreachTrackerStatusSchema.optional(),
+  followUpAt: z.string().datetime().nullable().optional(),
+  followUpNote: z.string().trim().max(400).nullable().optional(),
+  suggestFollowUp: z.boolean().optional(),
 })
+
+const SELECT_FULL =
+  'id, company_key, company, to_address, subject, body, contact_page, interests, evidence_url, resume_application_id, resume_attached, outreach_status, follow_up_at, follow_up_note, sent_at, updated_at, created_at'
+const SELECT_BASE =
+  'id, company_key, company, to_address, subject, body, contact_page, interests, evidence_url, resume_application_id, resume_attached, updated_at, created_at'
 
 function mapRow(row: Record<string, unknown>) {
   return {
@@ -31,6 +51,10 @@ function mapRow(row: Record<string, unknown>) {
     evidenceUrl: row.evidence_url ?? null,
     resumeApplicationId: row.resume_application_id ?? null,
     resumeAttached: Boolean(row.resume_attached),
+    outreachStatus: (row.outreach_status as string) || 'draft',
+    followUpAt: row.follow_up_at ?? null,
+    followUpNote: row.follow_up_note ?? null,
+    sentAt: row.sent_at ?? null,
     updatedAt: row.updated_at,
     createdAt: row.created_at,
   }
@@ -45,18 +69,27 @@ export async function GET(request: Request) {
 
     let query = supabase
       .from('cold_email_drafts')
-      .select(
-        'id, company_key, company, to_address, subject, body, contact_page, interests, evidence_url, resume_application_id, resume_attached, updated_at, created_at'
-      )
+      .select(SELECT_FULL)
       .eq('user_id', userId)
       .order('updated_at', { ascending: false })
 
     if (companyKey) query = query.eq('company_key', companyKey).limit(1)
 
-    const { data, error } = await query
+    let { data, error } = await query
+    if (error && isMissingColumnError(error)) {
+      let fallback = supabase
+        .from('cold_email_drafts')
+        .select(SELECT_BASE)
+        .eq('user_id', userId)
+        .order('updated_at', { ascending: false })
+      if (companyKey) fallback = fallback.eq('company_key', companyKey).limit(1)
+      const retry = await fallback
+      data = (retry.data || null) as typeof data
+      error = retry.error
+    }
+
     if (error) {
       console.error('[cold-email-drafts] list failed', error.code, error.message)
-      // Table may not exist yet on older Preview DBs — return empty rather than hard-fail.
       return NextResponse.json({ drafts: [] })
     }
 
@@ -67,17 +100,25 @@ export async function GET(request: Request) {
     return NextResponse.json({ drafts })
   } catch (error: unknown) {
     if (isMissingSupabaseEnv(error)) return dataUnavailableResponse()
-    const message = error instanceof Error ? error.message : 'Failed to load drafts'
-    const status = message === 'Unauthorized' ? 401 : 500
-    return NextResponse.json(apiErrorBody(status === 401 ? 'UNAUTHORIZED' : 'LOAD_FAILED', message), {
-      status,
-    })
+    return logAndRespond(error, { code: 'LOAD_FAILED', fallback: 'Could not load drafts.' })
   }
 }
 
 export async function PUT(request: Request) {
   try {
     const userId = await requireClerkUserId()
+    const limited = await enforceRateLimit({
+      key: `cold-email-drafts:put:${userId}`,
+      limit: 60,
+      windowMs: 60 * 60 * 1000,
+    })
+    if (!limited.allowed) {
+      return NextResponse.json(
+        apiErrorBody('INVALID_INPUT', 'Too many draft saves. Please try again later.'),
+        { status: 429, headers: rateLimitHeaders(limited, 60) },
+      )
+    }
+
     const raw = await request.json().catch(() => null)
     const parsed = upsertSchema.safeParse(raw)
     if (!parsed.success) {
@@ -89,42 +130,104 @@ export async function PUT(request: Request) {
 
     const companyKey = parsed.data.companyKey || companyKeyFromName(parsed.data.company)
     const supabase = await createSupabaseServerClient()
+    const outreachStatus = parsed.data.outreachStatus
+    let followUpAt = parsed.data.followUpAt
+    let sentAt: string | undefined
+
+    // Status-only / metadata patches must not invent a draft with a null subject.
+    const hasDraftContent =
+      parsed.data.subject !== undefined ||
+      parsed.data.body !== undefined ||
+      parsed.data.toAddress !== undefined ||
+      parsed.data.contactPage !== undefined ||
+      parsed.data.evidenceUrl !== undefined
+
+    const { data: existingDraft } = await supabase
+      .from('cold_email_drafts')
+      .select('id, follow_up_at')
+      .eq('user_id', userId)
+      .eq('company_key', companyKey)
+      .maybeSingle()
+
+    if (!hasDraftContent && !existingDraft) {
+      return NextResponse.json(
+        apiErrorBody('APPLICATION_NOT_FOUND', 'No draft found for that company.'),
+        { status: 404 },
+      )
+    }
+
+    if (
+      outreachStatus &&
+      outreachStatusSuggestsFollowUp(outreachStatus as OutreachTrackerStatus) &&
+      parsed.data.suggestFollowUp !== false &&
+      followUpAt === undefined
+    ) {
+      if (!existingDraft?.follow_up_at) followUpAt = defaultFollowUpAt()
+      sentAt = new Date().toISOString()
+    }
+
+    // Partial upsert: only write columns the client actually sent (plus identity keys).
+    // Typed loosely for Supabase upsert overloads; required identity fields always set.
     const row = {
       user_id: userId,
       company_key: companyKey,
       company: parsed.data.company,
-      to_address: parsed.data.toAddress || '',
-      subject: parsed.data.subject || '',
-      body: parsed.data.body || '',
-      contact_page: parsed.data.contactPage || null,
-      interests: parsed.data.interests || null,
-      evidence_url: parsed.data.evidenceUrl || null,
-      resume_application_id: parsed.data.resumeApplicationId || null,
-      resume_attached: parsed.data.resumeAttached,
       updated_at: new Date().toISOString(),
+      ...(parsed.data.toAddress !== undefined ? { to_address: parsed.data.toAddress } : {}),
+      ...(parsed.data.subject !== undefined ? { subject: parsed.data.subject } : {}),
+      ...(parsed.data.body !== undefined ? { body: parsed.data.body } : {}),
+      ...(parsed.data.contactPage !== undefined
+        ? { contact_page: parsed.data.contactPage || null }
+        : {}),
+      ...(parsed.data.interests !== undefined ? { interests: parsed.data.interests } : {}),
+      ...(parsed.data.evidenceUrl !== undefined
+        ? { evidence_url: parsed.data.evidenceUrl || null }
+        : {}),
+      ...(parsed.data.resumeApplicationId !== undefined
+        ? { resume_application_id: parsed.data.resumeApplicationId }
+        : {}),
+      ...(parsed.data.resumeAttached !== undefined
+        ? { resume_attached: parsed.data.resumeAttached }
+        : {}),
+      ...(outreachStatus !== undefined ? { outreach_status: outreachStatus } : {}),
+      ...(followUpAt !== undefined ? { follow_up_at: followUpAt } : {}),
+      ...(parsed.data.followUpNote !== undefined
+        ? { follow_up_note: parsed.data.followUpNote }
+        : {}),
+      ...(sentAt ? { sent_at: sentAt } : {}),
     }
 
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('cold_email_drafts')
       .upsert(row, { onConflict: 'user_id,company_key' })
-      .select(
-        'id, company_key, company, to_address, subject, body, contact_page, interests, evidence_url, resume_application_id, resume_attached, updated_at, created_at'
-      )
+      .select(SELECT_FULL)
       .maybeSingle()
 
+    if (error && isMissingColumnError(error)) {
+      const {
+        outreach_status: _o,
+        follow_up_at: _f,
+        follow_up_note: _n,
+        sent_at: _s,
+        ...baseRow
+      } = row
+      const retry = await supabase
+        .from('cold_email_drafts')
+        .upsert(baseRow, { onConflict: 'user_id,company_key' })
+        .select(SELECT_BASE)
+        .maybeSingle()
+      data = retry.data as typeof data
+      error = retry.error
+    }
+
     if (error) {
-      console.error('[cold-email-drafts] upsert failed', error.code, error.message)
-      return NextResponse.json(apiErrorBody('SAVE_FAILED', error.message), { status: 500 })
+      return logAndRespond(error, { code: 'SAVE_FAILED', fallback: 'Could not save that draft.' })
     }
 
     return NextResponse.json({ draft: data ? mapRow(data as Record<string, unknown>) : null })
   } catch (error: unknown) {
     if (isMissingSupabaseEnv(error)) return dataUnavailableResponse()
-    const message = error instanceof Error ? error.message : 'Failed to save draft'
-    const status = message === 'Unauthorized' ? 401 : 500
-    return NextResponse.json(apiErrorBody(status === 401 ? 'UNAUTHORIZED' : 'SAVE_FAILED', message), {
-      status,
-    })
+    return logAndRespond(error, { code: 'SAVE_FAILED', fallback: 'Could not save that draft.' })
   }
 }
 
@@ -143,15 +246,11 @@ export async function DELETE(request: Request) {
       .eq('user_id', userId)
       .eq('company_key', companyKey)
     if (error) {
-      return NextResponse.json(apiErrorBody('SAVE_FAILED', error.message), { status: 500 })
+      return logAndRespond(error, { code: 'SAVE_FAILED', fallback: 'Could not delete that draft.' })
     }
     return NextResponse.json({ ok: true })
   } catch (error: unknown) {
     if (isMissingSupabaseEnv(error)) return dataUnavailableResponse()
-    const message = error instanceof Error ? error.message : 'Failed to delete draft'
-    const status = message === 'Unauthorized' ? 401 : 500
-    return NextResponse.json(apiErrorBody(status === 401 ? 'UNAUTHORIZED' : 'SAVE_FAILED', message), {
-      status,
-    })
+    return logAndRespond(error, { code: 'SAVE_FAILED', fallback: 'Could not delete that draft.' })
   }
 }

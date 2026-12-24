@@ -2,16 +2,20 @@ import { NextResponse } from 'next/server'
 import { createSupabaseServerClient, requireClerkUserId } from '@/lib/supabase-clerk'
 import { interviewSessionUpdateSchema } from '@/lib/validations'
 import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
+import { logAndRespond } from '@/lib/api/route-errors'
+import { apiErrorBody } from '@/lib/api/error-codes'
+import { parseJsonBody } from '@/lib/api/parse-json-body'
 
 export async function PATCH(request: Request) {
   try {
-    await requireClerkUserId()
-    const raw = await request.json()
-    const parsed = interviewSessionUpdateSchema.safeParse(raw)
+    const userId = await requireClerkUserId()
+    const body = await parseJsonBody(request)
+    if (!body.ok) return body.response
+    const parsed = interviewSessionUpdateSchema.safeParse(body.value)
 
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || 'Invalid input' },
+        apiErrorBody('INVALID_INPUT', parsed.error.issues[0]?.message || 'Invalid input'),
         { status: 400 }
       )
     }
@@ -26,13 +30,19 @@ export async function PATCH(request: Request) {
       if (status === 'completed') updates.completed_at = new Date().toISOString()
     }
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('interview_sessions')
       .update(updates)
       .eq('id', sessionId)
+      .eq('user_id', userId)
+      .select('id')
+      .maybeSingle()
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return logAndRespond(error, { code: 'SAVE_FAILED', fallback: 'Could not update interview session.' })
+    }
+    if (!data) {
+      return NextResponse.json(apiErrorBody('INVALID_INPUT', 'Interview session not found.'), { status: 404 })
     }
 
     return NextResponse.json({ success: true })
@@ -40,8 +50,6 @@ export async function PATCH(request: Request) {
     if (isMissingSupabaseEnv(error)) {
       return dataUnavailableResponse()
     }
-    const message = error instanceof Error ? error.message : 'Failed to update session'
-    const status = message === 'Unauthorized' ? 401 : 500
-    return NextResponse.json({ error: message }, { status })
+    return logAndRespond(error, { fallback: 'Could not update interview session.' })
   }
 }

@@ -18,6 +18,8 @@ interface LiveInterviewPanelProps {
   jobTitle: string
   company: string
   defaultLanguage?: ResumeOutputLanguage
+  /** Hide the panel language picker when the parent already shows one. */
+  hideLanguagePicker?: boolean
   pace?: InterviewPace
 }
 
@@ -38,6 +40,7 @@ export function LiveInterviewPanel({
   jobTitle,
   company,
   defaultLanguage = 'en',
+  hideLanguagePicker = false,
   pace = 'normal',
 }: LiveInterviewPanelProps) {
   const { t } = useLanguage()
@@ -116,20 +119,22 @@ export function LiveInterviewPanel({
 
         <p className="text-sm text-muted-foreground">{t('apps.interviewAdjusting')}</p>
 
-        <div className="space-y-2">
-          <Label htmlFor="interviewLanguage">{t('apps.aiLanguageLabel')}</Label>
-          <select
-            id="interviewLanguage"
-            className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm shadow-harbor transition-shadow focus:outline-none focus:ring-2 focus:ring-ring/40"
-            value={language}
-            onChange={(e) => setLanguage(e.target.value as ResumeOutputLanguage)}
-          >
-            {LANG_CYCLE.map((code) => (
-              <option key={code} value={code}>{LANG_LABELS[code]}</option>
-            ))}
-          </select>
-          <p className="text-xs text-muted-foreground">{t('apps.aiLanguageHint')}</p>
-        </div>
+        {!hideLanguagePicker && (
+          <div className="space-y-2">
+            <Label htmlFor="interviewLanguage">{t('apps.aiLanguageLabel')}</Label>
+            <select
+              id="interviewLanguage"
+              className="h-11 w-full rounded-lg border border-border bg-card px-3 text-sm shadow-harbor transition-shadow focus:outline-none focus:ring-2 focus:ring-ring/40"
+              value={language}
+              onChange={(e) => setLanguage(e.target.value as ResumeOutputLanguage)}
+            >
+              {LANG_CYCLE.map((code) => (
+                <option key={code} value={code}>{LANG_LABELS[code]}</option>
+              ))}
+            </select>
+            <p className="text-xs text-muted-foreground">{t('apps.aiLanguageHint')}</p>
+          </div>
+        )}
 
         <fieldset className="space-y-3">
           <legend className="text-sm font-medium">{t('apps.interviewPaceLabel')}</legend>

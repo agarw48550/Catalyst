@@ -38,6 +38,12 @@ export interface GeminiRequest {
   temperature?: number
   maxTokens?: number
   systemInstruction?: string
+  timeoutMs?: number
+  /**
+   * When true, OpenRouter may use `reasoning` only if it contains a JSON object.
+   * Leave false for free-text so chain-of-thought never reaches users.
+   */
+  expectJson?: boolean
 }
 
 export interface GeminiResponse {
@@ -69,6 +75,7 @@ interface GeminiContentsRequest {
   temperature?: number
   maxTokens?: number
   systemInstruction?: string
+  timeoutMs?: number
 }
 
 export const RESUME_MODEL_CANDIDATES = [
@@ -110,6 +117,7 @@ async function generateContentWithCandidates({
   temperature,
   maxTokens,
   systemInstruction,
+  timeoutMs,
 }: GeminiContentsRequest): Promise<GeminiResponse> {
   if (modelCandidates.length === 0) {
     throw new Error('At least one Gemini model candidate is required.')
@@ -132,13 +140,21 @@ async function generateContentWithCandidates({
           systemInstruction,
         })
 
-        const result = await generativeModel.generateContent({
+        const generatePromise = generativeModel.generateContent({
           contents,
           generationConfig: {
             temperature: temperature ?? 0.7,
             maxOutputTokens: maxTokens ?? 2048,
           },
         } as any)
+        const result = timeoutMs
+          ? await Promise.race([
+              generatePromise,
+              new Promise<never>((_, reject) => {
+                setTimeout(() => reject(Object.assign(new Error(`Model timeout after ${timeoutMs}ms`), { status: 504 })), timeoutMs)
+              }),
+            ])
+          : await generatePromise
 
         const response = await result.response
         const text = response.text()
@@ -187,13 +203,17 @@ async function generateContentWithCandidates({
         })
 
         // Invalid keys: try next key for the same model.
-        // Rate limits / model errors: switch to the next candidate model.
+        // 503 / 429 / model errors: abandon this model immediately (do not burn more keys).
         if (isKeyInvalid) {
           console.log(`Trying next API key for ${model}...`)
           continue
         }
 
-        console.log(`⚠ ${model} failed (${is429Error(error) ? 'rate limited' : 'error'}) — switching to next model...`)
+        const status = Number(error?.status) || 0
+        const unavailable = status === 503 || status === 502 || status === 500 || is429Error(error)
+        console.log(
+          `⚠ ${model} failed (${unavailable ? `status ${status || '429'}` : 'error'}) — switching to next model...`,
+        )
         break
       }
     }
@@ -220,6 +240,9 @@ export async function generateContent(
   })
 }
 
+/** Nemotron often needs 30–55s; keep above Gemma per-model budgets. */
+const OPENROUTER_FALLBACK_TIMEOUT_MS = 55_000
+
 /**
  * Fallback to OpenRouter Nemotron
  * Used when all Gemini keys/models are rate-limited
@@ -230,33 +253,57 @@ async function callOpenRouter(request: GeminiRequest): Promise<GeminiResponse> {
 
   const orModel = config.optional.openrouter.defaultModel
   const startTime = Date.now()
+  const timeoutMs = Math.max(request.timeoutMs ?? 0, OPENROUTER_FALLBACK_TIMEOUT_MS)
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
 
-  const response = await fetch(`${config.optional.openrouter.baseUrl}/chat/completions`, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-      'HTTP-Referer': config.app.url,
-      'X-Title': 'Project Catalyst',
-    },
-    body: JSON.stringify({
-      model: orModel,
-      messages: [
-        ...(request.systemInstruction ? [{ role: 'system', content: request.systemInstruction }] : []),
-        { role: 'user', content: request.prompt },
-      ],
-      temperature: request.temperature ?? 0.7,
-      max_tokens: request.maxTokens ?? 2048,
-    }),
-  })
+  let response: Response
+  try {
+    response = await fetch(`${config.optional.openrouter.baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': config.app.url,
+        'X-Title': 'Project Catalyst',
+      },
+      signal: controller.signal,
+      body: JSON.stringify({
+        model: orModel,
+        messages: [
+          ...(request.systemInstruction ? [{ role: 'system', content: request.systemInstruction }] : []),
+          { role: 'user', content: request.prompt },
+        ],
+        temperature: request.temperature ?? 0.7,
+        max_tokens: request.maxTokens ?? 2048,
+      }),
+    })
+  } catch (error: any) {
+    clearTimeout(timer)
+    if (error?.name === 'AbortError') {
+      throw Object.assign(new Error(`OpenRouter timeout after ${timeoutMs}ms`), { status: 504 })
+    }
+    throw error
+  } finally {
+    clearTimeout(timer)
+  }
 
   if (!response.ok) {
     const errBody = await response.text()
-    throw new Error(`OpenRouter error (${response.status}): ${errBody.slice(0, 300)}`)
+    throw Object.assign(
+      new Error(`OpenRouter error (${response.status}): ${errBody.slice(0, 300)}`),
+      { status: response.status },
+    )
   }
 
   const data = await response.json()
-  const text = data.choices?.[0]?.message?.content || ''
+  const { extractOpenRouterText } = await import('@/lib/ai/openrouter')
+  const text = extractOpenRouterText(data.choices?.[0]?.message, {
+    allowReasoningJson: Boolean(request.expectJson),
+  })
+  if (!text.trim()) {
+    throw Object.assign(new Error('OpenRouter returned empty content'), { status: 502 })
+  }
 
   await logApiCall({
     service: 'openrouter',
@@ -284,6 +331,8 @@ export async function generateWithFallback(request: GeminiRequest): Promise<Gemi
     return await generateGeminiOnly({
       ...request,
       modelCandidates: [...RESUME_MODEL_CANDIDATES],
+      // Resume review/tailor pass a longer budget; other callers keep the short default.
+      timeoutMs: request.timeoutMs ?? 12_000,
     })
   } catch (geminiError: any) {
     console.warn(`Gemini failed: ${geminiError.message?.slice(0, 150)}`)
@@ -293,7 +342,8 @@ export async function generateWithFallback(request: GeminiRequest): Promise<Gemi
       return await callOpenRouter(request)
     } catch (orError: any) {
       console.warn(`OpenRouter failed: ${orError.message?.slice(0, 150)}`)
-      throw new Error('All AI providers exhausted (Gemini, OpenRouter). Please try again later.')
+      const { AI_PROVIDERS_BUSY_MESSAGE } = await import('@/lib/api/ai-busy')
+      throw new Error(AI_PROVIDERS_BUSY_MESSAGE)
     }
   }
 }
@@ -314,6 +364,7 @@ export async function generateGeminiOnly(
     temperature: request.temperature,
     maxTokens: request.maxTokens,
     systemInstruction: request.systemInstruction,
+    timeoutMs: request.timeoutMs,
   })
 }
 

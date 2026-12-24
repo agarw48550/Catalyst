@@ -5,11 +5,28 @@ import { ageFromMetadata, eligibilityForAge } from '@/lib/jobs/eligibility'
 import { reviewColdEmail } from '@/lib/jobs/cold-email-check'
 import { parseColdEmailCheckBody } from '@/lib/jobs/cold-email-check-input'
 import { requireClerkUserId } from '@/lib/supabase-clerk'
+import { enforceRateLimit, rateLimitHeaders } from '@/lib/security/rate-limit'
+import { logAndRespond } from '@/lib/api/route-errors'
 
 export async function POST(request: Request) {
   try {
     const userId = await requireClerkUserId()
+    const limited = await enforceRateLimit({
+      key: `cold-email-check:${userId}`,
+      limit: 30,
+      windowMs: 60 * 60 * 1000,
+    })
+    if (!limited.allowed) {
+      return NextResponse.json(
+        apiErrorBody('INVALID_INPUT', 'Too many email checks. Please try again later.'),
+        { status: 429, headers: rateLimitHeaders(limited, 30) },
+      )
+    }
+
     const raw = await request.json().catch(() => null)
+    if (raw === null) {
+      return NextResponse.json(apiErrorBody('INVALID_INPUT', 'Invalid JSON body.'), { status: 400 })
+    }
     const parsed = parseColdEmailCheckBody(raw)
     if (!parsed.success) {
       return NextResponse.json(
@@ -40,11 +57,6 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ suggestions })
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Could not check email'
-    const status = message === 'Unauthorized' ? 401 : 500
-    return NextResponse.json(
-      apiErrorBody(status === 401 ? 'UNAUTHORIZED' : 'JOB_ADVICE_FAILED', message),
-      { status }
-    )
+    return logAndRespond(error, { code: 'JOB_ADVICE_FAILED', fallback: 'Could not check that email.' })
   }
 }

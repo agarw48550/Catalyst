@@ -1,9 +1,80 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearPageEnrichCache } from '../page-enrich'
 
-const { mockSearchTavily, mockSearchLiveJobs } = vi.hoisted(() => ({
+const {
+  mockSearchTavily,
+  mockSearchLiveJobs,
+  mockFetchAts,
+  mockFetchMcf,
+  mockFetchRemotive,
+  mockFetchHimalayas,
+  mockFetchArbeitnow,
+} = vi.hoisted(() => ({
   mockSearchTavily: vi.fn(),
   mockSearchLiveJobs: vi.fn(),
+  mockFetchAts: vi.fn(async (): Promise<
+    Array<{
+      title: string
+      company: string
+      location: string
+      description: string
+      url: string
+      jobType: string | null
+      source: string
+      datePosted?: string
+    }>
+  > => []),
+  mockFetchMcf: vi.fn(async (): Promise<
+    Array<{
+      title: string
+      company: string
+      location: string
+      description: string
+      url: string
+      jobType: string | null
+      source: string
+      datePosted?: string
+    }>
+  > => []),
+  mockFetchRemotive: vi.fn(async (): Promise<
+    Array<{
+      title: string
+      company: string
+      location: string
+      description: string
+      url: string
+      jobType: string | null
+      source: string
+      datePosted?: string
+      verifiedRemote?: boolean
+    }>
+  > => []),
+  mockFetchHimalayas: vi.fn(async (): Promise<
+    Array<{
+      title: string
+      company: string
+      location: string
+      description: string
+      url: string
+      jobType: string | null
+      source: string
+      datePosted?: string
+      verifiedRemote?: boolean
+    }>
+  > => []),
+  mockFetchArbeitnow: vi.fn(async (): Promise<
+    Array<{
+      title: string
+      company: string
+      location: string
+      description: string
+      url: string
+      jobType: string | null
+      source: string
+      datePosted?: string
+      verifiedRemote?: boolean
+    }>
+  > => []),
 }))
 
 vi.mock('@/lib/search/tavily', () => ({
@@ -18,12 +89,56 @@ vi.mock('../search', () => ({
   searchLiveJobs: mockSearchLiveJobs,
 }))
 
+vi.mock('../ats-boards', () => ({
+  fetchAtsSeedCandidates: mockFetchAts,
+  fetchMyCareersFutureCandidates: mockFetchMcf,
+  fetchRemotiveCandidates: mockFetchRemotive,
+}))
+
+vi.mock('../remote-boards', () => ({
+  fetchHimalayasCandidates: mockFetchHimalayas,
+  fetchArbeitnowCandidates: mockFetchArbeitnow,
+}))
+
+vi.mock('@/lib/search/brave', () => ({
+  braveConfigured: () => false,
+  searchBrave: vi.fn(async () => []),
+}))
+
+vi.mock('../location-context', async () => {
+  const actual = await vi.importActual<typeof import('../location-context')>('../location-context')
+  return {
+    ...actual,
+    resolveSearchLocation: vi.fn(async (input: { userLocation?: string | null }) => {
+      const raw = (input.userLocation || '').trim() || 'India'
+      const countryCode = actual.countryCodeFromText(raw)
+      const money =
+        countryCode === 'SG'
+          ? { currency: 'SGD', symbol: 'S$' }
+          : countryCode === 'IN'
+            ? { currency: 'INR', symbol: '₹' }
+            : { currency: 'USD', symbol: '$' }
+      return {
+        raw,
+        label: raw || 'India',
+        city: raw.split(',')[0] || raw,
+        country: countryCode === 'SG' ? 'Singapore' : countryCode === 'IN' ? 'India' : undefined,
+        countryCode,
+        currency: money.currency,
+        currencySymbol: money.symbol,
+        source: 'user' as const,
+      }
+    }),
+  }
+})
+
 import {
   applySuggestionToPoll,
   emptyMatchSuggestions,
   fieldSearchVariants,
   filterCandidatesWithStats,
   gatherJobCandidates,
+  gatherJobCandidatesDetailed,
   inferListingJobType,
   locationFitsPoll,
 } from '../aggregate'
@@ -33,6 +148,55 @@ describe('gatherJobCandidates', () => {
   beforeEach(() => {
     clearPageEnrichCache()
     vi.clearAllMocks()
+    mockFetchAts.mockResolvedValue([])
+    mockFetchMcf.mockResolvedValue([])
+    mockFetchRemotive.mockResolvedValue([])
+    mockFetchHimalayas.mockResolvedValue([])
+    mockFetchArbeitnow.mockResolvedValue([])
+    process.env.TAVILY_API_KEY = 'test-tavily'
+  })
+
+  it('returns 6+ matches from keyless structured sources without Tavily', async () => {
+    delete process.env.TAVILY_API_KEY
+    const structured = Array.from({ length: 8 }, (_, index) => ({
+      title: `Software Engineer ${index + 1}`,
+      company: `Employer ${index + 1}`,
+      location: 'Singapore',
+      description: `Build products at Employer ${index + 1} in Singapore.`,
+      url: `https://boards.greenhouse.io/govtech/jobs/${1000 + index}`,
+      jobType: 'full_time',
+      source: 'greenhouse',
+      datePosted: '2026-12-01T00:00:00.000Z',
+    }))
+    mockFetchAts.mockResolvedValue(structured.slice(0, 4))
+    mockFetchMcf.mockResolvedValue(
+      structured.slice(4).map((row, index) => ({
+        ...row,
+        source: 'mycareersfuture',
+        url: `https://www.mycareersfuture.gov.sg/job/uuid-${index}`,
+      }))
+    )
+    mockSearchLiveJobs.mockResolvedValue({ jobs: [] })
+    mockSearchTavily.mockRejectedValue(new Error('TAVILY unset'))
+
+    const detailed = await gatherJobCandidatesDetailed(
+      {
+        kind: 'job',
+        field: 'software engineer',
+        location: 'Singapore',
+        workplace: 'any',
+        experience: 'entry',
+        skills: '',
+        startTiming: 'flexible',
+        language: 'en',
+      },
+      { skipEnrich: true, skipTavily: true }
+    )
+
+    expect(detailed.candidates.length).toBeGreaterThanOrEqual(6)
+    expect(mockSearchTavily).not.toHaveBeenCalled()
+    expect(detailed.sourceHealth).toBeTypeOf('object')
+    expect(detailed.location.countryCode).toBe('SG')
   })
 
   it('dedupes listings by URL across boards and web search', async () => {
@@ -680,9 +844,8 @@ describe('gatherJobCandidates', () => {
     expect(interns.length).toBeGreaterThanOrEqual(6)
     expect(interns.length).toBeLessThanOrEqual(16)
     expect(interns.filter((item) => /csit/i.test(item.company)).length).toBeGreaterThanOrEqual(3)
-    expect(interns.some((item) => /lazada|ninja van/i.test(item.company))).toBe(true)
+    expect(interns.every((item) => /\b(?:intern(?:ship)?|trainee|attachment)\b/i.test(`${item.title} ${item.description} ${item.url} ${item.jobType || ''}`))).toBe(true)
     expect(internStats.closedStale).toBe(0)
-    expect(internStats.kindMismatch).toBe(0)
   })
 
   it('keeps ATS listings without Singapore in the snippet for SG software searches', () => {

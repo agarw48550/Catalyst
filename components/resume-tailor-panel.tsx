@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Download, FileText, Upload, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -12,19 +12,48 @@ import { downloadResumeDocx, downloadResumePdf } from '@/lib/resume-download'
 import type { ResumeCheckerResult } from '@/lib/resume/checker-schema'
 import type { ResumeReviewResult } from '@/lib/resume/review-schema'
 import type { ResumeVisualMetrics } from '@/lib/resume/visual-metrics'
+import {
+  isCanvaImportEnabled,
+  isCanvaWritebackEnabled,
+  isDocsWritebackEnabled,
+} from '@/lib/resume/phase2'
 import { RESUME_INPUT_MAX_CHARS, type ResumeOutputLanguage } from '@/lib/validations'
 import { LANG_CYCLE, LANG_LABELS, useLanguage } from '@/lib/i18n/context'
+import {
+  fetchWithTimeout,
+  ResumeRequestTimeoutError,
+  REVIEW_TIMEOUT_MS,
+  TAILOR_TIMEOUT_MS,
+} from '@/lib/resume/fetch-timeout'
+import { guessResumeName, resumeDocxFilename, resumePdfFilename } from '@/lib/resume/pdf-filename'
+import {
+  applyTailorChanges,
+  changesFromResumeDiff,
+  type TailorChange,
+} from '@/lib/resume/tailor-changes'
+import { looksLikeResume } from '@/lib/resume/looks-like-resume'
+import {
+  clearResumeDraft,
+  listResumeVersions,
+  loadResumeDraft,
+  persistResumeDraft,
+  pushResumeVersion,
+  type ResumeVersion,
+} from '@/lib/resume/versions'
 
-interface ResumeTailorPanelProps {
+export interface ResumeTailorPanelProps {
   applicationId: string
   initialResumeText: string
   jobTitle: string
   company: string
   defaultLanguage?: ResumeOutputLanguage
+  /** Hide the panel language picker when the parent already shows one. */
+  hideLanguagePicker?: boolean
   onResumeSaved?: (resumeText: string) => void
 }
 
 type ReviewPayload = ResumeReviewResult & { metrics?: ResumeVisualMetrics }
+type TailorRetryAction = 'review' | 'tailor' | null
 
 export function ResumeTailorPanel({
   applicationId,
@@ -32,48 +61,133 @@ export function ResumeTailorPanel({
   jobTitle,
   company,
   defaultLanguage,
+  hideLanguagePicker = false,
   onResumeSaved,
 }: ResumeTailorPanelProps) {
   const { t, lang } = useLanguage()
-  const [resumeText, setResumeText] = useState(initialResumeText)
+  const scope = applicationId
+
+  const [savedResumeText, setSavedResumeText] = useState(initialResumeText)
+  const [draftText, setDraftText] = useState(initialResumeText)
+  const [pendingImport, setPendingImport] = useState<string | null>(null)
   const [resumeLanguage, setResumeLanguage] = useState<ResumeOutputLanguage>(defaultLanguage || lang)
   const [loading, setLoading] = useState(false)
   const [rewriteLoading, setRewriteLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [timeoutMessage, setTimeoutMessage] = useState(false)
+  const [retryAction, setRetryAction] = useState<TailorRetryAction>(null)
   const [review, setReview] = useState<ReviewPayload | null>(null)
   const [result, setResult] = useState<ResumeCheckerResult | null>(null)
+  const [tailorChanges, setTailorChanges] = useState<TailorChange[]>([])
+  const [tailoredDraft, setTailoredDraft] = useState('')
   const [wantsRewrite, setWantsRewrite] = useState(false)
   const [acknowledged, setAcknowledged] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [progressStage, setProgressStage] = useState<string | null>(null)
+  const [progressStep, setProgressStep] = useState(0)
+  const [activeModelHint, setActiveModelHint] = useState<string | null>(null)
+  const progressTimers = useRef<ReturnType<typeof setTimeout>[]>([])
   const [pdfLoading, setPdfLoading] = useState(false)
+  const [savedPdfLoading, setSavedPdfLoading] = useState(false)
   const [pdfFileName, setPdfFileName] = useState<string | null>(null)
   const [pageCount, setPageCount] = useState<number | null>(null)
   const [dragOver, setDragOver] = useState(false)
   const [docsUrl, setDocsUrl] = useState('')
-  const [docsLoading, setDocsLoading] = useState(false)
-  const [docsPdfUrl, setDocsPdfUrl] = useState<string | null>(null)
+  const [canvaUrl, setCanvaUrl] = useState('')
+  const [canvaLoading, setCanvaLoading] = useState(false)
+  const [writebackBusy, setWritebackBusy] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [savingTailored, setSavingTailored] = useState(false)
+  const [versions, setVersions] = useState<ResumeVersion[]>([])
+  const canvaImportOn = isCanvaImportEnabled()
+  const docsWritebackOn = isDocsWritebackEnabled()
+  const canvaWritebackOn = isCanvaWritebackEnabled()
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const workingText = pendingImport ?? draftText
+  const hasUnsavedDraft = workingText.trim() !== savedResumeText.trim()
+  const showExtractedLabel = pendingImport !== null || hasUnsavedDraft
 
   useEffect(() => {
     if (defaultLanguage) setResumeLanguage(defaultLanguage)
   }, [defaultLanguage])
 
   useEffect(() => {
-    if (!resumeText.trim() || resumeText === initialResumeText) return
-    const timer = window.setTimeout(() => {
-      void fetch(`/api/applications/${applicationId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ resumeText }),
-      }).then((response) => {
-        if (response.ok) onResumeSaved?.(resumeText)
-      })
-    }, 700)
-    return () => window.clearTimeout(timer)
-  }, [applicationId, initialResumeText, onResumeSaved, resumeText])
+    setSavedResumeText(initialResumeText)
+    const stored = loadResumeDraft(scope)
+    if (stored != null && stored !== initialResumeText) {
+      setDraftText(stored)
+    } else {
+      setDraftText(initialResumeText)
+    }
+    setVersions(listResumeVersions(scope))
+  }, [initialResumeText, scope])
+
+  useEffect(() => {
+    if (pendingImport !== null) return
+    persistResumeDraft(scope, draftText)
+  }, [draftText, pendingImport, scope])
+
+  const persistSaved = useCallback(
+    async (text: string, versionLabel: string) => {
+      const trimmed = text.slice(0, RESUME_INPUT_MAX_CHARS)
+      setSaving(true)
+      setError(null)
+      try {
+        const response = await fetch(`/api/applications/${applicationId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ resumeText: trimmed }),
+        })
+        if (!response.ok) {
+          const payload = await response.json()
+          throw new Error(resolveApiError(payload, t, 'apps.createError'))
+        }
+        setSavedResumeText(trimmed)
+        setDraftText(trimmed)
+        clearResumeDraft(scope)
+        setPendingImport(null)
+        setVersions(pushResumeVersion(scope, trimmed, versionLabel))
+        onResumeSaved?.(trimmed)
+      } catch (saveError: unknown) {
+        setError(saveError instanceof Error ? saveError.message : t('apps.createError'))
+      } finally {
+        setSaving(false)
+      }
+    },
+    [applicationId, onResumeSaved, scope, t],
+  )
+
+  function confirmImport() {
+    if (!pendingImport) return
+    const next = pendingImport.slice(0, RESUME_INPUT_MAX_CHARS)
+    setDraftText(next)
+    setPendingImport(null)
+    setReview(null)
+    setResult(null)
+    void persistSaved(next, 'Imported resume')
+  }
+
+  function discardImport() {
+    setPendingImport(null)
+    setReview(null)
+    setResult(null)
+  }
+
+  function queueImport(text: string) {
+    const clipped = text.slice(0, RESUME_INPUT_MAX_CHARS)
+    setPendingImport(clipped)
+    setReview(null)
+    setResult(null)
+  }
 
   async function parsePdfFile(file: File) {
-    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+    const lower = file.name.toLowerCase()
+    const isPdf = file.type === 'application/pdf' || lower.endsWith('.pdf')
+    const isDocx =
+      lower.endsWith('.docx') ||
+      file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    if (!isPdf && !isDocx) {
       setError(t('resume.errorNonPdf'))
       return
     }
@@ -94,11 +208,8 @@ export function ResumeTailorPanel({
       }
       const payload = await response.json()
       const text = String(payload.text || '').slice(0, RESUME_INPUT_MAX_CHARS)
-      // Prefill for review — autosave debounce handles persist after the student edits/keeps it.
-      setResumeText(text)
       setPageCount(typeof payload.pageCount === 'number' ? payload.pageCount : null)
-      setReview(null)
-      setResult(null)
+      queueImport(text)
     } catch (uploadError: unknown) {
       setError(uploadError instanceof Error ? uploadError.message : t('resume.errorParseFailed'))
       setPdfFileName(null)
@@ -120,107 +231,284 @@ export function ResumeTailorPanel({
     if (file) void parsePdfFile(file)
   }
 
-  async function importGoogleDoc() {
-    if (!docsUrl.trim()) return
-    setDocsLoading(true)
+  async function importCanvaDesign() {
+    if (!canvaUrl.trim() || !canvaImportOn) return
+    setCanvaLoading(true)
     setError(null)
     try {
-      const response = await fetch('/api/resume/import-google-doc', {
+      const response = await fetch('/api/resume/import-canva', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: docsUrl.trim() }),
+        body: JSON.stringify({ url: canvaUrl.trim() }),
       })
       const payload = await response.json()
       if (!response.ok) {
-        throw new Error(resolveApiError(payload, t, 'apiError.GOOGLE_DOC_IMPORT_FAILED'))
+        throw new Error(String(payload.error || t('resume.writebackPending')))
       }
       const text = String(payload.text || '').slice(0, RESUME_INPUT_MAX_CHARS)
-      setResumeText(text)
-      setDocsPdfUrl(typeof payload.pdfExportUrl === 'string' ? payload.pdfExportUrl : null)
-      setReview(null)
-      setResult(null)
+      queueImport(text)
     } catch (importError: unknown) {
-      setError(importError instanceof Error ? importError.message : t('apiError.GOOGLE_DOC_IMPORT_FAILED'))
-      setDocsPdfUrl(null)
+      setError(importError instanceof Error ? importError.message : t('resume.writebackPending'))
     } finally {
-      setDocsLoading(false)
+      setCanvaLoading(false)
+    }
+  }
+
+  async function writeBack(kind: 'docs' | 'canva') {
+    const url = kind === 'docs' ? docsUrl.trim() : canvaUrl.trim()
+    const text = (tailoredDraft || result?.tailoredResume || workingText).trim()
+    if (!url || !text) return
+    setWritebackBusy(true)
+    setError(null)
+    try {
+      const response = await fetch(
+        kind === 'docs' ? '/api/resume/writeback-docs' : '/api/resume/writeback-canva',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url, text, confirm: true }),
+        },
+      )
+      const payload = await response.json()
+      if (!response.ok) {
+        throw new Error(String(payload.error || t('resume.writebackPending')))
+      }
+    } catch (writeError: unknown) {
+      setError(writeError instanceof Error ? writeError.message : t('resume.writebackPending'))
+    } finally {
+      setWritebackBusy(false)
+    }
+  }
+
+  function clearProgressTimers() {
+    for (const timer of progressTimers.current) clearTimeout(timer)
+    progressTimers.current = []
+  }
+
+  function startProgressSequence(mode: 'review' | 'tailor') {
+    clearProgressTimers()
+    setActiveModelHint(null)
+    const stages =
+      mode === 'review'
+        ? [
+            { at: 0, step: 1, label: 'Reading your resume…' },
+            { at: 8_000, step: 2, label: 'Matching to the job…' },
+            { at: 40_000, step: 2, label: 'Still matching — this can take a minute…' },
+            { at: 70_000, step: 3, label: 'Writing review notes…' },
+          ]
+        : [
+            { at: 0, step: 1, label: 'Reading your resume…' },
+            { at: 8_000, step: 2, label: 'Matching to the job…' },
+            { at: 45_000, step: 2, label: 'Still matching — this can take a minute…' },
+            { at: 90_000, step: 3, label: 'Checking facts from your resume…' },
+          ]
+    for (const stage of stages) {
+      const timer = setTimeout(() => {
+        // Skip late "almost done" style stages if the request already finished/failed.
+        setProgressStep(stage.step)
+        setProgressStage(stage.label)
+      }, stage.at)
+      progressTimers.current.push(timer)
     }
   }
 
   async function handleReview(event?: React.FormEvent) {
     event?.preventDefault()
+    const textForReview = pendingImport ?? draftText
+    if (!textForReview.trim()) return
+    if (textForReview.length > RESUME_INPUT_MAX_CHARS) {
+      setError('Resume text must be 20,000 characters or fewer.')
+      return
+    }
+    if (!looksLikeResume(textForReview)) {
+      setError('That text does not look like a resume. Paste your resume and try again.')
+      return
+    }
     setLoading(true)
+    startProgressSequence('review')
     setError(null)
+    setTimeoutMessage(false)
+    setRetryAction(null)
     setResult(null)
     setWantsRewrite(false)
     setAcknowledged(false)
     try {
-      const response = await fetch('/api/resume/review', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          resumeText,
-          resumeLanguage,
-          applicationId,
-          pageCount: pageCount ?? undefined,
-        }),
-      })
+      const response = await fetchWithTimeout(
+        '/api/resume/review',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            resumeText: textForReview,
+            resumeLanguage,
+            applicationId,
+            pageCount: pageCount ?? undefined,
+          }),
+        },
+        REVIEW_TIMEOUT_MS,
+      )
       if (!response.ok) {
         const payload = await response.json()
         throw new Error(resolveApiError(payload, t, 'apiError.REVIEW_FAILED'))
       }
+      const model = response.headers?.get?.('X-AI-Model')
+      if (model) setActiveModelHint(model.replace(/^openrouter\//, ''))
+      setProgressStep(3)
+      setProgressStage('Writing review notes')
       setReview(await response.json())
     } catch (reviewError: unknown) {
-      setError(reviewError instanceof Error ? reviewError.message : t('apiError.REVIEW_FAILED'))
+      clearProgressTimers()
+      setProgressStage(null)
+      setProgressStep(0)
+      if (reviewError instanceof ResumeRequestTimeoutError) {
+        setTimeoutMessage(true)
+        setRetryAction('review')
+        setError(t('resume.timeoutError'))
+      } else {
+        setError(reviewError instanceof Error ? reviewError.message : t('apiError.REVIEW_FAILED'))
+      }
     } finally {
+      clearProgressTimers()
       setLoading(false)
+      setProgressStage(null)
+      setProgressStep(0)
     }
   }
 
   async function handleRewrite() {
     if (!acknowledged) return
+    const textForTailor = pendingImport ?? draftText
+    if (!looksLikeResume(textForTailor)) {
+      setError('That text does not look like a resume. Paste your resume and try again.')
+      return
+    }
     setRewriteLoading(true)
+    startProgressSequence('tailor')
     setError(null)
+    setTimeoutMessage(false)
+    setRetryAction(null)
     try {
-      const response = await fetch('/api/resume/tailor', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          resumeText,
-          resumeLanguage,
-          applicationId,
-          consentToAiRewrite: true,
-          acknowledgeAiMistakes: true,
-          pageCount: pageCount ?? undefined,
-        }),
-      })
+      const response = await fetchWithTimeout(
+        '/api/resume/tailor',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            resumeText: textForTailor,
+            resumeLanguage,
+            applicationId,
+            consentToAiRewrite: true,
+            acknowledgeAiMistakes: true,
+            pageCount: pageCount ?? undefined,
+          }),
+        },
+        TAILOR_TIMEOUT_MS,
+      )
       if (!response.ok) {
         const payload = await response.json()
         throw new Error(resolveApiError(payload, t, 'apiError.TAILOR_FAILED'))
       }
-      setResult(await response.json())
+      const model = response.headers?.get?.('X-AI-Model')
+      if (model) setActiveModelHint(model.replace(/^openrouter\//, ''))
+      setProgressStep(3)
+      setProgressStage('Checking that every fact is already in your resume')
+      const payload = (await response.json()) as ResumeCheckerResult
+      setResult(payload)
+      const changes = changesFromResumeDiff(textForTailor, payload.tailoredResume, payload.bulletRewrites || [])
+      setTailorChanges(changes)
+      setTailoredDraft(textForTailor)
     } catch (rewriteError: unknown) {
-      setError(rewriteError instanceof Error ? rewriteError.message : t('apiError.TAILOR_FAILED'))
+      clearProgressTimers()
+      setProgressStage(null)
+      setProgressStep(0)
+      if (rewriteError instanceof ResumeRequestTimeoutError) {
+        setTimeoutMessage(true)
+        setRetryAction('tailor')
+        setError(t('resume.timeoutError'))
+      } else {
+        setError(rewriteError instanceof Error ? rewriteError.message : t('apiError.TAILOR_FAILED'))
+      }
     } finally {
+      clearProgressTimers()
       setRewriteLoading(false)
+      setProgressStage(null)
+      setProgressStep(0)
     }
   }
 
+  function updateChangeStatus(id: string, status: 'accepted' | 'rejected') {
+    const original = pendingImport ?? draftText
+    const nextChanges = tailorChanges.map((change) =>
+      change.id === id ? { ...change, status } : change,
+    )
+    setTailorChanges(nextChanges)
+    setTailoredDraft(applyTailorChanges(original, nextChanges))
+  }
+
+  async function saveTailoredToJob() {
+    const text = tailoredDraft.trim()
+    if (!text) return
+    setSavingTailored(true)
+    setError(null)
+    try {
+      await persistSaved(text, `Tailored for ${company}`)
+    } catch {
+      /* persistSaved sets error */
+    } finally {
+      setSavingTailored(false)
+    }
+  }
+
+  function restoreVersion(version: ResumeVersion) {
+    setDraftText(version.text)
+    setPendingImport(null)
+    setReview(null)
+    setResult(null)
+  }
+
   async function handleCopy() {
-    if (!result) return
-    await navigator.clipboard.writeText(result.tailoredResume)
+    if (!tailoredDraft.trim()) return
+    await navigator.clipboard.writeText(tailoredDraft)
     setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    window.setTimeout(() => setCopied(false), 2000)
   }
 
-  function handleDownloadPdf() {
-    if (!result) return
-    downloadResumePdf(result.tailoredResume, 'tailored-resume.pdf')
+  async function handleDownloadPdf() {
+    if (!tailoredDraft.trim()) return
+    setError(null)
+    try {
+      await downloadResumePdf(
+        tailoredDraft,
+        resumePdfFilename({
+          name: guessResumeName(tailoredDraft),
+          company,
+        }),
+      )
+    } catch {
+      setError('Could not download the PDF. Try again.')
+    }
   }
 
-  function handleDownloadSavedPdf() {
-    if (!resumeText.trim()) return
-    downloadResumePdf(resumeText, 'resume.pdf')
+  async function handleDownloadSavedPdf() {
+    const text = savedResumeText.trim()
+    if (!text) return
+    setSavedPdfLoading(true)
+    setError(null)
+    try {
+      await downloadResumePdf(
+        text,
+        resumePdfFilename({ name: guessResumeName(text) }),
+      )
+    } catch {
+      setError('Could not download the PDF. Try again.')
+    } finally {
+      setSavedPdfLoading(false)
+    }
+  }
+
+  function handleRetry() {
+    if (retryAction === 'review') void handleReview()
+    else if (retryAction === 'tailor') void handleRewrite()
   }
 
   return (
@@ -232,11 +520,53 @@ export function ResumeTailorPanel({
         </CardHeader>
         <CardContent>
           <form onSubmit={handleReview} className="space-y-5">
+            {pendingImport !== null && (
+              <div className="space-y-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3" role="region">
+                <p className="text-sm font-semibold">{t('resume.confirmImportTitle')}</p>
+                <p className="text-xs text-muted-foreground">{t('resume.confirmImportLead')}</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" size="sm" onClick={confirmImport} disabled={saving}>
+                    {t('resume.confirmImportUse')}
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" onClick={discardImport}>
+                    {t('resume.confirmImportDiscard')}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {versions.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-sm font-medium">{t('resume.versionHistory')}</p>
+                <ul className="max-h-32 space-y-1 overflow-y-auto text-xs">
+                  {versions.map((version) => (
+                    <li key={version.id} className="flex items-center justify-between gap-2 rounded border px-2 py-1">
+                      <span className="truncate text-muted-foreground">
+                        {version.label} · {new Date(version.savedAt).toLocaleString()}
+                      </span>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => restoreVersion(version)}>
+                        {t('resume.restoreVersion')}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Label htmlFor="resume-text">{t('apps.optionalResume')}</Label>
-                {resumeText.trim() && (
-                  <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={handleDownloadSavedPdf}>
+                <Label htmlFor="resume-text">
+                  {showExtractedLabel ? t('resume.extractedPreview') : t('apps.optionalResume')}
+                </Label>
+                {savedResumeText.trim() && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="gap-1.5"
+                    disabled={savedPdfLoading}
+                    onClick={() => void handleDownloadSavedPdf()}
+                  >
                     <Download className="h-3.5 w-3.5" />
                     {t('resume.downloadSaved')}
                   </Button>
@@ -292,59 +622,96 @@ export function ResumeTailorPanel({
                   </span>
                 )}
               </div>
-              <input ref={fileInputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={handlePdfUpload} />
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                className="hidden"
+                onChange={handlePdfUpload}
+              />
               {pdfLoading && <LoadingBar active estimatedTime={4} label={t('resume.parsingLabel')} />}
-              <div className="space-y-2">
-                <Label htmlFor="tailor-google-docs-url">{t('resume.googleDocsLabel')}</Label>
-                <p className="text-xs text-muted-foreground">{t('resume.googleDocsHint')}</p>
-                <input
-                  id="tailor-google-docs-url"
-                  type="url"
-                  className="min-h-11 h-11 w-full rounded-[var(--radius-input)] border bg-background px-3 text-sm"
-                  placeholder={t('resume.googleDocsPlaceholder')}
-                  value={docsUrl}
-                  onChange={(event) => setDocsUrl(event.target.value)}
-                />
-                <div className="flex flex-wrap gap-2">
-                  <Button type="button" variant="outline" disabled={docsLoading || !docsUrl.trim()} onClick={() => void importGoogleDoc()}>
-                    {docsLoading ? t('resume.googleDocsImporting') : t('resume.googleDocsImport')}
+              {canvaImportOn ? (
+                <div className="space-y-2">
+                  <Label htmlFor="tailor-canva-url">{t('resume.canvaLabel')}</Label>
+                  <p className="text-xs text-muted-foreground">{t('resume.canvaHint')}</p>
+                  <input
+                    id="tailor-canva-url"
+                    type="url"
+                    className="min-h-11 h-11 w-full rounded-[var(--radius-input)] border bg-background px-3 text-sm"
+                    placeholder={t('resume.canvaPlaceholder')}
+                    value={canvaUrl}
+                    onChange={(event) => setCanvaUrl(event.target.value)}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={canvaLoading || !canvaUrl.trim()}
+                    onClick={() => void importCanvaDesign()}
+                  >
+                    {canvaLoading ? t('resume.canvaImporting') : t('resume.canvaImport')}
                   </Button>
-                  {docsPdfUrl && (
-                    <Button type="button" variant="outline" asChild>
-                      <a href={docsPdfUrl} target="_blank" rel="noreferrer">
-                        {t('resume.googleDocsPdf')}
-                      </a>
-                    </Button>
-                  )}
                 </div>
-              </div>
-              {docsLoading && <LoadingBar active estimatedTime={4} label={t('resume.googleDocsImporting')} />}
+              ) : null}
               <textarea
                 id="resume-text"
                 className="min-h-40 w-full rounded-[var(--radius-input)] border bg-background p-3 text-sm"
                 placeholder={t('resume.resumePlaceholder')}
-                value={resumeText}
-                onChange={(event) => setResumeText(event.target.value.slice(0, RESUME_INPUT_MAX_CHARS))}
+                value={workingText}
+                readOnly={pendingImport !== null}
+                onChange={(event) => {
+                  if (pendingImport === null) {
+                    setDraftText(event.target.value.slice(0, RESUME_INPUT_MAX_CHARS))
+                  }
+                }}
               />
+              {hasUnsavedDraft && pendingImport === null && (
+                <p className="text-xs text-muted-foreground">{t('resume.draftPersisted')}</p>
+              )}
+              {hasUnsavedDraft && pendingImport === null && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="w-full"
+                  disabled={saving}
+                  onClick={() => void persistSaved(draftText, 'Manual save')}
+                >
+                  {saving ? t('apps.saving') : t('resume.masterSave')}
+                </Button>
+              )}
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="resumeLanguage">{t('apps.aiLanguageLabel')}</Label>
-              <select
-                id="resumeLanguage"
-                className="min-h-11 h-11 w-full rounded-[var(--radius-input)] border bg-background px-3 text-sm"
-                value={resumeLanguage}
-                onChange={(e) => setResumeLanguage(e.target.value as ResumeOutputLanguage)}
-              >
-                {LANG_CYCLE.map((code) => (
-                  <option key={code} value={code}>{LANG_LABELS[code]}</option>
-                ))}
-              </select>
-            </div>
+            {!hideLanguagePicker && (
+              <div className="space-y-2">
+                <Label htmlFor="resumeLanguage">{t('apps.aiLanguageLabel')}</Label>
+                <select
+                  id="resumeLanguage"
+                  className="min-h-11 h-11 w-full rounded-[var(--radius-input)] border bg-background px-3 text-sm"
+                  value={resumeLanguage}
+                  onChange={(e) => setResumeLanguage(e.target.value as ResumeOutputLanguage)}
+                >
+                  {LANG_CYCLE.map((code) => (
+                    <option key={code} value={code}>
+                      {LANG_LABELS[code]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
-            {error && <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive" role="alert">{t('interview.error')}: {error}</div>}
+            {error && (
+              <div className="space-y-2 rounded-md bg-destructive/10 p-3 text-sm text-destructive" role="alert">
+                <span>
+                  {t('interview.error')}: {error}
+                </span>
+                {timeoutMessage && retryAction && (
+                  <Button type="button" size="sm" variant="outline" onClick={handleRetry}>
+                    {t('resume.retry')}
+                  </Button>
+                )}
+              </div>
+            )}
 
-            <Button type="submit" className="w-full font-bold" disabled={loading || !resumeText}>
+            <Button type="submit" className="w-full font-bold" disabled={loading || !workingText.trim()}>
               {loading ? t('resume.reviewing') : t('resume.reviewSubmit')}
             </Button>
           </form>
@@ -355,7 +722,31 @@ export function ResumeTailorPanel({
         {(loading || rewriteLoading) && (
           <Card className="border-0 shadow-sm">
             <CardContent className="pt-6">
-              <LoadingBar active estimatedTime={20} label={rewriteLoading ? t('resume.tailoringLabel') : t('resume.reviewing')} />
+              <p className="text-sm font-medium" role="status">
+                {progressStage || (rewriteLoading ? 'Tailoring from your resume only' : 'Reviewing your resume')}
+              </p>
+              {activeModelHint ? (
+                <p className="mt-1 text-xs text-muted-foreground">Model: {activeModelHint}</p>
+              ) : null}
+              <ol className="mt-3 space-y-1 text-xs text-muted-foreground">
+                {[
+                  'Check the resume and job description',
+                  'Ask the model, then the next model if that one is busy',
+                  rewriteLoading ? 'Keep only facts from your resume' : 'Show review notes',
+                ].map((label, index) => {
+                  const step = index + 1
+                  const active = progressStep === step || (progressStep === 0 && step === 1)
+                  return (
+                    <li
+                      key={label}
+                      className={active ? 'font-medium text-foreground' : undefined}
+                      aria-current={active ? 'step' : undefined}
+                    >
+                      {step}. {label}
+                    </li>
+                  )
+                })}
+              </ol>
             </CardContent>
           </Card>
         )}
@@ -374,8 +765,8 @@ export function ResumeTailorPanel({
                       ? t('resume.lengthPages').replace('{count}', String(review.metrics.pageCount))
                       : review.metrics.tooLong
                         ? t('resume.lengthWords').replace('{count}', String(review.metrics.wordCount))
-                        : t('resume.lengthOnePage')}
-                    {' '}({review.metrics.wordCount} {t('resume.words')})
+                        : t('resume.lengthOnePage')}{' '}
+                    ({review.metrics.wordCount} {t('resume.words')})
                   </p>
                 )}
                 <NoteList title={t('resume.lookTitle')} items={review.lookNotes} />
@@ -385,7 +776,9 @@ export function ResumeTailorPanel({
                 <ol className="space-y-3">
                   {review.priorityFixes.map((fix, index) => (
                     <li key={`${fix.priority}-${fix.title}`} className="rounded-lg border p-3">
-                      <p className="font-semibold">{index + 1}. {fix.title}</p>
+                      <p className="font-semibold">
+                        {index + 1}. {fix.title}
+                      </p>
                       <p className="text-muted-foreground">{fix.detail}</p>
                     </li>
                   ))}
@@ -398,7 +791,14 @@ export function ResumeTailorPanel({
                 <CardTitle>{t('resume.nextTitle')}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                <Button type="button" className="w-full" onClick={() => { setReview(null); setResult(null) }}>
+                <Button
+                  type="button"
+                  className="w-full"
+                  onClick={() => {
+                    setReview(null)
+                    setResult(null)
+                  }}
+                >
                   {t('resume.resubmit')}
                 </Button>
                 <Button type="button" variant="outline" className="w-full" onClick={() => setWantsRewrite(true)}>
@@ -414,7 +814,12 @@ export function ResumeTailorPanel({
                       />
                       <span>{t('resume.admitMistakes')}</span>
                     </label>
-                    <Button type="button" className="w-full" disabled={!acknowledged || rewriteLoading} onClick={handleRewrite}>
+                    <Button
+                      type="button"
+                      className="w-full"
+                      disabled={!acknowledged || rewriteLoading}
+                      onClick={() => void handleRewrite()}
+                    >
                       {t('resume.improveNow')}
                     </Button>
                   </div>
@@ -426,33 +831,158 @@ export function ResumeTailorPanel({
 
         {result && !rewriteLoading && (
           <Card className="border-0 shadow-sm">
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle>{t('resume.tailoredTitle')}</CardTitle>
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" onClick={handleDownloadPdf} className="gap-1.5">
-                  <Download className="h-3.5 w-3.5" />{t('resume.pdfButton')}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5"
+                  disabled={!tailoredDraft.trim()}
+                  title={!tailoredDraft.trim() ? t('resume.pdfNeedsText') : undefined}
+                  onClick={() => void handleDownloadPdf()}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  {t('resume.pdfButton')}
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
                   className="gap-1.5"
-                  onClick={() => downloadResumeDocx(result.tailoredResume, 'tailored-resume.docx')}
+                  disabled={!tailoredDraft.trim()}
+                  title={!tailoredDraft.trim() ? t('resume.pdfNeedsText') : undefined}
+                  onClick={() =>
+                    downloadResumeDocx(
+                      tailoredDraft,
+                      resumeDocxFilename({
+                        name: guessResumeName(tailoredDraft),
+                        company,
+                      }),
+                    )
+                  }
                 >
-                  <Download className="h-3.5 w-3.5" />{t('resume.downloadDocx')}
+                  <Download className="h-3.5 w-3.5" />
+                  {t('resume.downloadDocx')}
                 </Button>
-                <Button variant="outline" size="sm" onClick={handleCopy}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!tailoredDraft.trim()}
+                  onClick={() => void handleCopy()}
+                >
                   {copied ? t('resume.copiedButton') : t('resume.copyButton')}
                 </Button>
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex items-center gap-4">
-                <Progress value={result.atsScore} className="flex-1" />
-                <span className="text-2xl font-black">{result.atsScore}%</span>
+              <div className="space-y-3">
+                <div className="flex items-center gap-4">
+                  <Progress value={result.atsScore} className="flex-1" />
+                  <span className="text-2xl font-black">{result.atsScore}%</span>
+                </div>
+                <p className="text-sm font-medium">{t('resume.scoreBreakdown')}</p>
+                <div className="grid gap-2 text-xs sm:grid-cols-2">
+                  <ScoreRow label={t('resume.scoreKeywords')} value={result.scoreBreakdown.keywords} />
+                  <ScoreRow label={t('resume.scoreImpact')} value={result.scoreBreakdown.impact} />
+                  <ScoreRow label={t('resume.scoreStructure')} value={result.scoreBreakdown.structure} />
+                  <ScoreRow label={t('resume.scoreRelevance')} value={result.scoreBreakdown.relevance} />
+                </div>
+                <SkillLists
+                  matchedTitle={t('resume.scoreKeywordsHit')}
+                  missedTitle={t('resume.scoreKeywordsMissed')}
+                  matched={result.matchedSkills}
+                  missed={result.missingSkills}
+                />
               </div>
-              <pre className="max-h-72 overflow-y-auto whitespace-pre-wrap rounded-md bg-muted p-3 text-sm">
-                {result.tailoredResume}
-              </pre>
+
+              {tailorChanges.length > 0 && (
+                <div className="space-y-3">
+                  <p className="text-sm font-medium">Suggested changes</p>
+                  <ul className="space-y-3">
+                    {tailorChanges.map((change) => (
+                      <li key={change.id} className="rounded-lg border p-3 text-sm">
+                        <p className="text-muted-foreground line-through">{change.before}</p>
+                        <p className="mt-1 font-medium">{change.after}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">{change.why}</p>
+                        <div className="mt-2 flex gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={change.status === 'accepted' ? 'default' : 'outline'}
+                            onClick={() => updateChangeStatus(change.id, 'accepted')}
+                          >
+                            {t('resume.acceptChange')}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={change.status === 'rejected' ? 'destructive' : 'outline'}
+                            onClick={() => updateChangeStatus(change.id, 'rejected')}
+                          >
+                            {t('resume.rejectChange')}
+                          </Button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <Label htmlFor="tailored-draft">{t('resume.editableDraft')}</Label>
+                <textarea
+                  id="tailored-draft"
+                  className="min-h-40 w-full rounded-[var(--radius-input)] border bg-background p-3 text-sm"
+                  value={tailoredDraft}
+                  onChange={(event) => setTailoredDraft(event.target.value.slice(0, RESUME_INPUT_MAX_CHARS))}
+                />
+                <Button
+                  type="button"
+                  className="w-full"
+                  disabled={savingTailored || !tailoredDraft.trim()}
+                  onClick={() => void saveTailoredToJob()}
+                >
+                  {savingTailored ? t('apps.saving') : t('resume.saveToJob')}
+                </Button>
+              </div>
+
+              {(docsWritebackOn || canvaWritebackOn) && (
+                <div className="space-y-2">
+                  {docsWritebackOn ? (
+                    <div className="space-y-2">
+                      <Label htmlFor="tailor-docs-writeback-url">{t('resume.googleDocsLabel')}</Label>
+                      <input
+                        id="tailor-docs-writeback-url"
+                        type="url"
+                        className="min-h-11 h-11 w-full rounded-[var(--radius-input)] border bg-background px-3 text-sm"
+                        placeholder={t('resume.googleDocsPlaceholder')}
+                        value={docsUrl}
+                        onChange={(event) => setDocsUrl(event.target.value)}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={writebackBusy || !docsUrl.trim()}
+                        onClick={() => void writeBack('docs')}
+                      >
+                        {t('resume.writebackDocs')}
+                      </Button>
+                    </div>
+                  ) : null}
+                  {canvaWritebackOn ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={writebackBusy || !canvaUrl.trim()}
+                      onClick={() => void writeBack('canva')}
+                    >
+                      {t('resume.writebackCanva')}
+                    </Button>
+                  ) : null}
+                </div>
+              )}
             </CardContent>
           </Card>
         )}
@@ -483,8 +1013,49 @@ function NoteList({ title, items }: { title: string; items: string[] }) {
     <div>
       <h3 className="font-semibold">{title}</h3>
       <ul className="mt-1 list-disc ps-5 text-muted-foreground">
-        {items.map((item) => <li key={item}>{item}</li>)}
+        {items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
       </ul>
+    </div>
+  )
+}
+
+function ScoreRow({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="flex items-center justify-between gap-2 rounded border px-2 py-1">
+      <span>{label}</span>
+      <span className="font-semibold">{value}%</span>
+    </div>
+  )
+}
+
+function SkillLists({
+  matchedTitle,
+  missedTitle,
+  matched,
+  missed,
+}: {
+  matchedTitle: string
+  missedTitle: string
+  matched: string[]
+  missed: string[]
+}) {
+  if (!matched.length && !missed.length) return null
+  return (
+    <div className="grid gap-2 text-xs sm:grid-cols-2">
+      {matched.length > 0 && (
+        <div>
+          <p className="font-medium">{matchedTitle}</p>
+          <p className="text-muted-foreground">{matched.join(', ')}</p>
+        </div>
+      )}
+      {missed.length > 0 && (
+        <div>
+          <p className="font-medium">{missedTitle}</p>
+          <p className="text-muted-foreground">{missed.join(', ')}</p>
+        </div>
+      )}
     </div>
   )
 }

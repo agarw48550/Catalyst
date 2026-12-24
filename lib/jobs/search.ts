@@ -7,6 +7,7 @@ import {
   dedupeListings,
   inferWorkplace,
   jobSearchEnvFromProcess,
+  joobleConfigured,
   parseSalaryAmount,
   sortListings,
   stripHtml,
@@ -99,6 +100,29 @@ function mapJobicy(job: Record<string, unknown>): JobListing | null {
   }
 }
 
+function mapJooble(job: Record<string, unknown>): JobListing | null {
+  const title = stripHtml(String(job.title || '')).trim()
+  const url = String(job.link || job.url || '').trim()
+  if (!title || !url) return null
+  const description = stripHtml(String(job.snippet || job.description || ''))
+  const location = String(job.location || '').trim() || 'See listing'
+  return {
+    id: `jooble-${String(job.id || url)}`,
+    title,
+    company: stripHtml(String(job.company || 'Company')),
+    location,
+    description,
+    salary: typeof job.salary === 'string' ? job.salary : null,
+    salaryAmount: parseSalaryAmount(typeof job.salary === 'string' ? job.salary : description),
+    postedDate: typeof job.updated === 'string' ? job.updated : null,
+    url,
+    workplace: inferWorkplace(`${title} ${description} ${location}`),
+    jobType: typeof job.type === 'string' ? job.type : null,
+    level: null,
+    source: 'jooble',
+  }
+}
+
 async function fetchJson(
   fetchImpl: typeof fetch,
   url: string,
@@ -154,6 +178,33 @@ async function searchJobicy(
   return results.map(mapJobicy).filter((job): job is JobListing => Boolean(job))
 }
 
+async function searchJooble(
+  filters: JobSearchFilters,
+  env: JobSearchEnv,
+  fetchImpl: typeof fetch,
+  timeoutMs?: number
+): Promise<JobListing[]> {
+  if (!joobleConfigured(env)) return []
+  const apiUrl = env.joobleApiUrl.replace(/\/+$/, '')
+  const fullUrl = `${apiUrl}/${env.joobleApiKey}`
+  const payload = (await fetchJson(
+    fetchImpl,
+    fullUrl,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        keywords: filters.query,
+        location: filters.location || '',
+        page: String(filters.page || 1),
+      }),
+    },
+    timeoutMs
+  )) as { jobs?: Record<string, unknown>[] }
+  const results = Array.isArray(payload.jobs) ? payload.jobs : []
+  return results.map(mapJooble).filter((job): job is JobListing => Boolean(job))
+}
+
 export async function searchLiveJobs(
   filters: JobSearchFilters,
   options: SearchOptions = {}
@@ -161,6 +212,7 @@ export async function searchLiveJobs(
   const env = options.env ?? jobSearchEnvFromProcess()
   const fetchImpl = options.fetchImpl ?? fetch
   const configured = adzunaConfigured(env)
+  const joobleOn = joobleConfigured(env)
   const remoteAllowed = filters.workplace === 'any' || filters.workplace === 'remote'
   const sources: JobListing['source'][] = []
   const collected: JobListing[] = []
@@ -168,7 +220,7 @@ export async function searchLiveJobs(
   let failed = 0
   let attempted = 0
 
-  if (!configured && !remoteAllowed) {
+  if (!configured && !joobleOn && !remoteAllowed) {
     return {
       ok: true,
       jobs: [],
@@ -207,6 +259,20 @@ export async function searchLiveJobs(
     }
   }
 
+  if (joobleOn) {
+    attempted += 1
+    sources.push('jooble')
+    tasks.push(
+      searchJooble(filters, env, fetchImpl, timeoutMs)
+        .then((jobs) => {
+          collected.push(...jobs)
+        })
+        .catch(() => {
+          failed += 1
+        })
+    )
+  }
+
   if (remoteAllowed) {
     attempted += 1
     sources.push('jobicy')
@@ -238,8 +304,8 @@ export async function searchLiveJobs(
   }
 
   let notice: JobSearchNotice = null
-  if (configured && remoteAllowed) notice = 'mixed'
-  else if (!configured && remoteAllowed) notice = 'remote_only'
+  if ((configured || joobleOn) && remoteAllowed) notice = 'mixed'
+  else if (!configured && !joobleOn && remoteAllowed) notice = 'remote_only'
 
   if (options.unpaged) {
     const filtered = sortListings(

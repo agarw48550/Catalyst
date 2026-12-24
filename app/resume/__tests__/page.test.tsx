@@ -28,16 +28,11 @@ vi.mock('@/lib/i18n/context', async () => {
 import ResumePage from '../page'
 
 describe('ResumePage', () => {
-  it('routes signed-in users to a saved job or new application', async () => {
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ applications: [{ id: 'app-1', resume_text: '' }] }),
-    }) as typeof fetch
-
+  it('routes signed-in users to the master resume page', async () => {
     render(<ResumePage />)
     expect(await screen.findByText(/loading/i)).toBeInTheDocument()
     await vi.waitFor(() => {
-      expect(replace).toHaveBeenCalledWith('/applications/app-1')
+      expect(replace).toHaveBeenCalledWith('/dashboard/resume')
     })
   })
 })

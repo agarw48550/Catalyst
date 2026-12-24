@@ -39,7 +39,11 @@ const COMMON_TOOLS = [
   'JavaScript',
   'TypeScript',
   'React',
+  'Angular',
+  '.NET',
+  'Node',
   'Java',
+  'GitLab',
   'R',
   'AWS',
   'Salesforce',
@@ -76,7 +80,10 @@ export function extractWhyFacts(
   },
   profile: { age?: number | null; interests?: string | null; title?: string | null; company?: string | null } = {}
 ): WhySuggestedOptions {
-  const haystack = `${listing.title || ''} ${listing.description || ''}`
+  const haystack = `${listing.title || ''} ${listing.description || ''}`.replace(
+    /\bgit\s+lab\b/gi,
+    'GitLab',
+  )
   const skillBits = (poll.skills || '')
     .split(/[,;/|]/)
     .map((bit) => bit.trim())
@@ -85,9 +92,14 @@ export function extractWhyFacts(
     .split(/[,;/|]/)
     .map((bit) => bit.trim())
     .filter((bit) => bit.length >= 2)
+  const fieldBits = String(poll.field || '')
+    .split(/[\s,/|]+/)
+    .map((bit) => bit.trim())
+    .filter((bit) => bit.length >= 3 && !/^(and|the|for|with|job|role)$/i.test(bit))
   const matchedSkill =
     skillBits.find((skill) => new RegExp(`\\b${escapeRegExp(skill)}\\b`, 'i').test(haystack)) ||
     interestBits.find((skill) => new RegExp(`\\b${escapeRegExp(skill)}\\b`, 'i').test(haystack)) ||
+    fieldBits.find((skill) => new RegExp(`\\b${escapeRegExp(skill)}\\b`, 'i').test(haystack)) ||
     COMMON_TOOLS.find((tool) => new RegExp(`\\b${escapeRegExp(tool)}\\b`, 'i').test(haystack)) ||
     null
 
@@ -116,7 +128,8 @@ export function extractWhyFacts(
     duration: formatDurationPhrase(durationMatch?.[1] || null),
     age: profile.age ?? null,
     interests: profile.interests || poll.field || null,
-    title: profile.title || listing.title || null,
+    // Listing title only — profile resume titles must not drive field-in-listing checks.
+    title: listing.title || null,
     company: profile.company || null,
   }
 }
@@ -168,33 +181,39 @@ export function fallbackWhySuggested(
       .map((bit) => bit.trim())
       .find((bit) => bit.length >= 2) || null
 
-  // One concrete listing detail — never the raw title or a repeated query phrase.
-  const listingDetail =
-    options.matchedSkill
-      ? `It mentions ${options.matchedSkill}`
-      : options.verifiedRemote && wantsRemote
-        ? 'Remote work is verified on the listing'
-        : location
-          ? `It is listed in ${location}`
-          : options.duration
-            ? `It runs about ${options.duration}`
-            : options.salary
-              ? `Pay is listed around ${options.salary}`
-              : poll.kind === 'internship'
-                ? 'It is posted as an internship'
-                : 'The listing is still open'
+  const fieldKey = field.toLowerCase()
+  // Never use a "matched skill" that is just the search field itself.
+  const concreteSkill =
+    options.matchedSkill &&
+    options.matchedSkill.toLowerCase() !== fieldKey &&
+    !fieldKey.includes(options.matchedSkill.toLowerCase())
+      ? options.matchedSkill
+      : null
 
-  // One concrete profile detail — skills first, then search kind, not the full query echo.
-  const profileDetail = pollSkill
-    ? `you want to use ${pollSkill}`
-    : options.age != null && options.age < 18
-      ? 'you are looking for student-friendly roles'
-      : poll.kind === 'internship'
-        ? 'you are looking for an internship'
-        : `you are exploring ${field}`
+  // Only use the listing title here — options.interests may just echo the poll field.
+  const fieldInListing =
+    fieldKey.length >= 3 &&
+    new RegExp(`\\b${escapeRegExp(fieldKey)}\\b`, 'i').test(String(options.title || ''))
+
+  // Only write a why-line when a real skill/keyword from the poll or matched
+  // listing overlap exists. Never fall back to location + "early-career" filler.
+  const overlapSkill =
+    concreteSkill ||
+    (pollSkill &&
+    new RegExp(`\\b${escapeRegExp(pollSkill)}\\b`, 'i').test(
+      `${options.title || ''} ${options.interests || ''}`,
+    )
+      ? pollSkill
+      : null) ||
+    (fieldInListing ? field : null)
 
   if (langOf(poll) === 'en') {
-    return `${listingDetail}, which fits because ${profileDetail}.`
+    if (!overlapSkill) return ''
+    if (concreteSkill || (pollSkill && overlapSkill === pollSkill)) {
+      return `It mentions ${overlapSkill}, which fits because you want to use ${overlapSkill}.`
+    }
+    // Field appears in the listing title — short, non-circular line.
+    return `It matches your search for ${field}.`
   }
 
   switch (langOf(poll)) {

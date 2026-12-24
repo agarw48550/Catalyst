@@ -1,6 +1,7 @@
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
+import { e2eAuthBypassEnabled } from '@/lib/security/is-production'
 
 const isProtectedRoute = createRouteMatcher([
   '/dashboard(.*)',
@@ -17,9 +18,9 @@ const isProtectedRoute = createRouteMatcher([
   '/api/profile(.*)',
 ])
 
-const isSignedInRedirectRoute = createRouteMatcher(['/auth(.*)'])
+const isSignedInRedirectRoute = createRouteMatcher(['/auth(.*)', '/sign-in(.*)'])
 
-const bypassAuth = process.env.E2E_AUTH_BYPASS === '1'
+const bypassAuth = e2eAuthBypassEnabled()
 
 export default bypassAuth
   ? function proxy(_req: NextRequest) {
@@ -51,6 +52,7 @@ export const config = {
     '/interview',
     '/interview/(.*)',
     '/auth(.*)',
+    '/sign-in(.*)',
     '/check-email(.*)',
     '/api(.*)',
     '/trpc(.*)',

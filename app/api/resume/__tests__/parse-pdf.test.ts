@@ -1,10 +1,16 @@
 /** @vitest-environment node */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockGenerateGeminiOnlyWithContents, mockExtractText, mockGetDocumentProxy } = vi.hoisted(() => ({
+const {
+  mockGenerateGeminiOnlyWithContents,
+  mockExtractText,
+  mockGetDocumentProxy,
+  mockRequireClerkUserId,
+} = vi.hoisted(() => ({
   mockGenerateGeminiOnlyWithContents: vi.fn(),
   mockExtractText: vi.fn(),
   mockGetDocumentProxy: vi.fn(),
+  mockRequireClerkUserId: vi.fn(),
 }))
 
 vi.mock('@/lib/ai/gemini', () => ({
@@ -17,7 +23,21 @@ vi.mock('unpdf', () => ({
   getDocumentProxy: mockGetDocumentProxy,
 }))
 
+vi.mock('@/lib/supabase-clerk', () => ({
+  requireClerkUserId: mockRequireClerkUserId,
+}))
+
+vi.mock('@/lib/security/rate-limit', () => ({
+  enforceRateLimit: vi.fn(async () => ({ allowed: true, remaining: 9, resetAt: Date.now() + 60_000 })),
+  rateLimitHeaders: () => ({}),
+}))
+
 import { POST } from '../parse-pdf/route'
+
+/** Minimal bytes that pass the `%PDF-` magic-byte gate. */
+function pdfFile(contents = 'pdf-bytes', name = 'resume.pdf') {
+  return new File([`%PDF-1.4\n${contents}`], name, { type: 'application/pdf' })
+}
 
 function makeRequest(file?: File) {
   const formData = new FormData()
@@ -34,6 +54,7 @@ function makeRequest(file?: File) {
 describe('POST /api/resume/parse-pdf', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockRequireClerkUserId.mockResolvedValue('user_test')
     mockGetDocumentProxy.mockResolvedValue({})
   })
 
@@ -47,6 +68,21 @@ describe('POST /api/resume/parse-pdf', () => {
     })
   })
 
+  it('extracts text from a Word .docx resume', async () => {
+    const bytes = Buffer.from(
+      'UEsDBBQAAAAAAFcPmF0S/wjaoQEAAKEBAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbDw/eG1sIHZlcnNpb249IjEuMCIgZW5jb2Rpbmc9IlVURi04Ij8+CjxUeXBlcyB4bWxucz0iaHR0cDovL3NjaGVtYXMub3BlbnhtbGZvcm1hdHMub3JnL3BhY2thZ2UvMjAwNi9jb250ZW50LXR5cGVzIj4KPERlZmF1bHQgRXh0ZW5zaW9uPSJyZWxzIiBDb250ZW50VHlwZT0iYXBwbGljYXRpb24vdm5kLm9wZW54bWxmb3JtYXRzLXBhY2thZ2UucmVsYXRpb25zaGlwcyt4bWwiLz4KPERlZmF1bHQgRXh0ZW5zaW9uPSJ4bWwiIENvbnRlbnRUeXBlPSJhcHBsaWNhdGlvbi94bWwiLz4KPE92ZXJyaWRlIFBhcnROYW1lPSIvd29yZC9kb2N1bWVudC54bWwiIENvbnRlbnRUeXBlPSJhcHBsaWNhdGlvbi92bmQub3BlbnhtbGZvcm1hdHMtb2ZmaWNlZG9jdW1lbnQud29yZHByb2Nlc3NpbmdtbC5kb2N1bWVudC5tYWluK3htbCIvPgo8L1R5cGVzPlBLAwQUAAAAAABXD5hdhW1gphsBAAAbAQAACwAAAF9yZWxzLy5yZWxzPD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPFJlbGF0aW9uc2hpcHMgeG1sbnM9Imh0dHA6Ly9zY2hlbWFzLm9wZW54bWxmb3JtYXRzLm9yZy9wYWNrYWdlLzIwMDYvcmVsYXRpb25zaGlwcyI+CjxSZWxhdGlvbnNoaXAgSWQ9InJJZDEiIFR5cGU9Imh0dHA6Ly9zY2hlbWFzLm9wZW54bWxmb3JtYXRzLm9yZy9vZmZpY2VEb2N1bWVudC8yMDA2L3JlbGF0aW9uc2hpcHMvb2ZmaWNlRG9jdW1lbnQiIFRhcmdldD0id29yZC9kb2N1bWVudC54bWwiLz4KPC9SZWxhdGlvbnNoaXBzPlBLAwQUAAAAAABXD5hd0QVVuvIAAADyAAAAEQAAAHdvcmQvZG9jdW1lbnQueG1sPD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHc6ZG9jdW1lbnQgeG1sbnM6dz0iaHR0cDovL3NjaGVtYXMub3BlbnhtbGZvcm1hdHMub3JnL3dvcmRwcm9jZXNzaW5nbWwvMjAwNi9tYWluIj4KPHc6Ym9keT48dzpwPjx3OnI+PHc6dD5Qcml5YSBTaGFoIHJlc3VtZSBleHBlcmllbmNlIGVkdWNhdGlvbiBza2lsbHMgVHlwZVNjcmlwdDwvdzp0PjwvdzpyPjwvdzpwPjwvdzpib2R5Pjwvdzpkb2N1bWVudD5QSwECFAMUAAAAAABXD5hdEv8I2qEBAAChAQAAEwAAAAAAAAAAAAAAgAEAAAAAW0NvbnRlbnRfVHlwZXNdLnhtbFBLAQIUAxQAAAAAAFcPmF2FbWCmGwEAABsBAAALAAAAAAAAAAAAAACAAdIBAABfcmVscy8ucmVsc1BLAQIUAxQAAAAAAFcPmF3RBVW68gAAAPIAAAARAAAAAAAAAAAAAACAARYDAAB3b3JkL2RvY3VtZW50LnhtbFBLBQYAAAAAAwADALkAAAA3BAAAAAA=',
+      'base64',
+    )
+    const file = new File([bytes], 'resume.docx', {
+      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    })
+    const response = await POST(makeRequest(file))
+    const payload = await response.json()
+    expect(response.status).toBe(200)
+    expect(payload.text).toMatch(/Priya Shah/)
+    expect(response.headers.get('X-Extraction-Method')).toBe('docx')
+  })
+
   it('returns 400 when a non-PDF file is uploaded', async () => {
     const file = new File(['hello'], 'resume.txt', { type: 'text/plain' })
 
@@ -55,7 +91,7 @@ describe('POST /api/resume/parse-pdf', () => {
     expect(response.status).toBe(400)
     await expect(response.json()).resolves.toEqual({
       errorCode: 'NOT_PDF',
-      error: 'Only PDF files are accepted',
+      error: 'Upload a PDF or Word .docx resume.',
     })
   })
 
@@ -82,7 +118,7 @@ describe('POST /api/resume/parse-pdf', () => {
     const extracted = ['  Jane Doe\nSoftware Engineer\n5 years of experience building web applications.  ']
     mockExtractText.mockResolvedValue({ totalPages: 1, text: extracted })
 
-    const file = new File(['pdf-bytes'], 'resume.pdf', { type: 'application/pdf' })
+    const file = pdfFile()
     const response = await POST(makeRequest(file))
     const payload = await response.json()
 
@@ -100,7 +136,7 @@ describe('POST /api/resume/parse-pdf', () => {
       text: ['Jane Doe\nEXPERIENCE\n- Intern at Acme', 'EDUCATION\n- Secondary 4'],
     })
 
-    const file = new File(['pdf-bytes'], 'resume.pdf', { type: 'application/pdf' })
+    const file = pdfFile()
     const response = await POST(makeRequest(file))
     const payload = await response.json()
 
@@ -119,12 +155,14 @@ describe('POST /api/resume/parse-pdf', () => {
       keyUsed: 'primary',
     })
 
-    const file = new File(['pdf-bytes'], 'resume.pdf', { type: 'application/pdf' })
+    const file = pdfFile()
     const response = await POST(makeRequest(file))
     const payload = await response.json()
 
     expect(response.status).toBe(200)
-    expect(payload).toEqual({ text: 'Jane Doe\nSoftware Engineer', pageCount: 1 })
+    expect(payload.text).toBe('Jane Doe\nSoftware Engineer')
+    expect(payload.pageCount).toBe(1)
+    expect(payload.structured?.contact?.fullName).toBe('Jane Doe')
     expect(response.headers.get('X-Extraction-Method')).toBe('vision-model')
     expect(mockGenerateGeminiOnlyWithContents).toHaveBeenCalledTimes(1)
   })
@@ -138,7 +176,7 @@ describe('POST /api/resume/parse-pdf', () => {
       keyUsed: 'primary',
     })
 
-    const file = new File(['pdf-bytes'], 'resume.pdf', { type: 'application/pdf' })
+    const file = pdfFile()
     const response = await POST(makeRequest(file))
     const payload = await response.json()
 
@@ -154,7 +192,7 @@ describe('POST /api/resume/parse-pdf', () => {
       keyUsed: 'primary',
     })
 
-    const file = new File(['pdf-bytes'], 'resume.pdf', { type: 'application/pdf' })
+    const file = pdfFile()
     const response = await POST(makeRequest(file))
 
     expect(response.status).toBe(200)
@@ -170,7 +208,7 @@ describe('POST /api/resume/parse-pdf', () => {
       keyUsed: 'primary',
     })
 
-    const file = new File(['pdf-bytes'], 'resume.pdf', { type: 'application/pdf' })
+    const file = pdfFile()
     const response = await POST(makeRequest(file))
 
     expect(response.status).toBe(422)
@@ -180,17 +218,23 @@ describe('POST /api/resume/parse-pdf', () => {
     })
   })
 
-  it('returns 500 when the vision model fallback fails', async () => {
+  it('returns 422 when the vision model fallback fails', async () => {
     mockExtractText.mockResolvedValue({ totalPages: 1, text: '' })
     mockGenerateGeminiOnlyWithContents.mockRejectedValue(new Error('Gemma PDF extraction failed'))
 
-    const file = new File(['pdf-bytes'], 'resume.pdf', { type: 'application/pdf' })
+    const file = pdfFile()
     const response = await POST(makeRequest(file))
 
-    expect(response.status).toBe(500)
-    await expect(response.json()).resolves.toEqual({
-      errorCode: 'PDF_PARSE_FAILED',
-      error: 'Gemma PDF extraction failed',
+    expect(response.status).toBe(422)
+    await expect(response.json()).resolves.toMatchObject({
+      errorCode: 'PDF_EXTRACT_FAILED',
     })
+  })
+
+  it('rejects non-PDF magic bytes even when type says application/pdf', async () => {
+    const file = new File(['not-a-pdf'], 'resume.pdf', { type: 'application/pdf' })
+    const response = await POST(makeRequest(file))
+    expect(response.status).toBe(400)
+    await expect(response.json()).resolves.toMatchObject({ errorCode: 'NOT_PDF' })
   })
 })

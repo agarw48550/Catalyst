@@ -9,6 +9,10 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { translations, type TranslationKey } from './translations'
+import { isExtraLanguage, loadExtraLocale } from './extra-translations'
+import { applyHomeLanding } from './home-landing'
+import { applyResumeQaStrings } from './resume-qa-strings'
+import { applyTrackerOnboardingStrings } from './tracker-onboarding-strings'
 import {
     LANGUAGES,
     LANGUAGE_LABELS,
@@ -44,6 +48,9 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     // Restore the saved locale after mount.
     const [lang, setLangState] = useState<Language>('en')
     const [ready, setReady] = useState(false)
+    const [extraDicts, setExtraDicts] = useState<
+        Partial<Record<Language, Record<string, string>>>
+    >({})
 
     useEffect(() => {
         const saved = localStorage.getItem('catalyst-lang')
@@ -58,6 +65,30 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         applyDocumentLanguage(lang)
     }, [lang, ready])
 
+    // Lazy-load non-English locales so signed-out marketing JS stays English-only.
+    useEffect(() => {
+        if (!isExtraLanguage(lang)) return
+        let cancelled = false
+        loadExtraLocale(lang).then((dict) => {
+            if (cancelled) return
+            const empty = Object.fromEntries(
+                LANGUAGES.map((code) => [code, code === 'en' ? translations.en : {}])
+            ) as Record<Language, Record<string, string>>
+            empty[lang] = dict
+            const applied = applyResumeQaStrings(applyHomeLanding(empty))
+            const withTracker = {
+                ...applied,
+                [lang]: applyTrackerOnboardingStrings(lang, applied[lang]),
+            }
+            setExtraDicts((current) =>
+                current[lang] ? current : { ...current, [lang]: withTracker[lang] }
+            )
+        })
+        return () => {
+            cancelled = true
+        }
+    }, [lang])
+
     const setLang = useCallback((newLang: Language) => {
         setLangState(newLang)
         localStorage.setItem('catalyst-lang', newLang)
@@ -65,8 +96,10 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     }, [])
 
     const t = useCallback((key: TranslationKey): string => {
-        return translations[lang][key] || translations.en[key] || key
-    }, [lang])
+        const overlay = extraDicts[lang]
+        if (overlay?.[key]) return overlay[key]
+        return translations[lang]?.[key] || translations.en[key] || key
+    }, [lang, extraDicts])
 
     return (
         <LanguageContext.Provider value={{ lang, setLang, t }}>

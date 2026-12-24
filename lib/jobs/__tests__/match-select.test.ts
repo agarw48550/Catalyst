@@ -294,7 +294,7 @@ describe('greenhouse posted date → Posted label', () => {
           company: 'Acme',
         },
       ],
-      { fetchImpl }
+      { fetchImpl, lookupFn: async () => ['203.0.113.10'] }
     )
     expect(kept).toHaveLength(1)
     expect(kept[0].datePosted).toMatch(/^2026-12-15/)

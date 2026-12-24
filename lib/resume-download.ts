@@ -4,7 +4,8 @@
  */
 
 import { resumeDocxBlob } from '@/lib/resume-docx'
-import { resumePdfBlob } from '@/lib/resume-pdf'
+import { readStoredTemplate } from '@/lib/resume/builder-preview'
+import { resumePdfBlob, type ResumePdfTemplate } from '@/lib/resume-pdf'
 
 let downloadLockUntil = 0
 
@@ -33,8 +34,13 @@ export function downloadResumeDocx(text: string, filename = 'resume.docx'): bool
   return true
 }
 
-export function downloadResumePdf(text: string, filename = 'resume.pdf'): boolean {
+export async function downloadResumePdf(
+  text: string,
+  filename = 'Resume-Resume.pdf',
+  template?: ResumePdfTemplate,
+): Promise<boolean> {
   if (!canStartDownload()) return false
-  triggerBlobDownload(resumePdfBlob(text), filename)
+  const blob = await resumePdfBlob(text, template || readStoredTemplate())
+  triggerBlobDownload(blob, filename)
   return true
 }

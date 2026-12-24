@@ -5,6 +5,7 @@ import { repairGluedWords } from './listing-text'
 import type { JobPoll } from './poll'
 import { companyDomain, companyInitial } from './company-logo'
 import {
+  adultizeEvidenceText,
   seedToOutreachCompany,
   selectOutreachSeeds,
   type OutreachEvidenceScope,
@@ -154,7 +155,12 @@ export function isUniversityOnlyAd(text: string): boolean {
   return UNIVERSITY_ONLY.test(text) && !YOUTH_HOSTING.test(text)
 }
 
-export function isExcludedOutreachSource(url: string, title: string, content: string): boolean {
+export function isExcludedOutreachSource(
+  url: string,
+  title: string,
+  content: string,
+  options: { age?: number | null } = {},
+): boolean {
   let host = ''
   try {
     host = new URL(url).hostname.replace(/^www\./, '').toLowerCase()
@@ -167,6 +173,18 @@ export function isExcludedOutreachSource(url: string, title: string, content: st
   if (SCHOOL_OR_LETTER.test(hay)) return true
   if (isStaleOutreachEvidence(hay)) return true
   if (isUniversityOnlyAd(hay)) return true
+  const adult = options.age != null && options.age >= 18
+  if (adult) {
+    // Adults need intern / early-career evidence, not school-attachment wording.
+    if (
+      !/\b(?:intern(?:ship)?|early[\s-]?career|graduate|new[\s-]?grad|junior|entry[\s-]?level)\b/i.test(
+        hay,
+      )
+    ) {
+      return true
+    }
+    return false
+  }
   // Web-discovered evidence must mention youth / work-attachment hosting.
   if (!hasYouthHostingEvidence(hay)) return true
   return false
@@ -283,11 +301,12 @@ function singaporeHolidayHint(location: string): string {
 }
 
 function filterWebSources(
-  gathered: Array<{ title: string; url: string; content: string }>
+  gathered: Array<{ title: string; url: string; content: string }>,
+  options: { age?: number | null } = {},
 ): Array<{ title: string; url: string; content: string }> {
   const unique = new Map<string, (typeof gathered)[0]>()
   for (const item of gathered) {
-    if (isExcludedOutreachSource(item.url, item.title, item.content)) continue
+    if (isExcludedOutreachSource(item.url, item.title, item.content, options)) continue
     try {
       const host = new URL(item.url).hostname.replace(/^www\./, '').toLowerCase()
       if (!unique.has(host)) unique.set(host, item)
@@ -344,11 +363,13 @@ export function ensureOutreachVolume(
   companies: OutreachCompany[],
   field: string,
   interests: string,
-  limit = OUTREACH_TARGET_COUNT
+  limit = OUTREACH_TARGET_COUNT,
+  location?: string | null,
+  options: { age?: number | null } = {},
 ): OutreachCompany[] {
   const floor = Math.min(6, limit)
-  const seeds = selectOutreachSeeds(field, interests, limit).map((seed) =>
-    seedToOutreachCompany(seed, interests)
+  const seeds = selectOutreachSeeds(field, interests, limit, location).map((seed) =>
+    seedToOutreachCompany(seed, interests, { age: options.age }),
   )
   // Seeds first for stable volume; live/web results fill remaining slots without displacing seeds.
   const merged = mergeCompanies(seeds, companies, limit)
@@ -358,9 +379,10 @@ export function ensureOutreachVolume(
 
 function companyFromWebSource(
   source: { title: string; url: string; content: string },
-  interests: string
+  interests: string,
+  options: { age?: number | null } = {},
 ): OutreachCompany | null {
-  if (isExcludedOutreachSource(source.url, source.title, source.content)) return null
+  if (isExcludedOutreachSource(source.url, source.title, source.content, options)) return null
   const company = resolveOutreachCompanyName({
     title: source.title,
     url: source.url,
@@ -377,14 +399,18 @@ function companyFromWebSource(
     host = ''
   }
   if (OUTREACH_AGGREGATOR_HOST.test(host)) return null
+  const adult = options.age != null && options.age >= 18
+  const rawSnippet = normalizeEvidenceSnippet(source.content).slice(0, 220)
   return {
     company,
     companyDomain: host.includes('.') ? host : undefined,
-    whyFits: `Public evidence that they host school / JC work attachments related to ${interests}.`,
+    whyFits: adult
+      ? `Public evidence they hire interns or early-career applicants related to ${interests}.`
+      : `Public evidence that they host school / JC work attachments related to ${interests}.`,
     evidence: {
-      title: source.title.slice(0, 120),
+      title: (adult ? adultizeEvidenceText(source.title) : source.title).slice(0, 120),
       url: source.url,
-      snippet: normalizeEvidenceSnippet(source.content).slice(0, 220),
+      snippet: adult ? adultizeEvidenceText(rawSnippet) : rawSnippet,
     },
     contact,
     interests,
@@ -409,27 +435,37 @@ export async function findOutreachCompanies(
   const deadline = Date.now() + budgetMs
   const remaining = () => Math.max(400, deadline - Date.now())
 
-  // (a) Seed immediately with curated SG hosts so the UI never waits on empty research.
-  const seeds = selectOutreachSeeds(field, interests, OUTREACH_TARGET_COUNT)
+  const adult = options.age >= 18
+
+  // (a) Seed immediately with curated local hosts so the UI never waits on empty research.
+  const seeds = selectOutreachSeeds(field, interests, OUTREACH_TARGET_COUNT, location)
   let companies = ensureOutreachVolume(
-    seeds.map((seed) => seedToOutreachCompany(seed, interests)),
+    seeds.map((seed) => seedToOutreachCompany(seed, interests, { age: options.age })),
     field,
     interests,
-    OUTREACH_TARGET_COUNT
+    OUTREACH_TARGET_COUNT,
+    location,
+    { age: options.age },
   )
   options.onPartial?.(companies)
 
   if (options.signal?.aborted || Date.now() > deadline - 2_000) {
-    return ensureOutreachVolume(companies, field, interests, OUTREACH_TARGET_COUNT)
+    return ensureOutreachVolume(companies, field, interests, OUTREACH_TARGET_COUNT, location, {
+      age: options.age,
+    })
   }
 
-  // (b) Augment with web research on company domains + youth hosting phrases.
+  // (b) Augment with web research — youth phrases for under-18, intern/early-career for adults.
   const siteQueries = seeds.slice(0, 4).map((seed: OutreachSeed) => {
     const host = seed.companyDomain.replace(/^www\./, '')
-    return `site:${host} ("work attachment" OR "job shadowing" OR "high school" OR "secondary school" OR JC OR "student attachment") ${field}`
+    return adult
+      ? `site:${host} (intern OR internship OR "early career" OR graduate OR "new grad") ${field}`
+      : `site:${host} ("work attachment" OR "job shadowing" OR "high school" OR "secondary school" OR JC OR "student attachment") ${field}`
   })
   const openQueries = [
-    `"${location}" ("work attachment" OR "job shadowing" OR "high school intern") ${field} (Pte OR Ltd OR Technologies OR Bank OR Hospital) -site:linkedin.com -site:glassdoor. -site:indeed. -site:internshipglobal.com -site:efinancialcareers.com`,
+    adult
+      ? `"${location}" (internship OR "early career" OR "graduate programme") ${field} (Pte OR Ltd OR Technologies OR Bank OR Hospital) -site:linkedin.com -site:glassdoor. -site:indeed.`
+      : `"${location}" ("work attachment" OR "job shadowing" OR "high school intern") ${field} (Pte OR Ltd OR Technologies OR Bank OR Hospital) -site:linkedin.com -site:glassdoor. -site:indeed. -site:internshipglobal.com -site:efinancialcareers.com`,
   ]
 
   const settled = await Promise.all(
@@ -441,11 +477,12 @@ export async function findOutreachCompanies(
       title: result.title || 'Source',
       url: result.url,
       content: result.content || '',
-    }))
+    })),
+    { age: options.age },
   )
 
   const webCompanies = webSources
-    .map((source) => companyFromWebSource(source, interests))
+    .map((source) => companyFromWebSource(source, interests, { age: options.age }))
     .filter((row): row is OutreachCompany => Boolean(row))
 
   // Keep curated seeds first; append web discoveries without shrinking the seed floor.
@@ -453,7 +490,9 @@ export async function findOutreachCompanies(
     mergeCompanies(companies, webCompanies, OUTREACH_TARGET_COUNT + 4),
     field,
     interests,
-    OUTREACH_TARGET_COUNT
+    OUTREACH_TARGET_COUNT,
+    location,
+    { age: options.age },
   )
   options.onPartial?.(companies)
 
@@ -463,12 +502,20 @@ export async function findOutreachCompanies(
     options.signal?.aborted ||
     companies.length >= OUTREACH_TARGET_COUNT
   ) {
-    return ensureOutreachVolume(companies, field, interests, OUTREACH_TARGET_COUNT)
+    return ensureOutreachVolume(companies, field, interests, OUTREACH_TARGET_COUNT, location, {
+      age: options.age,
+    })
   }
 
-  const prompt = `You help a ${options.age}-year-old secondary/JC/IB student find REPUTABLE COMPANIES for short work attachments or job shadowing in ${location}.
+  const audience = adult
+    ? `${options.age}-year-old early-career applicant looking for internships or junior roles`
+    : `${options.age}-year-old secondary/JC/IB student looking for short work attachments or job shadowing`
+  const evidenceHint = adult
+    ? 'One short line about intern or early-career hiring'
+    : 'One short line about hosting school / JC students'
+  const prompt = `You help a ${audience} in ${location}.
 
-STUDENT INTERESTS: ${interests}
+INTERESTS: ${interests}
 FIELD: ${field}
 ${holiday}
 
@@ -489,7 +536,7 @@ Return ONLY JSON:
       "whyFits": "One sentence",
       "evidenceTitle": "Short label",
       "evidenceUrl": "https://... one of the URLs above",
-      "evidenceSnippet": "One short line about hosting school / JC students",
+      "evidenceSnippet": "${evidenceHint}",
       "contactKind": "email" | "page",
       "contactValue": "public careers email or careers/contact URL on the same org"
     }
@@ -499,11 +546,12 @@ Return ONLY JSON:
 Rules:
 - Add at most 4 extra companies.
 - Evidence URL must be on the company's own domain, never an aggregator.
-- Skip university-only summer ads and anything without youth / work-attachment wording.`
+- Skip university-only summer ads.
+- ${adult ? 'Prefer intern / graduate / early-career evidence; do not cite school-student programmes.' : 'Skip anything without youth / work-attachment wording.'}`
 
   try {
     const ai = await withTimeout(
-      generateWithFallback({ prompt, maxTokens: 1600, temperature: 0.25 }),
+      generateWithFallback({ prompt, maxTokens: 1600, temperature: 0.25, expectJson: true }),
       Math.min(OUTREACH_AI_TIMEOUT_MS, remaining()),
       'outreach-ai'
     )
@@ -563,14 +611,17 @@ Rules:
         (raw.companyDomain && String(raw.companyDomain).replace(/^www\./, '')) ||
         companyDomain({ company, companyDomain: raw.companyDomain, url: evidenceUrl }) ||
         undefined
+      const whyFitsRaw = String(raw.whyFits || `Fits your interest in ${interests}.`).slice(0, 280)
+      const titleRaw = String(raw.evidenceTitle || source.title).slice(0, 120)
+      const snippetRaw = normalizeEvidenceSnippet(raw.evidenceSnippet || source.content).slice(0, 220)
       fromAi.push({
         company,
         companyDomain: domain || undefined,
-        whyFits: String(raw.whyFits || `Fits your interest in ${interests}.`).slice(0, 280),
+        whyFits: adult ? adultizeEvidenceText(whyFitsRaw) : whyFitsRaw,
         evidence: {
-          title: String(raw.evidenceTitle || source.title).slice(0, 120),
+          title: adult ? adultizeEvidenceText(titleRaw) : titleRaw,
           url: evidenceUrl,
-          snippet: normalizeEvidenceSnippet(raw.evidenceSnippet || source.content).slice(0, 220),
+          snippet: adult ? adultizeEvidenceText(snippetRaw) : snippetRaw,
         },
         contact,
         interests,
@@ -580,13 +631,17 @@ Rules:
       mergeCompanies(companies, fromAi, OUTREACH_TARGET_COUNT + 4),
       field,
       interests,
-      OUTREACH_TARGET_COUNT
+      OUTREACH_TARGET_COUNT,
+      location,
+      { age: options.age },
     )
   } catch {
     // Seeds + heuristic web results are enough.
   }
 
-  companies = ensureOutreachVolume(companies, field, interests, OUTREACH_TARGET_COUNT)
+  companies = ensureOutreachVolume(companies, field, interests, OUTREACH_TARGET_COUNT, location, {
+    age: options.age,
+  })
   options.onPartial?.(companies)
   return companies
 }

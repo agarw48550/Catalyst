@@ -52,17 +52,19 @@ describe('POST /api/interview/voice-session', () => {
           return {
             select: () => ({
               eq: () => ({
-                single: async () => ({
-                  data: {
-                    id: '11111111-1111-4111-8111-111111111111',
-                    job_title: 'Intern',
-                    company: 'Acme',
-                    job_description: 'Help build the product.',
-                    resume_text: 'Built school projects with React.',
-                    language: 'en',
-                    company_research: null,
-                  },
-                  error: null,
+                eq: () => ({
+                  single: async () => ({
+                    data: {
+                      id: '11111111-1111-4111-8111-111111111111',
+                      job_title: 'Intern',
+                      company: 'Acme',
+                      job_description: 'Help build the product.',
+                      resume_text: 'Built school projects with React.',
+                      language: 'en',
+                      company_research: null,
+                    },
+                    error: null,
+                  }),
                 }),
               }),
             }),

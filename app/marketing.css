@@ -8,8 +8,7 @@
 /* waive 26b: marketing CTAs are always enabled; disabled state declared for parity */
 /* waive F4: .hm-btn is secondary card-stock; only .hm-btn--primary is the filled pear action */
 /* answered 62: reduced-motion collapses reveal + chapter scrub to end state */
-/* answered 12: spring only on .hm-btn--primary and path-tile character pop */
-/* answered 12: spring only on .hm-btn--primary and path-tile character pop */
+/* answered 12: ease-out only — no bounce/overshoot on buttons or path tiles */
 
 .hm-site {
   position: relative;
@@ -72,6 +71,9 @@
   justify-content: space-between;
   gap: var(--space-md);
   min-height: 64px;
+  /* Lock height so Clerk auth island swap does not collapse the header (mobile CLS). */
+  height: 64px;
+  box-sizing: border-box;
   padding: var(--space-xs) var(--space-sm) var(--space-xs) var(--space-md);
   border-radius: var(--radius-pill);
   background: var(--color-card);
@@ -231,12 +233,16 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
 
 @media (max-width: 63.99rem) {
   .hm-nav {
+    /* Stable occupied height: padding + locked pill (avoids y127→y63 CLS). */
     padding-block: 0.35rem;
+    min-height: calc(56px + 0.7rem);
   }
 
   .hm-nav__pill {
     gap: var(--space-sm);
-    min-height: 52px;
+    /* Override desktop 64px lock — keep a fixed mobile height. */
+    height: 56px;
+    min-height: 56px;
     max-height: 56px;
     padding: 0.2rem var(--space-sm);
   }
@@ -249,6 +255,11 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
 
   .hm-nav__actions .hm-nav__login.hm-btn,
   .hm-nav__actions .hm-nav__cta--desktop.hm-btn {
+    display: none;
+  }
+
+  /* Auth CTAs live in the sheet on phones — drop the empty reserved slot. */
+  .hm-nav__actions .hm-auth-slot--nav {
     display: none;
   }
 
@@ -309,7 +320,7 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
   box-shadow:
     0 var(--edge) 0 0 var(--color-accent-deep),
     2px calc(var(--edge) + 4px) 10px -3px color-mix(in oklab, var(--color-ink) 32%, transparent);
-  transition-timing-function: var(--ease-spring);
+  transition-timing-function: var(--ease-out);
 }
 
 .hm-btn--ghost {
@@ -322,12 +333,15 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
 
 .hm-btn:hover {
   --edge: 7px;
-  translate: 0 -2px;
+}
+
+.hm-btn:hover .hm-btn__label,
+.hm-btn:hover > span {
+  translate: 0 -1px;
 }
 
 .hm-btn:active {
   --edge: 1px;
-  translate: 0 4px;
 }
 
 .hm-btn:focus-visible {
@@ -345,16 +359,40 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
 
 /* ——— Hero · Corridor ——— */
 .hm-hero {
-  min-height: auto;
+  position: relative;
+  min-height: min(72vh, 40rem);
   display: grid;
-  align-content: start;
+  align-content: center;
   padding-block: var(--space-xl) var(--space-2xl);
+  overflow: clip;
+}
+
+.hm-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 80% at 12% 18%, color-mix(in oklab, var(--color-mint) 55%, transparent), transparent 58%),
+    radial-gradient(90% 70% at 88% 12%, color-mix(in oklab, var(--color-kraft) 28%, transparent), transparent 52%),
+    linear-gradient(
+      165deg,
+      color-mix(in oklab, var(--color-paper) 88%, var(--color-hill-1)) 0%,
+      var(--color-paper) 46%,
+      color-mix(in oklab, var(--color-paper) 82%, var(--color-sand)) 100%
+    );
+}
+
+.hm-hero > .hm-wrap {
+  position: relative;
+  z-index: 1;
 }
 
 @media (min-width: 64rem) {
   .hm-hero {
-    min-height: auto;
-    align-content: start;
+    min-height: min(78vh, 44rem);
+    align-content: center;
     padding-top: var(--space-xl);
     padding-bottom: var(--space-2xl);
   }
@@ -382,12 +420,45 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
   width: 100%;
 }
 
+.hm-hero__brand {
+  margin: 0 0 var(--space-xs);
+  padding: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.85rem, 11vw + 0.4rem, 6.5rem);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--tracking-display);
+  color: var(--color-ink);
+  line-height: 0.92;
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hm-hero__brand {
+    animation: hm-brand-in 0.7s var(--ease-out) both;
+  }
+}
+
+@keyframes hm-brand-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
 @media (min-width: 64rem) {
   .hm-hero__layout {
-    grid-template-columns: minmax(0, 1.05fr) 18rem;
-    column-gap: var(--space-lg);
+    grid-template-columns: minmax(0, 1.15fr) minmax(15rem, 18rem);
+    column-gap: clamp(var(--space-md), 4vw, var(--space-2xl));
     row-gap: var(--space-md);
     align-items: center;
+    max-width: 68rem;
+    margin-inline: auto;
   }
 
   .hm-hero__inner {
@@ -409,15 +480,20 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
   }
 }
 
-.hm-hero h1 {
+.hm-hero__tagline {
   max-width: none;
-  margin: 0;
+  margin: var(--space-sm) 0 0;
   padding: 0;
-  font-size: clamp(2.35rem, 9vw + 0.35rem, 5rem);
-  line-height: 0.98;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.4vw + 0.75rem, 2.15rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--color-ink-2);
   overflow-wrap: anywhere;
   word-break: break-word;
-  hyphens: auto;
+  hyphens: manual;
+  text-wrap: balance;
 }
 
 .hm-hero .lead {
@@ -466,71 +542,8 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
     min-height: 48px;
   }
 
-  .hm-path {
-    margin-top: var(--space-xl);
-    width: 100%;
-    grid-template-columns: 1fr;
-  }
-
-  .hm-path__join,
-  .hm-path__join--line {
-    display: none;
-  }
-
-  .hm-tile {
-    min-width: 0;
-    width: 100%;
-  }
-
-  .hm-stage {
-    max-width: 16rem;
-    min-height: 15rem;
-    margin-inline: auto;
-    padding-block: var(--space-sm);
-  }
-
-  .hm-stage__rig {
-    width: 15.5rem;
-    height: 15rem;
-  }
-
   .hm-hero__layout {
     gap: var(--space-md);
-  }
-
-  .hm-page-hero {
-    padding-block: var(--space-2xl) var(--space-lg);
-  }
-
-  .hm-section {
-    padding-block: var(--space-2xl);
-  }
-
-  .hm-section--band {
-    padding-block: var(--space-xl) var(--space-2xl);
-    margin-block: 0;
-  }
-
-  .hm-footer__statement {
-    max-width: 100%;
-    min-width: 0;
-    font-size: clamp(2rem, 10vw, 2.75rem);
-    overflow-wrap: anywhere;
-    word-break: break-word;
-  }
-
-  .hm-jobs__actions,
-  .hm-jobs__row-actions,
-  .hm-jobs__pager {
-    display: grid;
-    width: 100%;
-  }
-
-  .hm-jobs__actions .hm-btn,
-  .hm-jobs__row-actions .hm-btn,
-  .hm-jobs__pager .hm-btn {
-    width: 100%;
-    min-height: 48px;
   }
 
   .hm-jobs__results article {
@@ -546,14 +559,18 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
   text-decoration: none !important;
 }
 
+.hm-path-section {
+  padding-block: var(--space-lg) var(--space-xl);
+}
+
 /* Product path: one aligned step sequence */
 .hm-path {
   list-style: none;
-  margin: var(--space-xl) 0 0;
+  margin: 0;
   padding: 0;
   width: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: stretch;
   gap: var(--space-sm);
 }
@@ -618,9 +635,33 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
 
 .hm-path__join--line {
   width: 1.25rem;
-  height: 1px;
+  height: 2px;
   padding: 0;
   background: var(--color-rule);
+  transform-origin: left center;
+  border-radius: 999px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hm-path[data-alive="true"] .hm-path__join--line {
+    animation: hm-ink-draw 0.55s var(--ease-out) both;
+    animation-delay: 0.18s;
+  }
+}
+
+@keyframes hm-ink-draw {
+  from {
+    transform: scaleX(0);
+    opacity: 0.2;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+html[dir='rtl'] .hm-path__join--line {
+  transform-origin: right center;
 }
 
 /* Growth bed · Chillax glyph plants (Hum Range) */
@@ -687,18 +728,66 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
 }
 
 .hm-hero {
-  padding-bottom: var(--space-sm);
+  padding-bottom: var(--space-xl);
 }
 
 @media (min-width: 64rem) {
   .hm-hero {
-    padding-bottom: var(--space-md);
+    padding-bottom: var(--space-2xl);
   }
 }
 
 .hm-path {
   margin-top: var(--space-md);
   margin-bottom: 0;
+}
+
+/*
+ * Mobile overrides MUST come after base grid/flex rules above.
+ * An earlier max-width:40rem block lost to equal-specificity base rules.
+ */
+@media (max-width: 40rem) {
+  .hm-path {
+    margin-top: var(--space-xl);
+    width: 100%;
+    grid-template-columns: 1fr;
+  }
+
+  .hm-path__join,
+  .hm-path__join--line {
+    display: none;
+  }
+
+  .hm-tile {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .hm-page-hero {
+    padding-block: var(--space-xl) var(--space-md);
+  }
+
+  .hm-footer__statement {
+    max-width: 100%;
+    min-width: 0;
+    font-size: clamp(2rem, 10vw, 2.75rem);
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .hm-jobs__actions,
+  .hm-jobs__row-actions,
+  .hm-jobs__pager {
+    display: grid;
+    width: 100%;
+  }
+
+  .hm-jobs__actions .hm-btn,
+  .hm-jobs__row-actions .hm-btn,
+  .hm-jobs__pager .hm-btn {
+    width: 100%;
+    min-height: 48px;
+  }
 }
 
 .hm-section__head {
@@ -867,7 +956,7 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
 }
 
 @media (min-width: 40rem) {
-  .hm-chapter { min-height: 220vh; }
+  .hm-chapter { min-height: auto; }
   .hm-chapter__pin {
     position: sticky;
     top: calc(80px + var(--space-md));
@@ -971,7 +1060,7 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
   }
 
   .hm-reveal > *:not(h1) {
-    opacity: 0;
+    opacity: 1;
     transform: translateY(10px);
     animation: hm-settle 0.55s var(--ease-out) both;
     animation-delay: calc(var(--i, 0) * 60ms);
@@ -992,12 +1081,12 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
   }
 
   .hm-path[data-alive="true"] .hm-tile {
-    animation: hm-tile-pop 0.55s var(--ease-spring) both;
+    animation: hm-tile-pop 0.55s var(--ease-out) both;
   }
 
   .hm-garden__plant {
     transform: scaleY(0.2);
-    animation: hm-grow 0.9s var(--ease-spring) both;
+    animation: hm-grow 0.9s var(--ease-out) both;
   }
   .hm-garden__plant:nth-child(1) { animation-delay: 0.5s; }
   .hm-garden__plant:nth-child(2) { animation-delay: 0.62s; }
@@ -1009,8 +1098,7 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
     to { opacity: 1; transform: none; }
   }
   @keyframes hm-tile-pop {
-    0% { opacity: 0; transform: translateY(10px) scale(0.96); }
-    70% { opacity: 1; transform: translateY(-2px) scale(1.02); }
+    0% { opacity: 1; transform: translateY(8px); }
     100% { opacity: 1; transform: none; }
   }
   @keyframes hm-grow {
@@ -1058,6 +1146,7 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
   --tilt-y: -6deg;
   --scroll-y: 0px;
   --scroll-rot: 0deg;
+  --orbit: 0deg;
   width: 100%;
   max-width: 18rem;
   min-height: 16.5rem;
@@ -1077,8 +1166,23 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
   transform:
     translate3d(0, var(--scroll-y), 0)
     rotateX(var(--tilt-x))
-    rotateY(calc(var(--tilt-y) + var(--scroll-rot)));
+    rotateY(calc(var(--tilt-y) + var(--scroll-rot)))
+    rotateZ(var(--orbit));
   transition: transform var(--dur-short) var(--ease-out);
+}
+
+@media (max-width: 40rem) {
+  .hm-stage {
+    max-width: 16rem;
+    min-height: 15rem;
+    margin-inline: auto;
+    padding-block: var(--space-sm);
+  }
+
+  .hm-stage__rig {
+    width: 15.5rem;
+    height: 15rem;
+  }
 }
 
 .hm-sheet {
@@ -1110,7 +1214,7 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
   align-content: start;
   grid-auto-rows: min-content;
   gap: 0.18rem;
-  overflow: hidden;
+  overflow: visible;
   background:
     linear-gradient(165deg, color-mix(in oklab, var(--color-card) 88%, var(--color-paper-2)), var(--color-card));
 }
@@ -1167,9 +1271,11 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
 }
 
 .hm-sheet__line-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow: visible;
+  text-overflow: unset;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1182,11 +1288,49 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
     from { opacity: 0; letter-spacing: 0.08em; transform: translateY(6px); }
     to { opacity: 1; letter-spacing: var(--tracking-display); transform: none; }
   }
+
+  .hm-stage[data-motion="ready"] .hm-sheet--back {
+    animation: hm-sheet-drift 7.5s ease-in-out infinite;
+  }
+
+  .hm-stage[data-motion="ready"] .hm-sheet--mint {
+    animation: hm-sheet-drift 9s ease-in-out infinite reverse;
+  }
+
+  .hm-stage[data-motion="ready"] .hm-sheet--front {
+    animation: hm-sheet-breathe 5.5s ease-in-out infinite;
+  }
+
+  @keyframes hm-sheet-drift {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -6px; }
+  }
+
+  @keyframes hm-sheet-breathe {
+    0%, 100% { filter: brightness(1); }
+    50% { filter: brightness(1.04); }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .hm-stage__rig {
     transform: none;
+  }
+
+  .hm-hero__brand,
+  .hm-jobs__list > *,
+  .hm-path[data-alive="true"] .hm-tile,
+  .hm-garden__plant,
+  .hm-sheet__name {
+    animation: none !important;
+    filter: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .hm-btn:hover .hm-btn__label,
+  .hm-btn:hover > span {
+    translate: none;
   }
 }
 
@@ -1336,6 +1480,84 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
   gap: var(--space-2xs);
 }
 
+.hm-jobs__location {
+  position: relative;
+}
+
+.hm-jobs__suggest {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 0.25rem;
+  list-style: none;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-input);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
+  max-height: 14rem;
+  overflow: auto;
+}
+
+.hm-jobs__suggest-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0.55rem 0.7rem;
+  border-radius: calc(var(--radius-input) - 2px);
+  cursor: pointer;
+}
+
+.hm-jobs__suggest-item:hover,
+.hm-jobs__suggest-item:focus-visible {
+  background: var(--color-muted, rgba(0, 0, 0, 0.05));
+}
+
+.hm-jobs__location-note {
+  margin: 0 0 var(--space-sm);
+  color: var(--color-ink-muted, inherit);
+  font-size: 0.95rem;
+}
+
+.hm-jobs__list > * {
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hm-jobs__list > * {
+    animation: hm-jobs-rise 0.45s var(--ease-out) both;
+  }
+  .hm-jobs__list > *:nth-child(1) { animation-delay: 0ms; }
+  .hm-jobs__list > *:nth-child(2) { animation-delay: 40ms; }
+  .hm-jobs__list > *:nth-child(3) { animation-delay: 80ms; }
+  .hm-jobs__list > *:nth-child(4) { animation-delay: 120ms; }
+  .hm-jobs__list > *:nth-child(5) { animation-delay: 160ms; }
+  .hm-jobs__list > *:nth-child(6) { animation-delay: 200ms; }
+  .hm-jobs__list > *:nth-child(n + 7) { animation-delay: 220ms; }
+}
+
+@keyframes hm-jobs-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-jobs__list > * {
+    animation: none;
+  }
+}
+
 .hm-jobs__loading,
 .hm-jobs__empty,
 .hm-jobs__error {
@@ -1369,21 +1591,35 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
 .hm-jobs__filters {
   display: grid;
   gap: var(--space-xs) var(--space-sm);
-  grid-template-columns: 1fr 1fr;
+  /* Wide enough for "Any workplace" at English 320px without clipping. */
+  grid-template-columns: repeat(auto-fit, minmax(12.75rem, 1fr));
   padding: var(--space-sm);
   border-radius: var(--radius-stock);
   background: var(--color-paper-2);
 }
 
 .hm-jobs__filters label {
+  display: grid;
   gap: 2px;
   font-size: var(--text-xs);
+  min-width: 0;
 }
 
 .hm-jobs__filters select,
 .hm-jobs__filters input {
   min-height: 44px;
+  min-width: 0;
+  width: 100%;
   font-size: var(--text-sm);
+  padding-inline: 0.65rem 1.75rem;
+  text-overflow: clip;
+  overflow: visible;
+}
+
+@media (max-width: 40rem) {
+  .hm-jobs__filters {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (min-width: 64rem) {
@@ -1394,7 +1630,7 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
   }
 
   .hm-jobs__filters {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
     align-items: end;
   }
 }
@@ -1406,6 +1642,12 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
   flex-wrap: wrap;
   gap: var(--space-sm);
   align-items: center;
+}
+
+.hm-jobs__pager-status {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
 }
 
 .hm-jobs__hint,
@@ -1430,6 +1672,114 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
 
 .hm-jobs__results {
   margin-top: var(--space-2xl);
+  /* Reserve space so footer does not jump when results/skeletons swap (CLS). */
+  min-height: min(70vh, 42rem);
+}
+
+.hm-jobs__layout {
+  /* Keep the jobs column tall before/after search so main + footer do not jump. */
+  min-height: min(78vh, 48rem);
+}
+
+.hm-jobs__results-skeleton {
+  display: grid;
+  gap: var(--space-md);
+  min-height: min(60vh, 36rem);
+}
+
+.hm-jobs__panel--skeleton,
+.hm-jobs__form-skeleton {
+  min-height: 12rem;
+}
+
+.hm-jobs__form-skeleton {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.hm-jobs__form-skeleton > span {
+  display: block;
+  min-height: 2.75rem;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-paper-2) 80%, var(--color-edge));
+}
+
+@media (max-width: 48rem) {
+  .hm-jobs__layout,
+  .hm-jobs__results {
+    min-height: min(85vh, 52rem);
+  }
+
+  .hm-jobs__results-skeleton {
+    min-height: min(70vh, 40rem);
+  }
+
+  .hm-jobs__panel--skeleton,
+  .hm-jobs__form-skeleton {
+    min-height: 14rem;
+  }
+}
+
+.hm-jobs__results-skeleton > span {
+  display: block;
+  min-height: 5.5rem;
+  border-radius: var(--radius-card, 1rem);
+  background: color-mix(in oklab, var(--color-edge) 55%, var(--color-card));
+  animation: hm-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes hm-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.hm-app-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0 0 var(--space-md);
+  padding: 0.25rem;
+  border: 1px solid var(--color-edge);
+  border-radius: var(--radius-input, 0.75rem);
+  background: var(--color-card);
+}
+
+.hm-app-tabs__tab {
+  flex: 1 1 auto;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.85rem;
+  border: 0;
+  border-radius: calc(var(--radius-input, 0.75rem) - 0.15rem);
+  background: transparent;
+  color: var(--color-ink-2);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hm-app-tabs__tab.is-active {
+  background: color-mix(in oklab, var(--color-pear, #b7e04a) 35%, var(--color-card));
+  color: var(--color-ink);
+}
+
+.hm-app-tabs__tab:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.hm-sheet__reach {
+  margin-top: 0.65rem;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: var(--color-ink-2, #3d4a3a);
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .hm-jobs__results-head {
@@ -1644,9 +1994,23 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
 .hm-blueprint {
   pointer-events: none;
   position: absolute;
-  inset: 0;
+  /* First viewport only — never stretch with the full document height. */
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+  bottom: auto;
   z-index: 0;
   overflow: hidden;
+  contain: paint layout;
+}
+
+.hm-blueprint--hero {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  max-height: none;
 }
 
 .hm-blueprint__grid,
@@ -1657,12 +2021,13 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
   inset: 0;
 }
 
+/* Intentional blueprint measurement surface (Hallmark product stage), not decorative slop. */
 .hm-blueprint__grid {
   background-image:
-    linear-gradient(to right, color-mix(in oklch, var(--color-ink) 12%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in oklch, var(--color-ink) 12%, transparent) 1px, transparent 1px);
-  background-size: 32px 32px;
-  opacity: 0.45;
+    linear-gradient(to right, color-mix(in oklch, var(--color-ink) 8%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklch, var(--color-ink) 8%, transparent) 1px, transparent 1px);
+  background-size: 40px 40px;
+  opacity: 0.28;
 }
 
 .hm-blueprint__halftone {
@@ -1706,15 +2071,108 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
 .hm-blueprint__fallback {
   width: 100%;
   height: 100%;
-  opacity: 0.7;
+  max-height: 100%;
+  opacity: 0.92;
 }
 
 .hm-blueprint--quiet {
-  opacity: 0.28;
+  opacity: 0.55;
+}
+
+.hm-blueprint--quiet .hm-blueprint__canvas,
+.hm-blueprint--quiet .hm-blueprint__fallback {
+  opacity: 0.85;
 }
 
 .hm-blueprint--quiet .hm-blueprint__shapes {
   display: none;
+}
+
+/* Signed-in visitors: reserve the nav auth slot before React hydrates. */
+html.hm-expect-session .hm-nav__actions {
+  min-width: 2.75rem;
+  min-height: 44px;
+}
+html.hm-expect-session .hm-nav__login,
+html.hm-expect-session .hm-nav__cta--desktop {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+@media (min-width: 64rem) {
+  html.hm-expect-session .hm-nav__actions {
+    min-width: 13.5rem;
+  }
+}
+
+/* Reserved auth CTA slots — avoid CLS while Clerk boots.
+   Never reserve min-width on phones: auth links are hidden and the
+   hamburger must stay on-screen (320–480px). */
+.hm-auth-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 44px;
+  vertical-align: middle;
+}
+
+.hm-auth-slot--nav {
+  min-height: 44px;
+}
+
+/* Signed-in pending / UserButton — keep width so Clerk swap does not CLS the nav. */
+.hm-auth-slot--pending,
+.hm-auth-slot--user {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 2.75rem;
+  min-height: 44px;
+}
+
+.hm-auth-slot--user .cl-userButtonBox,
+.hm-auth-slot--user .cl-userButtonTrigger {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+@media (min-width: 64rem) {
+  .hm-auth-slot {
+    min-width: 12.5rem;
+  }
+
+  .hm-auth-slot--nav {
+    min-width: 13.5rem;
+  }
+
+  .hm-auth-slot--pending,
+  .hm-auth-slot--user {
+    min-width: 13.5rem;
+  }
+}
+
+/* Reserve space for deferred marketing chunks so late paint does not shove main. */
+.hm-landing-body-slot {
+  min-height: 48rem;
+}
+
+.hm-paper {
+  min-height: 16.5rem;
+}
+
+.hm-auth-slot--hero {
+  display: contents;
+}
+
+.hm-auth-slot--hero > .hm-btn {
+  min-height: 48px;
+  min-width: 10.5rem;
+}
+
+.hm-auth-slot--footer {
+  display: contents;
 }
 
 .hm-auth {
@@ -1914,6 +2372,89 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
   }
 }
 
+/* Phone landscape / short viewports: keep brand, lead, CTA, and resume card */
+@media (max-height: 28rem) and (orientation: landscape) {
+  .hm-hero {
+    min-height: auto;
+    padding-block: var(--space-sm) var(--space-md);
+    align-content: start;
+  }
+
+  .hm-hero__layout {
+    grid-template-columns: minmax(0, 1.2fr) minmax(9rem, 12rem);
+    column-gap: var(--space-sm);
+    align-items: center;
+  }
+
+  .hm-hero__inner {
+    margin-inline: 0;
+    text-align: start;
+    justify-items: start;
+  }
+
+  .hm-hero__brand {
+    font-size: clamp(1.65rem, 7vh + 0.4rem, 2.5rem);
+    margin-bottom: 0;
+  }
+
+  .hm-hero__tagline {
+    font-size: clamp(0.95rem, 2.4vh + 0.4rem, 1.2rem);
+    margin-top: var(--space-2xs);
+  }
+
+  .hm-hero .lead {
+    margin-top: var(--space-2xs);
+    font-size: var(--text-sm);
+    line-height: 1.35;
+    display: block;
+    -webkit-line-clamp: unset;
+    overflow: visible;
+  }
+
+  .hm-hero__actions {
+    margin-top: var(--space-sm);
+    display: flex;
+    flex-wrap: wrap;
+    width: auto;
+    max-width: 100%;
+  }
+
+  .hm-hero__actions .hm-btn,
+  .hm-hero__actions .hm-auth-slot--hero .hm-btn {
+    min-height: 44px;
+    width: auto;
+  }
+
+  .hm-stage {
+    display: grid;
+    max-width: 11.5rem;
+    min-height: 10.5rem;
+    padding: 0;
+    justify-self: end;
+  }
+
+  .hm-stage__rig {
+    width: 11rem;
+    height: 10.25rem;
+  }
+
+  .hm-sheet--front {
+    padding: 0.45rem 0.55rem 0.55rem;
+    gap: 0.1rem;
+  }
+
+  .hm-sheet__name {
+    font-size: 0.95rem;
+  }
+
+  .hm-sheet__role,
+  .hm-sheet__line-text,
+  .hm-sheet__section,
+  .hm-sheet__kicker {
+    font-size: 0.65rem;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .hm-blueprint:not(.hm-blueprint--static) .hm-blueprint__grid {
     animation: hm-grid-drift 18s linear infinite;
@@ -2055,7 +2596,7 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
   gap: var(--space-2xs);
 }
 
-.hm-chip {
+.hm-chip-row .hm-chip {
   appearance: none;
   min-height: 44px;
   padding: 0 var(--space-sm);
@@ -2069,13 +2610,13 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
   cursor: pointer;
 }
 
-.hm-chip.is-selected {
+.hm-chip-row .hm-chip.is-selected {
   background: var(--color-accent);
   color: var(--color-accent-ink);
   box-shadow: none;
 }
 
-.hm-chip:focus-visible {
+.hm-chip-row .hm-chip:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -2487,6 +3028,32 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
   overflow-x: clip;
 }
 
+/* Clerk email / identity rows: wrap at phone widths instead of mid-glyph overflow. */
+.hm-settings-stack .cl-profileSectionContent,
+.hm-settings-stack .cl-profileSectionContent p,
+.hm-settings-stack .cl-userPreviewMainIdentifier,
+.hm-settings-stack .cl-userPreviewSecondaryIdentifier,
+.hm-settings-stack .cl-headerTitle,
+.hm-settings-stack .cl-profileSectionTitleText,
+.hm-settings-stack .cl-identityPreviewText,
+.hm-settings-stack .cl-identityPreview,
+.hm-settings-stack .cl-userButtonPopoverIdentifier,
+.hm-settings-stack .cl-formFieldInput,
+.hm-settings-stack [data-localization-key*='email'],
+.hm-settings-stack [data-localization-key*='name'],
+.hm-settings-stack [class*='emailAddress'],
+.hm-settings-stack [class*='EmailAddress'],
+.hm-settings-stack [class*='fullName'],
+.hm-settings-stack [class*='FullName'] {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal !important;
+  text-overflow: unset !important;
+  overflow: visible !important;
+}
+
 .hm-jobs__list {
   display: grid;
   gap: var(--space-md);
@@ -2622,7 +3189,7 @@ html[lang='ar'] .hm-nav__sheet-links a[href='/auth/login'] {
 .hm-jobs__logo--fallback {
   display: grid;
   place-items: center;
-  color: #fff;
+  color: var(--color-paper);
   font-size: 0.95rem;
   font-weight: 700;
 }
@@ -3084,11 +3651,11 @@ html.dark .hm-jobs__logo {
 }
 
 .hm-cold__meta .is-warn {
-  color: #b45309;
+  color: var(--color-kraft);
 }
 
 .dark .hm-cold__meta .is-warn {
-  color: #fbbf24;
+  color: var(--color-sand);
 }
 
 .hm-cold__attach {
@@ -3122,11 +3689,11 @@ html.dark .hm-jobs__logo {
 }
 
 .hm-cold__suggestions li[data-severity='warn'] {
-  background: color-mix(in srgb, #b45309 10%, transparent);
+  background: color-mix(in oklab, var(--color-kraft) 12%, var(--color-card));
 }
 
 .hm-cold__suggestions li[data-severity='error'] {
-  background: color-mix(in srgb, #b91c1c 10%, transparent);
+  background: color-mix(in oklab, var(--color-error) 14%, var(--color-card));
 }
 
 .hm-cold__suggestions p {
@@ -3196,5 +3763,736 @@ html.dark .hm-jobs__logo {
 
   .hm-cold__compose-bar {
     flex-direction: column;
+  }
+}
+
+/* ——— Pre-login landing body (showcase → final CTA) ——— */
+.hm-kicker {
+  margin: 0 0 var(--space-xs);
+  font-family: var(--font-outlier);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-kraft);
+}
+
+.hm-showcase__grid {
+  display: grid;
+  gap: var(--space-md);
+  grid-template-columns: 1fr;
+  margin-top: var(--space-xl);
+}
+
+@media (min-width: 48rem) {
+  .hm-showcase__grid {
+    grid-template-columns: 1.2fr 1fr 1fr;
+    align-items: stretch;
+  }
+}
+
+.hm-showcase__card {
+  padding: var(--space-lg);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  box-shadow: inset 0 0 0 1px var(--color-rule);
+  min-width: 0;
+}
+
+.hm-showcase__card--lead {
+  background: color-mix(in oklab, var(--color-mint) 55%, var(--color-card));
+  box-shadow: 0 5px 0 0 var(--color-mint-deep);
+}
+
+.hm-showcase__card h3 {
+  margin: 0 0 var(--space-xs);
+  font-size: var(--text-title);
+  line-height: 1.2;
+}
+
+.hm-showcase__card p {
+  margin: 0;
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+}
+
+.hm-showcase__points {
+  list-style: none;
+  margin: var(--space-xl) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-sm);
+}
+
+@media (min-width: 48rem) {
+  .hm-showcase__points {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-md);
+  }
+}
+
+.hm-showcase__points li {
+  margin: 0;
+  padding: var(--space-md);
+  border-radius: var(--radius-stock);
+  background: color-mix(in oklab, var(--color-paper-2) 80%, transparent);
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+}
+
+.hm-showcase__cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-xl);
+}
+
+.hm-showcase__cta-note {
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+.hm-preview__stage {
+  display: grid;
+  gap: var(--space-md);
+  margin-top: var(--space-xl);
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 56rem) {
+  .hm-preview__stage {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.hm-mock {
+  position: relative;
+  min-height: 14rem;
+  padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  box-shadow:
+    inset 0 0 0 1px var(--color-rule),
+    0 5px 0 0 var(--color-edge);
+  overflow: hidden;
+}
+
+.hm-mock__title {
+  margin: 0;
+  font-weight: 700;
+  font-size: var(--text-md);
+}
+
+.hm-mock__hint {
+  margin: var(--space-2xs) 0 var(--space-md);
+  font-size: var(--text-xs);
+  color: var(--color-ink-2);
+}
+
+.hm-mock__rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+  margin-bottom: var(--space-sm);
+}
+
+.hm-mock__rail span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 0.55rem;
+  border-radius: 8px;
+  font-size: var(--text-xs);
+  background: var(--color-paper-2);
+  color: var(--color-ink-2);
+}
+
+.hm-mock__rail span.is-active {
+  background: var(--color-mint);
+  color: var(--color-ink);
+}
+
+.hm-mock__sheet {
+  display: grid;
+  gap: 0.45rem;
+  padding: var(--space-sm);
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--color-paper) 70%, var(--color-sand));
+}
+
+.hm-mock__line {
+  display: block;
+  height: 0.45rem;
+  width: 72%;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-ink) 16%, transparent);
+}
+
+.hm-mock__line--wide { width: 92%; }
+.hm-mock__line--mid { width: 58%; }
+
+.hm-mock__tips-label {
+  margin: 0 0 var(--space-2xs);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-kraft);
+}
+
+.hm-mock__tips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.hm-mock__tips li {
+  margin: 0;
+  padding: 0.45rem 0.55rem;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--color-mint) 35%, var(--color-card));
+  font-size: var(--text-xs);
+  line-height: 1.35;
+}
+
+.hm-mock__cue {
+  margin: 0 0 var(--space-2xs);
+  font-family: var(--font-outlier);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.hm-mock__question {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.hm-mock__wave {
+  margin-top: var(--space-md);
+  height: 2.5rem;
+  border-radius: 999px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--color-accent-2) 45%, transparent) 0 4px,
+      transparent 4px 10px
+    );
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hm-mock[data-alive="true"] .hm-mock__line {
+    animation: hm-mock-pulse 2.4s var(--ease-out) infinite;
+  }
+  .hm-mock[data-alive="true"] .hm-mock__line--mid {
+    animation-delay: 0.25s;
+  }
+  .hm-mock[data-alive="true"] .hm-mock__wave {
+    animation: hm-mock-wave 1.8s linear infinite;
+  }
+  .hm-mock[data-alive="true"] .hm-mock__tips li {
+    animation: hm-jobs-rise 0.5s var(--ease-out) both;
+  }
+  .hm-mock[data-alive="true"] .hm-mock__tips li:nth-child(2) { animation-delay: 80ms; }
+  .hm-mock[data-alive="true"] .hm-mock__tips li:nth-child(3) { animation-delay: 160ms; }
+}
+
+@keyframes hm-mock-pulse {
+  0%, 100% { opacity: 0.55; transform: scaleX(1); }
+  50% { opacity: 1; transform: scaleX(1.02); }
+}
+
+@keyframes hm-mock-wave {
+  from { background-position: 0 0; }
+  to { background-position: 28px 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-mock__line,
+  .hm-mock__wave,
+  .hm-mock__tips li {
+    animation: none !important;
+  }
+}
+
+.hm-how {
+  list-style: none;
+  margin: var(--space-xl) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-md);
+}
+
+@media (min-width: 56rem) {
+  .hm-how {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.hm-how > li {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-lg);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  box-shadow: inset 0 0 0 1px var(--color-rule);
+  min-width: 0;
+}
+
+.hm-how__num {
+  font-family: var(--font-outlier);
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+
+.hm-how h3 {
+  margin: 0 0 var(--space-2xs);
+  font-size: var(--text-md);
+  line-height: 1.25;
+}
+
+.hm-how p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+.hm-audience__grid {
+  display: grid;
+  gap: var(--space-md);
+  margin-top: var(--space-xl);
+}
+
+@media (min-width: 48rem) {
+  .hm-audience__grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.hm-audience__card {
+  padding: var(--space-lg);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  box-shadow: inset 0 0 0 1px var(--color-rule);
+  min-width: 0;
+}
+
+.hm-audience__card h3 {
+  margin: 0 0 var(--space-sm);
+  font-size: var(--text-title);
+}
+
+.hm-audience__card > p {
+  margin: 0 0 var(--space-md);
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+}
+
+.hm-audience__card ul {
+  margin: 0;
+  padding-inline-start: 1.1rem;
+  display: grid;
+  gap: 0.35rem;
+  font-size: var(--text-sm);
+}
+
+.hm-trust__grid {
+  display: grid;
+  gap: var(--space-md);
+  margin-top: var(--space-xl);
+}
+
+@media (min-width: 48rem) {
+  .hm-trust__grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.hm-trust__grid article {
+  padding: var(--space-lg);
+  border-radius: var(--radius-stock);
+  background: color-mix(in oklab, var(--color-paper-2) 70%, transparent);
+  min-width: 0;
+}
+
+.hm-trust__grid h3 {
+  margin: 0 0 var(--space-xs);
+  font-size: var(--text-md);
+}
+
+.hm-trust__grid p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+.hm-faq__wrap {
+  max-width: 46rem;
+}
+
+.hm-faq__list {
+  display: grid;
+  gap: var(--space-sm);
+  margin-top: var(--space-xl);
+}
+
+.hm-faq__item {
+  border-radius: var(--radius-stock);
+  background: var(--color-card);
+  box-shadow: inset 0 0 0 1px var(--color-rule);
+  padding: 0;
+}
+
+.hm-faq__item summary {
+  cursor: pointer;
+  list-style: none;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  padding: var(--space-md) var(--space-lg);
+  font-weight: 600;
+  font-size: var(--text-md);
+}
+
+.hm-faq__item summary::-webkit-details-marker {
+  display: none;
+}
+
+.hm-faq__item summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.hm-faq__item p {
+  margin: 0;
+  padding: 0 var(--space-lg) var(--space-md);
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+}
+
+.hm-final {
+  padding-block: var(--space-3xl);
+  background:
+    radial-gradient(90% 80% at 20% 0%, color-mix(in oklab, var(--color-mint) 40%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--color-paper), color-mix(in oklab, var(--color-paper) 85%, var(--color-hill-1)));
+}
+
+.hm-final__inner {
+  text-align: center;
+  max-width: 36rem;
+  margin-inline: auto;
+}
+
+.hm-final h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.85rem, 4vw + 0.75rem, 3rem);
+  letter-spacing: var(--tracking-display);
+  line-height: 1.05;
+}
+
+.hm-final p {
+  margin: var(--space-md) 0 0;
+  color: var(--color-ink-2);
+}
+
+.hm-final__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-xl);
+}
+
+.hm-final__actions .hm-btn {
+  min-height: 48px;
+}
+
+@media (max-width: 40rem) {
+  .hm-final__actions {
+    display: grid;
+    width: 100%;
+  }
+
+  .hm-final__actions .hm-btn {
+    width: 100%;
+  }
+}
+
+@media (max-height: 28rem) and (orientation: landscape) {
+  .hm-preview__stage {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* —— Onboarding wizard —— */
+.hm-onboarding-wrap {
+  padding-block: var(--space-xl) var(--space-3xl);
+}
+
+.hm-onboarding {
+  max-width: 36rem;
+  margin-inline: auto;
+  width: 100%;
+}
+
+.hm-onboarding__header {
+  display: grid;
+  gap: var(--space-md);
+  margin-bottom: var(--space-xl);
+}
+
+.hm-onboarding__skip {
+  justify-self: start;
+  font-size: var(--text-sm);
+}
+
+.hm-onboarding__steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-sm);
+}
+
+.hm-onboarding__steps li {
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--color-ink-2) 35%, transparent);
+  color: var(--color-ink-2);
+}
+
+.hm-onboarding__steps li.is-active {
+  border-color: var(--color-mint);
+  color: var(--color-ink);
+  background: color-mix(in oklab, var(--color-mint) 18%, var(--color-paper));
+  font-weight: 600;
+}
+
+.hm-onboarding__panel h1 {
+  margin: 0 0 var(--space-md);
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 3vw + 0.5rem, 2rem);
+  letter-spacing: var(--tracking-display);
+}
+
+.hm-onboarding__privacy {
+  margin: 0 0 var(--space-md);
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+  line-height: 1.5;
+}
+
+.hm-onboarding__age-grid {
+  display: grid;
+  gap: var(--space-md);
+}
+
+@media (min-width: 30rem) {
+  .hm-onboarding__age-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.hm-onboarding__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-top: var(--space-lg);
+}
+
+.hm-onboarding__nav .hm-btn--primary {
+  margin-inline-start: auto;
+}
+
+.hm-onboarding__details label {
+  margin-top: var(--space-md);
+}
+
+.hm-onboarding__resume {
+  width: 100%;
+  min-height: 7rem;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-input);
+  border: 1px solid color-mix(in oklab, var(--color-ink-2) 35%, transparent);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font: inherit;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.hm-onboarding__resume:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.hm-onboarding__gate-status {
+  text-align: center;
+  padding: var(--space-lg);
+  color: var(--color-ink-2);
+  font-size: var(--text-sm);
+}
+
+/* ── Tracker / follow-ups ─────────────────────────────────────────── */
+.hm-tracker-status {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0.35rem;
+}
+
+.hm-tracker-status__label {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-ink-2);
+}
+
+.hm-tracker-status__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.hm-tracker-chip {
+  min-height: 2rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--color-ink-2) 35%, transparent);
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.hm-tracker-chip.is-active {
+  border-color: var(--color-mint);
+  background: color-mix(in oklab, var(--color-mint) 18%, var(--color-paper));
+  font-weight: 600;
+}
+
+.hm-tracker-chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.hm-tracker-status__follow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+.hm-tracker-status__follow input[type='date'] {
+  min-height: 2.25rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-input);
+  border: 1px solid color-mix(in oklab, var(--color-ink-2) 35%, transparent);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.hm-followups {
+  margin-bottom: var(--space-lg);
+}
+
+.hm-followups__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.hm-followups__head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.hm-followups__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.hm-followups__list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.hm-followups__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.hm-followups__draft {
+  margin-top: 0.85rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid color-mix(in oklab, var(--color-ink-2) 22%, transparent);
+}
+
+.hm-followups__body {
+  white-space: pre-wrap;
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  margin: 0.5rem 0 0.75rem;
+  max-height: 12rem;
+  overflow: auto;
+}
+
+.hm-tracker-board {
+  display: grid;
+  gap: var(--space-lg);
+}
+
+.hm-tracker-column h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.hm-tracker-column__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.hm-dash__card-actions--stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.hm-cold__tracker {
+  margin: 0.75rem 0;
+}
+
+@media (min-width: 48rem) {
+  .hm-tracker-board {
+    gap: var(--space-xl);
+  }
+}
+
+@media (min-width: 64rem) and (orientation: landscape), (min-width: 84rem) {
+  .hm-tracker-column__list {
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
   }
 }

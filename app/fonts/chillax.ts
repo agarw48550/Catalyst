@@ -1,11 +1,9 @@
 import localFont from 'next/font/local'
 
-/** Self-hosted Chillax — latin subset via Fontshare source files, display swap + preload. */
+/** Self-hosted Chillax — latin subset via Fontshare source files, display swap + preload.
+ * Ship one weight on the critical path (display uses 600); 500 synthesizes from it. */
 export const chillax = localFont({
-  src: [
-    { path: './Chillax-Medium.woff2', weight: '500', style: 'normal' },
-    { path: './Chillax-Semibold.woff2', weight: '600', style: 'normal' },
-  ],
+  src: [{ path: './Chillax-Semibold.woff2', weight: '500 600', style: 'normal' }],
   variable: '--font-chillax',
   display: 'swap',
   preload: true,

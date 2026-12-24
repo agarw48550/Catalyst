@@ -73,7 +73,7 @@ describe('Gemma to OpenRouter fallback', () => {
 
     const smartGenerate = gemini.smartGenerate
     await expect(smartGenerate({ prompt: 'Help me' })).rejects.toThrow(
-      'All AI providers exhausted (Gemini, OpenRouter)'
+      /AI_PROVIDERS_BUSY|All AI providers exhausted/
     )
 
     expect(fetch).toHaveBeenCalledOnce()

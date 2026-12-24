@@ -15,7 +15,8 @@ import {
   listingDisplayTitle,
   resolveCompanyName,
 } from '@/lib/jobs/company-from-title'
-import { inferListingJobType } from '@/lib/jobs/aggregate'
+import { inferListingJobType } from '@/lib/jobs/listing-kind'
+import { safeHttpHref } from '@/lib/security/http-url'
 import {
   employerFromGlassdoorUrl,
   employerFromInternSgUrl,
@@ -71,7 +72,7 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
   const [expanded, setExpanded] = useState(false)
   const company = displayCompany(match)
   const displayTitle = listingDisplayTitle(match.title)
-  const listingUrl = canonicalizeListingUrl(match.url) || match.url
+  const listingUrl = safeHttpHref(canonicalizeListingUrl(match.url) || match.url)
   const location =
     !match.location || /^see listing$/i.test(match.location.trim()) ? '' : match.location
   const resolvedType =
@@ -81,20 +82,23 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
       declared: match.jobType,
     }) || match.jobType
   const typeKey = resolvedType ? JOB_TYPE_KEYS[resolvedType.toLowerCase()] : undefined
+  const details = match.details
+  const matchLocation = match.location
+  const datePosted = match.datePosted
   const copy = useMemo(
-    () => buildCardCopy({ title: displayTitle, details: match.details, location: match.location }),
-    [displayTitle, match.details, match.location]
+    () => buildCardCopy({ title: displayTitle, details, location: matchLocation }),
+    [displayTitle, details, matchLocation]
   )
   const postedAgo = useMemo(
     () =>
       formatPostedAgo({
-        datePosted: match.datePosted,
+        datePosted,
         title: displayTitle,
-        description: match.details,
+        description: details,
       }),
-    [match.datePosted, displayTitle, match.details]
+    [datePosted, displayTitle, details]
   )
-  const source = listingSourceLabel({ source: match.source, url: listingUrl, company })
+  const source = listingSourceLabel({ source: match.source, url: listingUrl || undefined, company })
   const sourceKey = SOURCE_KEYS[source.kind]
   const typeLabel = resolvedType
     ? typeKey
@@ -155,7 +159,7 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
       <div className="hm-jobs__identity">
         <CompanyLogo
           company={company || t('jobs.employerUnknown')}
-          url={listingUrl}
+          url={listingUrl || undefined}
           companyDomain={match.companyDomain}
         />
         <div>
@@ -170,7 +174,7 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
             {sourceKey ? (
               <span>{source.host ? `${t('jobs.listedOn')} ${source.host}` : t(sourceKey)}</span>
             ) : null}
-            {match.linkUnverified && !/linkedin\.com\/jobs\/view\//i.test(listingUrl) ? (
+            {match.linkUnverified && !/linkedin\.com\/jobs\/view\//i.test(listingUrl || '') ? (
               <span>{t('jobs.linkUnverified')}</span>
             ) : null}
             {saved ? <span>{t('jobs.savedState')}</span> : null}
@@ -229,9 +233,11 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
         <button type="button" className="hm-btn hm-btn--primary" onClick={saveJob} disabled={saving}>
           {saving ? t('apps.savingJob') : saved ? t('jobs.openSaved') : t('jobs.saveJob')}
         </button>
-        <a href={listingUrl} target="_blank" rel="noreferrer" className="hm-btn">
-          {t('jobs.apply')}
-        </a>
+        {listingUrl ? (
+          <a href={listingUrl} target="_blank" rel="noreferrer" className="hm-btn">
+            {t('jobs.apply')}
+          </a>
+        ) : null}
       </div>
     </article>
   )

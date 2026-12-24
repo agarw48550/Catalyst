@@ -12,7 +12,11 @@ export function clearPageEnrichCache(): void {
 
 async function fetchPageHtml(
   url: string,
-  options: { fetchImpl?: typeof fetch; timeoutMs?: number } = {}
+  options: {
+    fetchImpl?: typeof fetch
+    timeoutMs?: number
+    lookupFn?: (hostname: string) => Promise<string[]>
+  } = {}
 ): Promise<string> {
   const cached = pageCache.get(url)
   if (cached != null) return cached
@@ -20,13 +24,16 @@ async function fetchPageHtml(
   const fetchImpl = options.fetchImpl ?? fetch
   const timeoutMs = options.timeoutMs ?? PAGE_ENRICH_TIMEOUT_MS
   try {
-    const response = await fetchImpl(url, {
-      redirect: 'follow',
+    const { safeFetch } = await import('@/lib/security/safe-fetch')
+    const response = await safeFetch(url, {
+      fetchImpl,
+      lookupFn: options.lookupFn,
+      timeoutMs,
+      maxBytes: 180_000,
       headers: {
         Accept: 'text/html,application/xhtml+xml',
         'User-Agent': 'CatalystJobResearch/1.0',
       },
-      signal: AbortSignal.timeout(timeoutMs),
     })
     if (!response.ok) {
       pageCache.set(url, '')

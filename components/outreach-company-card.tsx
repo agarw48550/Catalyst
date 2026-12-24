@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { CompanyLogo } from '@/components/company-logo'
 import type { OutreachCompany } from '@/lib/jobs/outreach-companies'
 import { useLanguage } from '@/lib/i18n/context'
+import { safeHttpHref } from '@/lib/security/http-url'
 
 function composeHref(company: OutreachCompany): string {
   const params = new URLSearchParams()
@@ -35,25 +36,29 @@ export function OutreachCompanyCard({ company }: { company: OutreachCompany }) {
           <span className="font-medium">{t('jobs.outreach.evidence')}: </span>
           {company.evidence.snippet}
         </p>
-        <a
-          href={company.evidence.url}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 text-sm underline"
-        >
-          {company.evidence.title || t('jobs.outreach.sourceLink')}
-          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-        </a>
+        {safeHttpHref(company.evidence.url) ? (
+          <a
+            href={safeHttpHref(company.evidence.url)!}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-sm underline"
+          >
+            {company.evidence.title || t('jobs.outreach.sourceLink')}
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>
+        ) : null}
         <p>
           <span className="font-medium">{t('jobs.outreach.contact')}: </span>
           {company.contact.kind === 'email' ? (
             <a href={`mailto:${company.contact.value}`} className="underline">
               {company.contact.value}
             </a>
-          ) : (
-            <a href={company.contact.value} target="_blank" rel="noreferrer" className="underline">
+          ) : safeHttpHref(company.contact.value) ? (
+            <a href={safeHttpHref(company.contact.value)!} target="_blank" rel="noreferrer" className="underline">
               {t('jobs.outreach.contactPage')}
             </a>
+          ) : (
+            <span>{company.contact.value}</span>
           )}
         </p>
       </div>
@@ -62,16 +67,16 @@ export function OutreachCompanyCard({ company }: { company: OutreachCompany }) {
         <Button type="button" className="gap-1.5" asChild>
           <Link href={composeHref(company)}>
             <Mail className="h-4 w-4" />
-            {t('jobs.outreach.draftEmail')}
+            {t('onboarding.startColdEmail')}
           </Link>
         </Button>
-        {company.contact.kind === 'page' && (
+        {company.contact.kind === 'page' && safeHttpHref(company.contact.value) ? (
           <Button type="button" variant="outline" asChild>
-            <a href={company.contact.value} target="_blank" rel="noreferrer">
+            <a href={safeHttpHref(company.contact.value)!} target="_blank" rel="noreferrer">
               {t('jobs.outreach.reachOut')}
             </a>
           </Button>
-        )}
+        ) : null}
       </div>
     </article>
   )

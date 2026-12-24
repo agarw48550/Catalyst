@@ -80,6 +80,15 @@ export function listLocalDraftKeys(storage?: Storage | null): string[] {
   return keys
 }
 
+/** Remove every cold-email draft from device storage (call on sign-out). */
+export function clearColdEmailLocalDrafts(storage?: Storage | null): void {
+  if (!storage) return
+  const keys = listLocalDraftKeys(storage)
+  for (const companyKey of keys) {
+    deleteLocalDraft(companyKey, storage)
+  }
+}
+
 export function wordCount(text: string): number {
   return text
     .trim()

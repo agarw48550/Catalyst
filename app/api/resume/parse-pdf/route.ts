@@ -1,15 +1,46 @@
 import { NextResponse } from 'next/server'
 import { extractText, getDocumentProxy } from 'unpdf'
+import mammoth from 'mammoth'
 import { apiErrorBody } from '@/lib/api/error-codes'
 import { generateGeminiOnlyWithContents, RESUME_MODEL_CANDIDATES } from '@/lib/ai/gemini'
 import { joinPdfPageTexts } from '@/lib/resume/join-pdf-pages'
+import { parseStructuredResume } from '@/lib/resume/parse-structured'
+import { requireClerkUserId } from '@/lib/supabase-clerk'
+import { enforceRateLimit, rateLimitHeaders } from '@/lib/security/rate-limit'
+import { logAndRespond } from '@/lib/api/route-errors'
 
-// Below this many characters, a "text" extraction is treated as a scanned/image-only
-// PDF (no real text layer) and we fall back to the slower vision-LLM path.
+export const maxDuration = 30
+
 const MIN_VIABLE_TEXT_LENGTH = 40
+const MAX_FILE_BYTES = 5 * 1024 * 1024
+const MAX_PDF_PAGES = 20
+const LOCAL_EXTRACT_TIMEOUT_MS = 15_000
+const PARSE_LIMIT = 10
+const PARSE_WINDOW_MS = 60 * 60 * 1000
 
-// Defensive strip for the rare LLM-vision fallback path: drop a leading line if it
-// looks like the model echoing its own instructions instead of the PDF's content.
+function isPdf(file: File): boolean {
+  return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
+}
+
+function isDocx(file: File): boolean {
+  const name = file.name.toLowerCase()
+  return (
+    name.endsWith('.docx') ||
+    file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  )
+}
+
+function looksLikePdf(bytes: Uint8Array): boolean {
+  if (bytes.length < 5) return false
+  return (
+    bytes[0] === 0x25 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x44 &&
+    bytes[3] === 0x46 &&
+    bytes[4] === 0x2d
+  ) // %PDF-
+}
+
 function stripLeakedPreamble(text: string): string {
   const lines = text.split('\n')
   const first = lines[0]?.trim().toLowerCase() ?? ''
@@ -20,11 +51,34 @@ function stripLeakedPreamble(text: string): string {
   return looksLikePreamble ? lines.slice(1).join('\n').trim() : text
 }
 
+async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(label)), ms)
+      }),
+    ])
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
 async function extractViaLocalParser(arrayBuffer: ArrayBuffer): Promise<{ text: string; pageCount: number | null }> {
   const pdf = await getDocumentProxy(new Uint8Array(arrayBuffer))
-  // mergePages: false returns string[] per page and preserves line breaks inside each page.
+  const numPages =
+    typeof (pdf as { numPages?: number }).numPages === 'number'
+      ? (pdf as { numPages: number }).numPages
+      : null
+  if (numPages != null && numPages > MAX_PDF_PAGES) {
+    throw new Error('PDF_TOO_MANY_PAGES')
+  }
   const extracted = await extractText(pdf, { mergePages: false })
-  const pageCount = typeof extracted.totalPages === 'number' ? extracted.totalPages : null
+  const pageCount = typeof extracted.totalPages === 'number' ? extracted.totalPages : numPages
+  if (pageCount != null && pageCount > MAX_PDF_PAGES) {
+    throw new Error('PDF_TOO_MANY_PAGES')
+  }
   const text = joinPdfPageTexts(extracted.text as string | string[])
   return { text, pageCount }
 }
@@ -54,6 +108,19 @@ async function extractViaVisionModel(arrayBuffer: ArrayBuffer): Promise<string> 
 
 export async function POST(request: Request) {
   try {
+    const userId = await requireClerkUserId()
+    const limited = await enforceRateLimit({
+      key: `resume:parse-pdf:${userId}`,
+      limit: PARSE_LIMIT,
+      windowMs: PARSE_WINDOW_MS,
+    })
+    if (!limited.allowed) {
+      return NextResponse.json(
+        apiErrorBody('INVALID_INPUT', 'Too many resume uploads. Please try again later.'),
+        { status: 429, headers: rateLimitHeaders(limited, PARSE_LIMIT) },
+      )
+    }
+
     const formData = await request.formData()
     const file = formData.get('file') as File | null
 
@@ -61,31 +128,81 @@ export async function POST(request: Request) {
       return NextResponse.json(apiErrorBody('NO_FILE', 'No file uploaded'), { status: 400 })
     }
 
-    if (file.type !== 'application/pdf') {
-      return NextResponse.json(apiErrorBody('NOT_PDF', 'Only PDF files are accepted'), { status: 400 })
+    if (!isPdf(file) && !isDocx(file)) {
+      return NextResponse.json(
+        apiErrorBody('NOT_PDF', 'Upload a PDF or Word .docx resume.'),
+        { status: 400 },
+      )
     }
 
-    if (file.size > 5 * 1024 * 1024) {
+    if (file.size > MAX_FILE_BYTES) {
       return NextResponse.json(apiErrorBody('FILE_TOO_LARGE', 'File must be under 5MB'), { status: 400 })
     }
 
     const arrayBuffer = await file.arrayBuffer()
+
+    if (isDocx(file)) {
+      const extracted = await mammoth.extractRawText({ buffer: Buffer.from(arrayBuffer) })
+      const text = (extracted.value || '').trim()
+      if (!text) {
+        return NextResponse.json(
+          apiErrorBody('PDF_EXTRACT_FAILED', 'Could not read text from that Word file.'),
+          { status: 422 },
+        )
+      }
+      return NextResponse.json(
+        { text, pageCount: null, structured: parseStructuredResume(text) },
+        { headers: { 'X-Extraction-Method': 'docx' } },
+      )
+    }
+
+    const bytes = new Uint8Array(arrayBuffer)
+    if (!looksLikePdf(bytes)) {
+      return NextResponse.json(
+        apiErrorBody('NOT_PDF', 'That file does not look like a PDF.'),
+        { status: 400 },
+      )
+    }
 
     let text = ''
     let pageCount: number | null = null
     let usedFallback = false
 
     try {
-      const local = await extractViaLocalParser(arrayBuffer)
+      const local = await withTimeout(
+        extractViaLocalParser(arrayBuffer),
+        LOCAL_EXTRACT_TIMEOUT_MS,
+        'PDF_EXTRACT_TIMEOUT',
+      )
       text = local.text
       pageCount = local.pageCount
     } catch (localError) {
-      console.warn('Local PDF text extraction failed, falling back to vision model:', localError)
+      if (localError instanceof Error && localError.message === 'PDF_TOO_MANY_PAGES') {
+        return NextResponse.json(
+          apiErrorBody('INVALID_INPUT', `PDF resumes can have at most ${MAX_PDF_PAGES} pages.`),
+          { status: 400 },
+        )
+      }
+      console.warn('Local PDF text extraction failed, falling back to vision model')
+    }
+
+    if (pageCount != null && pageCount > MAX_PDF_PAGES) {
+      return NextResponse.json(
+        apiErrorBody('INVALID_INPUT', `PDF resumes can have at most ${MAX_PDF_PAGES} pages.`),
+        { status: 400 },
+      )
     }
 
     if (text.length < MIN_VIABLE_TEXT_LENGTH) {
       usedFallback = true
-      text = await extractViaVisionModel(arrayBuffer)
+      try {
+        text = await extractViaVisionModel(arrayBuffer)
+      } catch {
+        return NextResponse.json(
+          apiErrorBody('PDF_EXTRACT_FAILED', 'Could not extract text from this PDF. Try a text PDF or a Word .docx file.'),
+          { status: 422 },
+        )
+      }
     }
 
     if (!text || text.trim().length === 0) {
@@ -95,15 +212,20 @@ export async function POST(request: Request) {
       )
     }
 
+    const trimmed = text.trim()
+    const structured = parseStructuredResume(trimmed)
     return NextResponse.json(
-      { text: text.trim(), pageCount },
+      { text: trimmed, pageCount, structured },
       { headers: { 'X-Extraction-Method': usedFallback ? 'vision-model' : 'local' } }
     )
-  } catch (error: any) {
-    console.error('PDF parse error:', error)
-    return NextResponse.json(
-      apiErrorBody('PDF_PARSE_FAILED', error.message || 'Failed to parse PDF'),
-      { status: 500 },
-    )
+  } catch (error: unknown) {
+    if (error instanceof Error && error.message === 'Unauthorized') {
+      return NextResponse.json(apiErrorBody('UNAUTHORIZED', 'Please sign in again.'), { status: 401 })
+    }
+    return logAndRespond(error, {
+      code: 'PDF_PARSE_FAILED',
+      fallback: 'Could not read that file. Upload a PDF or Word .docx resume.',
+      status: 400,
+    })
   }
 }

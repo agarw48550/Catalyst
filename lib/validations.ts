@@ -3,6 +3,7 @@
  * Centralised to ensure consistent validation across the app.
  */
 import { z } from 'zod'
+import { httpUrlSchema } from '@/lib/security/http-url'
 
 // ── Sanitisation helpers ────────────────────────────────────────────
 /** Strip control characters and excessive whitespace */
@@ -60,7 +61,7 @@ export const jobApplicationCreateSchema = z.object({
     jobDescription: safeString(RESUME_INPUT_MAX_CHARS),
     resumeText: z.string().transform(sanitize).pipe(z.string().max(RESUME_INPUT_MAX_CHARS)).optional().default(''),
     language: jobApplicationLanguageSchema.optional().default('en'),
-    sourceUrl: z.string().url().max(2000).optional(),
+    sourceUrl: httpUrlSchema.optional(),
     listingKind: z.enum(['job', 'internship']).optional(),
 })
 export type JobApplicationCreateInput = z.infer<typeof jobApplicationCreateSchema>
@@ -76,12 +77,35 @@ export const interviewSessionSchema = z.object({
 })
 export type InterviewSessionInput = z.infer<typeof interviewSessionSchema>
 
-export const jobApplicationUpdateSchema = z.object({
-    resumeText: safeString(RESUME_INPUT_MAX_CHARS).optional(),
-    language: jobApplicationLanguageSchema.optional(),
-}).refine((data) => data.resumeText !== undefined || data.language !== undefined, {
-    message: 'At least one field is required',
-})
+export const jobTrackerStatusSchema = z.enum([
+    'saved',
+    'applied',
+    'interviewing',
+    'offer',
+    'rejected',
+])
+export const outreachTrackerStatusSchema = z.enum(['draft', 'sent', 'replied', 'no_reply'])
+export const onboardingGoalSchema = z.enum(['internship', 'job', 'reach_out', 'resume'])
+
+export const jobApplicationUpdateSchema = z
+    .object({
+        resumeText: safeString(RESUME_INPUT_MAX_CHARS).optional(),
+        language: jobApplicationLanguageSchema.optional(),
+        trackerStatus: jobTrackerStatusSchema.optional(),
+        followUpAt: z.string().datetime().nullable().optional(),
+        followUpNote: z.string().trim().max(400).nullable().optional(),
+        /** When true with Applied, set follow_up_at to +7 days if not already set. */
+        suggestFollowUp: z.boolean().optional(),
+    })
+    .refine(
+        (data) =>
+            data.resumeText !== undefined ||
+            data.language !== undefined ||
+            data.trackerStatus !== undefined ||
+            data.followUpAt !== undefined ||
+            data.followUpNote !== undefined,
+        { message: 'At least one field is required' },
+    )
 export type JobApplicationUpdateInput = z.infer<typeof jobApplicationUpdateSchema>
 
 export const interviewSessionUpdateSchema = z.object({
@@ -127,8 +151,3 @@ export const jobsSearchSchema = z.object({
 })
 export type JobsSearchInput = z.infer<typeof jobsSearchSchema>
 
-// ── Resend Confirmation ─────────────────────────────────────────────
-export const resendConfirmationSchema = z.object({
-    email: z.string().email().max(320),
-})
-export type ResendConfirmationInput = z.infer<typeof resendConfirmationSchema>

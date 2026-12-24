@@ -26,6 +26,8 @@ const env: JobSearchEnv = {
   adzunaApiUrl: 'https://api.adzuna.com/v1/api',
   adzunaCountry: 'in',
   jobicyApiUrl: 'https://jobicy.com/api/v2/remote-jobs',
+  joobleApiKey: '',
+  joobleApiUrl: 'https://jooble.org/api',
 }
 
 function filters(overrides: Partial<JobSearchFilters> = {}): JobSearchFilters {
@@ -170,7 +172,7 @@ describe('salary and query builders', () => {
     expect(url.searchParams.get('count')).toBe('100')
     expect(url.searchParams.get('tag')).toBeNull()
     expect(url.searchParams.get('geo')).toBe('india')
-    expect(url.searchParams.get('level')).toBe('entry')
+    expect(url.searchParams.get('level')).toBe('entry-level')
     expect(buildKeywordQuery(filters({ workplace: 'remote', jobType: 'internship' }))).toContain('internship')
   })
 
@@ -368,6 +370,33 @@ describe('listing text cleanup and youth filters', () => {
         description: 'Join our product team',
       })
     ).toBe(true)
+  })
+
+  it('drops senior roles for a 16-year-old even when experience is any', () => {
+    expect(
+      shouldDropForYouthOrInternship(
+        { title: 'Senior Software Engineer', description: 'Lead a team.' },
+        { age: 16, kind: 'job', experience: 'any' },
+      ),
+    ).toBe(true)
+  })
+
+  it('drops 5+ year gated roles for early-career adults', () => {
+    expect(
+      shouldDropForYouthOrInternship(
+        {
+          title: 'Full Stack Developer .NET + Angular',
+          description: 'Requires 7 to 8 yrs experience in Bengaluru.',
+        },
+        { age: 23, kind: 'job', experience: 'any' },
+      ),
+    ).toBe(true)
+    expect(
+      shouldDropForYouthOrInternship(
+        { title: 'Junior Frontend Engineer', description: '0–2 years welcome.' },
+        { age: 23, kind: 'job', experience: 'any' },
+      ),
+    ).toBe(false)
   })
 
   it('drops senior and multi-year roles for under-18 and internship searches', () => {

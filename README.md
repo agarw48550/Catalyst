@@ -1,389 +1,212 @@
-# Project Catalyst 🚀
+<p align="center">
+  <img src="docs/banner.svg" alt="Catalyst — resume, reach-out, and interview practice for India and Singapore" width="920" />
+</p>
 
-**AI-Powered Career Platform for India**
+<h1 align="center">Catalyst</h1>
 
-Catalyst is a comprehensive career acceleration platform that leverages Google Gemini AI, job aggregation APIs, and intelligent fallback systems to help job seekers in India build better resumes, practice interviews, find jobs, and research career opportunities.
+<p align="center"><strong>A free career workspace for India and Singapore: save a role, shape the resume, reach out when you are under 18, and rehearse the interview.</strong></p>
 
----
+<p align="center">
+  <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16-111111?logo=nextdotjs&logoColor=white" />
+  <img alt="Clerk" src="https://img.shields.io/badge/Clerk-auth-6C47FF?logo=clerk&logoColor=white" />
+  <img alt="Supabase" src="https://img.shields.io/badge/Supabase-data-3FCF8E?logo=supabase&logoColor=white" />
+  <img alt="Vercel" src="https://img.shields.io/badge/Vercel-deploy-000000?logo=vercel&logoColor=white" />
+</p>
 
-## 🌟 Features
+<p align="center">
+  <img src="docs/screenshots/home.png" alt="Catalyst home page with a student resume sample and under-18 reach-out path" width="860" />
+</p>
 
-### 🤖 AI-Powered Tools
-- **Resume Builder**: Create ATS-optimized resumes with Gemini AI suggestions
-- **Interview Coach**: Practice with voice-enabled AI interviewer (Gemini 2.5 Flash Native Audio Dialog)
-- **Career Research**: Get AI-powered insights on industries, trends, and opportunities
-- **Job Matching**: AI-driven job recommendations based on your profile
+## Why Catalyst
 
-### 💼 Job Aggregation
-- **Multi-Source Search**: Search jobs from NCS, Jooble, and Adzuna
-- **Smart Failover**: Automatic fallback when APIs fail
-- **Job Tracking**: Save and manage job applications
+Most career tools treat every applicant the same. Catalyst starts from the role you actually want, then keeps the resume, outreach draft, and interview practice attached to that application.
 
-### 🔒 Robust Architecture
-- **Multi-Key Fallback**: Gemini API with primary/secondary/tertiary key support
-- **Email Fallback**: Mailgun → Resend automatic failover
-- **Job API Failover**: NCS → Jooble → Adzuna smart routing
-- **Comprehensive Logging**: Track all API calls, errors, and fallback events
+- Search jobs and internships with location, including villages that have no local listings.
+- Keep senior and degree-gated roles out of under-18 results; early-career adults see junior roles first.
+- Review a resume before any rewrite, and accept or reject each change.
+- Practice a live or text interview and read a report afterward.
+- Use the site in 11 languages.
 
-### 🛠️ Debug Dashboard
-- **API Logs**: Detailed logs of all API calls and errors
-- **Fallback Tracker**: Monitor fallback usage and success rates
-- **Health Monitoring**: Check API connectivity and quota status
-- **Test Harness**: Test all integrations in one place
+This repository does not publish a license file.
 
----
+## What you can do
 
-## 📁 Project Structure
+| | |
+| --- | --- |
+| **Location-aware job search** | Search by keyword and place. If a village has no listings, Catalyst says so and shows the wider area, nearest roles first. Internship searches keep real internships and widen across the state when a city is thin. |
+| **Reach-out mode under 18** | From age 12, students can look up companies that have hosted school interns and draft a cold email to send themselves. |
+| **Resume builder, review, and tailor** | Build a resume in steps, upload a PDF or Word `.docx`, or paste text. Review comes first. Tailor suggests edits you can accept or reject. |
+| **Cold-email studio** | Draft and check a short outreach email. Catalyst does not send it for you unless Gmail send is explicitly enabled. |
+| **Application and outreach tracker** | One-tap status on saved jobs (Saved → Offer) and cold emails (Draft → No reply), 7-day follow-up reminders, and a mobile-first board on `/dashboard/tracker`. |
+| **Goal-based onboarding** | Skippable three-step start after sign-in (age, goal, field/location), then first listings or companies to reach out to, with a cold-email starter. Redo from Settings. |
+| **Interview practice** | Live voice or text practice for a saved role, with difficulty, progress, and a written report. |
+| **11 languages** | English, Hindi, Marathi, Odia, Chinese, Tamil, Malay, Spanish, French, Arabic, and Swahili. |
 
-```
-/app                    # Next.js 15 App Router pages
-  /auth                 # Authentication (login, signup)
-  /dashboard            # Main dashboard
-  /resume               # Resume builder
-  /interview            # Interview practice
-  /jobs                 # Job search
-  /research             # Career research
-  /settings             # User settings
+### Signed-in product (demo account / fake data)
 
-/api                    # Server actions and API routes (to be added)
+Illustrative UI from a demo path (`demo@catalyst.test`, fictional student resume). Not a live user account.
 
-/components             # React components
-  /ui                   # shadcn/ui components
-  /forms                # Form components
-  /dashboard            # Dashboard components
-  /resume               # Resume components
-  /interview            # Interview components
-  /jobs                 # Job listing components
-  /researcher           # Research components
-  /chat                 # Chat components
-  /settings             # Settings components
-  /modals               # Modal dialogs
-  /layout               # Layout components
+<p align="center">
+  <img src="docs/screenshots/product-builder.svg" alt="Resume builder with a student demo profile" width="720" />
+</p>
 
-/lib                    # Core libraries
-  /ai                   # Gemini AI integration
-    - gemini.ts         # Multi-key fallback client
-    - index.ts          # Task-based AI wrapper
-  /jobs                 # Job API wrappers
-    - index.ts          # NCS/Jooble/Adzuna with failover
-  /mailers              # Email services
-    - index.ts          # Mailgun/Resend with fallback
-  /logger               # Logging utilities
-    - index.ts          # API logging and error tracking
-  /db                   # Database utilities
-  /utils                # General utilities
+<p align="center">
+  <img src="docs/screenshots/product-review.svg" alt="Resume review strengths and gaps" width="720" />
+</p>
 
-/hooks                  # Custom React hooks
-  - use-toast.ts        # Toast notifications
+<p align="center">
+  <img src="docs/screenshots/product-tailor.svg" alt="Tailor change list with accept and reject" width="720" />
+</p>
 
-/config                 # Configuration
-  - index.ts            # Environment config
-  - supabase.ts         # Supabase client
-  - db.sql              # Database schema
+<p align="center">
+  <img src="docs/screenshots/product-interview.svg" alt="Text interview practice turn" width="720" />
+</p>
 
-/debug                  # Debug dashboard
-  - page.tsx            # Main debug dashboard
+<p align="center">
+  <img src="docs/screenshots/product-cold-email.svg" alt="Under-18 cold email draft copy-only" width="720" />
+</p>
 
-/public                 # Static assets
-  /images               # Images
-  /icons                # Icons
-```
+### Marketing / public search
 
----
+<p align="center">
+  <img src="docs/screenshots/jobs-hosahalli.png" alt="Job search for Hosahalli showing the Karnataka widen note" width="860" />
+</p>
 
-## 🚀 Getting Started
+<p align="center">
+  <img src="docs/screenshots/jobs-hindi.png" alt="The same widen note translated into Hindi" width="860" />
+</p>
 
-### Prerequisites
+<p align="center">
+  <img src="docs/screenshots/jobs-pager.png" alt="Job results pager showing page 2 of 2" width="720" />
+</p>
 
-- Node.js 18+ and npm/yarn/pnpm
-- Supabase account
-- Google Gemini API key
-- (Optional) Job API keys (NCS, Jooble, Adzuna)
-- (Optional) Email service keys (Mailgun or Resend)
+<p align="center">
+  <img src="docs/screenshots/about.png" alt="About page listing what is live and what is still on the roadmap" width="860" />
+</p>
 
-### Installation
+Screenshots mix a local production build with SVG product mocks using fake demo data.
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/agarw48550/Catalyst.git
-   cd Catalyst
-   ```
+## Architecture
 
-2. **Install dependencies**
-   ```bash
-   npm install
-   ```
-
-3. **Set up environment variables**
-   ```bash
-   cp .env.local.example .env.local
-   ```
-   
-   Edit `.env.local` and fill in your API keys:
-   - Supabase URL and keys
-   - Gemini API key(s)
-   - Email service keys (Mailgun or Resend)
-   - Job API keys (NCS, Jooble, or Adzuna)
-
-4. **Set up Supabase database**
-   
-   Run the SQL schema in `/config/db.sql` in your Supabase SQL editor:
-   ```bash
-   # Copy the contents of config/db.sql and run in Supabase
-   ```
-
-5. **Run the development server**
-   ```bash
-   npm run dev
-   ```
-
-6. **Open your browser**
-   Navigate to [http://localhost:3000](http://localhost:3000)
-
----
-
-## 🔑 Environment Variables
-
-All required environment variables are documented in `.env.local.example`. Key variables:
-
-### Required
-- `NEXT_PUBLIC_SUPABASE_URL`: Your Supabase project URL
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`: Supabase anonymous key
-- `SUPABASE_SERVICE_ROLE_KEY`: Supabase service role key (server-side)
-- `GEMINI_API_KEY`: Primary Gemini API key
-
-### Optional (Fallback)
-- `GEMINI_API_KEY_SECONDARY`: Secondary Gemini API key
-- `GEMINI_API_KEY_TERTIARY`: Tertiary Gemini API key
-
-### Email Services (at least one required)
-- `MAILGUN_API_KEY`, `MAILGUN_DOMAIN`: For Mailgun
-- `RESEND_API_KEY`: For Resend
-
-### Job search
-Remote role search works without a key through [Jobicy](https://jobicy.com/api/v2/remote-jobs). Results name Jobicy and open the original posting.
-
-India on-site and hybrid search, plus salary, job-type, and date filters, use Adzuna. Create a free key at [developer.adzuna.com](https://developer.adzuna.com/). Without it, the job page explains that those filters are unavailable and still searches remote roles.
-
-- `ADZUNA_APP_ID`, `ADZUNA_API_KEY`: Adzuna app id and key
-- `ADZUNA_API_URL`: optional, defaults to `https://api.adzuna.com/v1/api`
-- `ADZUNA_COUNTRY`: optional two-letter country, defaults to `in`
-- `JOBICY_API_URL`: optional override for the keyless remote feed
-- `JOOBLE_API_KEY`: legacy Jooble key, not required for the live search page
-
-### Feature Flags
-- `NEXT_PUBLIC_ENABLE_DEBUG_DASHBOARD`: Enable debug dashboard (true/false)
-- `NEXT_PUBLIC_ENABLE_VOICE_INTERVIEW`: Enable voice interview (true/false)
-- `NEXT_PUBLIC_ENABLE_AI_COACH`: Enable AI coach (true/false)
-
----
-
-## 🤖 AI Integration
-
-### Gemini API
-The platform uses Google Gemini AI with intelligent model selection:
-
-- **gemini-2.0-flash-exp**: Fast responses for chat, questions, job matching
-- **gemini-1.5-pro**: High-quality analysis for resumes, feedback, research
-- **text-embedding-004**: Generate embeddings for semantic search
-
-### Fallback Logic
-When the primary Gemini API key fails, the system automatically tries:
-1. Primary key
-2. Secondary key (if configured)
-3. Tertiary key (if configured)
-
-All fallback events are logged to the database and visible in the debug dashboard.
-
----
-
-## 💼 Job API Integration
-
-### Supported Sources
-1. **NCS (National Career Service India)**: Government job portal
-2. **Jooble**: International job aggregator
-3. **Adzuna**: Job search engine
-
-### Failover Strategy
-When searching for jobs, the system tries each API in order until one succeeds:
-```
-NCS → Jooble → Adzuna
+```mermaid
+flowchart LR
+  Browser["Browser"] --> Next["Next.js App Router"]
+  Next --> Clerk["Clerk session"]
+  Next --> API["Route handlers"]
+  API --> Supabase["Supabase with Clerk JWT and RLS"]
+  API --> Jobs["Public job sources"]
+  API --> AI["Gemma text models, then OpenRouter"]
+  API --> Live["Gemini Live for voice interview"]
+  API --> Mail["Mailgun, then Resend"]
+  Jobs --> Places["Geocode and widen by city, district, state"]
 ```
 
-You can customize the fallback order in `/config/index.ts`.
+Signed-in pages use Clerk. Marketing pages load Clerk only when a session cookie or an auth button needs it. Protected API routes check the Clerk user id before reading Supabase.
 
----
+## Stack
 
-## 📧 Email Integration
+- Next.js App Router, React, TypeScript
+- Clerk for sign-in
+- Supabase for applications, resumes, and interview sessions
+- Google Gemma for resume review and tailor, with a second Gemma model and OpenRouter if the first call fails
+- Gemini Live for voice interviews
+- Public job boards and optional Adzuna, Jooble, and Jobicy feeds
+- Vercel for deploy, plus a daily inactivity cleanup cron
 
-### Supported Services
-1. **Mailgun**: Transactional email service
-2. **Resend**: Modern email API
+## Quick start
 
-### Use Cases
-- Welcome emails
-- Interview reports (PDF/transcript)
-- Job alerts
-- Password reset
-
-The system automatically falls back from Mailgun to Resend if the primary service fails.
-
----
-
-## 🗄️ Database Schema
-
-The platform uses Supabase (PostgreSQL) with the following tables:
-
-- `profiles`: User profiles
-- `resumes`: Resume data with vector embeddings
-- `interview_sessions`: Interview transcripts and feedback
-- `saved_jobs`: Bookmarked jobs
-- `api_logs`: API call logs for debugging
-
-See `/config/db.sql` for the complete schema.
-
----
-
-## 🐛 Debug Dashboard
-
-Access the debug dashboard at `/debug` (must be enabled in environment variables).
-
-### Features
-- **API Logs**: View all API calls, errors, and response times
-- **Fallback Tracker**: Monitor which fallback keys/services are being used
-- **Database Health**: Check Supabase connectivity
-- **API Health**: Test all integrations (Gemini, jobs, email)
-- **Test Harness**: Test AI models and API endpoints
-- **User Impersonation**: Debug issues as specific users
-
----
-
-## 🔒 Security Best Practices
-
-1. **Never commit API keys**: All keys are in `.env.local` (gitignored)
-2. **Use Row Level Security**: Supabase RLS policies protect user data
-3. **Server-side validation**: All API calls validated server-side
-4. **Rate limiting**: Quotas prevent API abuse
-5. **Secure authentication**: Supabase Auth with email/OAuth
-
----
-
-## 📝 Logging and Monitoring
-
-### API Logging
-All API calls are logged to the `api_logs` table with:
-- Service name (gemini, mailgun, ncs, etc.)
-- Endpoint and method
-- Status code
-- Response time
-- Error messages
-- Fallback usage
-
-### Access Logs
-View logs in the debug dashboard or query directly:
-```typescript
-import { getApiLogs } from '@/lib/logger'
-
-const logs = await getApiLogs({ service: 'gemini', limit: 100 })
-```
-
----
-
-## 🛠️ Development
-
-### Build for Production
 ```bash
-npm run build
-npm run start
+npm install
+cp .env.local.example .env.local
+npm run dev
 ```
 
-### Linting
-```bash
-npm run lint
+Fill `.env.local` with values from your own Clerk, Supabase, and model accounts. Names only:
+
+From [`.env.example`](.env.example):
+
+- `ADZUNA_APP_ID`
+- `ADZUNA_API_KEY`
+- `ADZUNA_API_URL`
+- `ADZUNA_COUNTRY`
+- `JOBICY_API_URL`
+
+From [`.env.local.example`](.env.local.example):
+
+- `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`
+- `CLERK_SECRET_KEY`
+- `NEXT_PUBLIC_CLERK_SIGN_IN_URL`
+- `NEXT_PUBLIC_CLERK_SIGN_UP_URL`
+- `NEXT_PUBLIC_CLERK_SIGN_IN_FORCE_REDIRECT_URL`
+- `NEXT_PUBLIC_CLERK_SIGN_UP_FORCE_REDIRECT_URL`
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `GEMINI_API_KEY`
+- `GEMINI_API_KEY_SECONDARY`
+- `GEMINI_API_KEY_TERTIARY`
+- `TAVILY_API_KEY`
+- `MAILGUN_API_KEY`
+- `MAILGUN_DOMAIN`
+- `MAILGUN_FROM_EMAIL`
+- `RESEND_API_KEY`
+- `RESEND_FROM_EMAIL`
+- `NCS_API_KEY`
+- `NCS_API_URL`
+- `JOOBLE_API_KEY`
+- `JOOBLE_API_URL`
+- `OPENROUTER_API_KEY`
+- `NEXT_PUBLIC_APP_URL`
+- `CRON_SECRET`
+
+Apply the SQL in `config/migrations/` to the Supabase project before signing in and saving applications.
+
+## Scripts
+
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Local Next.js dev server |
+| `npm run build` | Production build |
+| `npm start` | Serve the production build |
+| `npm run typecheck` | TypeScript check |
+| `npm run lint` | ESLint |
+| `npm test` | Vitest unit tests |
+| `npm run test:e2e` | Playwright end-to-end tests |
+| `npm run test:release` | Tests, typecheck, lint, and build |
+
+## Project structure
+
+```
+app/                 Pages and API routes
+components/          UI, marketing chrome, resume and job panels
+lib/ai/              Model calls and JSON extraction
+lib/jobs/            Search, location widen, eligibility, cold email
+lib/resume/          Builder, review, tailor, PDF and DOCX
+lib/i18n/            English strings and 10 extra locale packs
+config/migrations/   Supabase SQL
+docs/                Banner and screenshots
+proxy.ts             Clerk route protection
 ```
 
-### Type Checking
-```bash
-npx tsc --noEmit
-```
+## Age and privacy
 
----
+- Accounts accept ages 10 to 100. Job and internship search opens at 12.
+- Age or date of birth only shapes eligibility and under-18 results. It is not shown to employers.
+- Under 18, even an Experience = Any search drops senior roles. Reach-out mode lists companies to contact yourself.
+- Resume tailor may rephrase or reorder the source resume. Treat invented skills, tools, numbers, or projects as bugs — reject those changes.
+- AI rewrite runs only after you agree. You can accept or reject each change.
+- After 23 days without activity, Catalyst sends a warning. After 30 days, stored app data is deleted. The Clerk sign-in account is kept.
 
-## 🚢 Deployment
+## Roadmap
 
-### Vercel (Recommended)
-1. Push to GitHub
-2. Import project in Vercel
-3. Add environment variables
-4. Deploy
+1. Reliable resume review and tailor
+2. ~~Application and outreach tracker with follow-ups~~ — shipped (this PR; apply `config/migrations/008_tracker_and_onboarding.sql`)
+3. ~~Goal-based onboarding with a cold-email starter~~ — shipped (this PR)
+4. Gmail send (later: Google Docs / Canva import)
 
-### Other Platforms
-- Docker support (coming soon)
-- Railway, Render, Netlify compatible
+## Contributing
 
----
-
-## 📚 Tech Stack
-
-- **Framework**: Next.js 15 (App Router)
-- **UI**: React 19, shadcn/ui, Tailwind CSS
-- **AI**: Google Gemini API
-- **Database**: Supabase (PostgreSQL + pgvector)
-- **Authentication**: Supabase Auth
-- **Email**: Mailgun / Resend
-- **Job APIs**: NCS, Jooble, Adzuna
-- **TypeScript**: Full type safety
-
----
-
-## 🤝 Contributing
-
-Contributions are welcome! Please:
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Submit a pull request
-
----
-
-## 📄 License
-
-This project is private and proprietary.
-
----
-
-## 🆘 Support
-
-For issues and questions:
-- Check the debug dashboard for API errors
-- Review logs in `/debug/api-logs`
-- Check Supabase logs for database issues
-- Verify environment variables are set correctly
-
----
-
-## 🎯 Roadmap
-
-- [ ] Complete resume builder UI
-- [ ] Implement voice interview with Gemini 2.5 Flash
-- [ ] Add job application tracking
-- [ ] Build career research chat interface
-- [ ] Add analytics and insights
-- [ ] Mobile app (React Native)
-- [ ] LinkedIn integration
-- [ ] Resume parsing from PDF
-- [ ] Interview scheduling
-
----
-
-## 💡 Notes
-
-- All API keys support fallback for high availability
-- Debug dashboard is only available in development by default
-- Vector embeddings enable semantic resume/job search
-- Job API caching reduces redundant requests
-- Email reports include interview transcripts and AI feedback
-
----
-
-**Built with ❤️ for Indian job seekers**
+1. Branch from the current launch branch.
+2. Keep copy aligned with what the app actually ships.
+3. Run `npm run typecheck`, `npm run lint`, and `npm test` before opening a pull request.
+4. Do not commit `.env.local` or other secret files.

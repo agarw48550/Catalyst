@@ -28,9 +28,17 @@ import {
   type ColdEmailDraft,
   type ColdEmailSuggestion,
 } from '@/lib/jobs/cold-email'
+import { safeHttpHref } from '@/lib/security/http-url'
 import { heuristicColdEmailSuggestions } from '@/lib/jobs/cold-email-heuristics'
 import { useLanguage } from '@/lib/i18n/context'
 import { useToast } from '@/hooks/use-toast'
+import { OutreachTrackerStatusControl } from '@/components/tracker-status-control'
+import {
+  isOutreachTrackerStatus,
+  type OutreachTrackerStatus,
+} from '@/lib/tracker/status'
+
+const ONBOARDING_RESUME_KEY = 'catalyst_onboarding_resume'
 
 export interface ColdEmailComposeProps {
   /** Optional — compose stays usable with a blank company / To field. */
@@ -102,9 +110,13 @@ export function ColdEmailCompose(props: ColdEmailComposeProps) {
   const [confirmSend, setConfirmSend] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [hydrated, setHydrated] = useState(false)
+  const [outreachStatus, setOutreachStatus] = useState<OutreachTrackerStatus>('draft')
+  const [followUpAt, setFollowUpAt] = useState<string | null>(null)
+  const [suggesting, setSuggesting] = useState(false)
   const saveTimer = useRef<number | null>(null)
   const remoteTimer = useRef<number | null>(null)
   const skipNextPersist = useRef(true)
+  const suggestedOnce = useRef(false)
 
   useEffect(() => {
     let cancelled = false
@@ -158,6 +170,12 @@ export function ColdEmailCompose(props: ColdEmailComposeProps) {
               resumeAttached: Boolean(payload.draft.resumeAttached),
               updatedAt: String(payload.draft.updatedAt || new Date().toISOString()),
             }
+            if (isOutreachTrackerStatus(payload.draft.outreachStatus)) {
+              setOutreachStatus(payload.draft.outreachStatus)
+            }
+            setFollowUpAt(
+              typeof payload.draft.followUpAt === 'string' ? payload.draft.followUpAt : null,
+            )
             break
           }
         }
@@ -186,6 +204,47 @@ export function ColdEmailCompose(props: ColdEmailComposeProps) {
     // Hydrate once from initial route props; company edits persist under the live key.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.company, props.toAddress])
+
+  useEffect(() => {
+    if (!hydrated || suggestedOnce.current) return
+    if (body.trim().length > 40) return
+    const companyName = (company || props.company || '').trim()
+    if (companyName.length < 2) return
+    suggestedOnce.current = true
+    let resumeText = ''
+    try {
+      resumeText = sessionStorage.getItem(ONBOARDING_RESUME_KEY) || ''
+    } catch {
+      resumeText = ''
+    }
+    setSuggesting(true)
+    void (async () => {
+      try {
+        const response = await fetch('/api/jobs/outreach-draft', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            company: companyName,
+            interests: props.interests || '',
+            evidenceUrl: props.evidenceUrl || undefined,
+            contactValue: toAddress || props.contactPage || undefined,
+            applicationId: resumeApplicationId || undefined,
+            resumeText: resumeText || undefined,
+          }),
+        })
+        if (!response.ok) return
+        const payload = await response.json()
+        if (payload.subject) setSubject(String(payload.subject))
+        if (payload.body) setBody(String(payload.body))
+      } catch {
+        // keep blank / template subject
+      } finally {
+        setSuggesting(false)
+      }
+    })()
+    // One-shot suggestion after hydrate when body is empty.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated])
 
   useEffect(() => {
     let cancelled = false
@@ -255,6 +314,8 @@ export function ColdEmailCompose(props: ColdEmailComposeProps) {
               evidenceUrl: props.evidenceUrl || null,
               resumeApplicationId,
               resumeAttached,
+              outreachStatus,
+              followUpAt,
             }),
           })
           if (!response.ok) {
@@ -284,6 +345,8 @@ export function ColdEmailCompose(props: ColdEmailComposeProps) {
     body,
     resumeApplicationId,
     resumeAttached,
+    outreachStatus,
+    followUpAt,
   ])
 
   const words = wordCount(body)
@@ -400,6 +463,45 @@ export function ColdEmailCompose(props: ColdEmailComposeProps) {
                 </label>
               )}
             </div>
+            {hydrated ? (
+              <div className="hm-cold__tracker">
+                <OutreachTrackerStatusControl
+                  value={outreachStatus}
+                  followUpAt={followUpAt}
+                  onChange={async (next) => {
+                    setOutreachStatus(next.outreachStatus)
+                    if (next.followUpAt !== undefined) setFollowUpAt(next.followUpAt)
+                    const draftCompany = company.trim() || props.company || 'New draft'
+                    await fetch('/api/jobs/cold-email-drafts', {
+                      method: 'PUT',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        company: draftCompany,
+                        companyKey,
+                        toAddress,
+                        subject,
+                        body,
+                        contactPage: props.contactPage || null,
+                        interests: props.interests || null,
+                        evidenceUrl: props.evidenceUrl || null,
+                        resumeApplicationId,
+                        resumeAttached,
+                        outreachStatus: next.outreachStatus,
+                        followUpAt: next.followUpAt,
+                        suggestFollowUp: next.suggestFollowUp,
+                      }),
+                    })
+                  }}
+                />
+                {suggesting ? (
+                  <p className="hm-dash__note" role="status">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin inline" aria-hidden="true" />{' '}
+                    {t('coldEmail.loadingDraft')}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
             <p className="hm-cold__save" role="status">
               {!hydrated && t('coldEmail.loadingDraft')}
               {hydrated && saveState === 'saving' && (
@@ -440,10 +542,10 @@ export function ColdEmailCompose(props: ColdEmailComposeProps) {
                   autoComplete="email"
                 />
               </label>
-              {!toAddress && props.contactPage && (
+              {!toAddress && safeHttpHref(props.contactPage) && (
                 <p className="hm-cold__hint">
                   {t('coldEmail.noPublicEmail')}{' '}
-                  <a href={props.contactPage} target="_blank" rel="noreferrer">
+                  <a href={safeHttpHref(props.contactPage)!} target="_blank" rel="noreferrer">
                     {t('coldEmail.openContactPage')}
                   </a>
                 </p>

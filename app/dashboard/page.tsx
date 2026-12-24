@@ -17,6 +17,9 @@ import {
 import { AppShell } from '@/components/app-shell'
 import { ColdEmailDraftsPanel } from '@/components/cold-email-drafts-panel'
 import { CompanyLogo } from '@/components/company-logo'
+import { FollowUpsBanner } from '@/components/follow-ups-banner'
+import { JobTrackerStatusControl } from '@/components/tracker-status-control'
+import { isJobTrackerStatus } from '@/lib/tracker/status'
 import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { isApiErrorCode, type ApiErrorCode } from '@/lib/api/error-codes'
 import { isUnknownCompany } from '@/lib/jobs/company-from-title'
@@ -43,6 +46,8 @@ interface ApplicationSummary {
   listing_kind?: string | null
   source_url?: string | null
   updated_at?: string
+  tracker_status?: string | null
+  follow_up_at?: string | null
 }
 
 function isPausedNotice(errorCode: ApiErrorCode | null, message: string | null): boolean {
@@ -216,12 +221,17 @@ export default function DashboardPage() {
             <Search className="h-5 w-5" aria-hidden="true" />
             {t('dash.findJob')}
           </Link>
+          <Link href="/dashboard/tracker" className="hm-btn">
+            {t('tracker.viewBoard')}
+          </Link>
           <Link href="/dashboard/new" className="hm-btn">
             <Plus className="h-5 w-5" aria-hidden="true" />
             {t('dash.addJob')}
           </Link>
         </div>
       </section>
+
+      <FollowUpsBanner />
 
       <ol className="hm-dash__steps">
         <li>
@@ -292,7 +302,36 @@ export default function DashboardPage() {
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </div>
                   </Link>
-                  <div className="hm-dash__card-actions">
+                  <div className="hm-dash__card-actions hm-dash__card-actions--stack">
+                    <JobTrackerStatusControl
+                      value={
+                        isJobTrackerStatus(app.tracker_status)
+                          ? app.tracker_status
+                          : 'saved'
+                      }
+                      followUpAt={app.follow_up_at}
+                      onChange={async (next) => {
+                        const response = await fetch(`/api/applications/${app.id}`, {
+                          method: 'PATCH',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify(next),
+                        })
+                        if (!response.ok) return
+                        const payload = await response.json()
+                        const updated = payload.application as ApplicationSummary
+                        setApplications((current) =>
+                          current.map((row) =>
+                            row.id === app.id
+                              ? {
+                                  ...row,
+                                  tracker_status: updated.tracker_status,
+                                  follow_up_at: updated.follow_up_at,
+                                }
+                              : row,
+                          ),
+                        )
+                      }}
+                    />
                     <button
                       type="button"
                       className="hm-btn hm-btn--ghost"

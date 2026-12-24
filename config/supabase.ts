@@ -3,10 +3,14 @@ import { config } from './index'
 
 // Client-side Supabase client (uses anon key)
 // Only create if environment variables are available
-export const supabase = config.supabase.url && config.supabase.anonKey
+const supabaseUrl = config.supabase?.url || ''
+const supabaseAnonKey = config.supabase?.anonKey || ''
+const supabaseServiceRoleKey = config.supabase?.serviceRoleKey || ''
+
+export const supabase = supabaseUrl && supabaseAnonKey
   ? createClient(
-      config.supabase.url,
-      config.supabase.anonKey,
+      supabaseUrl,
+      supabaseAnonKey,
       {
         auth: {
           persistSession: true,
@@ -17,8 +21,8 @@ export const supabase = config.supabase.url && config.supabase.anonKey
   : null
 
 // Server-side Supabase client (uses service role key for admin operations)
-export const supabaseAdmin = config.supabase.url && config.supabase.serviceRoleKey
-  ? createClient(config.supabase.url, config.supabase.serviceRoleKey, {
+export const supabaseAdmin = supabaseUrl && supabaseServiceRoleKey
+  ? createClient(supabaseUrl, supabaseServiceRoleKey, {
       auth: {
         persistSession: false,
         autoRefreshToken: false,
@@ -132,6 +136,30 @@ export type Database = {
         }
         Relationships: []
       }
+      master_resumes: {
+        Row: {
+          user_id: string
+          resume_text: string
+          structured_json: any | null
+          updated_at: string
+          created_at: string
+        }
+        Insert: {
+          user_id: string
+          resume_text?: string
+          structured_json?: any | null
+          updated_at?: string
+          created_at?: string
+        }
+        Update: {
+          user_id?: string
+          resume_text?: string
+          structured_json?: any | null
+          updated_at?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
       job_applications: {
         Row: {
           id: string
@@ -147,6 +175,9 @@ export type Database = {
           updated_at: string
           source_url?: string | null
           listing_kind?: string | null
+          tracker_status?: string
+          follow_up_at?: string | null
+          follow_up_note?: string | null
         }
         Insert: {
           id?: string
@@ -162,6 +193,9 @@ export type Database = {
           updated_at?: string
           source_url?: string | null
           listing_kind?: string | null
+          tracker_status?: string
+          follow_up_at?: string | null
+          follow_up_note?: string | null
         }
         Update: {
           id?: string
@@ -177,6 +211,9 @@ export type Database = {
           updated_at?: string
           source_url?: string | null
           listing_kind?: string | null
+          tracker_status?: string
+          follow_up_at?: string | null
+          follow_up_note?: string | null
         }
         Relationships: []
       }
@@ -247,6 +284,10 @@ export type Database = {
           resume_attached: boolean
           updated_at: string
           created_at: string
+          outreach_status?: string
+          follow_up_at?: string | null
+          follow_up_note?: string | null
+          sent_at?: string | null
         }
         Insert: {
           id?: string
@@ -263,6 +304,10 @@ export type Database = {
           resume_attached?: boolean
           updated_at?: string
           created_at?: string
+          outreach_status?: string
+          follow_up_at?: string | null
+          follow_up_note?: string | null
+          sent_at?: string | null
         }
         Update: {
           id?: string
@@ -279,6 +324,43 @@ export type Database = {
           resume_attached?: boolean
           updated_at?: string
           created_at?: string
+          outreach_status?: string
+          follow_up_at?: string | null
+          follow_up_note?: string | null
+          sent_at?: string | null
+        }
+        Relationships: []
+      }
+      user_onboarding: {
+        Row: {
+          user_id: string
+          completed_at: string | null
+          skipped_at: string | null
+          goal: string | null
+          field: string | null
+          location: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          user_id: string
+          completed_at?: string | null
+          skipped_at?: string | null
+          goal?: string | null
+          field?: string | null
+          location?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          user_id?: string
+          completed_at?: string | null
+          skipped_at?: string | null
+          goal?: string | null
+          field?: string | null
+          location?: string | null
+          created_at?: string
+          updated_at?: string
         }
         Relationships: []
       }

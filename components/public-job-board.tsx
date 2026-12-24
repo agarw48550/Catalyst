@@ -17,13 +17,19 @@ import {
 } from '@/lib/jobs/filters'
 import { computeKeywordFit, fitBand } from '@/lib/jobs/fit'
 import { formatPostedAgo } from '@/lib/jobs/listing-extract'
+import { listingDisplayTitle } from '@/lib/jobs/company-from-title'
+import { formatPublicCompanyName } from '@/lib/jobs/location-match'
+import type { JobWidenNote } from '@/lib/jobs/widen-note'
+import { translateWidenNotes } from '@/lib/jobs/widen-note'
 import { useLanguage } from '@/lib/i18n/context'
 import type { TranslationKey } from '@/lib/i18n/translations'
 import { JobAdviceBlocks } from '@/components/job-advice-blocks'
 import { ScrollReveal } from '@/components/scroll-reveal'
 import { CompanyLogo } from '@/components/company-logo'
+import { safeHttpHref } from '@/lib/security/http-url'
 
 const PREFS_KEY = 'catalyst-job-preferences'
+const LOCATION_STORAGE_KEY = 'catalyst-job-location'
 const SEARCH_TIMEOUT_MS = 15_000
 const ADVICE_TIMEOUT_MS = 25_000
 
@@ -32,8 +38,22 @@ interface SearchResponse {
   jobs: JobListing[]
   page: number
   hasMore: boolean
+  total?: number
+  entryCount?: number
+  pageCount?: number
   notice: JobSearchNotice
   adzunaConfigured: boolean
+  /** @deprecated Prefer widenNotes. */
+  widenNote?: string | null
+  kindNote?: string | null
+  widenNotes?: JobWidenNote[] | null
+  location?: {
+    label?: string
+    country?: string
+    countryCode?: string
+    currency?: string
+    currencySymbol?: string
+  }
 }
 
 interface Filters {
@@ -49,10 +69,11 @@ interface Filters {
 
 const EMPTY_FILTERS: Filters = {
   query: '',
-  location: 'India',
+  location: '',
   workplace: 'any',
   jobType: 'any',
-  experience: 'any',
+  // Student-first default: surface entry/junior roles before senior stacks.
+  experience: 'entry',
   salaryMin: '',
   salaryMax: '',
   postedWithin: 'any',
@@ -65,14 +86,22 @@ const NOTICE_KEYS: Record<Exclude<JobSearchNotice, null>, TranslationKey> = {
   error: 'jobs.notice.error',
 }
 
+function fillTemplate(template: string, vars: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (_, key: string) => vars[key] ?? '')
+}
+
 function readPrefs(): Filters {
   if (typeof window === 'undefined') return EMPTY_FILTERS
   try {
     const saved = JSON.parse(window.localStorage.getItem(PREFS_KEY) || '') as Partial<Filters>
-    const location = String(saved.location || '').trim() || 'India'
-    return { ...EMPTY_FILTERS, ...saved, query: String(saved.query || ''), location }
+    const storedLocation =
+      String(saved.location || '').trim() ||
+      window.localStorage.getItem(LOCATION_STORAGE_KEY)?.trim() ||
+      ''
+    return { ...EMPTY_FILTERS, ...saved, query: String(saved.query || ''), location: storedLocation }
   } catch {
-    return EMPTY_FILTERS
+    const stored = window.localStorage.getItem(LOCATION_STORAGE_KEY)?.trim() || ''
+    return { ...EMPTY_FILTERS, location: stored }
   }
 }
 
@@ -87,6 +116,13 @@ function jobPostedTime(job: JobListing): number {
   return Number.isNaN(stamp) ? 0 : stamp
 }
 
+function sourceLabel(source: string, t: (key: TranslationKey) => string) {
+  const key = `jobs.source.${source}` as TranslationKey
+  const label = t(key)
+  if (label === key) return t('jobs.source.web')
+  return label
+}
+
 export function PublicJobBoard() {
   const { t, lang } = useLanguage()
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
@@ -98,8 +134,16 @@ export function PublicJobBoard() {
   const [searchError, setSearchError] = useState<string | null>(null)
   const [searching, setSearching] = useState(false)
   const [searched, setSearched] = useState(false)
+  const [eligibilityBlocked, setEligibilityBlocked] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [adzunaConfigured, setAdzunaConfigured] = useState(true)
+  const [countryCode, setCountryCode] = useState<string>('')
+  const [currencyCode, setCurrencyCode] = useState('')
+  const [widenNotes, setWidenNotes] = useState<JobWidenNote[] | null>(null)
+  const [legacyWidenNote, setLegacyWidenNote] = useState<string | null>(null)
+  const [total, setTotal] = useState(0)
+  const [entryCount, setEntryCount] = useState(0)
+  const [pageCount, setPageCount] = useState(0)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [resumeText, setResumeText] = useState('')
   const [resumeNote, setResumeNote] = useState<string | null>(null)
@@ -108,26 +152,96 @@ export function PublicJobBoard() {
   const [advising, setAdvising] = useState(false)
 
   useEffect(() => {
-    setFilters(readPrefs())
+    const prefs = readPrefs()
+    setFilters(prefs)
     setReady(true)
+
+    let cancelled = false
+    const resolveUrl = prefs.location.trim()
+      ? `/api/jobs/location/resolve?location=${encodeURIComponent(prefs.location.trim())}`
+      : '/api/jobs/location/resolve'
+    void fetch(resolveUrl)
+      .then(async (response) => {
+        if (!response.ok || cancelled) return
+        const payload = (await response.json()) as {
+          location?: {
+            label?: string
+            country?: string
+            countryCode?: string
+            currency?: string
+            currencySymbol?: string
+          }
+        }
+        const label = payload.location?.label?.trim()
+        if (label && !prefs.location.trim()) {
+          setFilters((current) =>
+            current.location.trim() ? current : { ...current, location: label }
+          )
+          window.localStorage.setItem(LOCATION_STORAGE_KEY, label)
+        }
+        if (payload.location?.countryCode) setCountryCode(payload.location.countryCode)
+        if (payload.location?.currency) setCurrencyCode(payload.location.currency)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const salaryFiltersDisabled = !adzunaConfigured
   const showNeedsAdzuna =
     !adzunaConfigured && (filters.workplace === 'onsite' || filters.workplace === 'hybrid')
 
+  const localizedCountry = useMemo(() => {
+    const code = (countryCode || 'OTHER').toUpperCase()
+    const key = `jobs.country.${code}` as TranslationKey
+    const label = t(key)
+    return label === key ? code : label
+  }, [countryCode, t])
+
+  const localeVars = useMemo(
+    () => ({ country: localizedCountry, currency: currencyCode || '—' }),
+    [localizedCountry, currencyCode]
+  )
+
+  const salaryHintText = currencyCode
+    ? fillTemplate(t('jobs.salaryHint'), localeVars)
+    : t('jobs.salaryHintGeneric')
+
+  const widenNoteText = useMemo(() => {
+    if (widenNotes && widenNotes.length > 0) {
+      return translateWidenNotes(widenNotes, (key) => t(key as TranslationKey), fillTemplate)
+    }
+    return legacyWidenNote
+  }, [widenNotes, legacyWidenNote, t])
+
+  function noticeText(key: Exclude<JobSearchNotice, null>) {
+    return fillTemplate(t(NOTICE_KEYS[key]), localeVars)
+  }
+
   function update<K extends keyof Filters>(key: K, value: Filters[K]) {
     setSaved(false)
     setFilters((current) => ({ ...current, [key]: value }))
+    if (key === 'location' && typeof value === 'string') {
+      const label = value.trim()
+      if (label) window.localStorage.setItem(LOCATION_STORAGE_KEY, label)
+    }
   }
 
   function savePreferences() {
     window.localStorage.setItem(PREFS_KEY, JSON.stringify(filters))
+    if (filters.location.trim()) {
+      window.localStorage.setItem(LOCATION_STORAGE_KEY, filters.location.trim())
+    }
     setSaved(true)
   }
 
   function clearFilters() {
-    setFilters((current) => ({ ...EMPTY_FILTERS, query: current.query, location: current.location || 'India' }))
+    setFilters((current) => ({
+      ...EMPTY_FILTERS,
+      query: current.query,
+      location: current.location,
+    }))
     setSaved(false)
   }
 
@@ -159,17 +273,59 @@ export function PublicJobBoard() {
       if (typeof payload.adzunaConfigured === 'boolean') {
         setAdzunaConfigured(payload.adzunaConfigured)
       }
+      if (payload.location?.countryCode) setCountryCode(payload.location.countryCode)
+      if (payload.location?.currency) setCurrencyCode(payload.location.currency)
+      if (payload.location?.label && !filters.location.trim()) {
+        setFilters((current) => ({ ...current, location: payload.location!.label! }))
+      }
+      if (Array.isArray(payload.widenNotes) && payload.widenNotes.length > 0) {
+        setWidenNotes(payload.widenNotes)
+        setLegacyWidenNote(null)
+      } else {
+        setWidenNotes(null)
+        const legacy = [payload.widenNote, payload.kindNote].filter(Boolean).join(' ').trim()
+        setLegacyWidenNote(legacy || null)
+      }
+      if (response.status === 403) {
+        const message = String(payload.error || '')
+        setEligibilityBlocked(
+          /age|12|settings/i.test(message) ? message : t('eligibility.tooYoung'),
+        )
+        setJobs([])
+        setHasMore(false)
+        setTotal(0)
+        setEntryCount(0)
+        setPageCount(0)
+        setNotice(null)
+        setSearching(false)
+        return
+      }
+      setEligibilityBlocked(null)
       if (!response.ok && !payload.notice) {
         throw new Error(payload.error || t('jobs.notice.error'))
       }
       setJobs(payload.jobs || [])
       setHasMore(Boolean(payload.hasMore))
+      setTotal(typeof payload.total === 'number' ? payload.total : payload.jobs?.length || 0)
+      setEntryCount(typeof payload.entryCount === 'number' ? payload.entryCount : 0)
+      setPageCount(
+        typeof payload.pageCount === 'number'
+          ? payload.pageCount
+          : payload.hasMore
+            ? nextPage + 1
+            : nextPage
+      )
       setNotice(payload.notice ?? (payload.ok ? null : 'error'))
       setPage(nextPage)
       if (!payload.ok) setSearchError(t('jobs.notice.error'))
     } catch (error: unknown) {
       setJobs([])
       setHasMore(false)
+      setTotal(0)
+      setEntryCount(0)
+      setPageCount(0)
+      setWidenNotes(null)
+      setLegacyWidenNote(null)
       setNotice('error')
       if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
         setSearchError(t('jobs.searchTimeout'))
@@ -300,6 +456,7 @@ export function PublicJobBoard() {
                   value={filters.location}
                   onChange={(event) => update('location', event.target.value)}
                   autoComplete="off"
+                  placeholder={t('jobs.poll.locationPlaceholder')}
                 />
               </div>
               <button type="submit" className="hm-btn hm-btn--primary" disabled={searching || !ready}>
@@ -363,13 +520,7 @@ export function PublicJobBoard() {
                 />
               </label>
             </div>
-            {salaryFiltersDisabled ? (
-              <p className="hm-jobs__hint" role="status">
-                {t('jobs.notice.remote_only')}
-              </p>
-            ) : (
-              <p className="hm-jobs__hint">{t('jobs.salaryHint')}</p>
-            )}
+            <p className="hm-jobs__hint">{salaryHintText}</p>
 
             <div className="hm-jobs__actions">
               <button type="button" className="hm-btn" onClick={savePreferences}>
@@ -385,7 +536,12 @@ export function PublicJobBoard() {
 
         {showNeedsAdzuna ? (
           <p className="hm-jobs__notice" role="status">
-            {t('jobs.notice.needs_adzuna')}
+            {noticeText('needs_adzuna')}
+          </p>
+        ) : null}
+        {widenNoteText ? (
+          <p className="hm-jobs__notice" role="status">
+            {widenNoteText}
           </p>
         ) : null}
         {notice ? (
@@ -393,7 +549,7 @@ export function PublicJobBoard() {
             className={`hm-jobs__notice${notice === 'error' ? ' hm-jobs__notice--error' : ''}`}
             role={notice === 'error' ? 'alert' : 'status'}
           >
-            {t(NOTICE_KEYS[notice])}
+            {noticeText(notice)}
           </p>
         ) : null}
         {searchError && notice !== 'error' ? (
@@ -403,10 +559,29 @@ export function PublicJobBoard() {
         ) : null}
 
         <section className="hm-jobs__results" aria-busy={searching} aria-live="polite">
+          {eligibilityBlocked ? (
+            <div className="hm-jobs__empty" role="status">
+              <h2>{t('eligibility.ageRequired')}</h2>
+              <p>{eligibilityBlocked}</p>
+              <p>
+                <a href="/settings" className="hm-btn hm-btn--ghost">
+                  {t('settings.badge')}
+                </a>
+              </p>
+            </div>
+          ) : null}
           <div className="hm-jobs__results-head">
             <div>
               <h2>{t('jobs.results')}</h2>
               <p>{t('jobs.fitHint')}</p>
+              {!searching && searched && total > 0 && filters.experience === 'any' ? (
+                <p className="hm-jobs__hint" role="status">
+                  {fillTemplate(t('jobs.entryShare'), {
+                    entryCount: String(entryCount),
+                    total: String(total),
+                  })}
+                </p>
+              ) : null}
             </div>
           </div>
 
@@ -418,7 +593,7 @@ export function PublicJobBoard() {
             </div>
           ) : null}
 
-          {!searching && searched && jobs.length === 0 ? (
+          {!eligibilityBlocked && !searching && searched && jobs.length === 0 ? (
             <div className="hm-jobs__state" role="status">
               <h3>{t('jobs.emptyTitle')}</h3>
               <p>{t('jobs.empty')}</p>
@@ -443,8 +618,10 @@ export function PublicJobBoard() {
                       <div className="hm-jobs__identity">
                         <CompanyLogo company={job.company} url={job.url} />
                         <div>
-                          <h3>{job.title}</h3>
-                          <p className="hm-jobs__company">{job.company}</p>
+                          <h3>{listingDisplayTitle(job.title)}</h3>
+                          <p className="hm-jobs__company">
+                            {formatPublicCompanyName(job.company) || job.company}
+                          </p>
                           {job.linkUnverified && !/linkedin\.com\/jobs\/view\//i.test(job.url || '') ? (
                             <p className="hm-jobs__hint">{t('jobs.linkUnverified')}</p>
                           ) : null}
@@ -481,9 +658,11 @@ export function PublicJobBoard() {
                       ) : null}
                     </div>
                     <div className="hm-jobs__row-actions">
-                      <a className="hm-btn" href={job.url} target="_blank" rel="noreferrer">
-                        {t('jobs.apply')}
-                      </a>
+                      {safeHttpHref(job.url) ? (
+                        <a className="hm-btn" href={safeHttpHref(job.url)!} target="_blank" rel="noreferrer">
+                          {t('jobs.apply')}
+                        </a>
+                      ) : null}
                       <button
                         type="button"
                         className="hm-btn hm-btn--primary"
@@ -497,8 +676,16 @@ export function PublicJobBoard() {
                       </Link>
                       <p className="hm-jobs__source">
                         <span className="hm-jobs__hint">{t('jobs.saveSignIn')}</span>
-                        <a href={job.source === 'jobicy' ? 'https://jobicy.com' : job.url} target="_blank" rel="noreferrer">
-                          {t(`jobs.source.${job.source}` as TranslationKey)}
+                        <a
+                          href={
+                            job.source === 'jobicy'
+                              ? 'https://jobicy.com'
+                              : safeHttpHref(job.url) || '#'
+                          }
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {sourceLabel(job.source, t)}
                         </a>
                       </p>
                     </div>
@@ -513,6 +700,13 @@ export function PublicJobBoard() {
               <button type="button" className="hm-btn hm-btn--ghost" disabled={page <= 1 || searching} onClick={() => runSearch(null, page - 1)}>
                 {t('jobs.pagePrev')}
               </button>
+              <p className="hm-jobs__pager-status" role="status">
+                {fillTemplate(t('jobs.pageStatus'), {
+                  page: String(page),
+                  pageCount: String(Math.max(pageCount, page)),
+                  total: String(total),
+                })}
+              </p>
               <button type="button" className="hm-btn hm-btn--ghost" disabled={!hasMore || searching} onClick={() => runSearch(null, page + 1)}>
                 {t('jobs.pageNext')}
               </button>

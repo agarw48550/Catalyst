@@ -1,14 +1,23 @@
 'use client'
 
-import { useEffect, useMemo, useRef, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useUser } from '@clerk/nextjs'
-import { EXPERIENCE_LEVELS, WORKPLACES } from '@/lib/jobs/filters'
+import { EXPERIENCE_LEVELS, POSTED_WITHIN, WORKPLACES } from '@/lib/jobs/filters'
 import type { JobPoll } from '@/lib/jobs/poll'
 import { ageFromMetadata, eligibilityForAge } from '@/lib/jobs/eligibility'
 import { useLanguage } from '@/lib/i18n/context'
 import type { TranslationKey } from '@/lib/i18n/translations'
 
 const TIMING = ['asap', 'month', 'flexible'] as const
+const LOCATION_STORAGE_KEY = 'catalyst.jobs.location'
+
+type LocationSuggestion = {
+  label: string
+  city?: string
+  region?: string
+  country?: string
+  countryCode?: string
+}
 
 export function JobPollForm({
   value,
@@ -29,6 +38,10 @@ export function JobPollForm({
   const pollRef = useRef(poll)
   pollRef.current = poll
   const formRef = useRef<HTMLFormElement>(null)
+  const [suggestions, setSuggestions] = useState<LocationSuggestion[]>([])
+  const [suggestOpen, setSuggestOpen] = useState(false)
+  const suggestTimer = useRef<number | null>(null)
+  const didHydrateLocation = useRef(false)
 
   const kindBlocked = useMemo(() => {
     if (!eligibility.ok) return true
@@ -46,6 +59,34 @@ export function JobPollForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [age, lang])
 
+  useEffect(() => {
+    if (didHydrateLocation.current) return
+    didHydrateLocation.current = true
+    if (pollRef.current.location?.trim()) return
+    let cancelled = false
+    const stored =
+      typeof window !== 'undefined' ? window.localStorage.getItem(LOCATION_STORAGE_KEY) : null
+    if (stored?.trim()) {
+      update('location', stored.trim())
+      return
+    }
+    void fetch('/api/jobs/location/resolve')
+      .then(async (response) => {
+        if (!response.ok || cancelled) return
+        const payload = (await response.json()) as { location?: { label?: string } }
+        const label = payload.location?.label?.trim()
+        if (label && !pollRef.current.location?.trim()) {
+          update('location', label)
+          window.localStorage.setItem(LOCATION_STORAGE_KEY, label)
+        }
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const resultMode =
     poll.resultMode || (age != null && age < 18 ? 'reach_out' : 'listings')
 
@@ -53,6 +94,44 @@ export function JobPollForm({
     const merged = { ...pollRef.current, [key]: next, language: lang }
     pollRef.current = merged
     onChange(merged)
+    if (key === 'location' && typeof next === 'string' && typeof window !== 'undefined') {
+      const label = next.trim()
+      if (label) window.localStorage.setItem(LOCATION_STORAGE_KEY, label)
+    }
+  }
+
+  function queueLocationSuggest(query: string) {
+    if (suggestTimer.current) window.clearTimeout(suggestTimer.current)
+    if (query.trim().length < 2) {
+      setSuggestions([])
+      setSuggestOpen(false)
+      return
+    }
+    suggestTimer.current = window.setTimeout(() => {
+      const q = query.trim()
+      const loc = `${q} ${pollRef.current.location || ''}`.toLowerCase()
+      const countryHint = /\bsingapore\b|\bsg\b/.test(loc)
+        ? 'SG'
+        : /\bindia\b|\bbengaluru\b|\bbangalore\b|\bchennai\b|\bmumbai\b|\bdelhi\b|\btamil\b|\bkarnataka\b/.test(loc)
+          ? 'IN'
+          : ''
+      const countryParam = countryHint ? `&country=${countryHint}` : ''
+      void fetch(`/api/jobs/location/suggest?q=${encodeURIComponent(q)}${countryParam}`)
+        .then(async (response) => {
+          if (!response.ok) return
+          const payload = (await response.json()) as { suggestions?: LocationSuggestion[] }
+          const next = Array.isArray(payload.suggestions) ? payload.suggestions : []
+          setSuggestions(next)
+          setSuggestOpen(next.length > 0)
+        })
+        .catch(() => undefined)
+    }, 250)
+  }
+
+  function pickSuggestion(suggestion: LocationSuggestion) {
+    update('location', suggestion.label)
+    setSuggestions([])
+    setSuggestOpen(false)
   }
 
   function submitCurrent(event?: { preventDefault(): void }) {
@@ -127,16 +206,45 @@ export function JobPollForm({
           autoComplete="off"
         />
       </label>
-      <label htmlFor="jobs-location">
+      <label htmlFor="jobs-location" className="hm-jobs__location">
         {t('jobs.location')}
         <input
           id="jobs-location"
           value={poll.location}
-          onChange={(event) => update('location', event.target.value)}
+          onChange={(event) => {
+            update('location', event.target.value)
+            queueLocationSuggest(event.target.value)
+          }}
+          onFocus={() => {
+            if (suggestions.length > 0) setSuggestOpen(true)
+          }}
+          onBlur={() => {
+            window.setTimeout(() => setSuggestOpen(false), 150)
+          }}
           onKeyDown={onFieldKeyDown}
           placeholder={t('jobs.poll.locationPlaceholder')}
           autoComplete="off"
+          role="combobox"
+          aria-expanded={suggestOpen}
+          aria-controls="jobs-location-suggestions"
+          aria-autocomplete="list"
         />
+        {suggestOpen && suggestions.length > 0 ? (
+          <ul id="jobs-location-suggestions" className="hm-jobs__suggest" role="listbox">
+            {suggestions.map((suggestion) => (
+              <li key={suggestion.label} role="option">
+                <button
+                  type="button"
+                  className="hm-jobs__suggest-item"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => pickSuggestion(suggestion)}
+                >
+                  {suggestion.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </label>
       <label htmlFor="jobs-skills">
         {t('jobs.poll.skills')}
@@ -182,6 +290,28 @@ export function JobPollForm({
             </button>
           ))}
         </div>
+        {age != null && age < 18 && (poll.experience === 'mid' || poll.experience === 'senior') ? (
+          <p className="hm-choice__hint" role="status">
+            {t('jobs.experience.youthEntryNote')}
+          </p>
+        ) : null}
+      </fieldset>
+
+      <fieldset className="hm-choice">
+        <legend>{t('jobs.postedLabel')}</legend>
+        <div className="hm-chip-row" role="radiogroup" aria-label={t('jobs.postedLabel')}>
+          {POSTED_WITHIN.map((window) => (
+            <button
+              key={window}
+              type="button"
+              className={`hm-chip${(poll.postedWithin || 'any') === window ? ' is-selected' : ''}`}
+              aria-pressed={(poll.postedWithin || 'any') === window}
+              onClick={() => update('postedWithin', window)}
+            >
+              {t(`jobs.posted.${window}` as TranslationKey)}
+            </button>
+          ))}
+        </div>
       </fieldset>
 
       <fieldset className="hm-choice">
@@ -215,7 +345,13 @@ export function JobPollForm({
               onChange={() => update('resultMode', 'reach_out')}
             />
             <span className="hm-choice__title">{t('jobs.poll.reachOut')}</span>
-            <span className="hm-choice__copy">{t('jobs.poll.reachOutHint')}</span>
+            <span className="hm-choice__copy">
+              {t(
+                (age != null && age < 18
+                  ? 'jobs.poll.reachOutHintYouth'
+                  : 'jobs.poll.reachOutHintAdult') as TranslationKey,
+              )}
+            </span>
           </label>
           <label className={`hm-choice__card${resultMode === 'listings' ? ' is-selected' : ''}`}>
             <input

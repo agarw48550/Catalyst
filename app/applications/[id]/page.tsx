@@ -10,11 +10,15 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { JobResumeStep } from '@/components/job-resume-step'
 import { LiveInterviewPanel } from '@/components/live-interview-panel'
+import { ResumeTailorPanel } from '@/components/resume-tailor-panel'
 import { LANG_CYCLE, LANG_LABELS, useLanguage } from '@/lib/i18n/context'
 import type { JobApplicationLanguage } from '@/lib/validations'
 import { resolveApiError } from '@/lib/api/resolve-api-error'
 import { isUnknownCompany } from '@/lib/jobs/company-from-title'
+import { safeHttpHref } from '@/lib/security/http-url'
 import { CompanyLogo } from '@/components/company-logo'
+import { JobTrackerStatusControl } from '@/components/tracker-status-control'
+import { isJobTrackerStatus } from '@/lib/tracker/status'
 import { useToast } from '@/hooks/use-toast'
 import { ToastAction } from '@/components/ui/toast'
 import '@/app/marketing.css'
@@ -27,7 +31,11 @@ interface JobApplication {
   resume_text: string
   language: string
   source_url?: string | null
+  tracker_status?: string | null
+  follow_up_at?: string | null
 }
+
+type AppSection = 'resume' | 'review' | 'interview'
 
 function ApplicationPageInner() {
   const params = useParams()
@@ -41,8 +49,9 @@ function ApplicationPageInner() {
   const [error, setError] = useState<string | null>(null)
   const [savingLanguage, setSavingLanguage] = useState(false)
   const [removing, setRemoving] = useState(false)
+  const [section, setSection] = useState<AppSection>('resume')
   const handleResumeSaved = useCallback((resumeText: string) => {
-    setApplication((current) => current ? { ...current, resume_text: resumeText } : current)
+    setApplication((current) => (current ? { ...current, resume_text: resumeText } : current))
   }, [])
 
   useEffect(() => {
@@ -67,9 +76,9 @@ function ApplicationPageInner() {
 
   useEffect(() => {
     if (loading || !application) return
-    if (searchParams.get('step') !== 'interview') return
-    const target = document.getElementById('job-interview')
-    target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    const step = searchParams.get('step')
+    if (step === 'interview') setSection('interview')
+    else if (step === 'review') setSection('review')
   }, [application, loading, searchParams])
 
   async function handleRemove() {
@@ -154,7 +163,9 @@ function ApplicationPageInner() {
     return (
       <AppShell mainClassName="hm-wrap hm-dash">
         <section className="hm-dash__empty">
-          <p className="hm-dash__alert" role="alert">{error || t('apps.notFound')}</p>
+          <p className="hm-dash__alert" role="alert">
+            {error || t('apps.notFound')}
+          </p>
           <Button asChild className="mt-2">
             <Link href="/dashboard">{t('apps.backToDashboard')}</Link>
           </Button>
@@ -167,6 +178,11 @@ function ApplicationPageInner() {
   const companyLabel = isUnknownCompany(application.company)
     ? t('jobs.employerUnknown')
     : application.company
+  const tabs: { id: AppSection; label: string; disabled?: boolean }[] = [
+    { id: 'resume', label: t('apps.stepResume') },
+    { id: 'review', label: t('apps.stepReview'), disabled: !hasResume },
+    { id: 'interview', label: t('apps.stepInterview'), disabled: !hasResume },
+  ]
 
   return (
     <AppShell>
@@ -175,7 +191,12 @@ function ApplicationPageInner() {
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           {t('apps.backToDashboard')}
         </Link>
-        <button type="button" className="hm-btn hm-btn--ghost" disabled={removing} onClick={() => void handleRemove()}>
+        <button
+          type="button"
+          className="hm-btn hm-btn--ghost"
+          disabled={removing}
+          onClick={() => void handleRemove()}
+        >
           <Trash2 className="h-4 w-4" aria-hidden="true" />
           {removing ? t('apps.removing') : t('apps.removeJob')}
         </button>
@@ -190,9 +211,9 @@ function ApplicationPageInner() {
               <p className="hm-dash__lead">{companyLabel}</p>
             </div>
           </div>
-          {application.source_url && (
+          {safeHttpHref(application.source_url) && (
             <a
-              href={application.source_url}
+              href={safeHttpHref(application.source_url)!}
               target="_blank"
               rel="noreferrer"
               className="hm-dash__note"
@@ -203,6 +224,30 @@ function ApplicationPageInner() {
           )}
         </div>
       </section>
+
+      <div className="hm-dash__form-card" style={{ marginTop: 0 }}>
+        <JobTrackerStatusControl
+          value={
+            isJobTrackerStatus(application.tracker_status)
+              ? application.tracker_status
+              : 'saved'
+          }
+          followUpAt={application.follow_up_at}
+          onChange={async (next) => {
+            const res = await fetch(`/api/applications/${application.id}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(next),
+            })
+            if (!res.ok) {
+              const payload = await res.json().catch(() => ({}))
+              throw new Error(resolveApiError(payload, t, 'apps.createError'))
+            }
+            const data = await res.json()
+            setApplication(data.application)
+          }}
+        />
+      </div>
 
       <div className="hm-dash__form-card" style={{ marginTop: 0 }}>
         <Label htmlFor="applicationLanguage">{t('apps.applicationLanguage')}</Label>
@@ -220,7 +265,9 @@ function ApplicationPageInner() {
           onChange={(e) => handleLanguageChange(e.target.value as JobApplicationLanguage)}
         >
           {LANG_CYCLE.map((code) => (
-            <option key={code} value={code}>{LANG_LABELS[code]}</option>
+            <option key={code} value={code}>
+              {LANG_LABELS[code]}
+            </option>
           ))}
         </select>
         <p className="hm-dash__note">
@@ -228,42 +275,97 @@ function ApplicationPageInner() {
         </p>
       </div>
 
-      <section id="job-resume" className="hm-dash__form-card" style={{ marginTop: 0, gap: 'var(--space-md)' }}>
-        <h2 className="text-lg font-semibold">{t('apps.stepResume')}</h2>
-        <JobResumeStep
-          applicationId={application.id}
-          initialResumeText={application.resume_text || ''}
-          jobTitle={application.job_title}
-          company={application.company}
-          language={application.language as JobApplicationLanguage}
-          onResumeSaved={handleResumeSaved}
-        />
-        {hasResume && (
-          <Button
+      <div className="hm-app-tabs" role="tablist" aria-label={t('apps.applicationSections')}>
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
             type="button"
-            className="w-full sm:w-auto"
-            onClick={() => {
-              document.getElementById('job-interview')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-            }}
+            role="tab"
+            id={`app-tab-${tab.id}`}
+            aria-selected={section === tab.id}
+            aria-controls={`app-panel-${tab.id}`}
+            className={`hm-app-tabs__tab${section === tab.id ? ' is-active' : ''}`}
+            disabled={tab.disabled}
+            onClick={() => setSection(tab.id)}
           >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      {!hasResume ? <p className="hm-dash__note">{t('apps.tabsNeedResume')}</p> : null}
+
+      {section === 'resume' && (
+        <section
+          id="app-panel-resume"
+          role="tabpanel"
+          aria-labelledby="app-tab-resume"
+          className="hm-dash__form-card"
+          style={{ marginTop: 0, gap: 'var(--space-md)' }}
+        >
+          <h2 className="text-lg font-semibold">{t('apps.stepResume')}</h2>
+          <JobResumeStep
+            applicationId={application.id}
+            initialResumeText={application.resume_text || ''}
+            jobTitle={application.job_title}
+            company={application.company}
+            language={application.language as JobApplicationLanguage}
+            onResumeSaved={handleResumeSaved}
+            resumeOnly
+          />
+          {hasResume && (
+            <Button type="button" className="w-full sm:w-auto" onClick={() => setSection('review')}>
+              {t('apps.nextReview')}
+            </Button>
+          )}
+        </section>
+      )}
+
+      {section === 'review' && hasResume && (
+        <section
+          id="app-panel-review"
+          role="tabpanel"
+          aria-labelledby="app-tab-review"
+          className="hm-dash__form-card"
+          style={{ marginTop: 0, gap: 'var(--space-md)' }}
+        >
+          <h2 className="text-lg font-semibold">{t('apps.stepReview')}</h2>
+          <ResumeTailorPanel
+            applicationId={application.id}
+            initialResumeText={application.resume_text}
+            jobTitle={application.job_title}
+            company={application.company}
+            defaultLanguage={application.language as JobApplicationLanguage}
+            hideLanguagePicker
+            onResumeSaved={handleResumeSaved}
+          />
+          <Button type="button" className="w-full sm:w-auto" onClick={() => setSection('interview')}>
             {t('apps.nextInterview')}
           </Button>
-        )}
-      </section>
+        </section>
+      )}
 
-      <section id="job-interview" className="hm-dash__form-card" style={{ marginTop: 0, gap: 'var(--space-md)' }}>
-        <h2 className="text-lg font-semibold">{t('apps.stepInterview')}</h2>
-        {!hasResume ? (
-          <p className="hm-dash__note">{t('apps.needResumeToInterview')}</p>
-        ) : (
-          <LiveInterviewPanel
-            applicationId={application.id}
-            jobTitle={application.job_title}
-            company={companyLabel}
-            defaultLanguage={application.language as JobApplicationLanguage}
-          />
-        )}
-      </section>
+      {section === 'interview' && (
+        <section
+          id="app-panel-interview"
+          role="tabpanel"
+          aria-labelledby="app-tab-interview"
+          className="hm-dash__form-card"
+          style={{ marginTop: 0, gap: 'var(--space-md)' }}
+        >
+          <h2 className="text-lg font-semibold">{t('apps.stepInterview')}</h2>
+          {!hasResume ? (
+            <p className="hm-dash__note">{t('apps.needResumeToInterview')}</p>
+          ) : (
+            <LiveInterviewPanel
+              applicationId={application.id}
+              jobTitle={application.job_title}
+              company={companyLabel}
+              defaultLanguage={application.language as JobApplicationLanguage}
+              hideLanguagePicker
+            />
+          )}
+        </section>
+      )}
     </AppShell>
   )
 }

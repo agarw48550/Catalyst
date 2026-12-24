@@ -8,7 +8,7 @@ const JOB_BOARD_NAME =
   /^(?:linked\s*in(?:\s+jobs?)?|glassdoor(?:\s+jobs?)?|indeed(?:\s+jobs?)?|jobstreet(?:\s+singapore)?|naukri|internsg|intern\s*sg|my\s*careers?\s*future(?:\s+singapore)?|mycareersfuture|jobicy|adzuna|jooble|seek(?:\s+singapore)?)$/i
 
 const TEAM_OR_DEPARTMENT =
-  /^(?:it(?:\s+applications?)?|hr|human resources|engineering|marketing|sales|finance|operations|design|product|legal|admin|administration|recruiting|talent)$/i
+  /^(?:it(?:\s+applications?)?|hr|human resources|engineering|marketing|sales|finance|operations|design|product(?:\s+management)?|legal|admin|administration|recruiting|talent|software(?:\s+engineering)?)$/i
 
 const ROLE_IN_PARENS =
   /^(?:intern(?:ship)?|graduate|remote|full[\s-]?time|part[\s-]?time|contract|singapore|india)$/i
@@ -96,7 +96,13 @@ export function stripBoardSuffix(title: string): string {
 
 /** Strip Greenhouse/ATS/Glassdoor chrome and trailing location suffixes from card titles. */
 export function listingDisplayTitle(title: string): string {
-  let cleaned = stripBoardSuffix(String(title || '').replace(/\s+/g, ' ').trim())
+  // Normalize Jobster/ATS underscore glue before any other title parsing.
+  let cleaned = stripBoardSuffix(
+    String(title || '')
+      .replace(/_/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  )
   cleaned = cleaned.replace(/^Job Application for\s+/i, '')
   // "Doctor Anywhere hiring …" / "Block Tech (Netherlands) hiring …"
   cleaned = cleaned.replace(
@@ -159,6 +165,14 @@ export function listingDisplayTitle(title: string): string {
   // Keep team suffixes like "(IT Applications)" — they distinguish CSIT tracks.
   // Only strip location / employment-type parens.
   cleaned = cleaned.replace(/\s*\((?:Remote|Singapore|SG|Full[\s-]?time|Part[\s-]?time|Hybrid)\)\s*$/i, '')
+  // Jobster / ATS req ids: "#1878", "Req 12345", trailing bare job numbers.
+  cleaned = cleaned.replace(/\s*#\s*\d{2,}\b/g, '')
+  cleaned = cleaned.replace(/\b(?:req(?:uisition)?|job)\s*#?\s*\d{3,}\b/gi, '')
+  // "… Angular 7 to 8 yrs" / "… 5+ years" experience tails (after underscore→space).
+  cleaned = cleaned.replace(/\b\d+\s*(?:to|[-–])\s*\d+\s*(?:years?|yrs?)\b/gi, '')
+  cleaned = cleaned.replace(/\b\d+\s*\+?\s*(?:years?|yrs?)\b/gi, '')
+  cleaned = cleaned.replace(/\s{2,}/g, ' ').trim()
+  cleaned = cleaned.replace(/[\s|·–—-]+$/g, '').trim()
   return cleaned.replace(/\s+/g, ' ').trim()
 }
 
@@ -203,12 +217,16 @@ export function stripRoleFromCompany(value: string): string {
   }
 
   name = name.replace(ROLE_SUFFIX, '').trim()
+  // Scrape artifacts: "Zscaler Back" / "Twilio Back" from a leftover Back link label.
+  name = name.replace(/\s+Back$/i, '').trim()
   name = name
     .replace(
-      /\s+(?:(?:senior|junior|entry[\s-]?level)\s+)?(?:software\s+)?(?:engineer(?:ing)?|developer|designer|analyst|intern(?:ship)?|graduate|marketing)\s*(?:intern)?$/i,
+      /\s+(?:(?:senior|junior|entry[\s-]?level)\s+)?(?:software\s+)?(?:engineer(?:ing)?|developer|designer|analyst|intern(?:ship)?|graduate|marketing|backend|frontend|fullstack)\s*(?:intern)?$/i,
       ''
     )
     .trim()
+  // Catch leftover "Back" after stripping "Backend Engineer"
+  name = name.replace(/\s+Back$/i, '').trim()
   // "Information Dso National Laboratories" → drop leading role word(s).
   name = name
     .replace(
@@ -223,7 +241,8 @@ const KNOWN_EMPLOYER_FIXES: Array<[RegExp, string]> = [
   [/^dso(?:\s+national(?:\s+laborator(?:y|ies))?)?$/i, 'DSO National Laboratories'],
   [/^micro\s*agility(?:\s+services?)?$/i, 'Micro Agility Services'],
   [/^a\s*\*?\s*star$/i, 'A*STAR'],
-  [/^gov\s*tech$/i, 'GovTech'],
+  [/^gov\s*tech(?:\s+singapore)?$/i, 'GovTech'],
+  [/^git\s*lab$/i, 'GitLab'],
   [/^squarepoint(?:\s+capital)?$/i, 'Squarepoint Capital'],
   [/^garena$/i, 'Garena'],
   [/^ez[\s-]?link(?:\s+pte\.?\s*ltd\.?)?$/i, 'EZ-Link'],
@@ -238,6 +257,17 @@ const KNOWN_EMPLOYER_FIXES: Array<[RegExp, string]> = [
   [/^ocbc(?:\s+bank)?$/i, 'OCBC'],
   [/^six(?:\s+group)?$/i, 'SIX'],
   [/^advanced\s+energy$/i, 'Advanced Energy'],
+  [/^razorpay(?:softwareprivatelimited)?$/i, 'Razorpay'],
+  [/^zscaler$/i, 'Zscaler'],
+  [/^twilio$/i, 'Twilio'],
+  [/^freshworks$/i, 'Freshworks'],
+  [/^bosch(?:\s+group)?$/i, 'Bosch'],
+  [/^databricks$/i, 'Databricks'],
+  [/^mongodb$/i, 'MongoDB'],
+  [/^stripe\.?\s*we$/i, 'Stripe'],
+  [/^j\.?\s*p\.?\s*morgan(?:\s+chase)?(?:\s+bank)?(?:\s+n\.?\s*a\.?)?$/i, 'JPMorgan Chase'],
+  [/^jpmorgan(?:\s+chase)?(?:\s+bank)?(?:\s+n\.?\s*a\.?)?$/i, 'JPMorgan Chase'],
+  [/^jobster(?:\s+private(?:\s+limited)?)?$/i, 'Jobster'],
 ]
 
 /** Token → display form for known acronyms (never title-cased). */

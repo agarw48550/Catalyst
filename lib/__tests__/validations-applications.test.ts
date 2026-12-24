@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { jobApplicationCreateSchema, interviewSessionSchema } from '@/lib/validations'
+import {
+  jobApplicationCreateSchema,
+  jobApplicationUpdateSchema,
+  interviewSessionSchema,
+} from '@/lib/validations'
 
 describe('jobApplicationCreateSchema', () => {
   it('accepts valid application input', () => {
@@ -50,6 +54,23 @@ describe('jobApplicationCreateSchema', () => {
       resumeText: 'Experienced developer',
     })
     expect(result.success).toBe(false)
+  })
+})
+
+describe('jobApplicationUpdateSchema tracker', () => {
+  it('accepts tracker status and follow-up fields', () => {
+    const result = jobApplicationUpdateSchema.safeParse({
+      trackerStatus: 'applied',
+      suggestFollowUp: true,
+      followUpAt: '2026-12-31T12:00:00.000Z',
+    })
+    expect(result.success).toBe(true)
+  })
+
+  it('rejects an unknown tracker status', () => {
+    expect(
+      jobApplicationUpdateSchema.safeParse({ trackerStatus: 'ghosted' }).success,
+    ).toBe(false)
   })
 })
 

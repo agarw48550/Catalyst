@@ -43,6 +43,25 @@ function renderPoll(overrides: Partial<JobPoll> = {}) {
 describe('JobPollForm', () => {
   beforeEach(() => {
     clerkState.age = 20
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.includes('/api/jobs/location/resolve')) {
+          return new Response(JSON.stringify({ location: { label: 'Singapore' } }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        if (url.includes('/api/jobs/location/suggest')) {
+          return new Response(JSON.stringify({ suggestions: [] }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        return new Response('{}', { status: 200 })
+      })
+    )
   })
 
   it('offers clickable job and internship choices plus filter chips', () => {

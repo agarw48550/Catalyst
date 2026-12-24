@@ -7,10 +7,27 @@ import {
   pageLooksLikeBlogOrArticle,
   parseGreenhouseJobUrl,
   parseLeverPostingUrl,
-  validateListingUrl,
-  validateListingUrls,
+  validateListingUrl as validateListingUrlRaw,
+  validateListingUrls as validateListingUrlsRaw,
 } from '../url-validate'
 import { formatPostedAgo } from '../listing-extract'
+
+/** Fixture hosts must not hit real/sinkhole DNS during unit tests. */
+const testLookup = async () => ['203.0.113.10']
+
+function validateListingUrl(
+  url: string,
+  options: Parameters<typeof validateListingUrlRaw>[1] = {},
+) {
+  return validateListingUrlRaw(url, { lookupFn: testLookup, ...options })
+}
+
+function validateListingUrls<T extends { url: string; company?: string; title?: string; datePosted?: string }>(
+  items: T[],
+  options: Parameters<typeof validateListingUrlsRaw<T>>[1] = {},
+) {
+  return validateListingUrlsRaw(items, { lookupFn: testLookup, ...options })
+}
 
 function response(init: {
   status: number
@@ -93,6 +110,40 @@ describe('listing URL validation', () => {
     const kept = await validateListingUrls([{ url: 'https://blocked.example.com/jobs/1' }], { fetchImpl })
     expect(kept).toHaveLength(1)
     expect(kept[0].linkUnverified).toBe(true)
+  })
+
+  it('keeps a Fivetran job id when the page canonical is bare /careers/job', async () => {
+    const deep = 'https://www.fivetran.com/careers/job?gh_jid=7798462003'
+    const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'HEAD') {
+        return response({ status: 200, url: deep })
+      }
+      return response({
+        status: 200,
+        url: deep,
+        body: '<html><head><link rel="canonical" href="https://www.fivetran.com/careers/job" /></head><body>Software Engineer. Apply now.</body></html>',
+      })
+    }) as unknown as typeof fetch
+
+    const result = await validateListingUrl(deep, { fetchImpl })
+    expect(result.status).toBe('ok')
+    expect(result.url).toContain('gh_jid=7798462003')
+  })
+
+  it('cleans scraped Back/company blurbs when merging validated listings', async () => {
+    const fetchImpl = vi.fn(async () =>
+      response({
+        status: 200,
+        url: 'https://job-boards.greenhouse.io/zscaler/jobs/1',
+        body: '<html><head><meta property="og:site_name" content="Zscaler Back" /></head><body>Engineer. Apply now.</body></html>',
+      })
+    ) as unknown as typeof fetch
+
+    const kept = await validateListingUrls(
+      [{ url: 'https://job-boards.greenhouse.io/zscaler/jobs/1', company: 'Zscaler', title: 'Engineer' }],
+      { fetchImpl }
+    )
+    expect(kept[0]?.company).toBe('Zscaler')
   })
 
   it('prefers the canonical posting URL over a tracking URL', async () => {

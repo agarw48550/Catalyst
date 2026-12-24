@@ -13,7 +13,7 @@ export default function AboutPage() {
 
   return (
     <div className="hm-site">
-      <BlueprintStage />
+      <BlueprintStage quiet staticBackground />
       <MarketingNav active="about" />
 
       <main id="main-content">
@@ -67,8 +67,8 @@ export default function AboutPage() {
             <article className="hm-card">
               <h2>{t('about.removed.title')}</h2>
               <ul>
-                <li>{t('home.roadmap.research')}</li>
-                <li>{t('dash.settings')}</li>
+                <li>{t('home.roadmap.tailor')}</li>
+                <li>{t('home.roadmap.gmail')}</li>
               </ul>
               <p style={{ marginTop: 'var(--space-md)' }}>{t('about.removed.desc')}</p>
               <div className="hm-roadmap">

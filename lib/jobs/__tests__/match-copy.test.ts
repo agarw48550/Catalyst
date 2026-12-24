@@ -57,7 +57,7 @@ describe('fallbackWhySuggested', () => {
     ).toBeNull()
   })
 
-  it('never writes in Remote for a Singapore search, and keeps the verified city', () => {
+  it('never writes in Remote for a Singapore search, and omits bare location-only why lines', () => {
     const facts = extractWhyFacts(singaporePoll, {
       title: 'Graphic Design Intern',
       description: 'Design campaign assets in our Singapore studio.',
@@ -69,33 +69,53 @@ describe('fallbackWhySuggested', () => {
 
     const why = fallbackWhySuggested(singaporePoll, {
       ...facts,
-      // Even if a caller wrongly sets verifiedRemote, location must stay Singapore.
+      // Even if a caller wrongly sets verifiedRemote, do not invent a remote reason.
       verifiedRemote: true,
       verifiedLocation: 'Singapore',
     })
-    expect(why).toMatch(/listed in Singapore/i)
+    expect(why).toMatch(/matches your search for graphic design/i)
     expect(why).not.toMatch(/in Remote/i)
     expect(why).not.toMatch(/remote work is verified/i)
-    expect(why).not.toMatch(/Centre for/i)
-    expect(why).not.toMatch(/IT Applications/)
   })
 
-  it('does not prefix the raw page title or reuse the same youth line', () => {
+  it('omits why-lines with no skill/keyword overlap', () => {
     const why = fallbackWhySuggested(
-      { ...singaporePoll, field: 'software engineering', kind: 'internship' },
+      { ...singaporePoll, field: 'software engineering', kind: 'internship', skills: '' },
       {
-        title: 'Centre for Strategic Infocomm Technologies (IT Applications) at IT Applications',
+        title: 'Centre for Strategic Infocomm Technologies (IT Applications)',
         company: 'IT Applications',
-        interests: 'software engineering',
         age: 16,
         verifiedLocation: 'Singapore',
-      }
+      },
     )
-    expect(why).toMatch(/listed in Singapore/i)
-    expect(why).toMatch(/student-friendly|internship/i)
-    expect(why).not.toMatch(/Centre for Strategic Infocomm Technologies/)
-    expect(why).not.toMatch(/IT Applications/)
-    expect(why).not.toMatch(/youth-friendly internship/)
+    expect(why).toBe('')
+  })
+
+  it('never returns location + early-career filler for adults', () => {
+    const why = fallbackWhySuggested(
+      { ...singaporePoll, field: 'software engineering', kind: 'job', skills: '' },
+      {
+        title: 'Analyst',
+        company: 'Acme',
+        age: 23,
+        verifiedLocation: 'Singapore',
+      },
+    )
+    expect(why).toBe('')
+    expect(why).not.toMatch(/listed in Singapore|early-career/i)
+  })
+
+  it('prefers a concrete skill overlap over field echo', () => {
+    const why = fallbackWhySuggested(
+      { ...singaporePoll, field: 'software engineering', skills: 'Python, React' },
+      {
+        title: 'Backend Engineer',
+        matchedSkill: 'Python',
+        age: 22,
+      },
+    )
+    expect(why).toMatch(/Python/i)
+    expect(why).not.toMatch(/exploring software engineering|listed in Singapore|early-career/i)
   })
 })
 
