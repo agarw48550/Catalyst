@@ -128,7 +128,8 @@ export function extractWhyFacts(
     duration: formatDurationPhrase(durationMatch?.[1] || null),
     age: profile.age ?? null,
     interests: profile.interests || poll.field || null,
-    title: profile.title || listing.title || null,
+    // Listing title only — profile resume titles must not drive field-in-listing checks.
+    title: listing.title || null,
     company: profile.company || null,
   }
 }
@@ -194,49 +195,25 @@ export function fallbackWhySuggested(
     fieldKey.length >= 3 &&
     new RegExp(`\\b${escapeRegExp(fieldKey)}\\b`, 'i').test(String(options.title || ''))
 
-  // Prefer concrete skill overlap; never invent a circular "lines up with X / exploring X".
-  const listingDetail = concreteSkill
-    ? `It mentions ${concreteSkill}`
-    : fieldInListing
-      ? `It matches your search for ${field}`
-      : options.verifiedRemote && wantsRemote
-        ? 'Remote work is verified on the listing'
-        : options.duration
-          ? `It runs about ${options.duration}`
-          : options.salary
-            ? `Pay is listed around ${options.salary}`
-            : poll.kind === 'internship'
-              ? 'It is posted as an internship'
-              : null
-
-  const profileDetail = pollSkill
-    ? `you want to use ${pollSkill}`
-    : concreteSkill
-      ? `you are building ${concreteSkill} experience`
-      : options.age != null && options.age < 18
-        ? 'you are looking for student-friendly roles'
-        : poll.kind === 'internship'
-          ? 'you are looking for an internship'
-          : options.age != null && options.age <= 25
-            ? 'you are looking for early-career roles'
-            : null
+  // Only write a why-line when a real skill/keyword from the poll or matched
+  // listing overlap exists. Never fall back to location + "early-career" filler.
+  const overlapSkill =
+    concreteSkill ||
+    (pollSkill &&
+    new RegExp(`\\b${escapeRegExp(pollSkill)}\\b`, 'i').test(
+      `${options.title || ''} ${options.interests || ''}`,
+    )
+      ? pollSkill
+      : null) ||
+    (fieldInListing ? field : null)
 
   if (langOf(poll) === 'en') {
-    // Pair listing + profile only when they add different facts (no tautology).
-    if (listingDetail && profileDetail && !/^It is at /.test(listingDetail)) {
-      const sameFieldEcho =
-        fieldKey.length >= 3 &&
-        listingDetail.toLowerCase().includes(fieldKey) &&
-        profileDetail.toLowerCase().includes(fieldKey) &&
-        !concreteSkill &&
-        !pollSkill
-      if (!sameFieldEcho) {
-        return `${listingDetail}, which fits because ${profileDetail}.`
-      }
+    if (!overlapSkill) return ''
+    if (concreteSkill || (pollSkill && overlapSkill === pollSkill)) {
+      return `It mentions ${overlapSkill}, which fits because you want to use ${overlapSkill}.`
     }
-    if (listingDetail) return `${listingDetail}.`
-    if (location && profileDetail) return `It is listed in ${location}, which fits because ${profileDetail}.`
-    return ''
+    // Field appears in the listing title — short, non-circular line.
+    return `It matches your search for ${field}.`
   }
 
   switch (langOf(poll)) {

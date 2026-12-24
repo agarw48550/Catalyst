@@ -134,19 +134,35 @@ export async function PUT(request: Request) {
     let followUpAt = parsed.data.followUpAt
     let sentAt: string | undefined
 
+    // Status-only / metadata patches must not invent a draft with a null subject.
+    const hasDraftContent =
+      parsed.data.subject !== undefined ||
+      parsed.data.body !== undefined ||
+      parsed.data.toAddress !== undefined ||
+      parsed.data.contactPage !== undefined ||
+      parsed.data.evidenceUrl !== undefined
+
+    const { data: existingDraft } = await supabase
+      .from('cold_email_drafts')
+      .select('id, follow_up_at')
+      .eq('user_id', userId)
+      .eq('company_key', companyKey)
+      .maybeSingle()
+
+    if (!hasDraftContent && !existingDraft) {
+      return NextResponse.json(
+        apiErrorBody('APPLICATION_NOT_FOUND', 'No draft found for that company.'),
+        { status: 404 },
+      )
+    }
+
     if (
       outreachStatus &&
       outreachStatusSuggestsFollowUp(outreachStatus as OutreachTrackerStatus) &&
       parsed.data.suggestFollowUp !== false &&
       followUpAt === undefined
     ) {
-      const { data: existing } = await supabase
-        .from('cold_email_drafts')
-        .select('follow_up_at')
-        .eq('user_id', userId)
-        .eq('company_key', companyKey)
-        .maybeSingle()
-      if (!existing?.follow_up_at) followUpAt = defaultFollowUpAt()
+      if (!existingDraft?.follow_up_at) followUpAt = defaultFollowUpAt()
       sentAt = new Date().toISOString()
     }
 

@@ -17,6 +17,7 @@ import {
 } from '@/lib/jobs/filters'
 import { computeKeywordFit, fitBand } from '@/lib/jobs/fit'
 import { formatPostedAgo } from '@/lib/jobs/listing-extract'
+import { listingDisplayTitle } from '@/lib/jobs/company-from-title'
 import { formatPublicCompanyName } from '@/lib/jobs/location-match'
 import type { JobWidenNote } from '@/lib/jobs/widen-note'
 import { translateWidenNotes } from '@/lib/jobs/widen-note'
@@ -592,7 +593,7 @@ export function PublicJobBoard() {
             </div>
           ) : null}
 
-          {!searching && searched && jobs.length === 0 ? (
+          {!eligibilityBlocked && !searching && searched && jobs.length === 0 ? (
             <div className="hm-jobs__state" role="status">
               <h3>{t('jobs.emptyTitle')}</h3>
               <p>{t('jobs.empty')}</p>
@@ -617,7 +618,7 @@ export function PublicJobBoard() {
                       <div className="hm-jobs__identity">
                         <CompanyLogo company={job.company} url={job.url} />
                         <div>
-                          <h3>{job.title}</h3>
+                          <h3>{listingDisplayTitle(job.title)}</h3>
                           <p className="hm-jobs__company">
                             {formatPublicCompanyName(job.company) || job.company}
                           </p>

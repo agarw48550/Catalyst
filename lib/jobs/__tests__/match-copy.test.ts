@@ -78,23 +78,20 @@ describe('fallbackWhySuggested', () => {
     expect(why).not.toMatch(/remote work is verified/i)
   })
 
-  it('pairs location with a real profile reason for youth internships', () => {
+  it('omits why-lines with no skill/keyword overlap', () => {
     const why = fallbackWhySuggested(
-      { ...singaporePoll, field: 'software engineering', kind: 'internship' },
+      { ...singaporePoll, field: 'software engineering', kind: 'internship', skills: '' },
       {
-        title: 'Centre for Strategic Infocomm Technologies (IT Applications) at IT Applications',
+        title: 'Centre for Strategic Infocomm Technologies (IT Applications)',
         company: 'IT Applications',
-        interests: 'software engineering',
         age: 16,
         verifiedLocation: 'Singapore',
-      }
+      },
     )
-    expect(why).toMatch(/IT Applications|internship|student-friendly|listed in Singapore/i)
-    expect(why).not.toMatch(/Centre for Strategic Infocomm Technologies/)
-    expect(why).not.toMatch(/youth-friendly internship/)
+    expect(why).toBe('')
   })
 
-  it('never returns a circular field tautology for adults', () => {
+  it('never returns location + early-career filler for adults', () => {
     const why = fallbackWhySuggested(
       { ...singaporePoll, field: 'software engineering', kind: 'job', skills: '' },
       {
@@ -104,8 +101,8 @@ describe('fallbackWhySuggested', () => {
         verifiedLocation: 'Singapore',
       },
     )
-    expect(why).not.toMatch(/lines up with software engineering.*exploring software engineering/i)
-    expect(why === '' || /listed in Singapore|internship|early-career/i.test(why)).toBe(true)
+    expect(why).toBe('')
+    expect(why).not.toMatch(/listed in Singapore|early-career/i)
   })
 
   it('prefers a concrete skill overlap over field echo', () => {
@@ -118,7 +115,7 @@ describe('fallbackWhySuggested', () => {
       },
     )
     expect(why).toMatch(/Python/i)
-    expect(why).not.toMatch(/exploring software engineering/i)
+    expect(why).not.toMatch(/exploring software engineering|listed in Singapore|early-career/i)
   })
 })
 

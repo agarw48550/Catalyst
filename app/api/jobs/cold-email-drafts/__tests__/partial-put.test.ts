@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockRequire, mockUpsert, upsertPayload } = vi.hoisted(() => {
+const { mockRequire, mockUpsert, upsertPayload, existingDraft } = vi.hoisted(() => {
   const upsertPayload: { last: Record<string, unknown> | null } = { last: null }
+  const existingDraft: { row: { id: string; follow_up_at: string | null } | null } = {
+    row: { id: 'd1', follow_up_at: null },
+  }
   const mockUpsert = vi.fn((row: Record<string, unknown>) => {
     upsertPayload.last = row
     const chain: Record<string, unknown> = {}
@@ -27,6 +30,7 @@ const { mockRequire, mockUpsert, upsertPayload } = vi.hoisted(() => {
     mockRequire: vi.fn().mockResolvedValue('user_test'),
     mockUpsert,
     upsertPayload,
+    existingDraft,
   }
 })
 
@@ -38,7 +42,7 @@ vi.mock('@/lib/supabase-clerk', () => ({
       select: vi.fn(() => ({
         eq: vi.fn(() => ({
           eq: vi.fn(() => ({
-            maybeSingle: vi.fn(async () => ({ data: { follow_up_at: null }, error: null })),
+            maybeSingle: vi.fn(async () => ({ data: existingDraft.row, error: null })),
           })),
         })),
       })),
@@ -57,6 +61,7 @@ describe('PUT /api/jobs/cold-email-drafts partial update', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     upsertPayload.last = null
+    existingDraft.row = { id: 'd1', follow_up_at: null }
     mockRequire.mockResolvedValue('user_test')
   })
 
@@ -78,5 +83,22 @@ describe('PUT /api/jobs/cold-email-drafts partial update', () => {
     expect(upsertPayload.last).not.toHaveProperty('body')
     expect(upsertPayload.last).not.toHaveProperty('subject')
     expect(upsertPayload.last?.outreach_status).toBe('sent')
+  })
+
+  it('returns 404 for status-only PUT when no draft exists', async () => {
+    existingDraft.row = null
+    const response = await PUT(
+      new Request('http://localhost/api/jobs/cold-email-drafts', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          company: 'Missing Co',
+          companyKey: 'missing',
+          outreachStatus: 'sent',
+        }),
+      }),
+    )
+    expect(response.status).toBe(404)
+    expect(mockUpsert).not.toHaveBeenCalled()
   })
 })

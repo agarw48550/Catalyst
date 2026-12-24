@@ -15,6 +15,7 @@ import type { GeoHeaders, ResolvedLocation } from './location-context'
 import type { JobPoll } from './poll'
 import { listingIdentityKey } from './listing-url'
 import { validateListingUrls } from './url-validate'
+import { listingDisplayTitle } from './company-from-title'
 import { displayCompanyName } from './location-match'
 import { shouldDropForYouthOrInternship } from './filters'
 import type { JobWidenNote } from './widen-note'
@@ -87,7 +88,7 @@ export function candidateToListing(candidate: JobCandidate, poll: JobPoll): JobL
   const idSeed = `${candidate.source}:${candidate.url || candidate.title}:${candidate.company}`
   return {
     id: listingId(idSeed),
-    title: candidate.title,
+    title: listingDisplayTitle(candidate.title),
     company: displayCompanyName(candidate.company) || candidate.company,
     location: candidate.location,
     description: candidate.description || '',
