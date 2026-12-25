@@ -50,6 +50,8 @@ function consented(body: Record<string, unknown>) {
   return {
     consentToAiRewrite: true,
     acknowledgeAiMistakes: true,
+    // Unit tests exercise the sync path; async jobs need migration 009 + after().
+    sync: true,
     ...body,
   }
 }

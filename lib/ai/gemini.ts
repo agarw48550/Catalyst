@@ -293,7 +293,11 @@ async function callOpenRouter(request: GeminiRequest): Promise<GeminiResponse> {
 
   const orModel = config.optional.openrouter.defaultModel
   const startTime = Date.now()
-  const timeoutMs = Math.max(request.timeoutMs ?? 0, OPENROUTER_FALLBACK_TIMEOUT_MS)
+  // Honor an explicit (deadline-capped) timeout; only default to 55s when unspecified.
+  const timeoutMs =
+    request.timeoutMs != null && request.timeoutMs > 0
+      ? request.timeoutMs
+      : OPENROUTER_FALLBACK_TIMEOUT_MS
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
 
@@ -391,12 +395,14 @@ export async function generateWithFallback(request: GeminiRequest): Promise<Gemi
 
     try {
       console.log('⚡ Falling back to OpenRouter...')
+      const preferred =
+        request.timeoutMs != null && request.timeoutMs > 0
+          ? request.timeoutMs
+          : OPENROUTER_FALLBACK_TIMEOUT_MS
       return await callOpenRouter({
         ...request,
-        timeoutMs: Math.min(
-          Math.max(request.timeoutMs ?? 0, OPENROUTER_FALLBACK_TIMEOUT_MS),
-          left,
-        ),
+        // Never force a 55s floor when the wall deadline has less remaining.
+        timeoutMs: Math.min(preferred, left),
       })
     } catch (orError: any) {
       console.warn(`OpenRouter failed: ${orError.message?.slice(0, 150)}`)

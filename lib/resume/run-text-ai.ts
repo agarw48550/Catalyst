@@ -4,15 +4,15 @@ import { callOpenRouter, RESUME_VL_MODEL, type OpenRouterImagePart } from '@/lib
 
 /**
  * Short per-model budget for each Gemma attempt before OpenRouter.
- * Two × 12s + ~55s Nemotron stays under the browser review/tailor budgets.
  */
 export const RESUME_TEXT_MODEL_TIMEOUT_MS = 12_000
 
 /**
- * Absolute wall budget for a resume AI call so the server answers before the
- * browser gives up (review 100s / tailor 130s). Leave margin for JSON parse + truth-guard.
+ * Sync / client-facing wall budget for a single resume AI request (covers every
+ * attempt including one format retry). Must stay under the browser timeout.
+ * Async background tailor jobs use a longer budget via processTailorJob.
  */
-export const RESUME_REQUEST_DEADLINE_MS = 110_000
+export const RESUME_REQUEST_DEADLINE_MS = 100_000
 
 /**
  * Prefer fast Gemma text models when no page images; use VL only when needed.
@@ -32,6 +32,11 @@ export async function runResumeTextAi(opts: {
     return extractLastJsonObject(raw)
   }
   const deadlineAt = opts.deadlineAt ?? Date.now() + RESUME_REQUEST_DEADLINE_MS
+
+  if (Date.now() >= deadlineAt) {
+    const { AI_PROVIDERS_BUSY_MESSAGE } = await import('@/lib/api/ai-busy')
+    throw new Error(AI_PROVIDERS_BUSY_MESSAGE)
+  }
 
   if (opts.images?.length) {
     const left = Math.max(5_000, deadlineAt - Date.now())

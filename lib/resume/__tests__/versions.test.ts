@@ -2,11 +2,14 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   clearResumeDraft,
   clearResumeReview,
+  clearTailorSession,
   listResumeVersions,
   loadResumeDraft,
   loadResumeReview,
+  loadTailorSession,
   persistResumeDraft,
   persistResumeReview,
+  persistTailorSession,
   pushResumeVersion,
 } from '@/lib/resume/versions'
 
@@ -39,5 +42,22 @@ describe('resume versions storage', () => {
     expect(loadResumeReview('app-2')).toBeNull()
     clearResumeReview('app-1')
     expect(loadResumeReview('app-1')).toBeNull()
+  })
+
+  it('persists pending tailor session and card choices', () => {
+    persistTailorSession('app-1', {
+      jobId: '11111111-1111-4111-8111-111111111111',
+      sourceResumeText: 'Original',
+      result: { atsScore: 80 },
+      changes: [{ id: 'c1', before: 'a', after: 'b', why: 'w', status: 'pending' }],
+      tailoredDraft: 'Draft',
+      savedAt: '2026-12-25T00:00:00.000Z',
+    })
+    expect(loadTailorSession('app-1')).toMatchObject({
+      tailoredDraft: 'Draft',
+      result: { atsScore: 80 },
+    })
+    clearTailorSession('app-1')
+    expect(loadTailorSession('app-1')).toBeNull()
   })
 })

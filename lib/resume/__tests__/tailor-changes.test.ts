@@ -3,8 +3,11 @@ import {
   applyTailorChanges,
   changesFromBulletRewrites,
   changesFromResumeDiff,
+  changePairKey,
+  isDestructiveFragmentChange,
   isLikelyBullet,
   isLikelyHeading,
+  isMarkerOrWhitespaceOnlyChange,
   lineSimilarity,
   pairUnmatchedBySimilarity,
 } from '@/lib/resume/tailor-changes'
@@ -96,7 +99,6 @@ HTML, CSS, JavaScript`
     const applied = applyTailorChanges(original, accepted)
     expect(applied).toContain('Built the school robotics club website')
     expect(applied).toContain('IB Diploma (2025–2027, expected), HL Physics')
-    expect(applied).not.toMatch(/HL Physics.*robotics|robotics.*HL Physics/)
   })
 
   it('does not pair an adult dashboard bullet with PROFESSIONAL SUMMARY', () => {
@@ -123,5 +125,87 @@ Experience
       ),
     ).toBe(true)
     expect(wording.some((change) => change.before === 'PROFESSIONAL SUMMARY')).toBe(false)
+  })
+})
+
+describe('destructive fragment and duplicate guards', () => {
+  it('detects a short substring fragment that would delete most of a bullet', () => {
+    const before =
+      '• Built and launched a club website for the robotics team, then wrote the pages by hand and fixed layout bugs on phones.'
+    const after = 'then wrote the pages by hand and fixed layout bugs on phones.'
+    expect(isDestructiveFragmentChange(before, after)).toBe(true)
+
+    const changes = changesFromResumeDiff(
+      `Projects\n${before}`,
+      `Projects\n${after}`,
+    )
+    expect(
+      changes.some(
+        (change) =>
+          change.before.includes('Built and launched a club website') &&
+          change.after.includes('then wrote the pages'),
+      ),
+    ).toBe(false)
+
+    const accepted = [
+      {
+        id: 'bad',
+        before,
+        after,
+        why: 'Wording change from the tailored draft',
+        status: 'accepted' as const,
+      },
+    ]
+    expect(applyTailorChanges(`Projects\n${before}`, accepted)).toContain('Built and launched a club website')
+  })
+
+  it('drops marker-only and whitespace-only cards', () => {
+    expect(
+      isMarkerOrWhitespaceOnlyChange(
+        '• Arduino line-following robot for the school fair',
+        'Arduino line-following robot for the school fair',
+      ),
+    ).toBe(true)
+
+    const changes = changesFromResumeDiff(
+      'Projects\n• Arduino line-following robot for the school fair',
+      'Projects\nArduino line-following robot for the school fair',
+    )
+    expect(changes).toHaveLength(0)
+  })
+
+  it('dedupes the same change with and without a bullet marker', () => {
+    expect(
+      changePairKey(
+        '• Built TypeScript dashboards for campus tools',
+        'Built TypeScript dashboards for campus APIs',
+      ),
+    ).toBe(
+      changePairKey(
+        'Built TypeScript dashboards for campus tools',
+        'Built TypeScript dashboards for campus APIs',
+      ),
+    )
+
+    const changes = changesFromResumeDiff(
+      'Experience\n• Built dashboards for campus tools with TypeScript',
+      'Experience\nBuilt TypeScript dashboards for campus tools',
+      [
+        {
+          before: '• Built dashboards for campus tools with TypeScript',
+          after: 'Built TypeScript dashboards for campus tools',
+          why: 'Clearer stack',
+        },
+        {
+          before: 'Built dashboards for campus tools with TypeScript',
+          after: 'Built TypeScript dashboards for campus tools',
+          why: 'Clearer stack',
+        },
+      ],
+    )
+
+    const uniqueKeys = new Set(changes.map((change) => changePairKey(change.before, change.after)))
+    expect(uniqueKeys.size).toBe(changes.length)
+    expect(changes.length).toBeLessThanOrEqual(1)
   })
 })

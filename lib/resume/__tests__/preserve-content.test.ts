@@ -41,7 +41,7 @@ HTML, CSS, JavaScript, Figma, Arduino`
     expect(resumeContentComplete(teenResume, shrunk)).toBe(false)
   })
 
-  it('merges missing bullets back into the tailored draft', () => {
+  it('re-inserts missing bullets into their original section', () => {
     const shrunk = `Aanya Mehta
 Education
 IB Diploma (2025–2027, expected), HL Physics
@@ -55,6 +55,17 @@ HTML, CSS, JavaScript, Figma, Arduino`
     expect(merged).toMatch(/robotics club website/i)
     expect(merged).toMatch(/Mentored two classmates/i)
     expect(resumeContentComplete(teenResume, merged)).toBe(true)
+
+    const projectsIdx = merged.indexOf('Projects')
+    const skillsIdx = merged.indexOf('Skills')
+    const roboticsIdx = merged.search(/robotics club website/i)
+    const mentoredIdx = merged.search(/Mentored two classmates/i)
+    expect(projectsIdx).toBeGreaterThanOrEqual(0)
+    expect(skillsIdx).toBeGreaterThan(projectsIdx)
+    expect(roboticsIdx).toBeGreaterThan(projectsIdx)
+    expect(roboticsIdx).toBeLessThan(skillsIdx)
+    expect(mentoredIdx).toBeGreaterThan(projectsIdx)
+    expect(mentoredIdx).toBeLessThan(skillsIdx)
   })
 
   it('passes when every preserve line is still covered after rephrase', () => {

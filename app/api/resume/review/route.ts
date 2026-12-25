@@ -12,8 +12,8 @@ import { LANGUAGE_NAMES } from '@/lib/i18n/languages'
 import { userAgeFromClerkUser } from '@/lib/jobs/user-age'
 import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 
-/** Keep under client REVIEW_TIMEOUT_MS (100s) with margin for a one-shot format retry. */
-export const maxDuration = 110
+/** Keep under client REVIEW_TIMEOUT_MS (130s); wall deadline is RESUME_REQUEST_DEADLINE_MS. */
+export const maxDuration = 120
 
 type JobContext =
   | { error: 'APPLICATION_NOT_FOUND' | 'JOB_DESCRIPTION_REQUIRED' }
