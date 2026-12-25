@@ -1,5 +1,6 @@
 import { GoogleGenerativeAI } from '@google/generative-ai'
 import { config } from '@/config'
+import { filterCoolModels, isModelCool, markModelCool } from '@/lib/ai/model-cooldown'
 import { logApiCall } from '@/lib/logger'
 
 /**
@@ -39,6 +40,8 @@ export interface GeminiRequest {
   maxTokens?: number
   systemInstruction?: string
   timeoutMs?: number
+  /** Absolute epoch ms; fail fast with a retryable busy error when exceeded. */
+  deadlineAt?: number
   /**
    * When true, OpenRouter may use `reasoning` only if it contains a JSON object.
    * Leave false for free-text so chain-of-thought never reaches users.
@@ -76,6 +79,8 @@ interface GeminiContentsRequest {
   maxTokens?: number
   systemInstruction?: string
   timeoutMs?: number
+  /** Absolute epoch ms; skip remaining models and fail fast when exceeded. */
+  deadlineAt?: number
 }
 
 export const RESUME_MODEL_CANDIDATES = [
@@ -100,6 +105,21 @@ function is429Error(error: any): boolean {
   return error?.status === 429 || msg.includes('429') || msg.includes('Too Many Requests') || msg.includes('quota')
 }
 
+function shouldCoolModel(error: { status?: number; message?: string } | null): boolean {
+  if (!error) return false
+  const status = Number(error.status) || 0
+  const msg = error.message || ''
+  return (
+    status === 503 ||
+    status === 502 ||
+    status === 500 ||
+    status === 504 ||
+    status === 429 ||
+    /timeout/i.test(msg) ||
+    is429Error(error)
+  )
+}
+
 function getAvailableKeys(clients: Map<string, GoogleGenerativeAI>) {
   const availableKeys = config.gemini.fallbackOrder.filter((keyType) => clients.has(keyType))
 
@@ -118,6 +138,7 @@ async function generateContentWithCandidates({
   maxTokens,
   systemInstruction,
   timeoutMs,
+  deadlineAt,
 }: GeminiContentsRequest): Promise<GeminiResponse> {
   if (modelCandidates.length === 0) {
     throw new Error('At least one Gemini model candidate is required.')
@@ -127,10 +148,23 @@ async function generateContentWithCandidates({
   const clients = getClients()
   const availableKeys = getAvailableKeys(clients)
   const requestedModel = modelCandidates[0]
+  const liveCandidates = filterCoolModels(modelCandidates)
+
+  if (liveCandidates.length === 0) {
+    throw Object.assign(
+      new Error(`All Gemini models are cooling down after recent failures. Last model: ${requestedModel}`),
+      { status: 503 },
+    )
+  }
 
   let lastError: Error | null = null
 
-  for (const model of modelCandidates) {
+  for (const model of liveCandidates) {
+    if (deadlineAt != null && Date.now() >= deadlineAt) {
+      throw Object.assign(new Error('Resume AI deadline exceeded before model attempt'), { status: 504 })
+    }
+    if (isModelCool(model)) continue
+
     for (const keyType of availableKeys) {
       const client = clients.get(keyType)!
 
@@ -209,8 +243,14 @@ async function generateContentWithCandidates({
           continue
         }
 
+        if (shouldCoolModel(error)) {
+          markModelCool(model)
+          console.log(`❄ ${model} marked cool after ${error?.status || 'error'} — skipping for a few minutes`)
+        }
+
         const status = Number(error?.status) || 0
-        const unavailable = status === 503 || status === 502 || status === 500 || is429Error(error)
+        const unavailable =
+          status === 503 || status === 502 || status === 500 || status === 504 || is429Error(error)
         console.log(
           `⚠ ${model} failed (${unavailable ? `status ${status || '429'}` : 'error'}) — switching to next model...`,
         )
@@ -325,23 +365,44 @@ async function callOpenRouter(request: GeminiRequest): Promise<GeminiResponse> {
 
 /**
  * Product text generation: try the two locked Gemma candidates, then OpenRouter Nemotron.
+ * Skips models still in cooldown after a recent 503/timeout.
  */
 export async function generateWithFallback(request: GeminiRequest): Promise<GeminiResponse> {
+  const deadlineAt = request.deadlineAt
+  const remainingForOpenRouter = () =>
+    deadlineAt == null ? OPENROUTER_FALLBACK_TIMEOUT_MS : Math.max(0, deadlineAt - Date.now())
+
   try {
     return await generateGeminiOnly({
       ...request,
       modelCandidates: [...RESUME_MODEL_CANDIDATES],
-      // Resume review/tailor pass a longer budget; other callers keep the short default.
+      // Short per-model budget so two Gemma failures leave room for OpenRouter.
       timeoutMs: request.timeoutMs ?? 12_000,
+      deadlineAt,
     })
   } catch (geminiError: any) {
     console.warn(`Gemini failed: ${geminiError.message?.slice(0, 150)}`)
 
+    const left = remainingForOpenRouter()
+    if (left < 15_000) {
+      const { AI_PROVIDERS_BUSY_MESSAGE } = await import('@/lib/api/ai-busy')
+      throw new Error(AI_PROVIDERS_BUSY_MESSAGE)
+    }
+
     try {
       console.log('⚡ Falling back to OpenRouter...')
-      return await callOpenRouter(request)
+      return await callOpenRouter({
+        ...request,
+        timeoutMs: Math.min(
+          Math.max(request.timeoutMs ?? 0, OPENROUTER_FALLBACK_TIMEOUT_MS),
+          left,
+        ),
+      })
     } catch (orError: any) {
       console.warn(`OpenRouter failed: ${orError.message?.slice(0, 150)}`)
+      if (shouldCoolModel(orError)) {
+        markModelCool(`openrouter/${config.optional.openrouter.defaultModel}`)
+      }
       const { AI_PROVIDERS_BUSY_MESSAGE } = await import('@/lib/api/ai-busy')
       throw new Error(AI_PROVIDERS_BUSY_MESSAGE)
     }
@@ -365,6 +426,7 @@ export async function generateGeminiOnly(
     maxTokens: request.maxTokens,
     systemInstruction: request.systemInstruction,
     timeoutMs: request.timeoutMs,
+    deadlineAt: request.deadlineAt,
   })
 }
 

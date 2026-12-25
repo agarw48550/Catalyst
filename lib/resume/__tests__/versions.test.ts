@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   clearResumeDraft,
+  clearResumeReview,
   listResumeVersions,
   loadResumeDraft,
+  loadResumeReview,
   persistResumeDraft,
+  persistResumeReview,
   pushResumeVersion,
 } from '@/lib/resume/versions'
 
@@ -28,5 +31,13 @@ describe('resume versions storage', () => {
     expect(loadResumeDraft('app-1')).toBe('draft text')
     clearResumeDraft('app-1')
     expect(loadResumeDraft('app-1')).toBeNull()
+  })
+
+  it('persists the last review per application', () => {
+    persistResumeReview('app-1', { summary: 'Looks clear', lookNotes: ['Spacing'] })
+    expect(loadResumeReview('app-1')).toEqual({ summary: 'Looks clear', lookNotes: ['Spacing'] })
+    expect(loadResumeReview('app-2')).toBeNull()
+    clearResumeReview('app-1')
+    expect(loadResumeReview('app-1')).toBeNull()
   })
 })

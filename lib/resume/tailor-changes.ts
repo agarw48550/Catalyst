@@ -52,9 +52,101 @@ function lcsLinePairs(a: string[], b: string[]): Array<{ ai: number; bi: number 
   return pairs
 }
 
+const SECTION_HEADING_RE =
+  /^(?:professional\s+summary|summary|objective|experience|work\s+experience|education|skills|technical\s+skills|projects|certifications?|activities|achievements|volunteer|extracurriculars?|leadership|awards?)\s*:?\s*$/i
+
+/** Minimum token Jaccard similarity to treat two unmatched lines as a wording change. */
+export const MIN_DIFF_SIMILARITY = 0.34
+
+function normalizeTokens(line: string): string[] {
+  return line
+    .toLowerCase()
+    .replace(/[^a-z0-9+#.]+/g, ' ')
+    .split(/\s+/)
+    .filter((token) => token.length > 1)
+}
+
+export function lineSimilarity(a: string, b: string): number {
+  const left = new Set(normalizeTokens(a))
+  const right = new Set(normalizeTokens(b))
+  if (left.size === 0 || right.size === 0) return 0
+  let intersection = 0
+  for (const token of left) {
+    if (right.has(token)) intersection += 1
+  }
+  const union = left.size + right.size - intersection
+  return union === 0 ? 0 : intersection / union
+}
+
+export function isLikelyHeading(line: string): boolean {
+  const trimmed = line.trim()
+  if (!trimmed) return false
+  if (SECTION_HEADING_RE.test(trimmed)) return true
+  if (trimmed.length <= 42 && /^[A-Z][A-Z\s&/.'-]{2,}$/.test(trimmed)) return true
+  return false
+}
+
+export function isLikelyBullet(line: string): boolean {
+  const trimmed = line.trim()
+  if (/^[-*•·▪▸►]\s+/.test(trimmed)) return true
+  // Long content rows that are not headings behave like bullets for pairing rules
+  return trimmed.length > 48 && !isLikelyHeading(trimmed)
+}
+
+function compatiblePair(before: string, after: string): boolean {
+  if (isLikelyHeading(before) && isLikelyBullet(after)) return false
+  if (isLikelyBullet(before) && isLikelyHeading(after)) return false
+  if (isLikelyHeading(before) !== isLikelyHeading(after)) return false
+  return true
+}
+
+/**
+ * Pair unmatched lines by similarity. Never pair a heading with a bullet.
+ * Drop low-similarity pairs — fewer cards beat wrong cards.
+ */
+export function pairUnmatchedBySimilarity(
+  unmatchedBefore: string[],
+  unmatchedAfter: string[],
+  minSimilarity = MIN_DIFF_SIMILARITY,
+): Array<{ before: string; after: string; score: number }> {
+  const usedAfter = new Set<number>()
+  const pairs: Array<{ before: string; after: string; score: number; bi: number; ai: number }> = []
+
+  for (let bi = 0; bi < unmatchedBefore.length; bi += 1) {
+    const before = unmatchedBefore[bi]
+    let bestScore = 0
+    let bestAi = -1
+    for (let ai = 0; ai < unmatchedAfter.length; ai += 1) {
+      if (usedAfter.has(ai)) continue
+      const after = unmatchedAfter[ai]
+      if (!compatiblePair(before, after)) continue
+      const score = lineSimilarity(before, after)
+      if (score > bestScore) {
+        bestScore = score
+        bestAi = ai
+      }
+    }
+    if (bestAi >= 0 && bestScore >= minSimilarity) {
+      usedAfter.add(bestAi)
+      pairs.push({
+        before,
+        after: unmatchedAfter[bestAi],
+        score: bestScore,
+        bi,
+        ai: bestAi,
+      })
+    }
+  }
+
+  return pairs
+    .sort((a, b) => b.score - a.score)
+    .map(({ before, after, score }) => ({ before, after, score }))
+}
+
 /**
  * Pair changed lines via LCS so inserts/deletes do not shift unrelated bullets.
- * Model bulletRewrites stay first; remaining unmatched diffs are appended.
+ * Remaining unmatched diffs are similarity-paired (never heading↔bullet).
+ * Model bulletRewrites stay first.
  */
 export function changesFromResumeDiff(
   original: string,
@@ -78,19 +170,22 @@ export function changesFromResumeDiff(
     .map((line, index) => ({ line, index }))
     .filter((row) => !matchedTailored.has(row.index))
 
+  const similarityPairs = pairUnmatchedBySimilarity(
+    unmatchedBefore.map((row) => row.line),
+    unmatchedAfter.map((row) => row.line),
+  )
+
   const extra: TailorChange[] = []
-  const pairCount = Math.min(unmatchedBefore.length, unmatchedAfter.length)
-  for (let i = 0; i < pairCount; i += 1) {
-    const before = unmatchedBefore[i].line
-    const after = unmatchedAfter[i].line
-    if (!before || !after || before === after) continue
-    const key = `${before}=>${after}`
+  for (const pair of similarityPairs) {
+    if (!pair.before || !pair.after || pair.before === pair.after) continue
+    const key = `${pair.before}=>${pair.after}`
     if (seen.has(key)) continue
     seen.add(key)
+    const originalIndex = unmatchedBefore.find((row) => row.line === pair.before)?.index ?? 0
     extra.push({
-      id: `diff-${unmatchedBefore[i].index}-${before.slice(0, 12)}`,
-      before,
-      after,
+      id: `diff-${originalIndex}-${pair.before.slice(0, 12)}`,
+      before: pair.before,
+      after: pair.after,
       why: 'Wording change from the tailored draft',
       status: 'pending',
     })

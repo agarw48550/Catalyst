@@ -31,7 +31,11 @@ export async function fetchWithTimeout(
   }
 }
 
-/** Above worst-case server chain: Gemma×2 (20s) + OpenRouter (~55s) ≈ 95s review; tailor allows longer generation. */
+/**
+ * Above worst-case server chain with short Gemma budgets:
+ * Gemma×2 (12s) + OpenRouter (~55s) ≈ 79s, plus one format/coverage retry margin.
+ * Server returns AI_BUSY before these fire when the deadline is exhausted.
+ */
 export const REVIEW_TIMEOUT_MS = 100_000
 export const TAILOR_TIMEOUT_MS = 130_000
 export const IMPROVE_TIMEOUT_MS = 60_000

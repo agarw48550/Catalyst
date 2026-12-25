@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { resetModelCooldowns } from '@/lib/ai/model-cooldown'
 
 const { mockGenerateContent, mockGetGenerativeModel, mockLogApiCall } = vi.hoisted(() => ({
   mockGenerateContent: vi.fn(),
@@ -21,6 +22,7 @@ import * as gemini from '../gemini'
 describe('Gemma to OpenRouter fallback', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    resetModelCooldowns()
     vi.stubEnv('GEMINI_API_KEY', 'google-key')
     vi.stubEnv('OPENROUTER_API_KEY', 'openrouter-key')
     vi.stubEnv('DEEPSEEK_API_KEY', 'deepseek-key-that-must-not-be-used')
@@ -78,5 +80,33 @@ describe('Gemma to OpenRouter fallback', () => {
 
     expect(fetch).toHaveBeenCalledOnce()
     expect(String(vi.mocked(fetch).mock.calls[0][0])).toContain('openrouter.ai')
+  })
+
+  it('skips a Gemma model still cool after a prior 503 and goes to OpenRouter', async () => {
+    mockGenerateContent.mockRejectedValue(Object.assign(new Error('503 unavailable'), { status: 503 }))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(() =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify({
+              choices: [{ message: { content: 'Nemotron after cool skip' } }],
+              usage: { total_tokens: 9 },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          ),
+        ),
+      ),
+    )
+
+    const generateWithFallback = gemini.generateWithFallback
+    await generateWithFallback({ prompt: 'first', timeoutMs: 50 })
+    mockGenerateContent.mockClear()
+    vi.mocked(fetch).mockClear()
+
+    const second = await generateWithFallback({ prompt: 'second', timeoutMs: 50 })
+    expect(mockGenerateContent).not.toHaveBeenCalled()
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(second.text).toBe('Nemotron after cool skip')
   })
 })

@@ -66,3 +66,33 @@ export function clearResumeDraft(scope: string) {
   if (typeof window === 'undefined') return
   window.localStorage.removeItem(draftKey(scope))
 }
+
+function reviewKey(scope: string) {
+  return `catalyst-resume-review:${scope}`
+}
+
+/** Persist the last successful resume review for an application (local only). */
+export function persistResumeReview(scope: string, review: unknown) {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(reviewKey(scope), JSON.stringify(review))
+  } catch {
+    // Quota / private mode — ignore
+  }
+}
+
+export function loadResumeReview<T = unknown>(scope: string): T | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(reviewKey(scope))
+    if (!raw) return null
+    return JSON.parse(raw) as T
+  } catch {
+    return null
+  }
+}
+
+export function clearResumeReview(scope: string) {
+  if (typeof window === 'undefined') return
+  window.localStorage.removeItem(reviewKey(scope))
+}

@@ -36,7 +36,9 @@ import {
   clearResumeDraft,
   listResumeVersions,
   loadResumeDraft,
+  loadResumeReview,
   persistResumeDraft,
+  persistResumeReview,
   pushResumeVersion,
   type ResumeVersion,
 } from '@/lib/resume/versions'
@@ -121,6 +123,8 @@ export function ResumeTailorPanel({
       setDraftText(initialResumeText)
     }
     setVersions(listResumeVersions(scope))
+    const storedReview = loadResumeReview<ReviewPayload>(scope)
+    if (storedReview) setReview(storedReview)
   }, [initialResumeText, scope])
 
   useEffect(() => {
@@ -293,14 +297,15 @@ export function ResumeTailorPanel({
         ? [
             { at: 0, step: 1, label: 'Reading your resume…' },
             { at: 8_000, step: 2, label: 'Matching to the job…' },
-            { at: 40_000, step: 2, label: 'Still matching — this can take a minute…' },
-            { at: 70_000, step: 3, label: 'Writing review notes…' },
+            { at: 30_000, step: 2, label: 'Still matching — trying another model if needed…' },
+            { at: 55_000, step: 3, label: 'Writing review notes…' },
           ]
         : [
             { at: 0, step: 1, label: 'Reading your resume…' },
             { at: 8_000, step: 2, label: 'Matching to the job…' },
-            { at: 45_000, step: 2, label: 'Still matching — this can take a minute…' },
-            { at: 90_000, step: 3, label: 'Checking facts from your resume…' },
+            { at: 30_000, step: 2, label: 'Still matching — trying another model if needed…' },
+            { at: 70_000, step: 3, label: 'Writing the tailored draft…' },
+            { at: 95_000, step: 3, label: 'Checking facts from your resume…' },
           ]
     for (const stage of stages) {
       const timer = setTimeout(() => {
@@ -355,7 +360,9 @@ export function ResumeTailorPanel({
       if (model) setActiveModelHint(model.replace(/^openrouter\//, ''))
       setProgressStep(3)
       setProgressStage('Writing review notes')
-      setReview(await response.json())
+      const reviewPayload = (await response.json()) as ReviewPayload
+      setReview(reviewPayload)
+      persistResumeReview(scope, reviewPayload)
     } catch (reviewError: unknown) {
       clearProgressTimers()
       setProgressStage(null)

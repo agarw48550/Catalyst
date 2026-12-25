@@ -6,6 +6,8 @@ const { mockRunResumeTextAi } = vi.hoisted(() => ({
 
 vi.mock('@/lib/resume/run-text-ai', () => ({
   runResumeTextAi: mockRunResumeTextAi,
+  RESUME_TEXT_MODEL_TIMEOUT_MS: 12_000,
+  RESUME_REQUEST_DEADLINE_MS: 110_000,
 }))
 
 vi.mock('@clerk/nextjs/server', () => ({
@@ -154,6 +156,51 @@ describe('POST /api/resume/tailor', () => {
     expect(requestArg.prompt).toContain(longResume)
     expect(requestArg.prompt).toContain(longJobDescription)
     expect(requestArg.prompt).toContain('Keep the tailored resume body in English')
+    expect(requestArg.prompt).toMatch(/Do not inflate wording/i)
+    expect(requestArg.prompt).toMatch(/Keep every original section heading/i)
+  })
+
+  it('merges dropped teen bullets back into the tailored resume', async () => {
+    const teenResume = `Aanya Mehta
+Education
+IB Diploma
+Projects
+• School robotics club website — HTML, CSS, JavaScript
+• Designed the full layout in Figma for the Arduino weather station
+• Mentored two classmates on Arduino basics
+Skills
+HTML, CSS, JavaScript, Figma, Arduino`
+
+    mockRunResumeTextAi.mockResolvedValue({
+      text: JSON.stringify(
+        validCheckerResult({
+          tailoredResume: `Aanya Mehta
+Education
+IB Diploma
+Projects
+• Designed the layout in Figma
+• Arduino
+Skills
+HTML, CSS, JavaScript, Figma, Arduino`,
+          atsScore: 70,
+        }),
+      ),
+      model: 'openrouter/nvidia/nemotron-3.5-super-vl:free',
+    })
+
+    const response = await POST(
+      makeRequest(
+        consented({
+          resumeText: teenResume,
+          jobDescription: SAMPLE_JD,
+        }),
+      ),
+    )
+    const payload = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(payload.tailoredResume).toMatch(/robotics club website/i)
+    expect(payload.tailoredResume).toMatch(/Mentored two classmates/i)
   })
 
   it('instructs the model to write coaching notes in the requested language', async () => {
@@ -284,6 +331,8 @@ describe('POST /api/resume/tailor', () => {
     vi.resetModules()
     vi.doMock('@/lib/resume/run-text-ai', () => ({
       runResumeTextAi: mockRunResumeTextAi,
+      RESUME_TEXT_MODEL_TIMEOUT_MS: 12_000,
+      RESUME_REQUEST_DEADLINE_MS: 110_000,
     }))
     vi.doMock('@clerk/nextjs/server', () => ({
       clerkClient: vi.fn(async () => ({
