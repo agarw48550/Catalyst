@@ -6,6 +6,10 @@ const { mockRunResumeTextAi } = vi.hoisted(() => ({
 
 vi.mock('@/lib/resume/run-text-ai', () => ({
   runResumeTextAi: mockRunResumeTextAi,
+  RESUME_TEXT_MODEL_TIMEOUT_MS: 12_000,
+  RESUME_REQUEST_DEADLINE_MS: 110_000,
+  RESUME_REVIEW_DEADLINE_MS: 100_000,
+  RESUME_TAILOR_SYNC_DEADLINE_MS: 140_000,
 }))
 
 vi.mock('@clerk/nextjs/server', () => ({
@@ -48,6 +52,8 @@ function consented(body: Record<string, unknown>) {
   return {
     consentToAiRewrite: true,
     acknowledgeAiMistakes: true,
+    // Unit tests exercise the sync path; async jobs need migration 009 + after().
+    sync: true,
     ...body,
   }
 }
@@ -154,6 +160,55 @@ describe('POST /api/resume/tailor', () => {
     expect(requestArg.prompt).toContain(longResume)
     expect(requestArg.prompt).toContain(longJobDescription)
     expect(requestArg.prompt).toContain('Keep the tailored resume body in English')
+    expect(requestArg.prompt).toMatch(/Do not inflate wording/i)
+    expect(requestArg.prompt).toMatch(/Keep every original section heading/i)
+  })
+
+  it('merges dropped teen bullets back into the tailored resume', async () => {
+    const teenResume = `Aanya Mehta
+Education
+IB Diploma
+Projects
+• School robotics club website — HTML, CSS, JavaScript — wrote the pages by hand, and fixed layout bugs on phones.
+• Designed the full layout in Figma for the Arduino weather station
+• Mentored two classmates on Arduino basics
+Skills
+HTML, CSS, JavaScript, Figma, Arduino`
+
+    mockRunResumeTextAi.mockResolvedValue({
+      text: JSON.stringify(
+        validCheckerResult({
+          tailoredResume: `Aanya Mehta
+Education
+IB Diploma
+Projects
+School robotics club website — HTML, CSS, JavaScript
+• …wrote the pages by hand, and fixed layout bugs on phones.
+• Designed the layout in Figma
+• Arduino
+Skills
+HTML, CSS, JavaScript, Figma, Arduino`,
+          atsScore: 70,
+        }),
+      ),
+      model: 'openrouter/nvidia/nemotron-3.5-super-vl:free',
+    })
+
+    const response = await POST(
+      makeRequest(
+        consented({
+          resumeText: teenResume,
+          jobDescription: SAMPLE_JD,
+        }),
+      ),
+    )
+    const payload = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(payload.tailoredResume).toMatch(
+      /School robotics club website — HTML, CSS, JavaScript — wrote the pages by hand/i,
+    )
+    expect(payload.tailoredResume).toMatch(/Mentored two classmates/i)
   })
 
   it('instructs the model to write coaching notes in the requested language', async () => {
@@ -284,6 +339,10 @@ describe('POST /api/resume/tailor', () => {
     vi.resetModules()
     vi.doMock('@/lib/resume/run-text-ai', () => ({
       runResumeTextAi: mockRunResumeTextAi,
+      RESUME_TEXT_MODEL_TIMEOUT_MS: 12_000,
+      RESUME_REQUEST_DEADLINE_MS: 110_000,
+      RESUME_REVIEW_DEADLINE_MS: 100_000,
+      RESUME_TAILOR_SYNC_DEADLINE_MS: 140_000,
     }))
     vi.doMock('@clerk/nextjs/server', () => ({
       clerkClient: vi.fn(async () => ({
