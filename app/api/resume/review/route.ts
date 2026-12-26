@@ -3,7 +3,7 @@ import { clerkClient } from '@clerk/nextjs/server'
 import { aiBusyResponse, isAiBusyError } from '@/lib/api/ai-busy'
 import { apiErrorBody } from '@/lib/api/error-codes'
 import { parseJsonBody } from '@/lib/api/parse-json-body'
-import { RESUME_REQUEST_DEADLINE_MS, runResumeTextAi } from '@/lib/resume/run-text-ai'
+import { RESUME_REVIEW_DEADLINE_MS, runResumeTextAi } from '@/lib/resume/run-text-ai'
 import { looksLikeJobDescription, looksLikeResume } from '@/lib/resume/looks-like-resume'
 import { resumeReviewResultSchema } from '@/lib/resume/review-schema'
 import { buildResumeVisualMetrics } from '@/lib/resume/visual-metrics'
@@ -12,7 +12,10 @@ import { LANGUAGE_NAMES } from '@/lib/i18n/languages'
 import { userAgeFromClerkUser } from '@/lib/jobs/user-age'
 import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabase-unavailable'
 
-/** Keep under client REVIEW_TIMEOUT_MS (130s); wall deadline is RESUME_REQUEST_DEADLINE_MS. */
+/**
+ * Keep under client REVIEW_TIMEOUT_MS (130s); wall deadline is RESUME_REVIEW_DEADLINE_MS (100s).
+ * vercel.json does not override function duration; this export sets the Vercel limit.
+ */
 export const maxDuration = 120
 
 type JobContext =
@@ -178,7 +181,7 @@ export async function POST(request: Request) {
 
     const metrics = buildResumeVisualMetrics({ resumeText, pageCount })
     const languageName = LANGUAGE_NAMES[resumeLanguage as ResumeOutputLanguage]
-    const deadlineAt = Date.now() + RESUME_REQUEST_DEADLINE_MS
+    const deadlineAt = Date.now() + RESUME_REVIEW_DEADLINE_MS
     const promptOpts = {
       audience,
       age,

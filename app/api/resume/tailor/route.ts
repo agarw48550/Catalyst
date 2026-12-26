@@ -3,7 +3,7 @@ import { clerkClient } from '@clerk/nextjs/server'
 import { aiBusyResponse, isAiBusyError } from '@/lib/api/ai-busy'
 import { apiErrorBody } from '@/lib/api/error-codes'
 import { parseJsonBody } from '@/lib/api/parse-json-body'
-import { RESUME_REQUEST_DEADLINE_MS } from '@/lib/resume/run-text-ai'
+import { RESUME_TAILOR_SYNC_DEADLINE_MS } from '@/lib/resume/run-text-ai'
 import { runTailorPipeline } from '@/lib/resume/run-tailor'
 import { createTailorJob, processTailorJob } from '@/lib/resume/ai-jobs'
 import { resumeTailorSchema, RESUME_INPUT_MAX_CHARS } from '@/lib/validations'
@@ -13,7 +13,8 @@ import { dataUnavailableResponse, isMissingSupabaseEnv } from '@/lib/api/supabas
 
 /**
  * Allow `after()` background work to finish a free-model tailor (~2–3 min).
- * Sync fallback still returns under the client TAILOR_TIMEOUT_MS budget.
+ * Sync fallback uses RESUME_TAILOR_SYNC_DEADLINE_MS (~140s) under TAILOR_TIMEOUT_MS (~155s).
+ * vercel.json does not override function duration; this export sets the Vercel limit.
  */
 export const maxDuration = 300
 
@@ -37,7 +38,7 @@ async function runSyncTailor(opts: {
   age: number | null
   pageImages?: Parameters<typeof runTailorPipeline>[0]['pageImages']
 }) {
-  const deadlineAt = Date.now() + RESUME_REQUEST_DEADLINE_MS
+  const deadlineAt = Date.now() + RESUME_TAILOR_SYNC_DEADLINE_MS
   const pipeline = await runTailorPipeline({ ...opts, deadlineAt })
   if (!pipeline.ok) return pipelineFailureResponse(pipeline.code, pipeline.message)
   return NextResponse.json(pipeline.result, {

@@ -7,7 +7,9 @@ const { mockRunResumeTextAi } = vi.hoisted(() => ({
 vi.mock('@/lib/resume/run-text-ai', () => ({
   runResumeTextAi: mockRunResumeTextAi,
   RESUME_TEXT_MODEL_TIMEOUT_MS: 12_000,
-  RESUME_REQUEST_DEADLINE_MS: 110_000,
+  RESUME_REQUEST_DEADLINE_MS: 100_000,
+  RESUME_REVIEW_DEADLINE_MS: 100_000,
+  RESUME_TAILOR_SYNC_DEADLINE_MS: 140_000,
 }))
 
 vi.mock('@clerk/nextjs/server', () => ({

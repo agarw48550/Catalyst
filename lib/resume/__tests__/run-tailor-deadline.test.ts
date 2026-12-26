@@ -8,6 +8,8 @@ vi.mock('@/lib/resume/run-text-ai', () => ({
   runResumeTextAi: mockRunResumeTextAi,
   RESUME_TEXT_MODEL_TIMEOUT_MS: 12_000,
   RESUME_REQUEST_DEADLINE_MS: 100_000,
+  RESUME_REVIEW_DEADLINE_MS: 100_000,
+  RESUME_TAILOR_SYNC_DEADLINE_MS: 140_000,
 }))
 
 import { runTailorPipeline } from '@/lib/resume/run-tailor'

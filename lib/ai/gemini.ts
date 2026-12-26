@@ -314,14 +314,37 @@ export async function generateContent(
   })
 }
 
-/** Nemotron often needs 30–55s; keep above Gemma per-model budgets. */
-const OPENROUTER_FALLBACK_TIMEOUT_MS = 55_000
+/**
+ * Leave a small margin so the AbortSignal fires slightly before the outer
+ * withDeadline wall, avoiding races at the exact deadline.
+ */
+export const OPENROUTER_DEADLINE_MARGIN_MS = 2_000
+
+/** Soft default when no wall deadline is set (tests / non-resume callers). */
+const OPENROUTER_DEFAULT_TIMEOUT_MS = 120_000
 
 /** Free OpenRouter models for product text: primary then one retry on 502. */
 export function openRouterFreeFallbackModels(): string[] {
   const primary: string = config.optional.openrouter.defaultModel
   const lightning: string = config.optional.openrouter.lightningModel
   return lightning && lightning !== primary ? [primary, lightning] : [primary]
+}
+
+/**
+ * Timeout for a final OpenRouter attempt: all remaining wall time minus margin.
+ * No fixed 55s cap — free-model tailor often needs 90–140s.
+ */
+export function openRouterAttemptTimeoutMs(opts: {
+  deadlineAt?: number
+  preferredMs?: number
+  now?: number
+}): number {
+  const now = opts.now ?? Date.now()
+  if (opts.deadlineAt != null) {
+    return Math.max(0, opts.deadlineAt - now - OPENROUTER_DEADLINE_MARGIN_MS)
+  }
+  if (opts.preferredMs != null && opts.preferredMs > 0) return opts.preferredMs
+  return OPENROUTER_DEFAULT_TIMEOUT_MS
 }
 
 /**
@@ -336,18 +359,14 @@ async function callOpenRouter(
 
   const orModel = request.modelOverride || config.optional.openrouter.defaultModel
   const startTime = Date.now()
-  // Cap by remaining wall time; do not inherit the short Gemma per-model budget,
-  // and do not inflate a smaller remaining budget back up to 55s.
-  const preferred =
-    request.timeoutMs != null && request.timeoutMs > 0
-      ? request.timeoutMs
-      : OPENROUTER_FALLBACK_TIMEOUT_MS
-  const left =
-    request.deadlineAt != null ? Math.max(0, request.deadlineAt - Date.now()) : preferred
-  if (request.deadlineAt != null && left < 5_000) {
+  // Use the full remaining wall budget (minus margin). Do not inherit Gemma's 12s.
+  const timeoutMs = openRouterAttemptTimeoutMs({
+    deadlineAt: request.deadlineAt,
+    preferredMs: request.timeoutMs,
+  })
+  if (request.deadlineAt != null && timeoutMs < 5_000) {
     throw new DeadlineExceededError('Resume AI deadline exceeded before OpenRouter')
   }
-  const timeoutMs = Math.min(preferred, left > 0 ? left : preferred)
 
   const signal = deadlineSignal({
     deadlineAt: request.deadlineAt,
@@ -455,21 +474,48 @@ async function callOpenRouterWithFreeFallback(request: GeminiRequest): Promise<G
   throw lastError || Object.assign(new Error('OpenRouter failed'), { status: 502 })
 }
 
+async function fallbackToOpenRouter(request: GeminiRequest): Promise<GeminiResponse> {
+  const deadlineAt = request.deadlineAt
+  const timeoutMs = openRouterAttemptTimeoutMs({ deadlineAt })
+  if (deadlineAt != null && timeoutMs < 15_000) {
+    const { AI_PROVIDERS_BUSY_MESSAGE } = await import('@/lib/api/ai-busy')
+    throw new Error(AI_PROVIDERS_BUSY_MESSAGE)
+  }
+  try {
+    return await callOpenRouterWithFreeFallback({
+      ...request,
+      // Full remaining wall budget (minus margin) — no fixed 55s cap.
+      timeoutMs,
+      deadlineAt,
+    })
+  } catch (orError: any) {
+    if (isDeadlineError(orError)) throw orError
+    console.warn(`OpenRouter failed: ${orError.message?.slice(0, 150)}`)
+    const { AI_PROVIDERS_BUSY_MESSAGE } = await import('@/lib/api/ai-busy')
+    throw new Error(AI_PROVIDERS_BUSY_MESSAGE)
+  }
+}
+
 /**
  * Product text generation: try the two locked Gemma candidates, then OpenRouter free models.
- * Skips models still in cooldown after a recent 503/timeout.
+ * When every Gemma candidate is in 503 cooldown, skip straight to OpenRouter so the
+ * whole remaining budget goes to the model that actually answers.
  * Bound by a single wall deadline that aborts in-flight work.
  */
 export async function generateWithFallback(request: GeminiRequest): Promise<GeminiResponse> {
   const deadlineAt = request.deadlineAt
-  const remainingForOpenRouter = () =>
-    deadlineAt == null ? OPENROUTER_FALLBACK_TIMEOUT_MS : Math.max(0, deadlineAt - Date.now())
+  const liveGemma = filterCoolModels([...RESUME_MODEL_CANDIDATES])
 
   const run = async (): Promise<GeminiResponse> => {
+    if (liveGemma.length === 0) {
+      console.log('❄ All Gemma models cool — going straight to OpenRouter')
+      return fallbackToOpenRouter(request)
+    }
+
     try {
       return await generateGeminiOnly({
         ...request,
-        modelCandidates: [...RESUME_MODEL_CANDIDATES],
+        modelCandidates: liveGemma,
         // Short per-model budget so two Gemma failures leave room for OpenRouter.
         timeoutMs: request.timeoutMs ?? 12_000,
         deadlineAt,
@@ -477,26 +523,7 @@ export async function generateWithFallback(request: GeminiRequest): Promise<Gemi
     } catch (geminiError: any) {
       if (isDeadlineError(geminiError)) throw geminiError
       console.warn(`Gemini failed: ${geminiError.message?.slice(0, 150)}`)
-
-      const left = remainingForOpenRouter()
-      if (left < 15_000) {
-        const { AI_PROVIDERS_BUSY_MESSAGE } = await import('@/lib/api/ai-busy')
-        throw new Error(AI_PROVIDERS_BUSY_MESSAGE)
-      }
-
-      try {
-        return await callOpenRouterWithFreeFallback({
-          ...request,
-          // OpenRouter needs its own budget, capped by remaining wall time — not Gemma's 12s.
-          timeoutMs: Math.min(OPENROUTER_FALLBACK_TIMEOUT_MS, left),
-          deadlineAt,
-        })
-      } catch (orError: any) {
-        if (isDeadlineError(orError)) throw orError
-        console.warn(`OpenRouter failed: ${orError.message?.slice(0, 150)}`)
-        const { AI_PROVIDERS_BUSY_MESSAGE } = await import('@/lib/api/ai-busy')
-        throw new Error(AI_PROVIDERS_BUSY_MESSAGE)
-      }
+      return fallbackToOpenRouter(request)
     }
   }
 

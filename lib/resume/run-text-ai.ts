@@ -1,6 +1,6 @@
 import { extractJsonObjectPreferring, extractLastJsonObject } from '@/lib/ai/extract-json'
 import { isDeadlineError, withDeadline } from '@/lib/ai/deadline'
-import { generateWithFallback } from '@/lib/ai/gemini'
+import { generateWithFallback, openRouterAttemptTimeoutMs } from '@/lib/ai/gemini'
 import { callOpenRouter, RESUME_VL_MODEL, type OpenRouterImagePart } from '@/lib/ai/openrouter'
 import { AI_PROVIDERS_BUSY_MESSAGE } from '@/lib/api/ai-busy'
 
@@ -10,11 +10,20 @@ import { AI_PROVIDERS_BUSY_MESSAGE } from '@/lib/api/ai-busy'
 export const RESUME_TEXT_MODEL_TIMEOUT_MS = 12_000
 
 /**
- * Sync / client-facing wall budget for a single resume AI request (covers every
- * attempt including one format retry). Must stay under the browser timeout.
- * Async background tailor jobs use a longer budget via processTailorJob.
+ * Sync review wall budget (covers first attempt + one format retry).
+ * Must stay under client REVIEW_TIMEOUT_MS.
  */
-export const RESUME_REQUEST_DEADLINE_MS = 100_000
+export const RESUME_REVIEW_DEADLINE_MS = 100_000
+
+/**
+ * Sync tailor wall budget. Free OpenRouter often needs 90–140s; a 100s
+ * budget aborts successful tailors. Must stay under client TAILOR_TIMEOUT_MS.
+ * Async background jobs use a longer budget via processTailorJob.
+ */
+export const RESUME_TAILOR_SYNC_DEADLINE_MS = 140_000
+
+/** @deprecated Prefer RESUME_REVIEW_DEADLINE_MS or RESUME_TAILOR_SYNC_DEADLINE_MS. */
+export const RESUME_REQUEST_DEADLINE_MS = RESUME_REVIEW_DEADLINE_MS
 
 /**
  * Prefer fast Gemma text models when no page images; use VL only when needed.
@@ -41,7 +50,10 @@ export async function runResumeTextAi(opts: {
 
   try {
     if (opts.images?.length) {
-      const left = Math.max(0, deadlineAt - Date.now())
+      const left = openRouterAttemptTimeoutMs({
+        deadlineAt,
+        preferredMs: opts.timeoutMs,
+      })
       if (left < 5_000) {
         throw new Error(AI_PROVIDERS_BUSY_MESSAGE)
       }
@@ -52,7 +64,7 @@ export async function runResumeTextAi(opts: {
           model: RESUME_VL_MODEL,
           maxTokens: opts.maxTokens,
           images: opts.images,
-          timeoutMs: Math.min(opts.timeoutMs ?? 45_000, left),
+          timeoutMs: left,
           deadlineAt,
           allowReasoningJson: true,
         }),

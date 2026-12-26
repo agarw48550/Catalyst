@@ -1,4 +1,4 @@
-import { RESUME_REQUEST_DEADLINE_MS, runResumeTextAi } from '@/lib/resume/run-text-ai'
+import { RESUME_TAILOR_SYNC_DEADLINE_MS, runResumeTextAi } from '@/lib/resume/run-text-ai'
 import { resumeCheckerResultSchema, type ResumeCheckerResult } from '@/lib/resume/checker-schema'
 import { mergeMissingResumeContent } from '@/lib/resume/preserve-content'
 import { groundedSkills, stripInventedResumeFacts } from '@/lib/resume/truth-guard'
@@ -15,7 +15,7 @@ export type TailorPipelineInput = {
   resumeLanguage: ResumeOutputLanguage | string
   age: number | null
   pageImages?: OpenRouterImagePart[]
-  /** Absolute epoch ms. Defaults to now + RESUME_REQUEST_DEADLINE_MS. */
+  /** Absolute epoch ms. Defaults to now + RESUME_TAILOR_SYNC_DEADLINE_MS. */
   deadlineAt?: number
 }
 
@@ -98,7 +98,7 @@ const FORMAT_RETRY_MIN_REMAINING_MS = 35_000
 export async function runTailorPipeline(
   input: TailorPipelineInput,
 ): Promise<TailorPipelineSuccess | TailorPipelineFailure> {
-  const deadlineAt = input.deadlineAt ?? Date.now() + RESUME_REQUEST_DEADLINE_MS
+  const deadlineAt = input.deadlineAt ?? Date.now() + RESUME_TAILOR_SYNC_DEADLINE_MS
   const languageName = LANGUAGE_NAMES[input.resumeLanguage as ResumeOutputLanguage] || 'English'
   const promptBase = {
     age: input.age,

@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { resetModelCooldowns } from '@/lib/ai/model-cooldown'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { markModelCool, resetModelCooldowns } from '@/lib/ai/model-cooldown'
 
 const { mockGenerateContent, mockGetGenerativeModel, mockLogApiCall } = vi.hoisted(() => ({
   mockGenerateContent: vi.fn(),
@@ -173,5 +173,85 @@ describe('Gemma to OpenRouter fallback', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('gives the final OpenRouter attempt the remaining deadline minus margin', () => {
+    const now = Date.now()
+    expect(
+      gemini.openRouterAttemptTimeoutMs({
+        deadlineAt: now + 100_000,
+        now,
+      }),
+    ).toBe(100_000 - gemini.OPENROUTER_DEADLINE_MARGIN_MS)
+
+    expect(
+      gemini.openRouterAttemptTimeoutMs({
+        deadlineAt: now + 140_000,
+        preferredMs: 55_000,
+        now,
+      }),
+    ).toBe(140_000 - gemini.OPENROUTER_DEADLINE_MARGIN_MS)
+  })
+
+  it('does not abort OpenRouter at 55s when more deadline remains', async () => {
+    vi.useFakeTimers()
+    try {
+      markModelCool('gemma-4-31b-it')
+      markModelCool('gemma-4-26b-a4b-it')
+
+      let abortedBeforeDeadline = false
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockImplementation((_url: unknown, init?: RequestInit) => {
+          const signal = init?.signal
+          return new Promise((_resolve, reject) => {
+            const check55 = setTimeout(() => {
+              if (signal?.aborted) abortedBeforeDeadline = true
+            }, 55_000)
+            signal?.addEventListener(
+              'abort',
+              () => {
+                clearTimeout(check55)
+                reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))
+              },
+              { once: true },
+            )
+          })
+        }),
+      )
+
+      const deadlineAt = Date.now() + 100_000
+      const pending = gemini.generateWithFallback({
+        prompt: 'Help me',
+        deadlineAt,
+      })
+      const expectation = expect(pending).rejects.toThrow(
+        /AI_PROVIDERS_BUSY|All AI providers exhausted/,
+      )
+
+      await vi.advanceTimersByTimeAsync(55_000)
+      expect(abortedBeforeDeadline).toBe(false)
+      expect(mockGenerateContent).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(45_000)
+      await expectation
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('resume deadline constants', () => {
+  afterEach(() => {
+    vi.resetModules()
+  })
+
+  it('keeps sync tailor above free-model latency and client above server', async () => {
+    const deadlines = await import('@/lib/resume/run-text-ai')
+    const client = await import('@/lib/resume/fetch-timeout')
+    expect(deadlines.RESUME_TAILOR_SYNC_DEADLINE_MS).toBe(140_000)
+    expect(deadlines.RESUME_REVIEW_DEADLINE_MS).toBe(100_000)
+    expect(client.TAILOR_TIMEOUT_MS).toBeGreaterThan(deadlines.RESUME_TAILOR_SYNC_DEADLINE_MS)
+    expect(client.REVIEW_TIMEOUT_MS).toBeGreaterThan(deadlines.RESUME_REVIEW_DEADLINE_MS)
   })
 })
