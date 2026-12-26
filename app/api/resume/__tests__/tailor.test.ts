@@ -167,7 +167,7 @@ describe('POST /api/resume/tailor', () => {
 Education
 IB Diploma
 Projects
-• School robotics club website — HTML, CSS, JavaScript
+• School robotics club website — HTML, CSS, JavaScript — wrote the pages by hand, and fixed layout bugs on phones.
 • Designed the full layout in Figma for the Arduino weather station
 • Mentored two classmates on Arduino basics
 Skills
@@ -180,6 +180,8 @@ HTML, CSS, JavaScript, Figma, Arduino`
 Education
 IB Diploma
 Projects
+School robotics club website — HTML, CSS, JavaScript
+• …wrote the pages by hand, and fixed layout bugs on phones.
 • Designed the layout in Figma
 • Arduino
 Skills
@@ -201,7 +203,9 @@ HTML, CSS, JavaScript, Figma, Arduino`,
     const payload = await response.json()
 
     expect(response.status).toBe(200)
-    expect(payload.tailoredResume).toMatch(/robotics club website/i)
+    expect(payload.tailoredResume).toMatch(
+      /School robotics club website — HTML, CSS, JavaScript — wrote the pages by hand/i,
+    )
     expect(payload.tailoredResume).toMatch(/Mentored two classmates/i)
   })
 

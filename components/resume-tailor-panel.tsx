@@ -145,8 +145,52 @@ export function ResumeTailorPanel({
       setTailoredDraft(storedTailor.tailoredDraft)
       setWantsRewrite(true)
       setAcknowledged(true)
+      return
     }
-  }, [initialResumeText, scope])
+
+    // Fresh browser / cleared localStorage: restore latest completed job from the server.
+    let cancelled = false
+    void (async () => {
+      try {
+        const response = await fetch(
+          `/api/resume/tailor/latest?applicationId=${encodeURIComponent(applicationId)}`,
+          { method: 'GET', headers: { Accept: 'application/json' } },
+        )
+        if (cancelled || response.status === 204 || !response.ok) return
+        const payload = await response.json()
+        if (cancelled || !payload?.result) return
+        const sourceText =
+          typeof payload.sourceResumeText === 'string' && payload.sourceResumeText.trim()
+            ? payload.sourceResumeText
+            : stored || initialResumeText
+        const resultPayload = payload.result as ResumeCheckerResult
+        const changes = changesFromResumeDiff(
+          sourceText,
+          resultPayload.tailoredResume,
+          resultPayload.bulletRewrites || [],
+        )
+        // Draft starts from the original so a damaged tailoredResume never reaches PDF/DOCX/save.
+        setResult(resultPayload)
+        setTailorChanges(changes)
+        setTailoredDraft(sourceText)
+        setWantsRewrite(true)
+        setAcknowledged(true)
+        persistTailorSession(scope, {
+          jobId: payload.jobId || null,
+          sourceResumeText: sourceText,
+          result: resultPayload,
+          changes,
+          tailoredDraft: sourceText,
+          savedAt: new Date().toISOString(),
+        })
+      } catch {
+        // Offline / table missing — keep local-only state
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [applicationId, initialResumeText, scope])
 
   useEffect(() => {
     if (pendingImport !== null) return
@@ -281,7 +325,9 @@ export function ResumeTailorPanel({
 
   async function writeBack(kind: 'docs' | 'canva') {
     const url = kind === 'docs' ? docsUrl.trim() : canvaUrl.trim()
-    const text = (tailoredDraft || result?.tailoredResume || workingText).trim()
+    // Prefer the on-screen draft (starts from the original + accepted cards).
+    // Never fall back to a possibly truncated server tailoredResume for export/writeback.
+    const text = (tailoredDraft || workingText).trim()
     if (!url || !text) return
     setWritebackBusy(true)
     setError(null)

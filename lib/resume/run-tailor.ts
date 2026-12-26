@@ -1,6 +1,6 @@
 import { RESUME_REQUEST_DEADLINE_MS, runResumeTextAi } from '@/lib/resume/run-text-ai'
 import { resumeCheckerResultSchema, type ResumeCheckerResult } from '@/lib/resume/checker-schema'
-import { mergeMissingResumeContent, resumeContentComplete } from '@/lib/resume/preserve-content'
+import { mergeMissingResumeContent } from '@/lib/resume/preserve-content'
 import { groundedSkills, stripInventedResumeFacts } from '@/lib/resume/truth-guard'
 import { LANGUAGE_NAMES } from '@/lib/i18n/languages'
 import type { ResumeOutputLanguage } from '@/lib/validations'
@@ -161,9 +161,8 @@ export async function runTailorPipeline(
       validation.data.tailoredResume,
     ).slice(0, 6000)
 
-    if (!resumeContentComplete(input.resumeText, tailoredResume)) {
-      tailoredResume = mergeMissingResumeContent(input.resumeText, tailoredResume).slice(0, 6000)
-    }
+    // Always normalize: restore truncated bullets, section order, and markers.
+    tailoredResume = mergeMissingResumeContent(input.resumeText, tailoredResume).slice(0, 6000)
 
     const grounded: ResumeCheckerResult = {
       ...validation.data,

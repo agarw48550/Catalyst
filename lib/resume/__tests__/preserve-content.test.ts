@@ -1,17 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import {
+  bestLineCoverage,
   extractPreserveLines,
   findMissingPreserveLines,
   mergeMissingResumeContent,
   resumeContentComplete,
+  restoreSectionOrder,
 } from '@/lib/resume/preserve-content'
+
+const teenWebsiteBullet =
+  '• School robotics club website — HTML, CSS, JavaScript — wrote the pages by hand, and fixed layout bugs on phones.'
 
 const teenResume = `Aanya Mehta
 aanya@school.edu
 Education
 IB Diploma (2025–2027, expected), HL Physics
 Projects
-• School robotics club website — HTML, CSS, JavaScript
+${teenWebsiteBullet}
 • Designed the full layout in Figma for the Arduino weather station
 • Mentored two classmates on Arduino basics
 Skills
@@ -74,7 +79,7 @@ aanya@school.edu
 Education
 IB Diploma (2025–2027, expected), HL Physics
 Projects
-• Built the school robotics club website using HTML, CSS, and JavaScript
+• Built the school robotics club website with HTML, CSS, and JavaScript, wrote the pages by hand, and fixed layout bugs on phones
 • Designed the full layout in Figma for the Arduino weather station
 • Mentored two classmates on Arduino basics
 Skills
@@ -82,5 +87,43 @@ HTML, CSS, JavaScript, Figma, Arduino`
 
     expect(findMissingPreserveLines(teenResume, tailored)).toEqual([])
     expect(resumeContentComplete(teenResume, tailored)).toBe(true)
+  })
+
+  it('treats the truncated teen website bullet as dropped even when heading tokens remain', () => {
+    const damaged = `Aanya Mehta
+aanya@school.edu
+Education
+IB Diploma (2025–2027, expected), HL Physics
+Projects
+School robotics club website — HTML, CSS, JavaScript
+• …wrote the pages by hand, and fixed layout bugs on phones.
+• Designed the full layout in Figma for the Arduino weather station
+• Mentored two classmates on Arduino basics
+Skills
+HTML, CSS, JavaScript, Figma, Arduino`
+
+    expect(bestLineCoverage(damaged, teenWebsiteBullet)).toBeLessThan(0.6)
+    const missing = findMissingPreserveLines(teenResume, damaged)
+    expect(missing.some((line) => /wrote the pages by hand/i.test(line))).toBe(true)
+
+    const merged = mergeMissingResumeContent(teenResume, damaged)
+    expect(merged).toMatch(/School robotics club website — HTML, CSS, JavaScript — wrote the pages by hand/i)
+    expect(resumeContentComplete(teenResume, merged)).toBe(true)
+  })
+
+  it('restores original section order when Skills is moved above Projects', () => {
+    const reordered = `Aanya Mehta
+aanya@school.edu
+Education
+IB Diploma (2025–2027, expected), HL Physics
+Skills
+HTML, CSS, JavaScript, Figma, Arduino
+Projects
+${teenWebsiteBullet}
+• Designed the full layout in Figma for the Arduino weather station
+• Mentored two classmates on Arduino basics`
+
+    const fixed = restoreSectionOrder(teenResume, reordered)
+    expect(fixed.indexOf('Projects')).toBeLessThan(fixed.indexOf('Skills'))
   })
 })

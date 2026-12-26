@@ -1,5 +1,11 @@
 import { GoogleGenerativeAI } from '@google/generative-ai'
 import { config } from '@/config'
+import {
+  DeadlineExceededError,
+  deadlineSignal,
+  isDeadlineError,
+  withDeadline,
+} from '@/lib/ai/deadline'
 import { filterCoolModels, isModelCool, markModelCool } from '@/lib/ai/model-cooldown'
 import { logApiCall } from '@/lib/logger'
 
@@ -166,7 +172,14 @@ async function generateContentWithCandidates({
     if (isModelCool(model)) continue
 
     for (const keyType of availableKeys) {
+      if (deadlineAt != null && Date.now() >= deadlineAt) {
+        throw new DeadlineExceededError('Resume AI deadline exceeded before key attempt')
+      }
       const client = clients.get(keyType)!
+      const attemptSignal = deadlineSignal({ deadlineAt, timeoutMs })
+      let attemptId = 0
+      const thisAttempt = ++attemptId
+      let abandoned = false
 
       try {
         const generativeModel = client.getGenerativeModel({
@@ -174,23 +187,38 @@ async function generateContentWithCandidates({
           systemInstruction,
         })
 
+        // Google SDK has no AbortSignal; race against deadline/timeout and ignore late results.
         const generatePromise = generativeModel.generateContent({
           contents,
           generationConfig: {
             temperature: temperature ?? 0.7,
             maxOutputTokens: maxTokens ?? 2048,
           },
-        } as any)
-        const result = timeoutMs
-          ? await Promise.race([
-              generatePromise,
-              new Promise<never>((_, reject) => {
-                setTimeout(() => reject(Object.assign(new Error(`Model timeout after ${timeoutMs}ms`), { status: 504 })), timeoutMs)
-              }),
-            ])
-          : await generatePromise
+        } as any).then(async (result) => {
+          if (abandoned || attemptSignal.aborted) {
+            throw Object.assign(new Error(`Model attempt abandoned after timeout`), { status: 504 })
+          }
+          const response = await result.response
+          if (abandoned || attemptSignal.aborted) {
+            throw Object.assign(new Error(`Model attempt abandoned after timeout`), { status: 504 })
+          }
+          return response
+        })
 
-        const response = await result.response
+        const abortPromise = new Promise<never>((_, reject) => {
+          const onAbort = () => {
+            abandoned = true
+            reject(Object.assign(new Error(`Model timeout after ${timeoutMs ?? 'deadline'}ms`), { status: 504 }))
+          }
+          if (attemptSignal.aborted) {
+            onAbort()
+            return
+          }
+          attemptSignal.addEventListener('abort', onAbort, { once: true })
+        })
+
+        const response = await Promise.race([generatePromise, abortPromise])
+        void thisAttempt
         const text = response.text()
         const finishReason = response.candidates?.[0]?.finishReason || (text?.trim() ? 'STOP' : 'EMPTY')
         const usedFallbackModel = model !== requestedModel
@@ -218,7 +246,11 @@ async function generateContentWithCandidates({
           finishReason,
         }
       } catch (error: any) {
+        abandoned = true
         lastError = error
+        if (isDeadlineError(error) || (deadlineAt != null && Date.now() >= deadlineAt)) {
+          throw new DeadlineExceededError()
+        }
         const isKeyInvalid = Boolean(error?.message?.includes('API key not valid'))
         if (isKeyInvalid) {
           console.error(`Gemini API error [${model}/${keyType}]: API key '${keyType}' is invalid — check GEMINI_API_KEY${keyType === 'primary' ? '' : `_${keyType.toUpperCase()}`} in your environment.`)
@@ -277,70 +309,96 @@ export async function generateContent(
     temperature: request.temperature,
     maxTokens: request.maxTokens,
     systemInstruction: request.systemInstruction,
+    timeoutMs: request.timeoutMs,
+    deadlineAt: request.deadlineAt,
   })
 }
 
 /** Nemotron often needs 30–55s; keep above Gemma per-model budgets. */
 const OPENROUTER_FALLBACK_TIMEOUT_MS = 55_000
 
+/** Free OpenRouter models for product text: primary then one retry on 502. */
+export function openRouterFreeFallbackModels(): string[] {
+  const primary: string = config.optional.openrouter.defaultModel
+  const lightning: string = config.optional.openrouter.lightningModel
+  return lightning && lightning !== primary ? [primary, lightning] : [primary]
+}
+
 /**
- * Fallback to OpenRouter Nemotron
- * Used when all Gemini keys/models are rate-limited
+ * Fallback to OpenRouter free models (Super-VL, then Lightning on 502).
+ * Used when all Gemini keys/models are rate-limited.
  */
-async function callOpenRouter(request: GeminiRequest): Promise<GeminiResponse> {
+async function callOpenRouter(
+  request: GeminiRequest & { modelOverride?: string },
+): Promise<GeminiResponse> {
   const apiKey = process.env.OPENROUTER_API_KEY || config.optional.openrouter.apiKey
   if (!apiKey) throw new Error('OpenRouter API key not configured')
 
-  const orModel = config.optional.openrouter.defaultModel
+  const orModel = request.modelOverride || config.optional.openrouter.defaultModel
   const startTime = Date.now()
-  // Honor an explicit (deadline-capped) timeout; only default to 55s when unspecified.
-  const timeoutMs =
+  // Cap by remaining wall time; do not inherit the short Gemma per-model budget,
+  // and do not inflate a smaller remaining budget back up to 55s.
+  const preferred =
     request.timeoutMs != null && request.timeoutMs > 0
       ? request.timeoutMs
       : OPENROUTER_FALLBACK_TIMEOUT_MS
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  const left =
+    request.deadlineAt != null ? Math.max(0, request.deadlineAt - Date.now()) : preferred
+  if (request.deadlineAt != null && left < 5_000) {
+    throw new DeadlineExceededError('Resume AI deadline exceeded before OpenRouter')
+  }
+  const timeoutMs = Math.min(preferred, left > 0 ? left : preferred)
+
+  const signal = deadlineSignal({
+    deadlineAt: request.deadlineAt,
+    timeoutMs,
+  })
 
   let response: Response
   try {
     response = await fetch(`${config.optional.openrouter.baseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${apiKey}`,
+        Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
         'HTTP-Referer': config.app.url,
         'X-Title': 'Project Catalyst',
       },
-      signal: controller.signal,
+      signal,
       body: JSON.stringify({
         model: orModel,
         messages: [
-          ...(request.systemInstruction ? [{ role: 'system', content: request.systemInstruction }] : []),
+          ...(request.systemInstruction
+            ? [{ role: 'system', content: request.systemInstruction }]
+            : []),
           { role: 'user', content: request.prompt },
         ],
         temperature: request.temperature ?? 0.7,
         max_tokens: request.maxTokens ?? 2048,
+        reasoning: { exclude: true },
       }),
     })
   } catch (error: any) {
-    clearTimeout(timer)
-    if (error?.name === 'AbortError') {
+    if (error?.name === 'AbortError' || error?.name === 'TimeoutError' || signal.aborted) {
       throw Object.assign(new Error(`OpenRouter timeout after ${timeoutMs}ms`), { status: 504 })
     }
     throw error
-  } finally {
-    clearTimeout(timer)
   }
 
+  const rawBody = await response.text()
   if (!response.ok) {
-    const errBody = await response.text()
     throw Object.assign(
-      new Error(`OpenRouter error (${response.status}): ${errBody.slice(0, 300)}`),
+      new Error(`OpenRouter error (${response.status}): ${rawBody.slice(0, 300)}`),
       { status: response.status },
     )
   }
 
-  const data = await response.json()
+  let data: { choices?: Array<{ message?: unknown }>; usage?: { total_tokens?: number } } = {}
+  try {
+    data = JSON.parse(rawBody) as typeof data
+  } catch {
+    throw Object.assign(new Error(`OpenRouter returned non-JSON body`), { status: 502 })
+  }
   const { extractOpenRouterText } = await import('@/lib/ai/openrouter')
   const text = extractOpenRouterText(data.choices?.[0]?.message, {
     allowReasoningJson: Boolean(request.expectJson),
@@ -367,51 +425,89 @@ async function callOpenRouter(request: GeminiRequest): Promise<GeminiResponse> {
   }
 }
 
+async function callOpenRouterWithFreeFallback(request: GeminiRequest): Promise<GeminiResponse> {
+  const models = openRouterFreeFallbackModels().filter((model) => !isModelCool(`openrouter/${model}`))
+  if (models.length === 0) {
+    throw Object.assign(new Error('All OpenRouter free models are cooling down'), { status: 503 })
+  }
+
+  let lastError: any = null
+  for (let i = 0; i < models.length; i += 1) {
+    const model = models[i]
+    if (request.deadlineAt != null && Date.now() >= request.deadlineAt) {
+      throw new DeadlineExceededError()
+    }
+    try {
+      console.log(`⚡ Falling back to OpenRouter (${model})...`)
+      return await callOpenRouter({ ...request, modelOverride: model })
+    } catch (orError: any) {
+      lastError = orError
+      console.warn(`OpenRouter ${model} failed: ${orError.message?.slice(0, 150)}`)
+      if (shouldCoolModel(orError)) {
+        markModelCool(`openrouter/${model}`)
+      }
+      const status = Number(orError?.status) || 0
+      const canRetry = (status === 502 || status === 503 || status === 500) && i < models.length - 1
+      if (!canRetry) break
+      console.log('⚡ Retrying with next free OpenRouter model…')
+    }
+  }
+  throw lastError || Object.assign(new Error('OpenRouter failed'), { status: 502 })
+}
+
 /**
- * Product text generation: try the two locked Gemma candidates, then OpenRouter Nemotron.
+ * Product text generation: try the two locked Gemma candidates, then OpenRouter free models.
  * Skips models still in cooldown after a recent 503/timeout.
+ * Bound by a single wall deadline that aborts in-flight work.
  */
 export async function generateWithFallback(request: GeminiRequest): Promise<GeminiResponse> {
   const deadlineAt = request.deadlineAt
   const remainingForOpenRouter = () =>
     deadlineAt == null ? OPENROUTER_FALLBACK_TIMEOUT_MS : Math.max(0, deadlineAt - Date.now())
 
-  try {
-    return await generateGeminiOnly({
-      ...request,
-      modelCandidates: [...RESUME_MODEL_CANDIDATES],
-      // Short per-model budget so two Gemma failures leave room for OpenRouter.
-      timeoutMs: request.timeoutMs ?? 12_000,
-      deadlineAt,
-    })
-  } catch (geminiError: any) {
-    console.warn(`Gemini failed: ${geminiError.message?.slice(0, 150)}`)
-
-    const left = remainingForOpenRouter()
-    if (left < 15_000) {
-      const { AI_PROVIDERS_BUSY_MESSAGE } = await import('@/lib/api/ai-busy')
-      throw new Error(AI_PROVIDERS_BUSY_MESSAGE)
-    }
-
+  const run = async (): Promise<GeminiResponse> => {
     try {
-      console.log('⚡ Falling back to OpenRouter...')
-      const preferred =
-        request.timeoutMs != null && request.timeoutMs > 0
-          ? request.timeoutMs
-          : OPENROUTER_FALLBACK_TIMEOUT_MS
-      return await callOpenRouter({
+      return await generateGeminiOnly({
         ...request,
-        // Never force a 55s floor when the wall deadline has less remaining.
-        timeoutMs: Math.min(preferred, left),
+        modelCandidates: [...RESUME_MODEL_CANDIDATES],
+        // Short per-model budget so two Gemma failures leave room for OpenRouter.
+        timeoutMs: request.timeoutMs ?? 12_000,
+        deadlineAt,
       })
-    } catch (orError: any) {
-      console.warn(`OpenRouter failed: ${orError.message?.slice(0, 150)}`)
-      if (shouldCoolModel(orError)) {
-        markModelCool(`openrouter/${config.optional.openrouter.defaultModel}`)
+    } catch (geminiError: any) {
+      if (isDeadlineError(geminiError)) throw geminiError
+      console.warn(`Gemini failed: ${geminiError.message?.slice(0, 150)}`)
+
+      const left = remainingForOpenRouter()
+      if (left < 15_000) {
+        const { AI_PROVIDERS_BUSY_MESSAGE } = await import('@/lib/api/ai-busy')
+        throw new Error(AI_PROVIDERS_BUSY_MESSAGE)
       }
+
+      try {
+        return await callOpenRouterWithFreeFallback({
+          ...request,
+          // OpenRouter needs its own budget, capped by remaining wall time — not Gemma's 12s.
+          timeoutMs: Math.min(OPENROUTER_FALLBACK_TIMEOUT_MS, left),
+          deadlineAt,
+        })
+      } catch (orError: any) {
+        if (isDeadlineError(orError)) throw orError
+        console.warn(`OpenRouter failed: ${orError.message?.slice(0, 150)}`)
+        const { AI_PROVIDERS_BUSY_MESSAGE } = await import('@/lib/api/ai-busy')
+        throw new Error(AI_PROVIDERS_BUSY_MESSAGE)
+      }
+    }
+  }
+
+  try {
+    return await withDeadline(deadlineAt, run())
+  } catch (error: unknown) {
+    if (isDeadlineError(error)) {
       const { AI_PROVIDERS_BUSY_MESSAGE } = await import('@/lib/api/ai-busy')
       throw new Error(AI_PROVIDERS_BUSY_MESSAGE)
     }
+    throw error
   }
 }
 
