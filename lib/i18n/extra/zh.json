@@ -807,5 +807,9 @@
   "tooltip.currentTheme": "当前主题",
   "tooltip.hidePassword": "隐藏密码",
   "tooltip.showPassword": "显示密码",
-  "tooltip.toggleTheme": "更换主题"
+  "tooltip.toggleTheme": "更换主题",
+  "resume.parsingUpload": "正在上传你的简历...",
+  "resume.parsingRead": "正在读取简历版式和文字...",
+  "resume.parsingStructure": "正在填入简历栏目...",
+  "resume.parsingSlow": "这次稍慢一些。请先不要关闭此页。"
 }

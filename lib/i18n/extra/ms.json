@@ -807,5 +807,9 @@
   "tooltip.currentTheme": "Tema semasa",
   "tooltip.hidePassword": "Sembunyikan kata laluan",
   "tooltip.showPassword": "Tunjukkan kata laluan",
-  "tooltip.toggleTheme": "Tukar tema"
+  "tooltip.toggleTheme": "Tukar tema",
+  "resume.parsingUpload": "Memuat naik resume anda...",
+  "resume.parsingRead": "Membaca susun atur dan teks resume...",
+  "resume.parsingStructure": "Mengisi bahagian resume...",
+  "resume.parsingSlow": "Ini mengambil masa lebih lama sedikit. Sila biarkan halaman ini terbuka."
 }

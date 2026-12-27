@@ -807,5 +807,9 @@
   "tooltip.currentTheme": "वर्तमान थीम",
   "tooltip.hidePassword": "पासवर्ड छिपाएँ",
   "tooltip.showPassword": "पासवर्ड दिखाएँ",
-  "tooltip.toggleTheme": "थीम बदलें"
+  "tooltip.toggleTheme": "थीम बदलें",
+  "resume.parsingUpload": "आपका रिज़्यूमे अपलोड हो रहा है...",
+  "resume.parsingRead": "रिज़्यूमे का लेआउट और टेक्स्ट पढ़ा जा रहा है...",
+  "resume.parsingStructure": "रिज़्यूमे के सेक्शन भरे जा रहे हैं...",
+  "resume.parsingSlow": "इसमें थोड़ा अधिक समय लग रहा है। कृपया यह पेज खुला रखें।"
 }

@@ -6,11 +6,15 @@ const {
   mockExtractText,
   mockGetDocumentProxy,
   mockRequireClerkUserId,
+  mockGetMineruConfig,
+  mockExtractResumeWithMineru,
 } = vi.hoisted(() => ({
   mockGenerateGeminiOnlyWithContents: vi.fn(),
   mockExtractText: vi.fn(),
   mockGetDocumentProxy: vi.fn(),
   mockRequireClerkUserId: vi.fn(),
+  mockGetMineruConfig: vi.fn(),
+  mockExtractResumeWithMineru: vi.fn(),
 }))
 
 vi.mock('@/lib/ai/gemini', () => ({
@@ -30,6 +34,11 @@ vi.mock('@/lib/supabase-clerk', () => ({
 vi.mock('@/lib/security/rate-limit', () => ({
   enforceRateLimit: vi.fn(async () => ({ allowed: true, remaining: 9, resetAt: Date.now() + 60_000 })),
   rateLimitHeaders: () => ({}),
+}))
+
+vi.mock('@/lib/resume/mineru', () => ({
+  getMineruConfig: mockGetMineruConfig,
+  extractResumeWithMineru: mockExtractResumeWithMineru,
 }))
 
 import { POST } from '../parse-pdf/route'
@@ -56,6 +65,7 @@ describe('POST /api/resume/parse-pdf', () => {
     vi.clearAllMocks()
     mockRequireClerkUserId.mockResolvedValue('user_test')
     mockGetDocumentProxy.mockResolvedValue({})
+    mockGetMineruConfig.mockReturnValue({ enabled: false, timeoutMs: 12_000 })
   })
 
   it('returns 400 when no file is uploaded', async () => {
@@ -229,6 +239,41 @@ describe('POST /api/resume/parse-pdf', () => {
     await expect(response.json()).resolves.toMatchObject({
       errorCode: 'PDF_EXTRACT_FAILED',
     })
+  })
+
+  it('uses MinerU markdown when the service is configured and succeeds', async () => {
+    mockGetMineruConfig.mockReturnValue({ enabled: true, timeoutMs: 12_000 })
+    mockExtractResumeWithMineru.mockResolvedValue({
+      markdown: '# Jane Doe\n\n## Experience\nSoftware intern building campus tools for students.',
+      text: 'Jane Doe\n\nExperience\nSoftware intern building campus tools for students.',
+      pageCount: 1,
+    })
+
+    const response = await POST(makeRequest(pdfFile()))
+    const payload = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(payload.text).toContain('Jane Doe')
+    expect(payload.markdown).toContain('# Jane Doe')
+    expect(payload.extractionMethod).toBe('mineru')
+    expect(response.headers.get('X-Extraction-Method')).toBe('mineru')
+  })
+
+  it('falls back to the local parser when MinerU fails', async () => {
+    mockGetMineruConfig.mockReturnValue({ enabled: true, timeoutMs: 12_000 })
+    mockExtractResumeWithMineru.mockRejectedValue(new Error('MinerU timed out'))
+    mockExtractText.mockResolvedValue({
+      totalPages: 1,
+      text: ['Jane Doe\nSoftware Engineer\n5 years of experience building web applications.'],
+    })
+
+    const response = await POST(makeRequest(pdfFile()))
+    const payload = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(payload.text).toContain('Jane Doe')
+    expect(response.headers.get('X-Extraction-Method')).toBe('local')
+    expect(mockExtractText).toHaveBeenCalled()
   })
 
   it('rejects non-PDF magic bytes even when type says application/pdf', async () => {

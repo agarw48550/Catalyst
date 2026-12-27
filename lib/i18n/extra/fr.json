@@ -807,5 +807,9 @@
   "tooltip.currentTheme": "Thème actuel",
   "tooltip.hidePassword": "Masquer le mot de passe",
   "tooltip.showPassword": "Afficher le mot de passe",
-  "tooltip.toggleTheme": "Changer de thème"
+  "tooltip.toggleTheme": "Changer de thème",
+  "resume.parsingUpload": "Envoi de votre CV...",
+  "resume.parsingRead": "Lecture de la mise en page et du texte du CV...",
+  "resume.parsingStructure": "Remplissage des rubriques du CV...",
+  "resume.parsingSlow": "Cela prend un peu plus de temps. Laissez cette page ouverte."
 }

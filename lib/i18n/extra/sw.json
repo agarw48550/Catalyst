@@ -807,5 +807,9 @@
   "tooltip.currentTheme": "Mandhari ya sasa",
   "tooltip.hidePassword": "Ficha nenosiri",
   "tooltip.showPassword": "Onyesha nenosiri",
-  "tooltip.toggleTheme": "Badilisha mandhari"
+  "tooltip.toggleTheme": "Badilisha mandhari",
+  "resume.parsingUpload": "Inapakia wasifu wako...",
+  "resume.parsingRead": "Inasoma mpangilio na maandishi ya wasifu...",
+  "resume.parsingStructure": "Inajaza sehemu za wasifu...",
+  "resume.parsingSlow": "Hii inachukua muda kidogo zaidi. Tafadhali acha ukurasa huu wazi."
 }

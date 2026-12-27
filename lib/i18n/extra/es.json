@@ -807,5 +807,9 @@
   "tooltip.currentTheme": "Tema actual",
   "tooltip.hidePassword": "Ocultar contraseña",
   "tooltip.showPassword": "Mostrar contraseña",
-  "tooltip.toggleTheme": "Cambiar tema"
+  "tooltip.toggleTheme": "Cambiar tema",
+  "resume.parsingUpload": "Subiendo tu currículum...",
+  "resume.parsingRead": "Leyendo el diseño y el texto del currículum...",
+  "resume.parsingStructure": "Completando las secciones del currículum...",
+  "resume.parsingSlow": "Esto está tardando un poco más. Deja esta página abierta."
 }

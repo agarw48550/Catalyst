@@ -1,4 +1,5 @@
 import type { ResumeBuilderData } from '@/lib/resume/builder-schema'
+import { looksLikePersonName } from '@/lib/resume/markdown-resume'
 
 const SECTION_ALIASES: Record<string, keyof ResumeBuilderData | 'contact'> = {
   contact: 'contact',
@@ -55,7 +56,11 @@ function emptyBuilder(): ResumeBuilderData {
 }
 
 function isSectionHeading(line: string): string | null {
-  const cleaned = line.trim().replace(/[:：]\s*$/, '')
+  const cleaned = line
+    .trim()
+    .replace(/^#{1,6}\s+/, '')
+    .replace(/^\*\*|\*\*$/g, '')
+    .replace(/[:：]\s*$/, '')
   if (!cleaned || cleaned.length > 48) return null
   const key = SECTION_ALIASES[cleaned.toLowerCase()]
   return key || null
@@ -110,9 +115,28 @@ export function parseStructuredResume(text: string): ResumeBuilderData {
     data.summary = buckets.summary.join('\n').trim()
   }
 
+  if (buckets.contact?.length) {
+    const contactText = buckets.contact.join('\n')
+    data.contact.email = data.contact.email || contactText.match(/\S+@\S+\.\S+/)?.[0] || ''
+    data.contact.phone = data.contact.phone || contactText.match(/\+\d[\d\s()-]{6,}/)?.[0]?.trim() || ''
+  }
+
+  if (!data.contact.email) {
+    data.contact.email = text.match(/\S+@\S+\.\S+/)?.[0] || ''
+  }
+  if (!data.contact.phone) {
+    data.contact.phone = text.match(/\+\d[\d\s()-]{6,}/)?.[0]?.trim() || ''
+  }
+  if (!data.contact.fullName || /^(contact|resume)$/i.test(data.contact.fullName)) {
+    const nameLine = lines
+      .map((line) => line.trim())
+      .find((line) => looksLikePersonName(line))
+    if (nameLine) data.contact.fullName = nameLine
+  }
+
   if (buckets.skills?.length) {
     data.skills = buckets.skills
-      .join(' ')
+      .join('\n')
       .split(/[,;\n|]/)
       .map((skill) => skill.trim())
       .filter(Boolean)
@@ -120,10 +144,11 @@ export function parseStructuredResume(text: string): ResumeBuilderData {
 
   if (buckets.languages?.length) {
     data.languages = buckets.languages
-      .join(' ')
+      .join('\n')
       .split(/[,;\n|]/)
       .map((lang) => lang.trim())
       .filter(Boolean)
+      .filter((lang) => !looksLikePersonName(lang) && !/^student\b/i.test(lang))
   }
 
   if (buckets.experience?.length) {

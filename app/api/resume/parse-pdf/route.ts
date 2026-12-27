@@ -5,11 +5,12 @@ import { apiErrorBody } from '@/lib/api/error-codes'
 import { generateGeminiOnlyWithContents, RESUME_MODEL_CANDIDATES } from '@/lib/ai/gemini'
 import { joinPdfPageTexts } from '@/lib/resume/join-pdf-pages'
 import { parseStructuredResume } from '@/lib/resume/parse-structured'
+import { extractResumeWithMineru, getMineruConfig } from '@/lib/resume/mineru'
 import { requireClerkUserId } from '@/lib/supabase-clerk'
 import { enforceRateLimit, rateLimitHeaders } from '@/lib/security/rate-limit'
 import { logAndRespond } from '@/lib/api/route-errors'
 
-export const maxDuration = 30
+export const maxDuration = 60
 
 const MIN_VIABLE_TEXT_LENGTH = 40
 const MAX_FILE_BYTES = 5 * 1024 * 1024
@@ -106,6 +107,25 @@ async function extractViaVisionModel(arrayBuffer: ArrayBuffer): Promise<string> 
   return stripLeakedPreamble((result.text || '').trim())
 }
 
+function successResponse(opts: {
+  text: string
+  pageCount: number | null
+  method: string
+  markdown?: string
+}) {
+  const trimmed = opts.text.trim()
+  return NextResponse.json(
+    {
+      text: trimmed,
+      markdown: opts.markdown || trimmed,
+      pageCount: opts.pageCount,
+      structured: parseStructuredResume(trimmed),
+      extractionMethod: opts.method,
+    },
+    { headers: { 'X-Extraction-Method': opts.method } },
+  )
+}
+
 export async function POST(request: Request) {
   try {
     const userId = await requireClerkUserId()
@@ -123,6 +143,7 @@ export async function POST(request: Request) {
 
     const formData = await request.formData()
     const file = formData.get('file') as File | null
+    const language = typeof formData.get('language') === 'string' ? String(formData.get('language')) : undefined
 
     if (!file) {
       return NextResponse.json(apiErrorBody('NO_FILE', 'No file uploaded'), { status: 400 })
@@ -150,10 +171,7 @@ export async function POST(request: Request) {
           { status: 422 },
         )
       }
-      return NextResponse.json(
-        { text, pageCount: null, structured: parseStructuredResume(text) },
-        { headers: { 'X-Extraction-Method': 'docx' } },
-      )
+      return successResponse({ text, pageCount: null, method: 'docx' })
     }
 
     const bytes = new Uint8Array(arrayBuffer)
@@ -165,43 +183,87 @@ export async function POST(request: Request) {
     }
 
     let text = ''
+    let markdown = ''
     let pageCount: number | null = null
-    let usedFallback = false
+    let method = 'local'
 
-    try {
-      const local = await withTimeout(
-        extractViaLocalParser(arrayBuffer),
-        LOCAL_EXTRACT_TIMEOUT_MS,
-        'PDF_EXTRACT_TIMEOUT',
-      )
-      text = local.text
-      pageCount = local.pageCount
-    } catch (localError) {
-      if (localError instanceof Error && localError.message === 'PDF_TOO_MANY_PAGES') {
+    const localPromise = withTimeout(
+      extractViaLocalParser(arrayBuffer),
+      LOCAL_EXTRACT_TIMEOUT_MS,
+      'PDF_EXTRACT_TIMEOUT',
+    ).then(
+      (local) => ({ ok: true as const, local }),
+      (error: unknown) => ({ ok: false as const, error }),
+    )
+
+    const mineru = getMineruConfig()
+    if (mineru.enabled) {
+      try {
+        const extracted = await extractResumeWithMineru({
+          bytes,
+          fileName: file.name || 'resume.pdf',
+          language,
+        })
+        if (extracted.text.trim().length >= MIN_VIABLE_TEXT_LENGTH) {
+          text = extracted.text
+          markdown = extracted.markdown
+          pageCount = extracted.pageCount
+          method = 'mineru'
+          const localResult = await localPromise
+          if (!localResult.ok && localResult.error instanceof Error && localResult.error.message === 'PDF_TOO_MANY_PAGES') {
+            return NextResponse.json(
+              apiErrorBody('INVALID_INPUT', `PDF resumes can have at most ${MAX_PDF_PAGES} pages.`),
+              { status: 400 },
+            )
+          }
+          if (localResult.ok && localResult.local.pageCount != null && localResult.local.pageCount > MAX_PDF_PAGES) {
+            return NextResponse.json(
+              apiErrorBody('INVALID_INPUT', `PDF resumes can have at most ${MAX_PDF_PAGES} pages.`),
+              { status: 400 },
+            )
+          }
+          if (pageCount == null && localResult.ok) pageCount = localResult.local.pageCount
+        }
+      } catch (mineruError) {
+        console.warn(
+          'MinerU resume parse failed, falling back to the local parser',
+          mineruError instanceof Error ? mineruError.message : 'unknown error',
+        )
+      }
+    }
+
+    if (method !== 'mineru') {
+      const localResult = await localPromise
+      if (localResult.ok) {
+        text = localResult.local.text
+        pageCount = localResult.local.pageCount
+        method = 'local'
+      } else if (localResult.error instanceof Error && localResult.error.message === 'PDF_TOO_MANY_PAGES') {
+        return NextResponse.json(
+          apiErrorBody('INVALID_INPUT', `PDF resumes can have at most ${MAX_PDF_PAGES} pages.`),
+          { status: 400 },
+        )
+      } else {
+        console.warn('Local PDF text extraction failed, falling back to vision model')
+      }
+
+      if (pageCount != null && pageCount > MAX_PDF_PAGES) {
         return NextResponse.json(
           apiErrorBody('INVALID_INPUT', `PDF resumes can have at most ${MAX_PDF_PAGES} pages.`),
           { status: 400 },
         )
       }
-      console.warn('Local PDF text extraction failed, falling back to vision model')
-    }
 
-    if (pageCount != null && pageCount > MAX_PDF_PAGES) {
-      return NextResponse.json(
-        apiErrorBody('INVALID_INPUT', `PDF resumes can have at most ${MAX_PDF_PAGES} pages.`),
-        { status: 400 },
-      )
-    }
-
-    if (text.length < MIN_VIABLE_TEXT_LENGTH) {
-      usedFallback = true
-      try {
-        text = await extractViaVisionModel(arrayBuffer)
-      } catch {
-        return NextResponse.json(
-          apiErrorBody('PDF_EXTRACT_FAILED', 'Could not extract text from this PDF. Try a text PDF or a Word .docx file.'),
-          { status: 422 },
-        )
+      if (text.length < MIN_VIABLE_TEXT_LENGTH) {
+        method = 'vision-model'
+        try {
+          text = await extractViaVisionModel(arrayBuffer)
+        } catch {
+          return NextResponse.json(
+            apiErrorBody('PDF_EXTRACT_FAILED', 'Could not extract text from this PDF. Try a text PDF or a Word .docx file.'),
+            { status: 422 },
+          )
+        }
       }
     }
 
@@ -212,12 +274,7 @@ export async function POST(request: Request) {
       )
     }
 
-    const trimmed = text.trim()
-    const structured = parseStructuredResume(trimmed)
-    return NextResponse.json(
-      { text: trimmed, pageCount, structured },
-      { headers: { 'X-Extraction-Method': usedFallback ? 'vision-model' : 'local' } }
-    )
+    return successResponse({ text, pageCount, method, markdown: markdown || text })
   } catch (error: unknown) {
     if (error instanceof Error && error.message === 'Unauthorized') {
       return NextResponse.json(apiErrorBody('UNAUTHORIZED', 'Please sign in again.'), { status: 401 })

@@ -13,6 +13,7 @@ import type { ResumeBuilderData } from '@/lib/resume/builder-schema'
 import { guessResumeName, resumeDocxFilename, resumePdfFilename } from '@/lib/resume/pdf-filename'
 import { RESUME_INPUT_MAX_CHARS, type ResumeOutputLanguage } from '@/lib/validations'
 import { useLanguage } from '@/lib/i18n/context'
+import { resumeParseStageLabel, useResumePdfParse } from '@/hooks/use-resume-pdf-parse'
 
 const MAX_PDF_BYTES = 5 * 1024 * 1024
 
@@ -34,8 +35,9 @@ export function JobResumeStep({
   /** When true, skip embedding the review/tailor panel (parent shows it in another tab). */
   resumeOnly?: boolean
 }) {
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const { pdfLoading, setPdfLoading, parseStage, slow } = useResumePdfParse()
   const [resumeText, setResumeText] = useState(initialResumeText)
   const [savedResume, setSavedResume] = useState<string | null>(null)
   const [builderSeed, setBuilderSeed] = useState<ResumeBuilderData | undefined>(undefined)
@@ -43,7 +45,6 @@ export function JobResumeStep({
   const [mode, setMode] = useState<'choose' | 'have' | 'build' | 'ready'>(
     initialResumeText.trim() ? 'ready' : 'choose',
   )
-  const [pdfLoading, setPdfLoading] = useState(false)
   const [pdfFileName, setPdfFileName] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -126,6 +127,7 @@ export function JobResumeStep({
     try {
       const formData = new FormData()
       formData.append('file', file)
+      formData.append('language', lang)
       const response = await fetch('/api/resume/parse-pdf', { method: 'POST', body: formData })
       if (!response.ok) {
         const payload = await response.json()
@@ -352,9 +354,9 @@ export function JobResumeStep({
           >
             <Upload className="h-5 w-5 text-muted-foreground" />
             <p className="text-sm font-medium">
-              {pdfLoading ? t('resume.parsingPdf') : t('resume.dropHint')}
+              {pdfLoading ? resumeParseStageLabel(parseStage, t) : t('resume.dropHint')}
             </p>
-            {pdfFileName && !pdfLoading && (
+            {pdfFileName && (
               <p className="text-xs text-muted-foreground">{pdfFileName}</p>
             )}
           </div>
@@ -365,7 +367,15 @@ export function JobResumeStep({
             className="hidden"
             onChange={handlePdfUpload}
           />
-          {pdfLoading && <LoadingBar active estimatedTime={4} label={t('resume.parsingLabel')} />}
+          {pdfLoading && (
+            <div className="space-y-2" aria-live="polite" aria-busy="true">
+              <LoadingBar
+                active
+                estimatedTime={12}
+                label={slow ? t('resume.parsingSlow') : resumeParseStageLabel(parseStage, t)}
+              />
+            </div>
+          )}
           <textarea
             id="job-resume-text"
             className="min-h-[220px] w-full resize-y rounded-[var(--radius-input)] border bg-background p-3 text-sm"

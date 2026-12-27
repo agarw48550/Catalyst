@@ -807,5 +807,9 @@
   "tooltip.currentTheme": "الموضوع الحالي",
   "tooltip.hidePassword": "إخفاء كلمة المرور",
   "tooltip.showPassword": "إظهار كلمة المرور",
-  "tooltip.toggleTheme": "تغيير الموضوع"
+  "tooltip.toggleTheme": "تغيير الموضوع",
+  "resume.parsingUpload": "جارٍ رفع سيرتك الذاتية...",
+  "resume.parsingRead": "جارٍ قراءة تخطيط السيرة الذاتية ونصها...",
+  "resume.parsingStructure": "جارٍ تعبئة أقسام السيرة الذاتية...",
+  "resume.parsingSlow": "يستغرق هذا وقتاً أطول قليلاً. يرجى إبقاء هذه الصفحة مفتوحة."
 }

@@ -28,6 +28,7 @@ import {
   TAILOR_TIMEOUT_MS,
 } from '@/lib/resume/fetch-timeout'
 import { guessResumeName, resumeDocxFilename, resumePdfFilename } from '@/lib/resume/pdf-filename'
+import { resumeParseStageLabel, useResumePdfParse } from '@/hooks/use-resume-pdf-parse'
 import {
   applyTailorChanges,
   changesFromResumeDiff,
@@ -98,7 +99,7 @@ export function ResumeTailorPanel({
   const [progressStep, setProgressStep] = useState(0)
   const [activeModelHint, setActiveModelHint] = useState<string | null>(null)
   const progressTimers = useRef<ReturnType<typeof setTimeout>[]>([])
-  const [pdfLoading, setPdfLoading] = useState(false)
+  const { pdfLoading, setPdfLoading, parseStage, slow } = useResumePdfParse()
   const [savedPdfLoading, setSavedPdfLoading] = useState(false)
   const [pdfFileName, setPdfFileName] = useState<string | null>(null)
   const [pageCount, setPageCount] = useState<number | null>(null)
@@ -272,6 +273,7 @@ export function ResumeTailorPanel({
     try {
       const formData = new FormData()
       formData.append('file', file)
+      formData.append('language', lang)
       const response = await fetch('/api/resume/parse-pdf', { method: 'POST', body: formData })
       if (!response.ok) {
         const payload = await response.json()
@@ -750,7 +752,7 @@ export function ResumeTailorPanel({
               >
                 <Upload className="h-4 w-4 text-muted-foreground" />
                 <p className="text-sm font-medium">
-                  {pdfLoading ? t('resume.parsingPdf') : t('resume.dropHint')}
+                  {pdfLoading ? resumeParseStageLabel(parseStage, t) : t('resume.dropHint')}
                 </p>
                 {pdfFileName && !pdfLoading && (
                   <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
@@ -778,7 +780,15 @@ export function ResumeTailorPanel({
                 className="hidden"
                 onChange={handlePdfUpload}
               />
-              {pdfLoading && <LoadingBar active estimatedTime={4} label={t('resume.parsingLabel')} />}
+              {pdfLoading && (
+                <div className="space-y-2" aria-live="polite" aria-busy="true">
+                  <LoadingBar
+                    active
+                    estimatedTime={12}
+                    label={slow ? t('resume.parsingSlow') : resumeParseStageLabel(parseStage, t)}
+                  />
+                </div>
+              )}
               {canvaImportOn ? (
                 <div className="space-y-2">
                   <Label htmlFor="tailor-canva-url">{t('resume.canvaLabel')}</Label>

@@ -807,5 +807,9 @@
   "tooltip.currentTheme": "தற்போதைய தீம்",
   "tooltip.hidePassword": "கடவுச்சொல்லை மறை",
   "tooltip.showPassword": "கடவுச்சொல்லைக் காட்டு",
-  "tooltip.toggleTheme": "தீம் மாற்றவும்"
+  "tooltip.toggleTheme": "தீம் மாற்றவும்",
+  "resume.parsingUpload": "உங்கள் ரெஸ்யூமை பதிவேற்றப்படுகிறது...",
+  "resume.parsingRead": "ரெஸ்யூமையின் அமைப்பும் உரையும் படிக்கப்படுகிறது...",
+  "resume.parsingStructure": "ரெஸ்யூமை பிரிவுகள் நிரப்பப்படுகின்றன...",
+  "resume.parsingSlow": "இதற்கு சற்று அதிக நேரம் ஆகிறது. இந்தப் பக்கத்தைத் திறந்தே வைத்திருங்கள்."
 }

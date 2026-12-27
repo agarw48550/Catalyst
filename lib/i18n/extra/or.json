@@ -807,5 +807,9 @@
   "tooltip.currentTheme": "ବର୍ତ୍ତମାନର ଥିମ୍",
   "tooltip.hidePassword": "ପାସୱାର୍ଡ ଲୁଚାନ୍ତୁ",
   "tooltip.showPassword": "ପାସୱାର୍ଡ ଦେଖାନ୍ତୁ",
-  "tooltip.toggleTheme": "ଥିମ୍ ବଦଳାନ୍ତୁ"
+  "tooltip.toggleTheme": "ଥିମ୍ ବଦଳାନ୍ତୁ",
+  "resume.parsingUpload": "ଆପଣଙ୍କ ରିଜ୍ୟୁମେ ଅପଲୋଡ୍ ହେଉଛି...",
+  "resume.parsingRead": "ରିଜ୍ୟୁମେର ଲେଆଉଟ୍ ଏବଂ ପାଠ୍ୟ ପଢ଼ାଯାଉଛି...",
+  "resume.parsingStructure": "ରିଜ୍ୟୁମେ ବିଭାଗ ପୂରଣ କରାଯାଉଛି...",
+  "resume.parsingSlow": "ଏଥିରେ ଟିକେ ଅଧିକ ସମୟ ଲାଗୁଛି। ଦୟାକରି ଏହି ପୃଷ୍ଠା ଖୋଲା ରଖନ୍ତୁ।"
 }

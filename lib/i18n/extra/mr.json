@@ -807,5 +807,9 @@
   "tooltip.currentTheme": "सध्याची थीम",
   "tooltip.hidePassword": "पासवर्ड लपवा",
   "tooltip.showPassword": "पासवर्ड दाखवा",
-  "tooltip.toggleTheme": "थीम बदला"
+  "tooltip.toggleTheme": "थीम बदला",
+  "resume.parsingUpload": "तुमचा रेझ्युमे अपलोड होत आहे...",
+  "resume.parsingRead": "रेझ्युमेचा लेआउट आणि मजकूर वाचला जात आहे...",
+  "resume.parsingStructure": "रेझ्युमेचे विभाग भरले जात आहेत...",
+  "resume.parsingSlow": "याला थोडा जास्त वेळ लागत आहे. कृपया हे पान उघडे ठेवा."
 }
