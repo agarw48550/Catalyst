@@ -45,6 +45,7 @@ function pathNeedsEagerClerk(pathname: string): boolean {
     pathname.startsWith('/dashboard') ||
     pathname.startsWith('/applications') ||
     pathname.startsWith('/settings') ||
+    pathname.startsWith('/admin') ||
     pathname.startsWith('/resume') ||
     pathname.startsWith('/interview') ||
     pathname.startsWith('/research') ||
