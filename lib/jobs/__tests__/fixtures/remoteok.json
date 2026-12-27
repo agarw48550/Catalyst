@@ -1,0 +1,27 @@
+[
+  {
+    "last_updated": 1798329609,
+    "legal": "API Terms of Service: Please link back to the URL on Remote OK and mention Remote OK as a source."
+  },
+  {
+    "id": "1139001",
+    "position": "Software Engineer Intern",
+    "company": "SkyCell AG",
+    "location": "Singapore",
+    "url": "https://remoteok.com/remote-jobs/software-engineer-intern-skycell-1139001",
+    "apply_url": "https://remoteok.com/remote-jobs/software-engineer-intern-skycell-1139001",
+    "date": "2026-12-26T00:00:04+00:00",
+    "description": "<p>Remote software internship supporting warehouse robotics.</p>",
+    "tags": ["dev", "intern"]
+  },
+  {
+    "id": "1139002",
+    "position": "Senior Staff Accountant",
+    "company": "Ledger Remote",
+    "location": "Worldwide",
+    "url": "https://remoteok.com/remote-jobs/senior-staff-accountant-1139002",
+    "date": "2026-12-20T00:00:00+00:00",
+    "description": "<p>Close the books.</p>",
+    "tags": ["finance"]
+  }
+]

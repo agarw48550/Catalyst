@@ -1,0 +1,29 @@
+{
+  "source": "artificialintelligencejobs.co",
+  "matched": 2,
+  "returned": 2,
+  "jobs": [
+    {
+      "title": "Software Engineer, Agent",
+      "company": "Sierra",
+      "location": "Singapore",
+      "remote": false,
+      "category": "Engineering",
+      "level": "Mid",
+      "region": "APAC",
+      "salary": null,
+      "posted": "2026-12-26",
+      "url": "https://artificialintelligencejobs.co/jobs/sierra-software-engineer-agent-6e1bdddf"
+    },
+    {
+      "title": "Software Engineer Intern",
+      "company": "HeyGen",
+      "location": "Singapore",
+      "remote": false,
+      "category": "Engineering",
+      "level": "Intern",
+      "posted": "2026-12-20",
+      "url": "https://artificialintelligencejobs.co/jobs/heygen-software-engineer-intern"
+    }
+  ]
+}

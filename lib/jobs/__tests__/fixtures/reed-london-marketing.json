@@ -1,0 +1,23 @@
+{
+  "results": [
+    {
+      "jobId": 56789012,
+      "employerName": "Camden Media",
+      "jobTitle": "Marketing Executive",
+      "locationName": "London",
+      "jobDescription": "Support campaign delivery for a London consumer brand.",
+      "date": "20/12/2026",
+      "jobUrl": "https://www.reed.co.uk/jobs/marketing-executive/56789012"
+    },
+    {
+      "jobId": 56789013,
+      "employerName": "North Agency",
+      "jobTitle": "Senior Marketing Director",
+      "locationName": "London",
+      "jobDescription": "Lead the marketing function. 8+ years required.",
+      "date": "18/12/2026",
+      "jobUrl": "https://www.reed.co.uk/jobs/senior-marketing-director/56789013"
+    }
+  ],
+  "totalResults": 2
+}

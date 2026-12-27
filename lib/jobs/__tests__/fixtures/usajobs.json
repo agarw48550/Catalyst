@@ -1,0 +1,15 @@
+{
+  "SearchResult": {
+    "SearchResultItems": [
+      {
+        "MatchedObjectDescriptor": {
+          "PositionTitle": "IT Specialist (Software)",
+          "OrganizationName": "General Services Administration",
+          "PositionURI": "https://www.usajobs.gov/job/123456",
+          "QualificationSummary": "Support federal software systems.",
+          "PositionLocation": [{ "LocationName": "Washington, DC" }]
+        }
+      }
+    ]
+  }
+}

@@ -9,6 +9,8 @@ import {
 } from './ats-boards'
 import { fetchInternshalaCandidates } from './internshala'
 import { fetchArbeitnowCandidates, fetchHimalayasCandidates } from './remote-boards'
+import { fetchRoutedPublicApiCandidates } from './public-job-apis'
+import { selectJobSources } from './source-router'
 import {
   buildLocationWidenSteps,
   countryCodeFromText,
@@ -1366,25 +1368,26 @@ export async function gatherJobCandidatesDetailed(
           : poll.location?.trim() || location.label,
       }
 
-  const wantRemoteFeeds =
-    pollRemote || locatedPoll.workplace === 'remote' || locatedPoll.workplace === 'any'
+  const selectedSources = selectJobSources({ poll: locatedPoll, location: activeLocation })
+  const wantsSource = (name: (typeof selectedSources)[number]) => selectedSources.includes(name)
 
-  // Primary layer: keyless structured sources (ATS, MCF, Internshala, Remotive, Himalayas, Arbeitnow) + keyed boards.
-  const [ats, mcf, internshala, remotive, himalayas, arbeitnow, board] = await Promise.all([
+  // Primary layer: keyless structured sources + profile-routed public APIs + keyed boards.
+  const [ats, mcf, internshala, remotive, himalayas, arbeitnow, extraBoards, board] = await Promise.all([
     fetchAtsSeedCandidates(locatedPoll, activeLocation, { fetchImpl, health }),
     fetchMyCareersFutureCandidates(locatedPoll, activeLocation, { fetchImpl, health }),
     activeLocation.countryCode === 'IN'
       ? fetchInternshalaCandidates(locatedPoll, activeLocation, { fetchImpl, health })
       : Promise.resolve([]),
-    wantRemoteFeeds
+    wantsSource('remotive')
       ? fetchRemotiveCandidates(locatedPoll, { fetchImpl, health, search: activeLocation })
       : Promise.resolve([]),
-    wantRemoteFeeds || activeLocation.countryCode === 'IN'
+    wantsSource('himalayas')
       ? fetchHimalayasCandidates(locatedPoll, activeLocation, { fetchImpl, health })
       : Promise.resolve([]),
-    wantRemoteFeeds || activeLocation.countryCode === 'IN'
+    wantsSource('arbeitnow')
       ? fetchArbeitnowCandidates(locatedPoll, activeLocation, { fetchImpl, health })
       : Promise.resolve([]),
+    fetchRoutedPublicApiCandidates(locatedPoll, activeLocation, { fetchImpl, health }),
     health.track('adzuna', 'keyed', () =>
       boardCandidates(locatedPoll, age, {
         workplace: pollRemote ? 'remote' : locatedPoll.workplace,
@@ -1400,6 +1403,7 @@ export async function gatherJobCandidatesDetailed(
     ...asCandidates(remotive),
     ...asCandidates(himalayas),
     ...asCandidates(arbeitnow),
+    ...asCandidates(extraBoards),
     ...board,
   ])
 
@@ -1648,6 +1652,8 @@ export async function gatherJobCandidatesDetailed(
     remotive: remotive.length,
     himalayas: himalayas.length,
     arbeitnow: arbeitnow.length,
+    extraBoards: extraBoards.length,
+    routedSources: selectedSources,
     board: board.length,
     location: activeLocation.label,
     country: activeLocation.countryCode,

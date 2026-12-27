@@ -1,0 +1,26 @@
+{
+  "source": "artificialintelligencejobs.co",
+  "matched": 2,
+  "returned": 2,
+  "jobs": [
+    {
+      "title": "Product Marketing Manager",
+      "company": "Northstar AI",
+      "location": "London",
+      "remote": false,
+      "category": "Marketing",
+      "level": "Mid",
+      "posted": "2026-12-21",
+      "url": "https://artificialintelligencejobs.co/jobs/northstar-product-marketing-manager"
+    },
+    {
+      "title": "Marketing Growth Engineer",
+      "company": "Helio",
+      "location": "London, UK",
+      "remote": false,
+      "category": "Marketing",
+      "posted": "2026-12-18",
+      "url": "https://artificialintelligencejobs.co/jobs/helio-marketing-growth-engineer"
+    }
+  ]
+}

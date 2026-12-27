@@ -406,6 +406,20 @@ export function listingFitsLocationTier(input: {
       if (wantedCountry === 'SG' || sgWanted) {
         return /\bsingapore\b|\bsg\b|asia|apac|worldwide|anywhere|global/i.test(place) || !place
       }
+      if (wantedCountry === 'GB') {
+        return (
+          !place ||
+          /^(remote|worldwide|anywhere|global)$/i.test(place) ||
+          /\b(?:uk|united kingdom|london|england|scotland|wales|europe|emea)\b/i.test(place)
+        )
+      }
+      if (wantedCountry === 'US') {
+        return (
+          !place ||
+          /^(remote|worldwide|anywhere|global)$/i.test(place) ||
+          /\b(?:us|usa|united states|america)\b/i.test(place)
+        )
+      }
       return true
     }
     return false

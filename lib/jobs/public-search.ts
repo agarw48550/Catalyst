@@ -114,7 +114,8 @@ function noticeForPool(
     sources.has('jobicy') ||
     sources.has('remotive') ||
     sources.has('himalayas') ||
-    sources.has('arbeitnow')
+    sources.has('arbeitnow') ||
+    sources.has('remoteok')
   const hasLocal =
     [...sources].some(
       (source) =>
@@ -123,7 +124,15 @@ function noticeForPool(
         source === 'ashby' ||
         source === 'smartrecruiters' ||
         source === 'mycareersfuture' ||
-        source === 'web'
+        source === 'web' ||
+        source === 'reed' ||
+        source === 'devitjobs' ||
+        source === 'usajobs' ||
+        source === 'careerjet' ||
+        source === 'findwork' ||
+        source === 'aijobs' ||
+        source === 'aidevjobs' ||
+        source === 'jobs2careers'
     ) || hasKeyed
 
   if (hasAdzuna && hasKeyed && hasRemoteFeed) return 'mixed'

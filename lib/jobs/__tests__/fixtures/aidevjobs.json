@@ -1,0 +1,19 @@
+{
+  "jobs": [
+    {
+      "id": "f3b4c8ca-dff5-45aa-badc-4739e8831c99",
+      "title": "Machine Learning Intern",
+      "slug": "machine-learning-intern-absci",
+      "company_name": "Absci",
+      "location": "Singapore",
+      "description": "Internship supporting generative biology models.",
+      "url": "https://aidevboard.com/jobs/machine-learning-intern-absci",
+      "type": "internship",
+      "workplace": "hybrid",
+      "posted_at": "2026-12-22T00:00:00.000Z"
+    }
+  ],
+  "page": 1,
+  "per_page": 20,
+  "total": 1
+}

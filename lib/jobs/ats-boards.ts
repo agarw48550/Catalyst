@@ -8,6 +8,7 @@ import type { JobCountryCode, ResolvedLocation } from './location-context'
 import type { JobPoll } from './poll'
 import { pollToSearchQuery } from './poll'
 import type { SourceHealthLog } from './source-health'
+import { cachedJobSource } from './source-cache'
 
 /** Minimal candidate shape shared with aggregate.JobCandidate. */
 export interface AtsJobCandidate {
@@ -583,12 +584,14 @@ export async function fetchRemotiveCandidates(
     const url = new URL('https://remotive.com/api/remote-jobs')
     url.searchParams.set('search', poll.field || 'software')
     url.searchParams.set('limit', '30')
-    const response = await fetchImpl(url.toString(), {
-      headers: { Accept: 'application/json', 'User-Agent': 'CatalystJobResearch/1.0' },
-      signal: AbortSignal.timeout(5_000),
-    })
-    if (!response.ok) throw new Error(`remotive ${response.status}`)
-    const payload = (await response.json()) as {
+    const payload = (await cachedJobSource(`remotive:${url.searchParams.toString()}`, 6 * 60 * 60_000, async () => {
+      const response = await fetchImpl(url.toString(), {
+        headers: { Accept: 'application/json', 'User-Agent': 'CatalystJobResearch/1.0' },
+        signal: AbortSignal.timeout(5_000),
+      })
+      if (!response.ok) throw new Error(`remotive ${response.status}`)
+      return response.json()
+    })) as {
       jobs?: Array<{
         id?: number
         url?: string

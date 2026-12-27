@@ -16,6 +16,15 @@ export type JobSourceName =
   | 'brave'
   | 'duckduckgo'
   | 'internshala'
+  | 'remoteok'
+  | 'devitjobs'
+  | 'aijobs'
+  | 'aidevjobs'
+  | 'reed'
+  | 'findwork'
+  | 'usajobs'
+  | 'careerjet'
+  | 'jobs2careers'
 
 export interface SourceHealthEntry {
   source: JobSourceName

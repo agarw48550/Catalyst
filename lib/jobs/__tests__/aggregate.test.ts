@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearPageEnrichCache } from '../page-enrich'
+import { clearJobSourceCache } from '../source-cache'
 
 const {
   mockSearchTavily,
@@ -100,6 +101,10 @@ vi.mock('../remote-boards', () => ({
   fetchArbeitnowCandidates: mockFetchArbeitnow,
 }))
 
+vi.mock('../public-job-apis', () => ({
+  fetchRoutedPublicApiCandidates: vi.fn(async () => []),
+}))
+
 vi.mock('@/lib/search/brave', () => ({
   braveConfigured: () => false,
   searchBrave: vi.fn(async () => []),
@@ -147,6 +152,7 @@ import { SG_SWE_INTERNSHIP_FIXTURES, SG_SWE_JOB_FIXTURES } from './fixtures/sg-s
 describe('gatherJobCandidates', () => {
   beforeEach(() => {
     clearPageEnrichCache()
+    clearJobSourceCache()
     vi.clearAllMocks()
     mockFetchAts.mockResolvedValue([])
     mockFetchMcf.mockResolvedValue([])

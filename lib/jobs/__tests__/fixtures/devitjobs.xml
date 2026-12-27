@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jobs>
+  <job id="lon-1" category="IT">
+    <id><![CDATA[lon-1]]></id>
+    <title><![CDATA[Junior Software Developer]]></title>
+    <url><![CDATA[https://devitjobs.uk/jobs/junior-software-developer]]></url>
+    <link><![CDATA[https://devitjobs.uk/jobs/junior-software-developer]]></link>
+    <country><![CDATA[United Kingdom]]></country>
+    <region><![CDATA[London]]></region>
+    <city><![CDATA[London]]></city>
+    <company><![CDATA[Thames Soft]]></company>
+    <job-type><![CDATA[Full-Time]]></job-type>
+    <pubdate><![CDATA[25.12.2026]]></pubdate>
+    <description><![CDATA[<p>Build internal tools in London.</p>]]></description>
+  </job>
+  <job id="york-1" category="IT">
+    <id><![CDATA[york-1]]></id>
+    <title><![CDATA[Progress Developer ERP Systems]]></title>
+    <url><![CDATA[https://devitjobs.uk/jobs/progress-developer-erp]]></url>
+    <country><![CDATA[United Kingdom]]></country>
+    <region><![CDATA[Yorkshire and the Humber]]></region>
+    <city><![CDATA[Brinkworth]]></city>
+    <company><![CDATA[Openda Ltd]]></company>
+    <job-type><![CDATA[Full-Time]]></job-type>
+    <pubdate><![CDATA[25.12.2026]]></pubdate>
+    <description><![CDATA[<p>ERP developer role.</p>]]></description>
+  </job>
+</jobs>

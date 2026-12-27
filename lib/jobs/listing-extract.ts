@@ -1185,7 +1185,29 @@ export function listingSourceScore(input: {
 }): number {
   let score = 0
   if (isPreferredAtsHost(input.url)) score += 40
-  if (input.source === 'adzuna' || input.source === 'jobicy') score += 15
+  if (
+    input.source === 'adzuna' ||
+    input.source === 'jobicy' ||
+    input.source === 'jooble' ||
+    input.source === 'reed' ||
+    input.source === 'usajobs' ||
+    input.source === 'mycareersfuture' ||
+    input.source === 'devitjobs' ||
+    input.source === 'findwork' ||
+    input.source === 'careerjet'
+  ) {
+    score += 15
+  }
+  if (
+    input.source === 'remotive' ||
+    input.source === 'himalayas' ||
+    input.source === 'arbeitnow' ||
+    input.source === 'remoteok' ||
+    input.source === 'aijobs' ||
+    input.source === 'aidevjobs'
+  ) {
+    score += 10
+  }
   if (isAggregatorLanding(input.url, input.title, input.description)) score -= 50
   if (/hiring\s+alert/i.test(input.title)) score -= 30
   if (/apply\s+(today|now)/i.test(input.title)) score -= 20

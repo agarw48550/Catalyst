@@ -1,0 +1,14 @@
+{
+  "type": "JOBS",
+  "hits": 1,
+  "jobs": [
+    {
+      "title": "Marketing Executive",
+      "company": "Harbour Media",
+      "date": "Wed, 16 Dec 2026 10:00:00 GMT",
+      "description": "London marketing role supporting brand campaigns.",
+      "locations": "London",
+      "url": "https://www.careerjet.co.uk/jobad/uk-marketing-1"
+    }
+  ]
+}
