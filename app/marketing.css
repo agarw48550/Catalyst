@@ -1559,6 +1559,10 @@ html[dir='rtl'] .hm-path__join--line {
 }
 
 .hm-jobs__loading,
+.hm-interview-cta {
+  min-height: 12.5rem;
+}
+
 .hm-jobs__empty,
 .hm-jobs__error {
   display: grid;

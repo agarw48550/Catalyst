@@ -45,6 +45,7 @@ export function shouldSkipWebglHero(): boolean {
   const cores = navigator.hardwareConcurrency || 0
   if (typeof memory === 'number' && memory > 0 && memory <= 4) return true
   if (cores > 0 && cores <= 4) return true
+  if (typeof window !== 'undefined' && window.matchMedia('(max-width: 48rem)').matches) return true
   return false
 }
 

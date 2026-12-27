@@ -78,6 +78,12 @@ export default function RootLayout({
       <head>
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        <style
+          dangerouslySetInnerHTML={{
+            __html:
+              'html,body{margin:0;background:#f4f6f8;color:#1c2430}body{min-height:100vh}.hm-site{position:relative;min-height:100vh;background:#f7f4ec;color:#1c2430}.hm-hero{min-height:min(72vh,40rem);display:grid;align-content:center}.hm-wrap{width:min(1440px,calc(100% - 2rem));margin-inline:auto}',
+          }}
+        />
         <script
           dangerouslySetInnerHTML={{
             __html:

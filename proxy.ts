@@ -38,6 +38,17 @@ export default bypassAuth
           unauthenticatedUrl: new URL('/auth/login', req.url).toString(),
         })
       }
+      // Signed-out login/signup shells are identical for every visitor.
+      // Cache them at the edge; signed-in users are redirected above.
+      if (
+        !session.userId &&
+        req.method === 'GET' &&
+        (req.nextUrl.pathname === '/auth/login' || req.nextUrl.pathname === '/auth/signup')
+      ) {
+        const res = NextResponse.next()
+        res.headers.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300')
+        return res
+      }
     })
 
 /**
@@ -52,8 +63,6 @@ export const config = {
     '/resume(.*)',
     '/settings(.*)',
     '/admin(.*)',
-    '/interview',
-    '/interview/(.*)',
     '/auth(.*)',
     '/sign-in(.*)',
     '/check-email(.*)',

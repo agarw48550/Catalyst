@@ -6,9 +6,13 @@ vi.mock('next/link', () => ({
 }))
 
 const replace = vi.fn()
+const redirect = vi.fn((url: string) => {
+  throw new Error(`REDIRECT:${url}`)
+})
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace, push: vi.fn() }),
+  redirect: (url: string) => redirect(url),
 }))
 
 vi.mock('@clerk/nextjs', () => ({
@@ -74,10 +78,8 @@ describe('coming soon product pages', () => {
   })
 
   it('redirects the legacy research URL to the application tracker', () => {
-    replace.mockReset()
-    render(<ResearchPage />)
-
-    expect(replace).toHaveBeenCalledWith('/dashboard/tracker')
+    redirect.mockClear()
+    expect(() => ResearchPage()).toThrow('REDIRECT:/dashboard/tracker')
   })
 
   it('opens Clerk account management on settings', () => {

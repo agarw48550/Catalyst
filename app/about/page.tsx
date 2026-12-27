@@ -31,17 +31,17 @@ export default function AboutPage() {
             <div className="hm-grid-3">
               <ScrollReveal as="article" className="hm-card" delay={60}>
                 <span className="hm-chip">{t('common.liveNow')}</span>
-                <h3>{t('about.card1.title')}</h3>
+                <h2>{t('about.card1.title')}</h2>
                 <p>{t('about.card1.desc')}</p>
               </ScrollReveal>
               <ScrollReveal as="article" className="hm-card" delay={110}>
                 <span className="hm-chip">{t('common.liveNow')}</span>
-                <h3>{t('about.card2.title')}</h3>
+                <h2>{t('about.card2.title')}</h2>
                 <p>{t('about.card2.desc')}</p>
               </ScrollReveal>
               <ScrollReveal as="article" className="hm-card" delay={160}>
                 <span className="hm-chip hm-chip--soon">{t('common.comingSoon')}</span>
-                <h3>{t('about.card3.title')}</h3>
+                <h2>{t('about.card3.title')}</h2>
                 <p>{t('about.card3.desc')}</p>
               </ScrollReveal>
             </div>
