@@ -245,7 +245,7 @@ describe('POST /api/resume/parse-pdf', () => {
     expect(response.status).toBe(422)
     await expect(response.json()).resolves.toEqual({
       errorCode: 'PDF_EXTRACT_FAILED',
-      error: 'Could not extract text from PDF. The file may be empty or corrupted.',
+      error: 'Could not extract text from this PDF. Try a text PDF or a Word .docx file.',
     })
   })
 
@@ -298,6 +298,45 @@ describe('POST /api/resume/parse-pdf', () => {
     expect(payload.mineruJobId).toBe('11111111-1111-1111-1111-111111111111')
     expect(mockCreatePdfParseJob).toHaveBeenCalled()
     expect(mockExtractResumeWithMineru).not.toHaveBeenCalled()
+  })
+
+  it('keeps a full PDF copy for MinerU after the local parser consumes its buffer', async () => {
+    mockGetMineruConfig.mockReturnValue({ enabled: true, timeoutMs: 90_000 })
+    mockCreatePdfParseJob.mockResolvedValue({
+      job: { id: '11111111-1111-1111-1111-111111111111' },
+    })
+    mockGetDocumentProxy.mockImplementation(async (bytes: Uint8Array) => {
+      bytes.fill(0)
+      return {}
+    })
+    mockExtractText.mockResolvedValue({ totalPages: 1, text: [''] })
+
+    const file = pdfFile('scanned-image-bytes-that-must-survive-local-parse')
+    const response = await POST(makeRequest(file))
+    const payload = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(payload.mineruJobId).toBe('11111111-1111-1111-1111-111111111111')
+    const stored = mockCreatePdfParseJob.mock.calls[0]?.[0]?.input?.pdfBase64 as string
+    const decoded = Buffer.from(stored, 'base64')
+    expect(decoded.byteLength).toBeGreaterThan(30)
+    expect(decoded.subarray(0, 5).toString()).toBe('%PDF-')
+  })
+
+  it('strips leaked vision reasoning from a scanned PDF fallback', async () => {
+    mockExtractText.mockResolvedValue({ totalPages: 1, text: '' })
+    mockGenerateGeminiOnlyWithContents.mockResolvedValue({
+      text: '* Input: An image of a resume\n* The resume contains contact details\nJane Doe\nSoftware Engineer with campus project experience.',
+      model: 'gemma-4-31b-it',
+      fallbackUsed: false,
+      keyUsed: 'primary',
+    })
+
+    const response = await POST(makeRequest(pdfFile()))
+    const payload = await response.json()
+    expect(response.status).toBe(200)
+    expect(payload.text.startsWith('Jane Doe')).toBe(true)
+    expect(payload.text).not.toMatch(/Input:/)
   })
 
   it('rejects non-PDF magic bytes even when type says application/pdf', async () => {

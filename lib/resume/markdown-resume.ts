@@ -1,3 +1,5 @@
+import { sanitizeResumeContacts } from '@/lib/resume/sanitize-resume-contacts'
+
 /**
  * Turn MinerU markdown into resume text the builder, tailor tools, and
  * heuristic structurer already understand: headings, bullets, and contact lines.
@@ -21,6 +23,7 @@ export function markdownToResumeText(markdown: string): string {
 
     line = line.replace(/!\[[^\]]*]\([^)]+\)/g, '')
     line = line.replace(/\[([^\]]+)]\([^)]+\)/g, '$1')
+    line = line.replace(/\\([\\`*_{}[\]()#+\-.!|>])/g, '$1')
     line = line.replace(/^\s{0,3}#{1,6}\s+/, '')
     line = line.replace(/^\s{0,3}>\s?/, '')
     line = line.replace(/(\*\*|__)(.*?)\1/g, '$2')
@@ -38,7 +41,7 @@ export function markdownToResumeText(markdown: string): string {
     .replace(/\n{2,}/g, '\n')
     .trim()
 
-  return promoteLikelyName(text)
+  return sanitizeResumeContacts(promoteLikelyName(text))
 }
 
 export function looksLikePersonName(line: string): boolean {

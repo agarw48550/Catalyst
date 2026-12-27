@@ -826,5 +826,8 @@
   "loading.page": "Memuatkan Catalyst…",
   "compose.loading": "Membuka draf e-mel",
   "resume.mineruImproving": "Bacaan susun atur sedang diperbaiki di latar belakang. Anda boleh edit teks ini sekarang.",
-  "resume.mineruUpgraded": "Teks resume dikemas kini dengan bacaan susun atur yang lebih jelas."
+  "resume.mineruUpgraded": "Teks resume dikemas kini dengan bacaan susun atur yang lebih jelas.",
+  "resume.scanParseFailed": "Resume imbasan ini tidak dapat dibaca. Cuba lagi, atau tampal teks resume.",
+  "resume.scanRetry": "Baca PDF sekali lagi",
+  "resume.scanPasteInstead": "Tampal teks resume sebagai ganti"
 }

@@ -56,4 +56,19 @@ Student builder
     expect(structured.contact.email).toBe('priya@example.com')
     expect(structured.skills).toEqual(expect.arrayContaining(['Python', 'Figma']))
   })
+
+  it('unescapes MinerU markdown bullets and sanitizes OCR email junk', () => {
+    const text = markdownToResumeText(`# Priya Shah
+priya.ramanathan內部@example.com
+
+## Experience
+\\- Built a club website
+\\* Wrote attendance scripts
+`)
+    expect(text).toContain('- Built a club website')
+    expect(text).toContain('- Wrote attendance scripts')
+    expect(text).not.toContain('\\-')
+    expect(text).toContain('priya.ramanathan@example.com')
+    expect(text).not.toContain('內部')
+  })
 })

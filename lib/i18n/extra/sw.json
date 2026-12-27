@@ -826,5 +826,8 @@
   "loading.page": "Inapakia Catalyst…",
   "compose.loading": "Inafungua rasimu ya barua pepe",
   "resume.mineruImproving": "Usomaji wa mpangilio unaboreshwa chinichini. Unaweza kuhariri maandishi haya sasa.",
-  "resume.mineruUpgraded": "Maandishi ya wasifu yamesasishwa kwa usomaji wa mpangilio ulio wazi zaidi."
+  "resume.mineruUpgraded": "Maandishi ya wasifu yamesasishwa kwa usomaji wa mpangilio ulio wazi zaidi.",
+  "resume.scanParseFailed": "Wasifu huu uliochanganywa haukusomeka. Jaribu tena, au bandika maandishi ya wasifu.",
+  "resume.scanRetry": "Soma PDF tena",
+  "resume.scanPasteInstead": "Bandika maandishi ya wasifu badala yake"
 }

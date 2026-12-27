@@ -103,6 +103,7 @@ export function ResumeTailorPanel({
   const [savedPdfLoading, setSavedPdfLoading] = useState(false)
   const [pdfFileName, setPdfFileName] = useState<string | null>(null)
   const [mineruStatus, setMineruStatus] = useState<'idle' | 'improving' | 'upgraded'>('idle')
+  const [scanFailed, setScanFailed] = useState(false)
   const [pageCount, setPageCount] = useState<number | null>(null)
   const [dragOver, setDragOver] = useState(false)
   const [docsUrl, setDocsUrl] = useState('')
@@ -116,6 +117,8 @@ export function ResumeTailorPanel({
   const docsWritebackOn = isDocsWritebackEnabled()
   const canvaWritebackOn = isCanvaWritebackEnabled()
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const lastFileRef = useRef<File | null>(null)
+  const resumeTextRef = useRef<HTMLTextAreaElement>(null)
 
   const workingText = pendingImport ?? draftText
   const hasUnsavedDraft = workingText.trim() !== savedResumeText.trim()
@@ -268,8 +271,10 @@ export function ResumeTailorPanel({
       setError(t('resume.errorTooLarge'))
       return
     }
+    lastFileRef.current = file
     setPdfLoading(true)
     setError(null)
+    setScanFailed(false)
     setPdfFileName(file.name)
     try {
       const formData = new FormData()
@@ -299,7 +304,9 @@ export function ResumeTailorPanel({
           setPendingImport((current) => (current === null || current === text ? next : current))
           setMineruStatus('upgraded')
         } else if (!text.trim()) {
-          throw new Error(t('resume.errorParseFailed'))
+          setScanFailed(true)
+          setError(upgraded?.error || t('resume.scanParseFailed'))
+          setMineruStatus('idle')
         } else {
           setMineruStatus('idle')
         }
@@ -845,6 +852,7 @@ export function ResumeTailorPanel({
               ) : null}
               <textarea
                 id="resume-text"
+                ref={resumeTextRef}
                 className="min-h-40 w-full rounded-[var(--radius-input)] border bg-background p-3 text-sm"
                 placeholder={t('resume.resumePlaceholder')}
                 value={workingText}
@@ -891,6 +899,29 @@ export function ResumeTailorPanel({
 
             {error && (
               <div className="space-y-2 rounded-md bg-destructive/10 p-3 text-sm text-destructive" role="alert">
+                {scanFailed && (
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        const retryFile = lastFileRef.current
+                        if (retryFile) void parsePdfFile(retryFile)
+                      }}
+                    >
+                      {t('resume.scanRetry')}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => resumeTextRef.current?.focus()}
+                    >
+                      {t('resume.scanPasteInstead')}
+                    </Button>
+                  </div>
+                )}
                 <span>
                   {t('interview.error')}: {error}
                 </span>

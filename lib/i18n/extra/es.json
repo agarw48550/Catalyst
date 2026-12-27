@@ -826,5 +826,8 @@
   "loading.page": "Cargando Catalyst…",
   "compose.loading": "Abriendo el borrador del correo",
   "resume.mineruImproving": "Mejorando la lectura del diseño en segundo plano. Puedes editar este texto ahora.",
-  "resume.mineruUpgraded": "Se actualizó el texto del currículum con una lectura de diseño más clara."
+  "resume.mineruUpgraded": "Se actualizó el texto del currículum con una lectura de diseño más clara.",
+  "resume.scanParseFailed": "No se pudo leer este currículum escaneado. Inténtalo de nuevo o pega el texto del currículum.",
+  "resume.scanRetry": "Volver a leer el PDF",
+  "resume.scanPasteInstead": "Pegar el texto del currículum"
 }

@@ -10,6 +10,8 @@ export type MineruUpgradeResult = {
   text: string
   structured?: ResumeBuilderData
   upgraded: boolean
+  failed?: boolean
+  error?: string
 }
 
 export function useResumePdfParse() {
@@ -67,7 +69,14 @@ export async function pollMineruResumeJob(
           upgraded: Boolean(payload.upgraded),
         }
       }
-      if (payload.status === 'failed') return null
+      if (payload.status === 'failed') {
+        return {
+          text: '',
+          upgraded: false,
+          failed: true,
+          error: typeof payload.error === 'string' ? payload.error : '',
+        }
+      }
     }
     await new Promise((resolve) => window.setTimeout(resolve, intervalMs))
   }

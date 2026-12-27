@@ -37,6 +37,8 @@ export function JobResumeStep({
 }) {
   const { t, lang } = useLanguage()
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const lastFileRef = useRef<File | null>(null)
+  const resumeTextRef = useRef<HTMLTextAreaElement>(null)
   const { pdfLoading, setPdfLoading, parseStage, slow } = useResumePdfParse()
   const [resumeText, setResumeText] = useState(initialResumeText)
   const [savedResume, setSavedResume] = useState<string | null>(null)
@@ -47,6 +49,7 @@ export function JobResumeStep({
   )
   const [pdfFileName, setPdfFileName] = useState<string | null>(null)
   const [mineruStatus, setMineruStatus] = useState<'idle' | 'improving' | 'upgraded'>('idle')
+  const [scanFailed, setScanFailed] = useState(false)
   const [dragOver, setDragOver] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -122,8 +125,10 @@ export function JobResumeStep({
       setError(t('resume.errorTooLarge'))
       return
     }
+    lastFileRef.current = file
     setPdfLoading(true)
     setError(null)
+    setScanFailed(false)
     setPdfFileName(file.name)
     try {
       const formData = new FormData()
@@ -158,7 +163,10 @@ export function JobResumeStep({
           setMode('have')
           setMineruStatus('upgraded')
         } else if (!extracted) {
-          throw new Error(t('resume.errorParseFailed'))
+          setMode('have')
+          setScanFailed(true)
+          setError(upgraded?.error || t('resume.scanParseFailed'))
+          setMineruStatus('idle')
         } else {
           setMineruStatus('idle')
         }
@@ -409,6 +417,7 @@ export function JobResumeStep({
           )}
           <textarea
             id="job-resume-text"
+            ref={resumeTextRef}
             className="min-h-[220px] w-full resize-y rounded-[var(--radius-input)] border bg-background p-3 text-sm"
             placeholder={t('resume.resumePlaceholder')}
             value={resumeText}
@@ -426,9 +435,37 @@ export function JobResumeStep({
       )}
 
       {error && (
-        <p className="rounded-md bg-destructive/10 p-3 text-sm text-destructive" role="alert">
-          {t('interview.error')}: {error}
-        </p>
+        <div className="space-y-2 rounded-md bg-destructive/10 p-3 text-sm text-destructive" role="alert">
+          <p>
+            {t('interview.error')}: {error}
+          </p>
+          {scanFailed && (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  const retryFile = lastFileRef.current
+                  if (retryFile) void parsePdfFile(retryFile)
+                }}
+              >
+                {t('resume.scanRetry')}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setMode('have')
+                  resumeTextRef.current?.focus()
+                }}
+              >
+                {t('resume.scanPasteInstead')}
+              </Button>
+            </div>
+          )}
+        </div>
       )}
     </div>
   )

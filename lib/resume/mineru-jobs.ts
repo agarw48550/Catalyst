@@ -4,12 +4,15 @@ import { isResumeAiJobsUnavailableError, type ResumeAiJobRow } from '@/lib/resum
 import { mergeLocalNameIntoMineruText } from '@/lib/resume/merge-mineru-local'
 import { extractResumeWithMineru, getMineruConfig } from '@/lib/resume/mineru'
 import { parseStructuredResume } from '@/lib/resume/parse-structured'
+import { sanitizeResumeContacts } from '@/lib/resume/sanitize-resume-contacts'
+import { stripExtractPreamble } from '@/lib/resume/strip-extract-preamble'
 
 export type PdfParseJobInput = {
   fileName: string
   language?: string
   localText: string
   pdfBase64: string
+  ocr?: boolean
 }
 
 export type PdfParseJobResult = {
@@ -20,20 +23,10 @@ export type PdfParseJobResult = {
   upgraded: boolean
 }
 
-function stripLeakedPreamble(text: string): string {
-  const lines = text.split('\n')
-  const first = lines[0]?.trim().toLowerCase() ?? ''
-  const looksLikePreamble =
-    first.length > 0 &&
-    first.length < 120 &&
-    /^(here is|here's|sure|okay|extracted text|the extracted text|below is)/.test(first)
-  return looksLikePreamble ? lines.slice(1).join('\n').trim() : text
-}
-
 async function extractViaVisionModel(pdfBase64: string): Promise<string> {
   const result = await generateGeminiOnlyWithContents({
     modelCandidates: [...RESUME_MODEL_CANDIDATES],
-    temperature: 0.1,
+    temperature: 0,
     maxTokens: 4096,
     contents: [
       {
@@ -41,13 +34,17 @@ async function extractViaVisionModel(pdfBase64: string): Promise<string> {
         parts: [
           { inlineData: { mimeType: 'application/pdf', data: pdfBase64 } },
           {
-            text: 'Extract ALL text content from this resume PDF. Return ONLY the raw text content exactly as it appears, preserving the structure (headings, bullet points, sections). Do not add any commentary or formatting instructions.',
+            text: 'Extract the resume text only. Reply with plain resume text and nothing else: no reasoning, no bullets about the image, no preamble, no markdown fences. Keep headings, bullet points, email, and phone numbers exactly as printed.',
           },
         ],
       },
     ],
   })
-  return stripLeakedPreamble((result.text || '').trim())
+  const cleaned = sanitizeResumeContacts(stripExtractPreamble((result.text || '').trim()))
+  if (!cleaned || cleaned.length < 40 || /^(input:|output:|\*\s*input)/i.test(cleaned)) {
+    throw new Error('Vision extract did not return resume text')
+  }
+  return cleaned
 }
 
 export async function createPdfParseJob(opts: {
@@ -108,12 +105,17 @@ export async function processPdfParseJob(jobId: string): Promise<void> {
     if (!getMineruConfig().enabled) {
       throw new Error('MinerU is not configured')
     }
+    const pdfBytes = Uint8Array.from(Buffer.from(pdfBase64, 'base64'))
+    if (pdfBytes.byteLength < 30) {
+      throw new Error('Stored PDF was empty')
+    }
     const extracted = await extractResumeWithMineru({
-      bytes: Uint8Array.from(Buffer.from(pdfBase64, 'base64')),
+      bytes: pdfBytes,
       fileName: input.fileName || 'resume.pdf',
-      language: input.language,
+      language: input.language || 'en',
+      ocr: input.ocr ?? localText.length < 40,
     })
-    const text = mergeLocalNameIntoMineruText(extracted.text, localText)
+    const text = sanitizeResumeContacts(mergeLocalNameIntoMineruText(extracted.text, localText))
     const result: PdfParseJobResult = {
       text,
       markdown: extracted.markdown,

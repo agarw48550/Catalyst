@@ -826,5 +826,8 @@
   "loading.page": "Chargement de Catalyst…",
   "compose.loading": "Ouverture du brouillon d’e-mail",
   "resume.mineruImproving": "Amélioration de la lecture de la mise en page en arrière-plan. Vous pouvez modifier ce texte maintenant.",
-  "resume.mineruUpgraded": "Le texte du CV a été mis à jour avec une lecture de mise en page plus claire."
+  "resume.mineruUpgraded": "Le texte du CV a été mis à jour avec une lecture de mise en page plus claire.",
+  "resume.scanParseFailed": "Impossible de lire ce CV scanné. Réessayez, ou collez le texte du CV.",
+  "resume.scanRetry": "Relire le PDF",
+  "resume.scanPasteInstead": "Coller le texte du CV"
 }

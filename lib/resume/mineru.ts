@@ -123,6 +123,7 @@ async function extractHosted(
   bytes: Uint8Array,
   fileName: string,
   language: string,
+  ocr: boolean,
   config: MineruConfig,
   deadline: number,
 ): Promise<MineruExtractResult> {
@@ -130,7 +131,7 @@ async function extractHosted(
     method: 'POST',
     headers: { ...authHeaders(config), 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      files: [{ name: fileName.endsWith('.pdf') ? fileName : 'resume.pdf', is_ocr: true, data_id: 'resume' }],
+      files: [{ name: fileName.endsWith('.pdf') ? fileName : 'resume.pdf', is_ocr: ocr, data_id: 'resume' }],
       model_version: config.modelVersion,
       enable_formula: false,
       enable_table: true,
@@ -292,17 +293,18 @@ export async function extractResumeWithMineru(opts: {
   fileName: string
   language?: string
   timeoutMs?: number
+  ocr?: boolean
 }): Promise<MineruExtractResult> {
   const config = getMineruConfig()
   if (!config.enabled) throw new MineruError('MinerU is not configured')
   const timeoutMs = opts.timeoutMs ?? config.timeoutMs
   const deadline = Date.now() + timeoutMs
-  const language = mineruLanguageFor(opts.language)
+  const language = mineruLanguageFor(opts.language || 'en')
   const fileName = opts.fileName.toLowerCase().endsWith('.pdf') ? opts.fileName : 'resume.pdf'
 
   const work =
     config.mode === 'hosted'
-      ? extractHosted(opts.bytes, fileName, language, config, deadline)
+      ? extractHosted(opts.bytes, fileName, language, Boolean(opts.ocr), config, deadline)
       : extractSelfHostedFileParse(opts.bytes, fileName, config, deadline).then(
           (result) => result || extractSelfHostedTasks(opts.bytes, fileName, config, deadline),
         )

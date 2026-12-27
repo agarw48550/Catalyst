@@ -68,8 +68,8 @@ export function getMineruConfig(): MineruConfig {
 
 export function mineruLanguageFor(code: string | undefined): string {
   const lang = (code || 'en').toLowerCase()
+  // Resume OCR defaults to English. Chinese packs were inserting stray CJK into emails.
   if (lang === 'hi' || lang === 'mr') return 'devanagari'
-  if (lang === 'zh') return 'ch'
   if (lang === 'ta') return 'ta'
   if (lang === 'ar') return 'arabic'
   return 'en'

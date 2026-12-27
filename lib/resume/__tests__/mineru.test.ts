@@ -98,10 +98,17 @@ describe('extractResumeWithMineru', () => {
     }) as typeof fetch
 
     const result = await extractResumeWithMineru({
-      bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]),
+      bytes: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31]),
       fileName: 'resume.pdf',
       language: 'en',
+      ocr: false,
     })
+    const applyCall = (globalThis.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.find((call) =>
+      String(call[0]).endsWith('/api/v4/file-urls/batch'),
+    )
+    const body = JSON.parse(String(applyCall?.[1]?.body || '{}'))
+    expect(body.language).toBe('en')
+    expect(body.files[0].is_ocr).toBe(false)
     expect(result.text).toContain('Jane Doe')
     expect(result.text).toContain('Experience')
     expect(result.markdown).toContain('# Jane Doe')

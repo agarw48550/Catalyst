@@ -826,5 +826,8 @@
   "loading.page": "正在加载 Catalyst…",
   "compose.loading": "正在打开邮件草稿",
   "resume.mineruImproving": "正在后台改进版式识别。你现在就可以编辑这段文字。",
-  "resume.mineruUpgraded": "已用更清晰的版式识别更新简历文字。"
+  "resume.mineruUpgraded": "已用更清晰的版式识别更新简历文字。",
+  "resume.scanParseFailed": "无法读取这份扫描简历。请重试，或改为粘贴简历文字。",
+  "resume.scanRetry": "重新读取 PDF",
+  "resume.scanPasteInstead": "改为粘贴简历文字"
 }

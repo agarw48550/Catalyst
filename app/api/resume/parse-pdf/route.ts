@@ -11,6 +11,8 @@ import { createPdfParseJob, processPdfParseJob } from '@/lib/resume/mineru-jobs'
 import { requireClerkUserId } from '@/lib/supabase-clerk'
 import { enforceRateLimit, rateLimitHeaders } from '@/lib/security/rate-limit'
 import { logAndRespond } from '@/lib/api/route-errors'
+import { sanitizeResumeContacts } from '@/lib/resume/sanitize-resume-contacts'
+import { stripExtractPreamble } from '@/lib/resume/strip-extract-preamble'
 
 export const maxDuration = 120
 
@@ -44,16 +46,6 @@ function looksLikePdf(bytes: Uint8Array): boolean {
   ) // %PDF-
 }
 
-function stripLeakedPreamble(text: string): string {
-  const lines = text.split('\n')
-  const first = lines[0]?.trim().toLowerCase() ?? ''
-  const looksLikePreamble =
-    first.length > 0 &&
-    first.length < 120 &&
-    /^(here is|here's|sure|okay|extracted text|the extracted text|below is)/.test(first)
-  return looksLikePreamble ? lines.slice(1).join('\n').trim() : text
-}
-
 async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
@@ -68,8 +60,8 @@ async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): P
   }
 }
 
-async function extractViaLocalParser(arrayBuffer: ArrayBuffer): Promise<{ text: string; pageCount: number | null }> {
-  const pdf = await getDocumentProxy(new Uint8Array(arrayBuffer))
+async function extractViaLocalParser(bytes: Uint8Array): Promise<{ text: string; pageCount: number | null }> {
+  const pdf = await getDocumentProxy(bytes.slice())
   const numPages =
     typeof (pdf as { numPages?: number }).numPages === 'number'
       ? (pdf as { numPages: number }).numPages
@@ -86,12 +78,12 @@ async function extractViaLocalParser(arrayBuffer: ArrayBuffer): Promise<{ text: 
   return { text, pageCount }
 }
 
-async function extractViaVisionModel(arrayBuffer: ArrayBuffer): Promise<string> {
-  const base64 = Buffer.from(arrayBuffer).toString('base64')
+async function extractViaVisionModel(bytes: Uint8Array): Promise<string> {
+  const base64 = Buffer.from(bytes).toString('base64')
 
   const result = await generateGeminiOnlyWithContents({
     modelCandidates: [...RESUME_MODEL_CANDIDATES],
-    temperature: 0.1,
+    temperature: 0,
     maxTokens: 4096,
     contents: [
       {
@@ -99,14 +91,18 @@ async function extractViaVisionModel(arrayBuffer: ArrayBuffer): Promise<string> 
         parts: [
           { inlineData: { mimeType: 'application/pdf', data: base64 } },
           {
-            text: 'Extract ALL text content from this resume PDF. Return ONLY the raw text content exactly as it appears, preserving the structure (headings, bullet points, sections). Do not add any commentary or formatting instructions.',
+            text: 'Extract the resume text only. Reply with plain resume text and nothing else: no reasoning, no bullets about the image, no preamble, no markdown fences. Keep headings, bullet points, email, and phone numbers exactly as printed.',
           },
         ],
       },
     ],
   })
 
-  return stripLeakedPreamble((result.text || '').trim())
+  const cleaned = sanitizeResumeContacts(stripExtractPreamble((result.text || '').trim()))
+  if (!cleaned || /^(input:|output:|\*\s*input)/i.test(cleaned)) {
+    throw new Error('Vision extract did not return resume text')
+  }
+  return cleaned
 }
 
 function successResponse(opts: {
@@ -149,6 +145,7 @@ async function maybeStartMineruJob(opts: {
       language: opts.language,
       localText: opts.localText,
       pdfBase64: Buffer.from(opts.bytes).toString('base64'),
+      ocr: opts.localText.trim().length < MIN_VIABLE_TEXT_LENGTH,
     },
   })
   if (!('job' in created)) return null
@@ -207,7 +204,7 @@ export async function POST(request: Request) {
       return successResponse({ text, pageCount: null, method: 'docx' })
     }
 
-    const bytes = new Uint8Array(arrayBuffer)
+    const bytes = new Uint8Array(arrayBuffer.slice(0))
     if (!looksLikePdf(bytes)) {
       return NextResponse.json(
         apiErrorBody('NOT_PDF', 'That file does not look like a PDF.'),
@@ -221,7 +218,7 @@ export async function POST(request: Request) {
 
     try {
       const local = await withTimeout(
-        extractViaLocalParser(arrayBuffer),
+        extractViaLocalParser(bytes),
         LOCAL_EXTRACT_TIMEOUT_MS,
         'PDF_EXTRACT_TIMEOUT',
       )
@@ -264,7 +261,7 @@ export async function POST(request: Request) {
       }
       method = 'vision-model'
       try {
-        text = await extractViaVisionModel(arrayBuffer)
+        text = await extractViaVisionModel(bytes)
       } catch {
         return NextResponse.json(
           apiErrorBody('PDF_EXTRACT_FAILED', 'Could not extract text from this PDF. Try a text PDF or a Word .docx file.'),

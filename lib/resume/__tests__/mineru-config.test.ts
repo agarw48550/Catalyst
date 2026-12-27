@@ -51,5 +51,7 @@ describe('mineruLanguageFor', () => {
     expect(mineruLanguageFor('hi')).toBe('devanagari')
     expect(mineruLanguageFor('mr')).toBe('devanagari')
     expect(mineruLanguageFor('en')).toBe('en')
+    expect(mineruLanguageFor('zh')).toBe('en')
+    expect(mineruLanguageFor(undefined)).toBe('en')
   })
 })

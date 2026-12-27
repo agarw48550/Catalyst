@@ -32,7 +32,7 @@ export async function GET(_request: Request, context: RouteContext) {
           markdown: result.markdown,
           structured: result.structured,
           extractionMethod: result.extractionMethod,
-          upgraded: Boolean(result.upgraded),
+          upgraded: Boolean(result.upgraded) && Boolean(String(result.text || '').trim()),
         },
         { headers: { 'Cache-Control': 'no-store' } },
       )
@@ -44,6 +44,8 @@ export async function GET(_request: Request, context: RouteContext) {
           jobId: job.id,
           status: job.status,
           upgraded: false,
+          errorCode: job.error_code || 'PDF_EXTRACT_FAILED',
+          error: 'Could not read this scanned resume. Try again, or paste the resume text instead.',
         },
         { headers: { 'Cache-Control': 'no-store' } },
       )

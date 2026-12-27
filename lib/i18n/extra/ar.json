@@ -826,5 +826,8 @@
   "loading.page": "جارٍ تحميل Catalyst…",
   "compose.loading": "جارٍ فتح مسودة البريد",
   "resume.mineruImproving": "يجري تحسين قراءة التخطيط في الخلفية. يمكنك تعديل هذا النص الآن.",
-  "resume.mineruUpgraded": "تم تحديث نص السيرة الذاتية بقراءة أوضح للتخطيط."
+  "resume.mineruUpgraded": "تم تحديث نص السيرة الذاتية بقراءة أوضح للتخطيط.",
+  "resume.scanParseFailed": "تعذرت قراءة هذه السيرة الممسوحة. حاول مرة أخرى، أو الصق نص السيرة بدلًا من ذلك.",
+  "resume.scanRetry": "إعادة قراءة ملف PDF",
+  "resume.scanPasteInstead": "لصق نص السيرة بدلًا من ذلك"
 }
