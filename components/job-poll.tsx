@@ -30,8 +30,51 @@ export function JobPollForm({
   onSubmit: (poll: JobPoll) => void
   busy: boolean
 }) {
-  const { t, lang } = useLanguage()
+  if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
+    return (
+      <JobPollFormInner
+        value={value}
+        onChange={onChange}
+        onSubmit={onSubmit}
+        busy={busy}
+        user={null}
+      />
+    )
+  }
+  return (
+    <JobPollFormWithClerk
+      value={value}
+      onChange={onChange}
+      onSubmit={onSubmit}
+      busy={busy}
+    />
+  )
+}
+
+function JobPollFormWithClerk(props: {
+  value: JobPoll
+  onChange: (poll: JobPoll) => void
+  onSubmit: (poll: JobPoll) => void
+  busy: boolean
+}) {
   const { user } = useUser()
+  return <JobPollFormInner {...props} user={user} />
+}
+
+function JobPollFormInner({
+  value,
+  onChange,
+  onSubmit,
+  busy,
+  user,
+}: {
+  value: JobPoll
+  onChange: (poll: JobPoll) => void
+  onSubmit: (poll: JobPoll) => void
+  busy: boolean
+  user: { publicMetadata?: Record<string, unknown> | null } | null | undefined
+}) {
+  const { t, lang } = useLanguage()
   const age = ageFromMetadata(user?.publicMetadata)
   const eligibility = eligibilityForAge(age)
   const poll = value

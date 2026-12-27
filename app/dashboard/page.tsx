@@ -56,7 +56,33 @@ function isPausedNotice(errorCode: ApiErrorCode | null, message: string | null):
 }
 
 export default function DashboardPage() {
+  if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
+    return <DashboardPageInner user={null} isLoaded />
+  }
+  return <DashboardPageWithClerk />
+}
+
+function DashboardPageWithClerk() {
   const { user, isLoaded } = useUser()
+  return <DashboardPageInner user={user} isLoaded={isLoaded} />
+}
+
+function DashboardPageInner({
+  user,
+  isLoaded,
+}: {
+  user:
+    | {
+        firstName?: string | null
+        lastName?: string | null
+        fullName?: string | null
+        username?: string | null
+        primaryEmailAddress?: { emailAddress?: string | null } | null
+      }
+    | null
+    | undefined
+  isLoaded: boolean
+}) {
   const { t } = useLanguage()
   const { toast } = useToast()
   const [applications, setApplications] = useState<ApplicationSummary[]>([])

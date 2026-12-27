@@ -13,7 +13,24 @@ import { useLanguage } from '@/lib/i18n/context'
  * otherwise send people to add a job.
  */
 export default function ResumeEntryPage() {
+  if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
+    return <ResumeEntryInner user={null} isLoaded />
+  }
+  return <ResumeEntryWithClerk />
+}
+
+function ResumeEntryWithClerk() {
   const { user, isLoaded } = useUser()
+  return <ResumeEntryInner user={user} isLoaded={isLoaded} />
+}
+
+function ResumeEntryInner({
+  user,
+  isLoaded,
+}: {
+  user: unknown
+  isLoaded: boolean
+}) {
   const router = useRouter()
   const { t } = useLanguage()
 

@@ -53,18 +53,31 @@ export function AppHeader() {
           <div className="hm-nav__actions">
             <ThemeToggle />
             <LanguageToggle />
-            <Show when="signed-out">
-              <Link href="/auth/login" prefetch={false} className="hm-btn hm-btn--ghost hm-nav__login">
-                {t('nav.login')}
-              </Link>
-              <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary hm-nav__cta hm-nav__cta--desktop">
-                {t('nav.getStarted')}
-              </Link>
-            </Show>
-            <Show when="signed-in">
-              <PrefetchClerkProfile />
-              <UserButton userProfileMode="navigation" userProfileUrl="/settings" />
-            </Show>
+            {process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ? (
+              <>
+                <Show when="signed-out">
+                  <Link href="/auth/login" prefetch={false} className="hm-btn hm-btn--ghost hm-nav__login">
+                    {t('nav.login')}
+                  </Link>
+                  <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary hm-nav__cta hm-nav__cta--desktop">
+                    {t('nav.getStarted')}
+                  </Link>
+                </Show>
+                <Show when="signed-in">
+                  <PrefetchClerkProfile />
+                  <UserButton userProfileMode="navigation" userProfileUrl="/settings" />
+                </Show>
+              </>
+            ) : (
+              <>
+                <Link href="/auth/login" prefetch={false} className="hm-btn hm-btn--ghost hm-nav__login">
+                  {t('nav.login')}
+                </Link>
+                <Link href="/auth/signup" prefetch={false} className="hm-btn hm-btn--primary hm-nav__cta hm-nav__cta--desktop">
+                  {t('nav.getStarted')}
+                </Link>
+              </>
+            )}
             <button
               ref={menuBtnRef}
               type="button"
@@ -93,19 +106,35 @@ export function AppHeader() {
                 {t(item.labelKey)}
               </Link>
             ))}
-            <Show when="signed-out">
-              <Link href="/auth/login" prefetch={false} onClick={() => setMenuOpen(false)}>
-                {t('nav.login')}
-              </Link>
-              <Link
-                href="/auth/signup"
-                prefetch={false}
-                className="hm-btn hm-btn--primary hm-nav__sheet-cta"
-                onClick={() => setMenuOpen(false)}
-              >
-                {t('nav.getStarted')}
-              </Link>
-            </Show>
+            {process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ? (
+              <Show when="signed-out">
+                <Link href="/auth/login" prefetch={false} onClick={() => setMenuOpen(false)}>
+                  {t('nav.login')}
+                </Link>
+                <Link
+                  href="/auth/signup"
+                  prefetch={false}
+                  className="hm-btn hm-btn--primary hm-nav__sheet-cta"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  {t('nav.getStarted')}
+                </Link>
+              </Show>
+            ) : (
+              <>
+                <Link href="/auth/login" prefetch={false} onClick={() => setMenuOpen(false)}>
+                  {t('nav.login')}
+                </Link>
+                <Link
+                  href="/auth/signup"
+                  prefetch={false}
+                  className="hm-btn hm-btn--primary hm-nav__sheet-cta"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  {t('nav.getStarted')}
+                </Link>
+              </>
+            )}
           </nav>
         </div>
       </div>

@@ -111,6 +111,33 @@ Thank you,
 Riya Sharma`,
 }
 
+export const DEMO_RESUME_CHANGES = [
+  {
+    id: 'contact',
+    label: 'Contact line',
+    before: 'No email on the page',
+    after: 'Adds a demo email so a recruiter can reply',
+  },
+  {
+    id: 'objective',
+    label: 'Objective',
+    before: 'Looking for: Work shadow · Holiday attachment',
+    after: 'Names the internship and the skills Riya can actually use',
+  },
+  {
+    id: 'project',
+    label: 'Project bullet',
+    before: 'School robotics club · Python',
+    after: 'Says what she built and what she learned from messy data',
+  },
+  {
+    id: 'skills',
+    label: 'Skills',
+    before: 'Skills were implied, not listed',
+    after: 'Python · Excel · Written English · Teamwork',
+  },
+] as const
+
 export const DEMO_TRACKER = [
   { id: 't1', title: 'Junior Data Analyst Intern', company: 'Nimbus Analytics', status: 'Saved' },
   { id: 't2', title: 'Campus Outreach Intern', company: 'Sahyog Foundation', status: 'Applied' },

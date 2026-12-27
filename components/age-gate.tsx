@@ -27,6 +27,11 @@ function takePendingAge(): number | null {
 }
 
 export function AgeGate({ children }: { children: React.ReactNode }) {
+  if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) return <>{children}</>
+  return <AgeGateInner>{children}</AgeGateInner>
+}
+
+function AgeGateInner({ children }: { children: React.ReactNode }) {
   const { user, isLoaded } = useUser()
   const { t } = useLanguage()
   const savedAge = ageFromMetadata(user?.publicMetadata)

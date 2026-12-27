@@ -3,29 +3,30 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  Briefcase,
+  CheckCircle2,
+  FileText,
+  Languages,
+  Mail,
+  Mic2,
+  ShieldCheck,
+  Sparkles,
+  Users,
+} from 'lucide-react'
+import {
   DEMO_EMAIL,
   DEMO_INTERVIEW,
   DEMO_RESUME_AFTER,
   DEMO_RESUME_BEFORE,
+  DEMO_RESUME_CHANGES,
   DEMO_TRACKER,
   filterDemoJobs,
   type DemoJob,
 } from '@/lib/pitch/demo-data'
 import { clampSlide, pitchNavFromKey } from '@/lib/pitch/nav'
+import { PITCH_SLIDES } from '@/lib/pitch/slides'
+import '@/app/marketing.css'
 import '@/app/pitch.css'
-
-const SLIDES = [
-  { id: 'title', kicker: 'Investor walkthrough' },
-  { id: 'audience', kicker: 'Who it is for' },
-  { id: 'flow', kicker: 'Product flow' },
-  { id: 'jobs', kicker: 'Live demo' },
-  { id: 'resume', kicker: 'Live demo' },
-  { id: 'interview', kicker: 'Live demo' },
-  { id: 'email', kicker: 'Live demo' },
-  { id: 'tracker', kicker: 'Live demo' },
-  { id: 'safety', kicker: 'Trust' },
-  { id: 'close', kicker: 'Next step' },
-] as const
 
 function DemoBadge() {
   return (
@@ -35,68 +36,113 @@ function DemoBadge() {
   )
 }
 
+function ProductMock({ compact = false }: { compact?: boolean }) {
+  return (
+    <div className={`pitch-mock${compact ? ' pitch-mock--compact' : ''}`} aria-hidden="true">
+      <div className="pitch-mock__chrome">
+        <span />
+        <span />
+        <span />
+        <p>Catalyst · saved role</p>
+      </div>
+      <div className="pitch-mock__body">
+        <p className="pitch-mock__kicker">Junior Data Analyst Intern</p>
+        <h3>Nimbus Analytics</h3>
+        <div className="pitch-mock__tabs">
+          <span className="is-on">Resume</span>
+          <span>Review</span>
+          <span>Interview</span>
+        </div>
+        <pre>{`Riya Sharma
+Class 11 · Coimbatore
+Python · Excel · Written English`}</pre>
+      </div>
+    </div>
+  )
+}
+
 function JobsDemo() {
   const [query, setQuery] = useState('')
   const [location, setLocation] = useState('India')
   const [results, setResults] = useState<DemoJob[]>([])
   const [searched, setSearched] = useState(false)
+  const [selected, setSelected] = useState<string | null>(null)
 
   function runSearch(event: React.FormEvent) {
     event.preventDefault()
-    setResults(filterDemoJobs(query, location))
+    const next = filterDemoJobs(query, location)
+    setResults(next)
     setSearched(true)
+    setSelected(next[0]?.id ?? null)
   }
 
+  const active = results.find((job) => job.id === selected) || null
+
   return (
-    <div className="pitch-demo">
-      <DemoBadge />
-      <form className="pitch-demo__form" onSubmit={runSearch}>
-        <label>
-          Role or keywords
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            autoComplete="off"
-          />
-        </label>
-        <label>
-          Location
-          <input
-            value={location}
-            onChange={(event) => setLocation(event.target.value)}
-            autoComplete="off"
-          />
-        </label>
-        <button type="submit" className="hm-btn hm-btn--primary">
-          Search sample roles
-        </button>
-      </form>
+    <div className="pitch-demo pitch-demo--split">
+      <div>
+        <DemoBadge />
+        <form className="pitch-demo__form" onSubmit={runSearch}>
+          <label>
+            Role or keywords
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              autoComplete="off"
+              placeholder="intern, data, frontend"
+            />
+          </label>
+          <label>
+            Location
+            <input
+              value={location}
+              onChange={(event) => setLocation(event.target.value)}
+              autoComplete="off"
+            />
+          </label>
+          <button type="submit" className="hm-btn hm-btn--primary">
+            Search sample roles
+          </button>
+        </form>
+      </div>
       <div className="pitch-demo__results" aria-live="polite">
         {!searched ? (
           <p className="pitch-empty" role="status">
-            Enter a role, then search the sample listings. Try “intern” or “frontend”.
+            Type a role, then search the sample listings.
           </p>
-        ) : searched && results.length === 0 ? (
+        ) : results.length === 0 ? (
           <p className="pitch-empty" role="status">
             No sample roles match. Try “intern”, “data”, or “frontend”.
           </p>
         ) : (
-          <ul>
-            {results.map((job) => (
-              <li key={job.id} className="pitch-card">
-                <p className="pitch-card__kicker">
-                  {job.kind} · {job.workplace}
-                </p>
-                <h3>{job.title}</h3>
-                <p>
-                  {job.company} · {job.location}
-                </p>
-                <p className="pitch-card__why">
-                  Sample fit {job.fit}: {job.why}
-                </p>
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul>
+              {results.map((job) => (
+                <li key={job.id}>
+                  <button
+                    type="button"
+                    className={`pitch-job${selected === job.id ? ' is-selected' : ''}`}
+                    onClick={() => setSelected(job.id)}
+                  >
+                    <span>
+                      {job.kind} · {job.workplace}
+                    </span>
+                    <strong>{job.title}</strong>
+                    <em>
+                      {job.company} · {job.location}
+                    </em>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {active ? (
+              <article className="pitch-card">
+                <p className="pitch-card__kicker">Sample fit {active.fit}</p>
+                <h3>{active.title}</h3>
+                <p>{active.why}</p>
+              </article>
+            ) : null}
+          </>
         )}
       </div>
     </div>
@@ -105,30 +151,55 @@ function JobsDemo() {
 
 function ResumeDemo() {
   const [tailored, setTailored] = useState(false)
+  const [changeId, setChangeId] = useState<(typeof DEMO_RESUME_CHANGES)[number]['id']>('objective')
+  const change = DEMO_RESUME_CHANGES.find((item) => item.id === changeId) || DEMO_RESUME_CHANGES[0]
+
   return (
     <div className="pitch-demo">
       <DemoBadge />
-      <p className="pitch-lead">
-        On the real product, a student saves a role, then drafts or tailors a resume for that job.
-        This slide uses a canned before-and-after. No model is called.
-      </p>
       <div className="pitch-split">
-        <article className="pitch-card">
-          <h3>Before</h3>
+        <article className="pitch-card pitch-resume">
+          <p className="pitch-card__kicker">Before</p>
+          <h3>Student draft</h3>
           <pre>{DEMO_RESUME_BEFORE}</pre>
         </article>
-        <article className="pitch-card">
-          <h3>{tailored ? 'After tailor' : 'Waiting'}</h3>
-          {tailored ? (
-            <pre>{DEMO_RESUME_AFTER}</pre>
-          ) : (
-            <p className="pitch-empty">Tap tailor to show the sample rewrite.</p>
-          )}
+        <article className={`pitch-card pitch-resume${tailored ? ' is-after' : ''}`}>
+          <p className="pitch-card__kicker">{tailored ? 'After tailor' : 'Waiting'}</p>
+          <h3>{tailored ? 'Role-ready draft' : 'Tap tailor to rewrite'}</h3>
+          {tailored ? <pre>{DEMO_RESUME_AFTER}</pre> : <p className="pitch-empty">Canned rewrite. No model is called.</p>}
         </article>
       </div>
-      <button type="button" className="hm-btn hm-btn--primary" onClick={() => setTailored(true)}>
-        Show sample tailor
-      </button>
+      <div className="pitch-row">
+        <button type="button" className="hm-btn hm-btn--primary" onClick={() => setTailored(true)}>
+          Show sample tailor
+        </button>
+      </div>
+      {tailored ? (
+        <div className="pitch-diff">
+          <div className="pitch-diff__tabs" role="tablist" aria-label="Tailor changes">
+            {DEMO_RESUME_CHANGES.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={changeId === item.id}
+                className={changeId === item.id ? 'is-on' : undefined}
+                onClick={() => setChangeId(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <article className="pitch-card">
+            <p>
+              <strong>Before.</strong> {change.before}
+            </p>
+            <p>
+              <strong>After.</strong> {change.after}
+            </p>
+          </article>
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -150,16 +221,18 @@ function InterviewDemo() {
   }
 
   return (
-    <div className="pitch-demo">
-      <DemoBadge />
-      <p className="pitch-lead">
-        {DEMO_INTERVIEW.role} · {DEMO_INTERVIEW.company}. Questions and the report are canned.
-      </p>
+    <div className="pitch-demo pitch-demo--split">
+      <div>
+        <DemoBadge />
+        <p className="pitch-lead">
+          {DEMO_INTERVIEW.role} · {DEMO_INTERVIEW.company}
+        </p>
+        <p className="pitch-progress">
+          {showReport ? 'Sample report' : `Question ${step + 1} of ${DEMO_INTERVIEW.questions.length}`}
+        </p>
+      </div>
       {!showReport ? (
-        <form className="pitch-demo__form" onSubmit={submitAnswer}>
-          <p className="pitch-progress">
-            Question {step + 1} of {DEMO_INTERVIEW.questions.length}
-          </p>
+        <form className="pitch-card pitch-demo__form" onSubmit={submitAnswer}>
           <h3>{question}</h3>
           <label>
             Your practice answer
@@ -216,24 +289,34 @@ function InterviewDemo() {
 }
 
 function EmailDemo() {
+  const [subject, setSubject] = useState(DEMO_EMAIL.subject)
+  const [body, setBody] = useState(DEMO_EMAIL.body)
   const [copied, setCopied] = useState(false)
+
   return (
-    <div className="pitch-demo">
-      <DemoBadge />
-      <p className="pitch-lead">
-        Under-18 students default to reach-out mode: a short note to a company that hosts school
-        students. This draft is sample text only and is not sent.
-      </p>
-      <article className="pitch-card">
-        <p className="pitch-card__kicker">To {DEMO_EMAIL.to}</p>
-        <h3>{DEMO_EMAIL.subject}</h3>
-        <pre>{DEMO_EMAIL.body}</pre>
+    <div className="pitch-demo pitch-demo--split">
+      <div>
+        <DemoBadge />
+        <p className="pitch-lead">
+          Under-18 students default to reach-out mode. Edit the sample draft. Nothing is sent.
+        </p>
+        <p className="pitch-note">To {DEMO_EMAIL.to}</p>
+      </div>
+      <article className="pitch-card pitch-demo__form">
+        <label>
+          Subject
+          <input value={subject} onChange={(event) => setSubject(event.target.value)} />
+        </label>
+        <label>
+          Draft
+          <textarea rows={8} value={body} onChange={(event) => setBody(event.target.value)} />
+        </label>
         <button
           type="button"
-          className="hm-btn"
+          className="hm-btn hm-btn--primary"
           onClick={async () => {
             try {
-              await navigator.clipboard.writeText(`${DEMO_EMAIL.subject}\n\n${DEMO_EMAIL.body}`)
+              await navigator.clipboard.writeText(`${subject}\n\n${body}`)
               setCopied(true)
             } catch {
               setCopied(false)
@@ -254,31 +337,28 @@ function TrackerDemo() {
   return (
     <div className="pitch-demo">
       <DemoBadge />
-      <p className="pitch-lead">Move a sample card. Changes stay on this page only.</p>
       <ul className="pitch-tracker">
         {rows.map((row) => (
           <li key={row.id} className="pitch-card">
+            <p className="pitch-card__kicker">{row.status}</p>
             <h3>{row.title}</h3>
             <p>{row.company}</p>
-            <label>
-              Status
-              <select
-                value={row.status}
-                onChange={(event) =>
-                  setRows((current) =>
-                    current.map((item) =>
-                      item.id === row.id ? { ...item, status: event.target.value } : item
+            <div className="pitch-status" role="group" aria-label={`Status for ${row.title}`}>
+              {statuses.map((status) => (
+                <button
+                  key={status}
+                  type="button"
+                  className={row.status === status ? 'is-on' : undefined}
+                  onClick={() =>
+                    setRows((current) =>
+                      current.map((item) => (item.id === row.id ? { ...item, status } : item))
                     )
-                  )
-                }
-              >
-                {statuses.map((status) => (
-                  <option key={status} value={status}>
-                    {status}
-                  </option>
-                ))}
-              </select>
-            </label>
+                  }
+                >
+                  {status}
+                </button>
+              ))}
+            </div>
           </li>
         ))}
       </ul>
@@ -288,16 +368,20 @@ function TrackerDemo() {
 
 export function PitchDeck() {
   const [index, setIndex] = useState(0)
+  const [direction, setDirection] = useState<'forward' | 'back'>('forward')
   const [presenting, setPresenting] = useState(false)
   const stageRef = useRef<HTMLDivElement>(null)
-  const total = SLIDES.length
-  const slide = SLIDES[index]
+  const total = PITCH_SLIDES.length
+  const slide = PITCH_SLIDES[index]
+  const progress = ((index + 1) / total) * 100
 
   const go = useCallback(
     (next: number) => {
-      setIndex(clampSlide(next, total))
+      const clamped = clampSlide(next, total)
+      setDirection(clamped >= index ? 'forward' : 'back')
+      setIndex(clamped)
     },
-    [total]
+    [index, total]
   )
 
   const toggleFullscreen = useCallback(async () => {
@@ -350,49 +434,87 @@ export function PitchDeck() {
     switch (slide.id) {
       case 'title':
         return (
-          <>
-            <h1>Catalyst</h1>
-            <DemoBadge />
-            <p className="pitch-lead">
-              A calm career workspace for students in India: save a job or internship, draft a
-              resume for that role, then practice the interview.
-            </p>
-            <p className="pitch-note">
-              This walkthrough uses sample data. It does not sign you in, spend AI quota, or write
-              user records.
-            </p>
-          </>
+          <div className="pitch-hero">
+            <div>
+              <DemoBadge />
+              <h1>Catalyst</h1>
+              <p className="pitch-lead">
+                Save a job or internship, draft a resume for that role, then practice the interview.
+              </p>
+              <p className="pitch-note">
+                Built for students in India. This walkthrough never signs you in, spends AI quota, or
+                writes user records.
+              </p>
+            </div>
+            <ProductMock />
+          </div>
         )
-      case 'audience':
+      case 'problem':
         return (
           <>
-            <h1>Who Catalyst is for</h1>
-            <ul className="pitch-list">
-              <li>Teens and young adults looking for a first internship or entry-level role.</li>
-              <li>Under-12s cannot search jobs or internships.</li>
-              <li>Ages 12+ can search both jobs and internships.</li>
-              <li>Under-18s default to reach-out mode; adults see normal listings.</li>
-              <li>English, Hindi, Marathi, and Odia, plus more languages in the product.</li>
-            </ul>
+            <h1>A first role is hard to prepare for</h1>
+            <div className="pitch-grid pitch-grid--3">
+              <article className="pitch-card">
+                <Briefcase className="pitch-icon" aria-hidden="true" />
+                <h3>Listings are noisy</h3>
+                <p>Students bounce between boards, then lose the role they meant to apply for.</p>
+              </article>
+              <article className="pitch-card">
+                <FileText className="pitch-icon" aria-hidden="true" />
+                <h3>One resume for every job</h3>
+                <p>A school draft rarely matches the internship in front of them.</p>
+              </article>
+              <article className="pitch-card">
+                <Mic2 className="pitch-icon" aria-hidden="true" />
+                <h3>Interview practice is rare</h3>
+                <p>Most students never rehearse out loud before the real conversation.</p>
+              </article>
+            </div>
           </>
         )
-      case 'flow':
+      case 'solution':
+        return (
+          <div className="pitch-hero">
+            <div>
+              <h1>One calm workspace for the whole application</h1>
+              <p className="pitch-lead">
+                Find or add a role, save it, tailor a resume, practice the interview, and keep the
+                tracker in one place.
+              </p>
+              <ul className="pitch-pills">
+                <li>Public job search</li>
+                <li>Resume builder and tailor</li>
+                <li>Live interview practice</li>
+                <li>Application tracker</li>
+              </ul>
+            </div>
+            <ProductMock compact />
+          </div>
+        )
+      case 'how':
         return (
           <>
             <h1>How a student uses Catalyst</h1>
-            <ol className="pitch-steps">
+            <ol className="pitch-flow">
               <li>
-                <strong>Find or add a role.</strong> Search public listings, or paste a job they
-                already have.
+                <span>01</span>
+                <strong>Find or add a role</strong>
+                <p>Search public listings, or paste a job they already have.</p>
               </li>
               <li>
-                <strong>Save it.</strong> The signed-in dashboard is the hub.
+                <span>02</span>
+                <strong>Save it</strong>
+                <p>The signed-in dashboard is the hub for that application.</p>
               </li>
               <li>
-                <strong>Draft or tailor a resume</strong> for that role, then review it.
+                <span>03</span>
+                <strong>Tailor a resume</strong>
+                <p>Draft or improve the resume for that role, then review it.</p>
               </li>
               <li>
-                <strong>Practice the interview</strong> and keep the application on a tracker.
+                <span>04</span>
+                <strong>Practice and track</strong>
+                <p>Rehearse the interview and keep the status on the board.</p>
               </li>
             </ol>
           </>
@@ -435,34 +557,106 @@ export function PitchDeck() {
       case 'safety':
         return (
           <>
-            <h1>Age, privacy, and honest AI</h1>
-            <ul className="pitch-list">
-              <li>Sign-in is required before saved jobs, resumes, and interviews.</li>
-              <li>If a free AI model is busy, the product says so and can fall back.</li>
-              <li>This pitch never calls those models.</li>
-              <li>Inactive stored app data is warned, then cleared; accounts stay.</li>
-            </ul>
+            <h1>Safety and age rules</h1>
+            <div className="pitch-grid pitch-grid--2">
+              <article className="pitch-card">
+                <ShieldCheck className="pitch-icon" aria-hidden="true" />
+                <h3>Under 12</h3>
+                <p>Cannot search jobs or internships.</p>
+              </article>
+              <article className="pitch-card">
+                <Users className="pitch-icon" aria-hidden="true" />
+                <h3>Ages 12+</h3>
+                <p>Can search both jobs and internships.</p>
+              </article>
+              <article className="pitch-card">
+                <Mail className="pitch-icon" aria-hidden="true" />
+                <h3>Under 18</h3>
+                <p>Default to reach-out mode for companies that host school students.</p>
+              </article>
+              <article className="pitch-card">
+                <CheckCircle2 className="pitch-icon" aria-hidden="true" />
+                <h3>Adults</h3>
+                <p>See normal listings. Saved jobs and interviews stay behind sign-in.</p>
+              </article>
+            </div>
+          </>
+        )
+      case 'live':
+        return (
+          <>
+            <h1>Shipped today, not a mock-up</h1>
+            <p className="pitch-lead">
+              These are product facts from the live app. There is no public user-count or revenue
+              number to show.
+            </p>
+            <div className="pitch-stats">
+              <article>
+                <Languages className="pitch-icon" aria-hidden="true" />
+                <strong>11</strong>
+                <span>languages in the product</span>
+              </article>
+              <article>
+                <Sparkles className="pitch-icon" aria-hidden="true" />
+                <strong>4</strong>
+                <span>India-first languages: English, Hindi, Marathi, Odia</span>
+              </article>
+              <article>
+                <Briefcase className="pitch-icon" aria-hidden="true" />
+                <strong>Public</strong>
+                <span>job search without an account</span>
+              </article>
+              <article>
+                <ShieldCheck className="pitch-icon" aria-hidden="true" />
+                <strong>30 days</strong>
+                <span>idle stored app data is cleared; accounts stay</span>
+              </article>
+            </div>
+          </>
+        )
+      case 'roadmap':
+        return (
+          <>
+            <h1>What comes next</h1>
+            <div className="pitch-grid pitch-grid--2">
+              <article className="pitch-card">
+                <p className="pitch-card__kicker">Live now</p>
+                <h3>Search, resume, interview, tracker</h3>
+                <p>Students can already save a role, tailor a resume, practice, and track status.</p>
+              </article>
+              <article className="pitch-card">
+                <p className="pitch-card__kicker">Still ahead</p>
+                <h3>Gmail send</h3>
+                <p>Cold-email drafts can be copied today. Sending from Gmail is not connected yet.</p>
+              </article>
+            </div>
           </>
         )
       case 'close':
         return (
-          <>
-            <h1>Try Catalyst</h1>
-            <p className="pitch-lead">
-              Search public jobs without an account, or sign in to save a role and practice.
-            </p>
-            <div className="pitch-row">
-              <Link href="/jobs" className="hm-btn hm-btn--primary">
-                Open job search
-              </Link>
-              <Link href="/auth/signup" className="hm-btn">
-                Get started
-              </Link>
-              <Link href="/" className="hm-btn hm-btn--ghost">
-                Back to home
-              </Link>
+          <div className="pitch-hero">
+            <div>
+              <h1>Try Catalyst</h1>
+              <p className="pitch-lead">
+                Search public jobs without an account, or sign in to save a role and practice.
+              </p>
+              <div className="pitch-row">
+                <Link href="/jobs" className="hm-btn hm-btn--primary">
+                  Open job search
+                </Link>
+                <Link href="/auth/signup" className="hm-btn">
+                  Get started
+                </Link>
+                <Link href="/" className="hm-btn hm-btn--ghost">
+                  Back to home
+                </Link>
+              </div>
+              <p className="pitch-note">
+                Live product: catalyst-sooty.vercel.app · Walkthrough: /pitch
+              </p>
             </div>
-          </>
+            <ProductMock compact />
+          </div>
         )
       default:
         return null
@@ -470,19 +664,19 @@ export function PitchDeck() {
   }, [slide.id])
 
   return (
-    <div
-      ref={stageRef}
-      className={`pitch-stage${presenting ? ' is-presenting' : ''}`}
-    >
+    <div ref={stageRef} className={`pitch-stage${presenting ? ' is-presenting' : ''}`}>
       <a href="#pitch-slide" className="sr-only focus:not-sr-only">
         Skip to slide
       </a>
+      <div className="pitch-progressbar" aria-hidden="true">
+        <span style={{ width: `${progress}%` }} />
+      </div>
       <header className="pitch-bar">
         <p className="pitch-bar__brand">
           Catalyst <span>pitch</span>
         </p>
         <p className="pitch-bar__count" aria-live="polite">
-          Slide {index + 1} of {total}
+          {index + 1} / {total}
         </p>
         <div className="pitch-bar__actions">
           <button type="button" className="hm-btn" onClick={() => void toggleFullscreen()}>
@@ -498,24 +692,32 @@ export function PitchDeck() {
         <p className="pitch-kicker">{slide.kicker}</p>
         <section
           id="pitch-slide"
-          className="pitch-slide"
+          key={slide.id}
+          className={`pitch-slide pitch-slide--${direction}`}
           aria-roledescription="slide"
-          aria-label={`Slide ${index + 1} of ${total}`}
+          aria-label={`Slide ${index + 1} of ${total}: ${slide.title}`}
         >
           {body}
         </section>
       </main>
 
       <footer className="pitch-controls">
-        <button
-          type="button"
-          className="hm-btn"
-          onClick={() => go(index - 1)}
-          disabled={index === 0}
-        >
+        <button type="button" className="hm-btn" onClick={() => go(index - 1)} disabled={index === 0}>
           Previous slide
         </button>
-        <p className="pitch-hint">Arrow keys, Space, F for full screen</p>
+        <div className="pitch-dots" role="tablist" aria-label="Slides">
+          {PITCH_SLIDES.map((item, itemIndex) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={itemIndex === index}
+              aria-label={item.title}
+              className={itemIndex === index ? 'is-on' : undefined}
+              onClick={() => go(itemIndex)}
+            />
+          ))}
+        </div>
         <button
           type="button"
           className="hm-btn hm-btn--primary"

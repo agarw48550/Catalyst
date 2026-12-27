@@ -19,6 +19,11 @@ function isSettingsPath(pathname: string): boolean {
 }
 
 export function OnboardingGate({ children }: { children: React.ReactNode }) {
+  if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) return <>{children}</>
+  return <OnboardingGateInner>{children}</OnboardingGateInner>
+}
+
+function OnboardingGateInner({ children }: { children: React.ReactNode }) {
   const { user, isLoaded } = useUser()
   const pathname = usePathname()
   const router = useRouter()

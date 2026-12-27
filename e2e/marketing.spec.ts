@@ -67,7 +67,9 @@ async function assertGlyphsRender(page: import('@playwright/test').Page, lang: (
       htmlHasFontVar:
         getComputedStyle(document.documentElement).getPropertyValue('--font-tamil').trim().length > 0 ||
         getComputedStyle(document.documentElement).getPropertyValue('--font-oriya').trim().length > 0 ||
-        getComputedStyle(document.documentElement).getPropertyValue('--font-devanagari').trim().length > 0,
+        getComputedStyle(document.documentElement).getPropertyValue('--font-devanagari').trim().length > 0 ||
+        getComputedStyle(document.documentElement).getPropertyValue('--font-sc').trim().length > 0 ||
+        getComputedStyle(document.documentElement).getPropertyValue('--font-arabic').trim().length > 0,
     }
   })
 
@@ -76,7 +78,25 @@ async function assertGlyphsRender(page: import('@playwright/test').Page, lang: (
   expect(metrics.height).toBeGreaterThan(12)
   expect(metrics.inkWidth).toBeGreaterThan(8)
   expect(metrics.overflowX, `${lang} heading overflows its box`).toBe(false)
-  expect(metrics.htmlHasFontVar, `${lang}: next/font CSS vars missing on <html>`).toBe(true)
+  const scriptFontVar: Partial<Record<(typeof LANGUAGES)[number], string>> = {
+    hi: '--font-devanagari',
+    mr: '--font-devanagari',
+    or: '--font-oriya',
+    ta: '--font-tamil',
+    zh: '--font-sc',
+    ar: '--font-arabic',
+  }
+  const neededVar = scriptFontVar[lang]
+  if (neededVar) {
+    await expect
+      .poll(async () =>
+        page.evaluate(
+          (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim().length > 0,
+          neededVar
+        )
+      )
+      .toBe(true)
+  }
 
   const hint = SCRIPT_FONT_HINT[lang]
   if (hint) {
@@ -96,7 +116,8 @@ async function assertGlyphsRender(page: import('@playwright/test').Page, lang: (
 test.describe('marketing surfaces', () => {
   test('home shows brand hero and start path', async ({ page }) => {
     await page.goto('/')
-    await expect(page.getByRole('heading', { name: /find your next role/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /^catalyst$/i })).toBeVisible()
+    await expect(page.getByText(/build a resume for the job/i)).toBeVisible()
     await expect(page.getByRole('link', { name: /start free|get started/i }).first()).toBeVisible()
     await noHorizontalScroll(page)
   })
@@ -208,7 +229,9 @@ test.describe('marketing surfaces', () => {
     await expect(page.locator('#main-content')).toHaveAttribute('inert', '')
     await expect(page.locator('.hm-footer')).toHaveAttribute('inert', '')
     await expect(page.locator('.hm-nav__brand').first()).toHaveAttribute('inert', '')
-    await expect(page.locator('.hm-lang-toggle').first()).toHaveAttribute('inert', '')
+    await expect
+      .poll(async () => page.locator('.hm-lang-toggle').first().getAttribute('inert'))
+      .toBe('')
     await expect(page.locator('a[href="#main-content"]')).toHaveAttribute('inert', '')
 
     const firstLink = sheet.locator('a[href]').first()
@@ -276,8 +299,10 @@ test.describe('marketing surfaces', () => {
 
     await page.goto('/auth/login', { waitUntil: 'domcontentloaded' })
     const switchLink = page.locator('.hm-auth__switch a').first()
-    await expect(switchLink).toBeVisible()
-    const switchBox = await switchLink.boundingBox()
+    const fallbackLink = page.getByRole('link', { name: /search jobs/i })
+    const target = (await switchLink.count()) > 0 ? switchLink : fallbackLink
+    await expect(target).toBeVisible()
+    const switchBox = await target.boundingBox()
     expect(switchBox).not.toBeNull()
     expect(switchBox!.height).toBeGreaterThanOrEqual(44)
   })
@@ -291,12 +316,12 @@ test.describe('marketing surfaces', () => {
 })
 
 test.describe('job search', () => {
-  test('public jobs page asks people to sign in before finding roles', async ({ page }) => {
+  test('public jobs page lets visitors search before signing in', async ({ page }) => {
     await page.goto('/jobs')
     await expect(page.getByRole('heading', { name: /job search/i })).toBeVisible()
-    await expect(page.getByRole('heading', { name: /sign in to find a job or internship/i })).toBeVisible()
-    await expect(page.getByRole('link', { name: /get started/i }).first()).toBeVisible()
-    await expect(page.getByRole('button', { name: /find matches/i })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /find a job\/internship/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /search to see matching roles/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /sign in to find a job or internship/i })).toHaveCount(0)
     await noHorizontalScroll(page)
   })
 })
@@ -304,10 +329,16 @@ test.describe('job search', () => {
 test.describe('auth surfaces', () => {
   test('login page is the custom Clerk stage', async ({ page }) => {
     await page.goto('/auth/login')
-    await expect(page.getByRole('heading', { name: /welcome back/i })).toBeVisible()
-    await expect(page.getByRole('button', { name: /continue with google/i })).toBeVisible()
-    await expect(page.getByRole('button', { name: /continue with apple/i })).toBeVisible()
-    await expect(page.getByLabel(/^email$/i)).toBeVisible()
+    const welcome = page.getByRole('heading', { name: /welcome back/i })
+    const unavailable = page.getByRole('heading', { name: /sign-in is not ready yet/i })
+    await expect(welcome.or(unavailable)).toBeVisible()
+    if (await welcome.isVisible()) {
+      await expect(page.getByRole('button', { name: /continue with google/i })).toBeVisible()
+      await expect(page.getByRole('button', { name: /continue with apple/i })).toBeVisible()
+      await expect(page.getByLabel(/^email$/i)).toBeVisible()
+    } else {
+      await expect(page.getByRole('link', { name: /search jobs/i })).toBeVisible()
+    }
     await noHorizontalScroll(page)
   })
 })

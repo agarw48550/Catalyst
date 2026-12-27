@@ -59,8 +59,23 @@ function preferLongerOutreach(
 }
 
 export function JobResearch() {
-  const { t, lang } = useLanguage()
+  if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
+    return <JobResearchInner user={null} />
+  }
+  return <JobResearchWithClerk />
+}
+
+function JobResearchWithClerk() {
   const { user } = useUser()
+  return <JobResearchInner user={user} />
+}
+
+function JobResearchInner({
+  user,
+}: {
+  user: { publicMetadata?: Record<string, unknown> | null } | null | undefined
+}) {
+  const { t, lang } = useLanguage()
   const searchParams = useSearchParams()
   const age = ageFromMetadata(user?.publicMetadata)
   const [poll, setPoll] = useState<JobPoll>(() => pollFromSearchParams(searchParams, lang))

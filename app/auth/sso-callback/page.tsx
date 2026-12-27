@@ -8,6 +8,18 @@ export default function SSOCallbackPage() {
   const router = useRouter()
   const { t } = useLanguage()
 
+  if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
+    return (
+      <div className="hm-site hm-auth">
+        <main id="main-content" className="hm-auth__wrap">
+          <p className="hm-auth__lead" role="status">
+            Sign-in is not ready yet.
+          </p>
+        </main>
+      </div>
+    )
+  }
+
   return (
     <div className="hm-site hm-auth">
       <main id="main-content" className="hm-auth__wrap">

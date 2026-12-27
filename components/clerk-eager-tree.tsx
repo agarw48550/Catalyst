@@ -13,6 +13,10 @@ const CLERK_PROVIDER_PROPS = {
 
 /** App-route Clerk tree — loaded only when pathNeedsEagerClerk. */
 export default function ClerkEagerTree({ children }: { children: ReactNode }) {
+  if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
+    return children
+  }
+
   return (
     <ClerkProvider {...CLERK_PROVIDER_PROPS}>
       <ClearLocalOnSignOut />

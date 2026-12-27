@@ -60,8 +60,31 @@ function buildDestinationHref(
 }
 
 export function OnboardingWizard() {
-  const router = useRouter()
+  if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
+    return <OnboardingWizardInner user={null} isLoaded />
+  }
+  return <OnboardingWizardWithClerk />
+}
+
+function OnboardingWizardWithClerk() {
   const { user, isLoaded } = useUser()
+  return <OnboardingWizardInner user={user} isLoaded={isLoaded} />
+}
+
+function OnboardingWizardInner({
+  user,
+  isLoaded,
+}: {
+  user:
+    | {
+        publicMetadata?: Record<string, unknown> | null
+        reload?: () => Promise<unknown>
+      }
+    | null
+    | undefined
+  isLoaded: boolean
+}) {
+  const router = useRouter()
   const { t } = useLanguage()
 
   const savedAge = ageFromMetadata(user?.publicMetadata)
@@ -212,7 +235,7 @@ export function OnboardingWizard() {
       const nextAge = typeof data.age === 'number' ? data.age : payload.age!
       setResolvedAge(nextAge)
       setGoal(defaultOnboardingGoal(nextAge))
-      await user?.reload()
+      await user?.reload?.()
       setStep('goal')
       return true
     } catch (saveError: unknown) {
