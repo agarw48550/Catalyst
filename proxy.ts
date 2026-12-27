@@ -24,11 +24,13 @@ const isSignedInRedirectRoute = createRouteMatcher(['/auth(.*)', '/sign-in(.*)']
 
 const bypassAuth = e2eAuthBypassEnabled()
 
-export default bypassAuth
-  ? function proxy(_req: NextRequest) {
-      return NextResponse.next()
-    }
-  : clerkMiddleware(async (auth, req) => {
+function plainSignInRedirect(req: NextRequest) {
+  if (req.nextUrl.pathname !== '/sign-in') return null
+  if (req.nextUrl.searchParams.get('__clerk_ticket')) return null
+  return NextResponse.redirect(new URL('/auth/login', req.url))
+}
+
+const clerkProxy = clerkMiddleware(async (auth, req) => {
       const session = await auth()
       if (session.userId && isSignedInRedirectRoute(req)) {
         return NextResponse.redirect(new URL('/dashboard', req.url))
@@ -51,8 +53,15 @@ export default bypassAuth
       }
     })
 
+export default function proxy(req: NextRequest, event: unknown) {
+  const early = plainSignInRedirect(req)
+  if (early) return early
+  if (bypassAuth) return NextResponse.next()
+  return clerkProxy(req, event as never)
+}
+
 /**
- * Clerk runs on auth/app/API surfaces and interview (for signed-in redirects).
+ * Clerk runs on auth/app/API surfaces.
  * Marketing pages stay out of the matcher so public Lighthouse is not capped
  * by *.clerk.accounts.dev cookies.
  */
