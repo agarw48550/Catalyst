@@ -2637,7 +2637,8 @@ html.hm-expect-session .hm-nav__cta--desktop {
 }
 
 .hm-app-shell .hm-nav {
-  background: transparent;
+  /* Opaque so scrolled Status / form cards never show through the sticky chrome. */
+  background: hsl(var(--background));
 }
 
 .hm-app-shell .hm-nav__pill {
@@ -3353,6 +3354,17 @@ html.dark .hm-jobs__logo {
   .hm-app-shell .hm-wrap,
   .hm-dash {
     padding-inline: max(12px, var(--gutter));
+  }
+
+  /* Sticky chrome is taller at ~390px; keep Status clear of the nav. */
+  .hm-app-shell .hm-dash > .hm-dash__form-card:first-of-type,
+  .hm-app-shell .hm-tracker-status {
+    scroll-margin-top: 5.75rem;
+  }
+
+  .hm-app-shell .hm-dash__hero + .hm-dash__form-card {
+    margin-top: 0.5rem;
+    padding-top: 0.35rem;
   }
 
   .hm-dash {

@@ -58,6 +58,13 @@ const checkerResult = {
 describe('ResumeTailorPanel', () => {
   beforeEach(() => {
     window.localStorage.clear()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.includes('/api/resume/tailor/latest')) {
+        return { ok: true, status: 204, json: async () => ({}) } as Response
+      }
+      return { ok: true, status: 200, json: async () => ({}) } as Response
+    })
   })
 
   afterEach(() => {
@@ -77,11 +84,55 @@ describe('ResumeTailorPanel', () => {
     expect(screen.getByText('Before you start')).toBeInTheDocument()
   })
 
+  it('restores the latest completed tailor job from the server when localStorage is empty', async () => {
+    const resumeText = `Priya Shah
+priya@example.com
+Experience
+Built a customer dashboard
+Education
+B.Tech Computer Science
+Skills
+React, TypeScript`
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.includes('/api/resume/tailor/latest')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            jobId: '11111111-1111-1111-1111-111111111111',
+            status: 'complete',
+            sourceResumeText: resumeText,
+            result: checkerResult,
+          }),
+        } as Response
+      }
+      return { ok: true, status: 200, json: async () => ({}) } as Response
+    })
+
+    render(
+      <ResumeTailorPanel
+        applicationId="11111111-1111-1111-1111-111111111111"
+        initialResumeText={resumeText}
+        jobTitle="Frontend Engineer"
+        company="Catalyst"
+      />,
+    )
+
+    await waitFor(() => expect(screen.getByLabelText(/editable|draft/i)).toBeInTheDocument())
+    const draft = screen.getByLabelText(/editable|draft/i) as HTMLTextAreaElement
+    expect(draft.value).toContain('Built a customer dashboard')
+    expect(draft.value).not.toContain('TAILORED RESUME')
+  })
+
   it('reviews first, then offers resubmit or a consent-gated rewrite', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input)
       if (url.includes('/api/resume/review')) {
         return { ok: true, json: async () => reviewResult } as Response
+      }
+      if (url.includes('/api/resume/tailor/latest')) {
+        return { ok: true, status: 204, json: async () => ({}) } as Response
       }
       if (url.includes('/api/resume/tailor')) {
         return { ok: true, json: async () => checkerResult } as Response
@@ -132,5 +183,62 @@ React, TypeScript`}
     expect(fetchMock).toHaveBeenCalledWith('/api/resume/tailor', expect.objectContaining({
       method: 'POST',
     }))
+  })
+
+  it('labels the previous tailored resume when a later tailor fails', async () => {
+    const resumeText = `Priya Shah
+priya@example.com
+Experience
+Built a customer dashboard
+Education
+B.Tech Computer Science
+Skills
+React, TypeScript`
+
+    let tailorCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.includes('/api/resume/tailor/latest')) {
+        return { ok: true, status: 204, json: async () => ({}) } as Response
+      }
+      if (url.includes('/api/resume/review')) {
+        return { ok: true, json: async () => reviewResult } as Response
+      }
+      if (url.includes('/api/resume/tailor')) {
+        tailorCalls += 1
+        if (tailorCalls === 1) {
+          return { ok: true, json: async () => checkerResult } as Response
+        }
+        return {
+          ok: false,
+          status: 503,
+          json: async () => ({ errorCode: 'AI_BUSY', error: 'AI is busy, try again later.' }),
+        } as Response
+      }
+      return { ok: true, status: 200, json: async () => ({}) } as Response
+    })
+
+    render(
+      <ResumeTailorPanel
+        applicationId="app-stale"
+        initialResumeText={resumeText}
+        jobTitle="Frontend Engineer"
+        company="Catalyst"
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Review my resume' }))
+    await waitFor(() => expect(screen.getByText('How to improve this resume')).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: 'I want the AI to improve it' }))
+    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.click(screen.getByRole('button', { name: 'Improve my resume' }))
+    await waitFor(() => expect(screen.getByLabelText(/editable|draft/i)).toBeInTheDocument())
+    expect(screen.queryByText('Previous result')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Improve my resume' }))
+    await waitFor(() => expect(screen.getByText(/AI is busy/i)).toBeInTheDocument())
+    expect(screen.getByText('Previous result')).toBeInTheDocument()
+    expect(screen.getByText('Tailored Resume').closest('[data-stale-tailor="true"]')).toBeTruthy()
+    expect(screen.getByLabelText(/editable|draft/i)).toBeInTheDocument()
   })
 })

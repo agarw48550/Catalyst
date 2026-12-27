@@ -97,8 +97,11 @@ export function stripBoardSuffix(title: string): string {
 /** Strip Greenhouse/ATS/Glassdoor chrome and trailing location suffixes from card titles. */
 export function listingDisplayTitle(title: string): string {
   // Normalize Jobster/ATS underscore glue before any other title parsing.
+  // Underscores that abut a dotted tech token are glue, not separators
+  // (e.g. "_DC_.NET" → "DC.NET", not "DC .NET").
   let cleaned = stripBoardSuffix(
     String(title || '')
+      .replace(/_+(?=\.)/g, '')
       .replace(/_/g, ' ')
       .replace(/\s+/g, ' ')
       .trim(),

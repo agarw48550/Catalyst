@@ -23,6 +23,8 @@ import {
   fetchWithTimeout,
   ResumeRequestTimeoutError,
   REVIEW_TIMEOUT_MS,
+  TAILOR_POLL_INTERVAL_MS,
+  TAILOR_POLL_TIMEOUT_MS,
   TAILOR_TIMEOUT_MS,
 } from '@/lib/resume/fetch-timeout'
 import { guessResumeName, resumeDocxFilename, resumePdfFilename } from '@/lib/resume/pdf-filename'
@@ -34,9 +36,16 @@ import {
 import { looksLikeResume } from '@/lib/resume/looks-like-resume'
 import {
   clearResumeDraft,
+  clearTailorSession,
   listResumeVersions,
   loadResumeDraft,
+  loadResumeReview,
+  loadTailorJobId,
+  loadTailorSession,
   persistResumeDraft,
+  persistResumeReview,
+  persistTailorJobId,
+  persistTailorSession,
   pushResumeVersion,
   type ResumeVersion,
 } from '@/lib/resume/versions'
@@ -78,6 +87,8 @@ export function ResumeTailorPanel({
   const [retryAction, setRetryAction] = useState<TailorRetryAction>(null)
   const [review, setReview] = useState<ReviewPayload | null>(null)
   const [result, setResult] = useState<ResumeCheckerResult | null>(null)
+  /** True when a later tailor failed; previous result stays but is labeled/dimmed. */
+  const [staleTailorResult, setStaleTailorResult] = useState(false)
   const [tailorChanges, setTailorChanges] = useState<TailorChange[]>([])
   const [tailoredDraft, setTailoredDraft] = useState('')
   const [wantsRewrite, setWantsRewrite] = useState(false)
@@ -121,7 +132,67 @@ export function ResumeTailorPanel({
       setDraftText(initialResumeText)
     }
     setVersions(listResumeVersions(scope))
-  }, [initialResumeText, scope])
+    const storedReview = loadResumeReview<ReviewPayload>(scope)
+    if (storedReview) setReview(storedReview)
+    const storedTailor = loadTailorSession<{
+      sourceResumeText: string
+      result: ResumeCheckerResult
+      changes: TailorChange[]
+      tailoredDraft: string
+      jobId?: string | null
+    }>(scope)
+    if (storedTailor?.result && storedTailor.tailoredDraft) {
+      setResult(storedTailor.result)
+      setTailorChanges(Array.isArray(storedTailor.changes) ? storedTailor.changes : [])
+      setTailoredDraft(storedTailor.tailoredDraft)
+      setWantsRewrite(true)
+      setAcknowledged(true)
+      return
+    }
+
+    // Fresh browser / cleared localStorage: restore latest completed job from the server.
+    let cancelled = false
+    void (async () => {
+      try {
+        const response = await fetch(
+          `/api/resume/tailor/latest?applicationId=${encodeURIComponent(applicationId)}`,
+          { method: 'GET', headers: { Accept: 'application/json' } },
+        )
+        if (cancelled || response.status === 204 || !response.ok) return
+        const payload = await response.json()
+        if (cancelled || !payload?.result) return
+        const sourceText =
+          typeof payload.sourceResumeText === 'string' && payload.sourceResumeText.trim()
+            ? payload.sourceResumeText
+            : stored || initialResumeText
+        const resultPayload = payload.result as ResumeCheckerResult
+        const changes = changesFromResumeDiff(
+          sourceText,
+          resultPayload.tailoredResume,
+          resultPayload.bulletRewrites || [],
+        )
+        // Draft starts from the original so a damaged tailoredResume never reaches PDF/DOCX/save.
+        setResult(resultPayload)
+        setTailorChanges(changes)
+        setTailoredDraft(sourceText)
+        setWantsRewrite(true)
+        setAcknowledged(true)
+        persistTailorSession(scope, {
+          jobId: payload.jobId || null,
+          sourceResumeText: sourceText,
+          result: resultPayload,
+          changes,
+          tailoredDraft: sourceText,
+          savedAt: new Date().toISOString(),
+        })
+      } catch {
+        // Offline / table missing — keep local-only state
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [applicationId, initialResumeText, scope])
 
   useEffect(() => {
     if (pendingImport !== null) return
@@ -256,7 +327,9 @@ export function ResumeTailorPanel({
 
   async function writeBack(kind: 'docs' | 'canva') {
     const url = kind === 'docs' ? docsUrl.trim() : canvaUrl.trim()
-    const text = (tailoredDraft || result?.tailoredResume || workingText).trim()
+    // Prefer the on-screen draft (starts from the original + accepted cards).
+    // Never fall back to a possibly truncated server tailoredResume for export/writeback.
+    const text = (tailoredDraft || workingText).trim()
     if (!url || !text) return
     setWritebackBusy(true)
     setError(null)
@@ -293,14 +366,15 @@ export function ResumeTailorPanel({
         ? [
             { at: 0, step: 1, label: 'Reading your resume…' },
             { at: 8_000, step: 2, label: 'Matching to the job…' },
-            { at: 40_000, step: 2, label: 'Still matching — this can take a minute…' },
-            { at: 70_000, step: 3, label: 'Writing review notes…' },
+            { at: 30_000, step: 2, label: 'Still matching — trying another model if needed…' },
+            { at: 55_000, step: 3, label: 'Writing review notes…' },
           ]
         : [
             { at: 0, step: 1, label: 'Reading your resume…' },
             { at: 8_000, step: 2, label: 'Matching to the job…' },
-            { at: 45_000, step: 2, label: 'Still matching — this can take a minute…' },
-            { at: 90_000, step: 3, label: 'Checking facts from your resume…' },
+            { at: 35_000, step: 2, label: 'Still matching — this can take a couple of minutes…' },
+            { at: 90_000, step: 3, label: 'Writing the tailored draft in the background…' },
+            { at: 150_000, step: 3, label: 'Almost done — checking facts from your resume…' },
           ]
     for (const stage of stages) {
       const timer = setTimeout(() => {
@@ -355,7 +429,9 @@ export function ResumeTailorPanel({
       if (model) setActiveModelHint(model.replace(/^openrouter\//, ''))
       setProgressStep(3)
       setProgressStage('Writing review notes')
-      setReview(await response.json())
+      const reviewPayload = (await response.json()) as ReviewPayload
+      setReview(reviewPayload)
+      persistResumeReview(scope, reviewPayload)
     } catch (reviewError: unknown) {
       clearProgressTimers()
       setProgressStage(null)
@@ -375,6 +451,50 @@ export function ResumeTailorPanel({
     }
   }
 
+  function applyTailorPayload(textForTailor: string, payload: ResumeCheckerResult, jobId?: string | null) {
+    const changes = changesFromResumeDiff(
+      textForTailor,
+      payload.tailoredResume,
+      payload.bulletRewrites || [],
+    )
+    setResult(payload)
+    setStaleTailorResult(false)
+    setTailorChanges(changes)
+    setTailoredDraft(textForTailor)
+    persistTailorSession(scope, {
+      jobId: jobId || null,
+      sourceResumeText: textForTailor,
+      result: payload,
+      changes,
+      tailoredDraft: textForTailor,
+      savedAt: new Date().toISOString(),
+    })
+  }
+
+  async function pollTailorJob(jobId: string, textForTailor: string): Promise<ResumeCheckerResult> {
+    persistTailorJobId(scope, jobId)
+    const started = Date.now()
+    while (Date.now() - started < TAILOR_POLL_TIMEOUT_MS) {
+      await new Promise((resolve) => setTimeout(resolve, TAILOR_POLL_INTERVAL_MS))
+      const response = await fetchWithTimeout(
+        `/api/resume/tailor/${jobId}`,
+        { method: 'GET', headers: { Accept: 'application/json' } },
+        20_000,
+      )
+      const payload = await response.json()
+      if (response.status === 200 && payload.status === 'complete' && payload.result) {
+        const model = typeof payload.model === 'string' ? payload.model : response.headers?.get?.('X-AI-Model')
+        if (model) setActiveModelHint(String(model).replace(/^openrouter\//, ''))
+        return payload.result as ResumeCheckerResult
+      }
+      if (payload.status === 'failed' || (!response.ok && response.status !== 404)) {
+        throw new Error(resolveApiError(payload, t, 'apiError.TAILOR_FAILED'))
+      }
+      // pending / processing — keep waiting
+    }
+    throw new ResumeRequestTimeoutError()
+  }
+
   async function handleRewrite() {
     if (!acknowledged) return
     const textForTailor = pendingImport ?? draftText
@@ -387,7 +507,16 @@ export function ResumeTailorPanel({
     setError(null)
     setTimeoutMessage(false)
     setRetryAction(null)
+    setStaleTailorResult(false)
     try {
+      const existingJobId = loadTailorJobId(scope)
+      if (existingJobId && !result) {
+        setProgressStage('Resuming your tailor job…')
+        const resumed = await pollTailorJob(existingJobId, textForTailor)
+        applyTailorPayload(textForTailor, resumed, existingJobId)
+        return
+      }
+
       const response = await fetchWithTimeout(
         '/api/resume/tailor',
         {
@@ -404,23 +533,32 @@ export function ResumeTailorPanel({
         },
         TAILOR_TIMEOUT_MS,
       )
+      const payload = await response.json()
+
+      if (response.status === 202 && payload.jobId) {
+        setProgressStep(2)
+        setProgressStage('Tailoring in the background — you can keep this tab open…')
+        const resultPayload = await pollTailorJob(String(payload.jobId), textForTailor)
+        setProgressStep(3)
+        setProgressStage('Checking that every fact is already in your resume')
+        applyTailorPayload(textForTailor, resultPayload, String(payload.jobId))
+        return
+      }
+
       if (!response.ok) {
-        const payload = await response.json()
         throw new Error(resolveApiError(payload, t, 'apiError.TAILOR_FAILED'))
       }
       const model = response.headers?.get?.('X-AI-Model')
       if (model) setActiveModelHint(model.replace(/^openrouter\//, ''))
       setProgressStep(3)
       setProgressStage('Checking that every fact is already in your resume')
-      const payload = (await response.json()) as ResumeCheckerResult
-      setResult(payload)
-      const changes = changesFromResumeDiff(textForTailor, payload.tailoredResume, payload.bulletRewrites || [])
-      setTailorChanges(changes)
-      setTailoredDraft(textForTailor)
+      applyTailorPayload(textForTailor, payload as ResumeCheckerResult)
     } catch (rewriteError: unknown) {
       clearProgressTimers()
       setProgressStage(null)
       setProgressStep(0)
+      // Keep the last successful tailor visible, but mark it so it is not mistaken for this run.
+      setStaleTailorResult(true)
       if (rewriteError instanceof ResumeRequestTimeoutError) {
         setTimeoutMessage(true)
         setRetryAction('tailor')
@@ -441,8 +579,18 @@ export function ResumeTailorPanel({
     const nextChanges = tailorChanges.map((change) =>
       change.id === id ? { ...change, status } : change,
     )
+    const nextDraft = applyTailorChanges(original, nextChanges)
     setTailorChanges(nextChanges)
-    setTailoredDraft(applyTailorChanges(original, nextChanges))
+    setTailoredDraft(nextDraft)
+    if (result) {
+      persistTailorSession(scope, {
+        sourceResumeText: original,
+        result,
+        changes: nextChanges,
+        tailoredDraft: nextDraft,
+        savedAt: new Date().toISOString(),
+      })
+    }
   }
 
   async function saveTailoredToJob() {
@@ -452,6 +600,7 @@ export function ResumeTailorPanel({
     setError(null)
     try {
       await persistSaved(text, `Tailored for ${company}`)
+      clearTailorSession(scope)
     } catch {
       /* persistSaved sets error */
     } finally {
@@ -830,9 +979,19 @@ export function ResumeTailorPanel({
         )}
 
         {result && !rewriteLoading && (
-          <Card className="border-0 shadow-sm">
+          <Card
+            className={`border-0 shadow-sm${staleTailorResult ? ' opacity-60' : ''}`}
+            data-stale-tailor={staleTailorResult ? 'true' : undefined}
+          >
             <CardHeader className="flex flex-row items-center justify-between gap-2">
-              <CardTitle>{t('resume.tailoredTitle')}</CardTitle>
+              <div className="min-w-0 space-y-1">
+                {staleTailorResult ? (
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    {t('resume.previousResult')}
+                  </p>
+                ) : null}
+                <CardTitle>{t('resume.tailoredTitle')}</CardTitle>
+              </div>
               <div className="flex flex-wrap gap-2">
                 <Button
                   variant="outline"

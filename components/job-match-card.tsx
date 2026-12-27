@@ -208,10 +208,12 @@ export function JobMatchCard({ match }: { match: JobMatchItem }) {
           </button>
         ) : null}
         {expanded ? <p className="hm-jobs__full">{copy.full}</p> : null}
-        <div className="hm-jobs__meta-block">
-          <p className="hm-jobs__meta-label">{t('jobs.whySuggested')}</p>
-          <p>{match.whySuggested}</p>
-        </div>
+        {match.whySuggested.trim() ? (
+          <div className="hm-jobs__meta-block">
+            <p className="hm-jobs__meta-label">{t('jobs.whySuggested')}</p>
+            <p>{match.whySuggested}</p>
+          </div>
+        ) : null}
         <div className="hm-jobs__meta-block">
           <p className="hm-jobs__meta-label">{t('jobs.stepsTitle')}</p>
           <ol>

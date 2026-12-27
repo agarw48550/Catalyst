@@ -160,6 +160,60 @@ export type Database = {
         }
         Relationships: []
       }
+      resume_ai_jobs: {
+        Row: {
+          id: string
+          user_id: string
+          application_id: string | null
+          kind: string
+          status: string
+          input: any
+          result: any | null
+          error_code: string | null
+          error_message: string | null
+          model: string | null
+          attempt: number
+          created_at: string
+          updated_at: string
+          started_at: string | null
+          completed_at: string | null
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          application_id?: string | null
+          kind?: string
+          status?: string
+          input?: any
+          result?: any | null
+          error_code?: string | null
+          error_message?: string | null
+          model?: string | null
+          attempt?: number
+          created_at?: string
+          updated_at?: string
+          started_at?: string | null
+          completed_at?: string | null
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          application_id?: string | null
+          kind?: string
+          status?: string
+          input?: any
+          result?: any | null
+          error_code?: string | null
+          error_message?: string | null
+          model?: string | null
+          attempt?: number
+          created_at?: string
+          updated_at?: string
+          started_at?: string | null
+          completed_at?: string | null
+        }
+        Relationships: []
+      }
       job_applications: {
         Row: {
           id: string

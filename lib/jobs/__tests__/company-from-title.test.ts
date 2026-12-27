@@ -128,8 +128,9 @@ describe('company from title', () => {
     expect(listingDisplayTitle('Backend Engineer in APAC')).toBe('Backend Engineer')
     expect(
       listingDisplayTitle('Full Stack Developer _DC_.NET + Angular_7 to 8 yrs')
-    ).toBe('Full Stack Developer DC .NET + Angular')
+    ).toBe('Full Stack Developer DC.NET + Angular')
     expect(listingDisplayTitle('Software Engineer_Full_Stack')).toBe('Software Engineer Full Stack')
+    expect(listingDisplayTitle('_DC_.NET + Angular_7 to 8 yrs')).toBe('DC.NET + Angular')
     expect(listingDisplayTitle('Frontend Developer #1878')).toBe('Frontend Developer')
     expect(listingDisplayTitle('QA Engineer Req 4421')).toBe('QA Engineer')
   })

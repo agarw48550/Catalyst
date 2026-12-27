@@ -27,6 +27,9 @@ export interface OpenRouterRequest {
    */
   allowReasoningJson?: boolean
   timeoutMs?: number
+  /** Absolute epoch ms — abort the fetch when the wall deadline fires. */
+  deadlineAt?: number
+  signal?: AbortSignal
 }
 
 export interface OpenRouterResponse {
@@ -181,17 +184,35 @@ export async function callOpenRouter(request: OpenRouterRequest): Promise<OpenRo
     }
   }
 
-  const response = await fetch(`${config.optional.openrouter.baseUrl}/chat/completions`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-      'HTTP-Referer': config.app.url,
-      'X-Title': 'Project Catalyst',
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(request.timeoutMs ?? 15_000),
+  const { deadlineSignal } = await import('@/lib/ai/deadline')
+  const signal = deadlineSignal({
+    deadlineAt: request.deadlineAt,
+    timeoutMs: request.timeoutMs ?? 15_000,
+    parent: request.signal,
   })
+
+  let response: Response
+  try {
+    response = await fetch(`${config.optional.openrouter.baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': config.app.url,
+        'X-Title': 'Project Catalyst',
+      },
+      body: JSON.stringify(body),
+      signal,
+    })
+  } catch (error: unknown) {
+    const name = error instanceof Error ? error.name : ''
+    if (name === 'AbortError' || name === 'TimeoutError') {
+      throw Object.assign(new Error(`OpenRouter timeout after ${request.timeoutMs ?? 15_000}ms`), {
+        status: 504,
+      })
+    }
+    throw error
+  }
 
   const rawBody = await response.text()
   const rawPreview = rawBody.slice(0, 200)
@@ -201,7 +222,9 @@ export async function callOpenRouter(request: OpenRouterRequest): Promise<OpenRo
       model,
       preview: rawPreview,
     })
-    throw new Error(`OpenRouter error (${response.status}): ${rawPreview}`)
+    throw Object.assign(new Error(`OpenRouter error (${response.status}): ${rawPreview}`), {
+      status: response.status,
+    })
   }
 
   let data: {

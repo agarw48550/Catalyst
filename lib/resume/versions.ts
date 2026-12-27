@@ -66,3 +66,94 @@ export function clearResumeDraft(scope: string) {
   if (typeof window === 'undefined') return
   window.localStorage.removeItem(draftKey(scope))
 }
+
+function reviewKey(scope: string) {
+  return `catalyst-resume-review:${scope}`
+}
+
+/** Persist the last successful resume review for an application (local only). */
+export function persistResumeReview(scope: string, review: unknown) {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(reviewKey(scope), JSON.stringify(review))
+  } catch {
+    // Quota / private mode — ignore
+  }
+}
+
+export function loadResumeReview<T = unknown>(scope: string): T | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(reviewKey(scope))
+    if (!raw) return null
+    return JSON.parse(raw) as T
+  } catch {
+    return null
+  }
+}
+
+export function clearResumeReview(scope: string) {
+  if (typeof window === 'undefined') return
+  window.localStorage.removeItem(reviewKey(scope))
+}
+
+export type PersistedTailorSession = {
+  jobId?: string | null
+  sourceResumeText: string
+  result: unknown
+  changes: unknown
+  tailoredDraft: string
+  savedAt: string
+}
+
+function tailorSessionKey(scope: string) {
+  return `catalyst-resume-tailor-session:${scope}`
+}
+
+function tailorJobKey(scope: string) {
+  return `catalyst-resume-tailor-job:${scope}`
+}
+
+/** Persist pending tailor result + card choices so reload does not lose them. */
+export function persistTailorSession(scope: string, session: PersistedTailorSession) {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(
+      tailorSessionKey(scope),
+      JSON.stringify({ ...session, savedAt: session.savedAt || new Date().toISOString() }),
+    )
+  } catch {
+    // Quota / private mode — ignore
+  }
+}
+
+export function loadTailorSession<T = PersistedTailorSession>(scope: string): T | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(tailorSessionKey(scope))
+    if (!raw) return null
+    return JSON.parse(raw) as T
+  } catch {
+    return null
+  }
+}
+
+export function clearTailorSession(scope: string) {
+  if (typeof window === 'undefined') return
+  window.localStorage.removeItem(tailorSessionKey(scope))
+  window.localStorage.removeItem(tailorJobKey(scope))
+}
+
+export function persistTailorJobId(scope: string, jobId: string) {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(tailorJobKey(scope), jobId)
+  } catch {
+    // ignore
+  }
+}
+
+export function loadTailorJobId(scope: string): string | null {
+  if (typeof window === 'undefined') return null
+  return window.localStorage.getItem(tailorJobKey(scope))
+}
