@@ -321,6 +321,7 @@ const translationsBase = {
         'resume.noMatchedSkills': 'No matched skills identified',
         'resume.noMissingSkills': 'No missing skills identified',
         'resume.tailoredTitle': 'Tailored Resume',
+        'resume.previousResult': 'Previous result',
         'resume.tailoredDesc': 'Review before use.',
         'resume.pdfButton': 'PDF',
         'resume.copyButton': 'Copy',

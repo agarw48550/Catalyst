@@ -87,6 +87,8 @@ export function ResumeTailorPanel({
   const [retryAction, setRetryAction] = useState<TailorRetryAction>(null)
   const [review, setReview] = useState<ReviewPayload | null>(null)
   const [result, setResult] = useState<ResumeCheckerResult | null>(null)
+  /** True when a later tailor failed; previous result stays but is labeled/dimmed. */
+  const [staleTailorResult, setStaleTailorResult] = useState(false)
   const [tailorChanges, setTailorChanges] = useState<TailorChange[]>([])
   const [tailoredDraft, setTailoredDraft] = useState('')
   const [wantsRewrite, setWantsRewrite] = useState(false)
@@ -456,6 +458,7 @@ export function ResumeTailorPanel({
       payload.bulletRewrites || [],
     )
     setResult(payload)
+    setStaleTailorResult(false)
     setTailorChanges(changes)
     setTailoredDraft(textForTailor)
     persistTailorSession(scope, {
@@ -504,6 +507,7 @@ export function ResumeTailorPanel({
     setError(null)
     setTimeoutMessage(false)
     setRetryAction(null)
+    setStaleTailorResult(false)
     try {
       const existingJobId = loadTailorJobId(scope)
       if (existingJobId && !result) {
@@ -553,6 +557,8 @@ export function ResumeTailorPanel({
       clearProgressTimers()
       setProgressStage(null)
       setProgressStep(0)
+      // Keep the last successful tailor visible, but mark it so it is not mistaken for this run.
+      setStaleTailorResult(true)
       if (rewriteError instanceof ResumeRequestTimeoutError) {
         setTimeoutMessage(true)
         setRetryAction('tailor')
@@ -973,9 +979,19 @@ export function ResumeTailorPanel({
         )}
 
         {result && !rewriteLoading && (
-          <Card className="border-0 shadow-sm">
+          <Card
+            className={`border-0 shadow-sm${staleTailorResult ? ' opacity-60' : ''}`}
+            data-stale-tailor={staleTailorResult ? 'true' : undefined}
+          >
             <CardHeader className="flex flex-row items-center justify-between gap-2">
-              <CardTitle>{t('resume.tailoredTitle')}</CardTitle>
+              <div className="min-w-0 space-y-1">
+                {staleTailorResult ? (
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    {t('resume.previousResult')}
+                  </p>
+                ) : null}
+                <CardTitle>{t('resume.tailoredTitle')}</CardTitle>
+              </div>
               <div className="flex flex-wrap gap-2">
                 <Button
                   variant="outline"

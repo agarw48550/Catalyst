@@ -184,4 +184,61 @@ React, TypeScript`}
       method: 'POST',
     }))
   })
+
+  it('labels the previous tailored resume when a later tailor fails', async () => {
+    const resumeText = `Priya Shah
+priya@example.com
+Experience
+Built a customer dashboard
+Education
+B.Tech Computer Science
+Skills
+React, TypeScript`
+
+    let tailorCalls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.includes('/api/resume/tailor/latest')) {
+        return { ok: true, status: 204, json: async () => ({}) } as Response
+      }
+      if (url.includes('/api/resume/review')) {
+        return { ok: true, json: async () => reviewResult } as Response
+      }
+      if (url.includes('/api/resume/tailor')) {
+        tailorCalls += 1
+        if (tailorCalls === 1) {
+          return { ok: true, json: async () => checkerResult } as Response
+        }
+        return {
+          ok: false,
+          status: 503,
+          json: async () => ({ errorCode: 'AI_BUSY', error: 'AI is busy, try again later.' }),
+        } as Response
+      }
+      return { ok: true, status: 200, json: async () => ({}) } as Response
+    })
+
+    render(
+      <ResumeTailorPanel
+        applicationId="app-stale"
+        initialResumeText={resumeText}
+        jobTitle="Frontend Engineer"
+        company="Catalyst"
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Review my resume' }))
+    await waitFor(() => expect(screen.getByText('How to improve this resume')).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: 'I want the AI to improve it' }))
+    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.click(screen.getByRole('button', { name: 'Improve my resume' }))
+    await waitFor(() => expect(screen.getByLabelText(/editable|draft/i)).toBeInTheDocument())
+    expect(screen.queryByText('Previous result')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Improve my resume' }))
+    await waitFor(() => expect(screen.getByText(/AI is busy/i)).toBeInTheDocument())
+    expect(screen.getByText('Previous result')).toBeInTheDocument()
+    expect(screen.getByText('Tailored Resume').closest('[data-stale-tailor="true"]')).toBeTruthy()
+    expect(screen.getByLabelText(/editable|draft/i)).toBeInTheDocument()
+  })
 })
