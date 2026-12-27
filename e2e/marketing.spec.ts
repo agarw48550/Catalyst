@@ -12,6 +12,7 @@ async function noHorizontalScroll(page: import('@playwright/test').Page) {
 async function openLanguageMenu(page: import('@playwright/test').Page) {
   const toggle = page.locator('.hm-lang-toggle').first()
   await expect(toggle).toBeVisible()
+  await expect(toggle).not.toHaveAttribute('aria-hidden', 'true')
   await toggle.click()
   await expect(page.locator('.hm-lang-menu, [role="menu"]').first()).toBeVisible()
 }
@@ -222,6 +223,7 @@ test.describe('marketing surfaces', () => {
   test('hamburger sheet traps focus, restores menu button on Esc, closes outside', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/')
+    await expect(page.locator('.hm-lang-toggle').first()).not.toHaveAttribute('aria-hidden', 'true')
     const menuBtn = page.locator('.hm-nav__menu-btn')
     await menuBtn.click()
     const sheet = page.locator('.hm-nav__sheet[data-open="true"]')
@@ -297,7 +299,9 @@ test.describe('marketing surfaces', () => {
     expect(loginBox!.height).toBeGreaterThanOrEqual(44)
     expect(loginBox!.width).toBeGreaterThanOrEqual(44)
 
-    await page.goto('/auth/login', { waitUntil: 'domcontentloaded' })
+    await page.goto('/auth/login')
+    const welcome = page.getByRole('heading', { name: /welcome back|sign-in is not ready yet/i })
+    await expect(welcome).toBeVisible()
     const switchLink = page.locator('.hm-auth__switch a').first()
     const fallbackLink = page.getByRole('link', { name: /search jobs/i })
     const target = (await switchLink.count()) > 0 ? switchLink : fallbackLink
