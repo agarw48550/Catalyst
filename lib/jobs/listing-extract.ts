@@ -831,6 +831,12 @@ export function titleMatchesPollField(title: string, field: string): boolean {
     const stemmed = stem(word)
     return Boolean(stemmed) && (hay.includes(stemmed) || stem(hay).includes(stemmed))
   })
+  if (
+    /\bmarketing\b/.test(role) &&
+    /\b(?:marketing|brand|seo|sem|content|social media|growth marketing|communications?)\b/i.test(hay)
+  ) {
+    return true
+  }
   if (words.length === 1) return hits.length === 1
   if (hits.length >= Math.ceil(words.length * 0.5)) return true
 

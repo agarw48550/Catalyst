@@ -23,7 +23,7 @@ export interface AtsJobCandidate {
   datePosted?: string
 }
 
-export type AtsProvider = 'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters'
+export type AtsProvider = 'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters' | 'workable'
 
 export interface AtsBoardSeed {
   provider: AtsProvider
@@ -50,6 +50,29 @@ export const ATS_BOARD_SEEDS: AtsBoardSeed[] = [
   { provider: 'lever', slug: 'csit', company: 'CSIT', regions: ['SG'], fields: ['software', 'engineer', 'security', 'data'], cities: ['Singapore'] },
   { provider: 'greenhouse', slug: 'wise', company: 'Wise', regions: ['SG', 'GB', 'OTHER'], fields: ['software', 'engineer', 'data'], cities: ['Singapore'] },
   { provider: 'greenhouse', slug: 'cloudflare', company: 'Cloudflare', regions: ['SG', 'US', 'OTHER'], fields: ['software', 'engineer', 'security'], cities: ['Singapore'] },
+  { provider: 'greenhouse', slug: 'trustbank', company: 'Trust Bank', regions: ['SG'], fields: ['software', 'engineer', 'intern', 'technology', 'brand', 'design', 'marketing'], cities: ['Singapore'] },
+  { provider: 'greenhouse', slug: 'thunes', company: 'Thunes', regions: ['SG', 'PH', 'OTHER'], fields: ['software', 'engineer', 'marketing', 'intern', 'golang'], cities: ['Singapore', 'Manila'] },
+  { provider: 'greenhouse', slug: 'xendit', company: 'Xendit', regions: ['SG', 'MY', 'ID', 'PH', 'TH'], fields: ['software', 'engineer', 'product', 'marketing'], cities: ['Singapore', 'Jakarta', 'Kuala Lumpur', 'Manila', 'Bangkok'] },
+  { provider: 'greenhouse', slug: 'agoda', company: 'Agoda', regions: ['TH', 'MY', 'SG', 'OTHER'], fields: ['software', 'engineer', 'marketing', 'data', 'product'], cities: ['Bangkok', 'Kuala Lumpur'] },
+  { provider: 'ashby', slug: 'airwallex', company: 'Airwallex', regions: ['SG', 'IN', 'OTHER'], fields: ['software', 'engineer', 'product', 'marketing', 'data'], cities: ['Singapore', 'Bengaluru'] },
+  { provider: 'smartrecruiters', slug: 'Grab', company: 'Grab', regions: ['SG', 'MY', 'ID', 'PH', 'TH', 'VN'], fields: ['software', 'engineer', 'intern', 'marketing', 'data', 'product', 'operations'], cities: ['Singapore', 'Petaling Jaya', 'Jakarta', 'Manila', 'Bangkok'] },
+  { provider: 'smartrecruiters', slug: 'DeliveryHero', company: 'Delivery Hero', regions: ['SG', 'MY', 'TH', 'PH', 'OTHER'], fields: ['software', 'engineer', 'marketing', 'data', 'operations', 'intern'], cities: ['Singapore', 'Kuala Lumpur', 'Bangkok'] },
+  { provider: 'lever', slug: 'ninjavan', company: 'Ninja Van', regions: ['MY', 'SG', 'PH', 'ID', 'VN', 'TH'], fields: ['software', 'engineer', 'marketing', 'intern', 'operations'], cities: ['Kuala Lumpur', 'Subang Jaya', 'Shah Alam', 'Singapore', 'Taguig'] },
+  { provider: 'lever', slug: 'nium', company: 'Nium', regions: ['SG', 'IN', 'OTHER'], fields: ['software', 'engineer', 'product', 'marketing'], cities: ['Singapore', 'Mumbai', 'Bengaluru'] },
+  { provider: 'lever', slug: 'zeta', company: 'Zeta', regions: ['IN'], fields: ['software', 'engineer', 'product', 'data'], cities: ['Bengaluru', 'Hyderabad', 'Mumbai'] },
+  { provider: 'workable', slug: 'fundingsocieties', company: 'Funding Societies', regions: ['SG', 'MY', 'ID', 'TH', 'VN', 'IN'], fields: ['software', 'engineer', 'marketing', 'intern', 'finance', 'data'], cities: ['Singapore', 'Kuala Lumpur', 'Jakarta', 'Bangkok'] },
+  { provider: 'workable', slug: 'epos', company: 'EPOS', regions: ['SG', 'MY', 'ID', 'VN'], fields: ['software', 'engineer', 'marketing', 'intern', 'sales'], cities: ['Singapore', 'Kuala Lumpur'] },
+  { provider: 'workable', slug: 'lovebonito', company: 'Love, Bonito', regions: ['SG', 'MY', 'ID', 'PH'], fields: ['marketing', 'intern', 'retail', 'design', 'operations'], cities: ['Singapore', 'Kuala Lumpur', 'Manila'] },
+  { provider: 'workable', slug: 'moomoo', company: 'Moomoo', regions: ['SG', 'MY', 'TH', 'OTHER'], fields: ['software', 'engineer', 'marketing', 'intern', 'finance'], cities: ['Singapore', 'Kuala Lumpur', 'Bangkok'] },
+  { provider: 'workable', slug: 'youtrip', company: 'YouTrip', regions: ['SG', 'MY', 'IN', 'TH', 'PH'], fields: ['software', 'engineer', 'marketing', 'intern', 'product'], cities: ['Singapore', 'Kuala Lumpur', 'Mumbai'] },
+  { provider: 'workable', slug: 'rapsodo', company: 'Rapsodo', regions: ['SG', 'MY', 'OTHER'], fields: ['software', 'engineer', 'intern', 'hardware', 'marketing'], cities: ['Singapore'] },
+  { provider: 'workable', slug: 'iglooinsure', company: 'Igloo', regions: ['SG', 'MY', 'ID', 'PH', 'TH', 'VN', 'IN'], fields: ['software', 'engineer', 'marketing', 'intern', 'insurance'], cities: ['Singapore', 'Jakarta', 'Ho Chi Minh City'] },
+  { provider: 'workable', slug: 'fuku', company: 'Fuku', regions: ['MY', 'SG', 'OTHER'], fields: ['marketing', 'content', 'seo', 'brand', 'intern', 'design'], cities: ['Kuala Lumpur'] },
+  { provider: 'workable', slug: 'avomind', company: 'Avomind', regions: ['MY', 'SG', 'OTHER'], fields: ['marketing', 'intern', 'sales', 'operations'], cities: ['Kuala Lumpur'] },
+  { provider: 'workable', slug: 'policystreet', company: 'PolicyStreet', regions: ['MY'], fields: ['marketing', 'intern', 'finance', 'operations'], cities: ['Kuala Lumpur'] },
+  { provider: 'greenhouse', slug: 'moneyherogroup', company: 'MoneyHero', regions: ['MY', 'SG', 'OTHER'], fields: ['marketing', 'growth', 'product', 'intern'], cities: ['Kuala Lumpur', 'Singapore'] },
+  { provider: 'greenhouse', slug: 'wppmedia', company: 'WPP Media', regions: ['MY', 'SG', 'IN', 'OTHER'], fields: ['marketing', 'media', 'intern'], cities: ['Kuala Lumpur', 'Singapore', 'Mumbai'] },
+  { provider: 'smartrecruiters', slug: 'CarousellGroup', company: 'Carousell', regions: ['MY', 'SG', 'PH', 'OTHER'], fields: ['software', 'engineer', 'marketing', 'intern', 'operations'], cities: ['Kuala Lumpur', 'Singapore'] },
 
   // —— India-first tech / fintech / consumer (verified live) ——
   { provider: 'greenhouse', slug: 'razorpaysoftwareprivatelimited', company: 'Razorpay', regions: ['IN'], fields: ['software', 'engineer', 'product', 'data', 'design'], cities: ['Bengaluru', 'Gurugram', 'Mumbai'] },
@@ -125,13 +148,58 @@ function queryVariants(field: string, kind: JobPoll['kind']): string[] {
   return [...new Set(out.map((item) => item.toLowerCase()))]
 }
 
+function placeMentionsCountry(location: string, country: JobCountryCode): boolean {
+  const place = location.toLowerCase()
+  if (country === 'MY') {
+    return /\bmalaysia\b|\bkuala\s*lumpur\b|\bpenang\b|\bjohor\b|\bselangor\b|\bpetaling\b|\bshah\s*alam\b|\bsubang\b|\bcyberjaya\b|\bputrajaya\b/.test(
+      place
+    )
+  }
+  if (country === 'ID') {
+    return /\bindonesia\b|\bjakarta\b|\bbandung\b|\bsurabaya\b|\bbali\b|\bmedan\b|\byogyakarta\b/.test(place)
+  }
+  if (country === 'PH') {
+    return /\bphilippines\b|\bmanila\b|\bmakati\b|\btaguig\b|\bcebu\b|\bquezon\b|\bpasig\b/.test(place)
+  }
+  if (country === 'TH') return /\bthailand\b|\bbangkok\b|\bchiang\s*mai\b|\bphuket\b/.test(place)
+  if (country === 'VN') {
+    return /\bvietnam\b|\bho\s*chi\s*minh\b|\bsaigon\b|\bhanoi\b|\bda\s*nang\b/.test(place)
+  }
+  if (country === 'SG') return /\bsingapore\b|\bsg\b/.test(place)
+  if (country === 'IN') return INDIA_PLACE.test(place)
+  return false
+}
+
 const INDIA_PLACE =
   /\b(?:india|bharat|bengaluru|bangalore|mumbai|delhi|new\s*delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram|ahmedabad|jaipur|kochi|lucknow|indore|coimbatore|madurai|nagpur|surat|patna|ranchi|guwahati|mysuru|mysore|mangalore|mangaluru|hubli|hosur|hosahalli|sikar|mohali|faridabad|ghaziabad|chandigarh|bhubaneswar|visakhapatnam|vijayawada|thiruvananthapuram|trivandrum|karnataka|maharashtra|tamil\s*nadu|telangana|kerala|gujarat|rajasthan|uttar\s*pradesh|west\s*bengal|haryana|punjab|odisha|bihar|madhya\s*pradesh|andhra\s*pradesh|assam)\b/i
 
+function isBroadField(field: string): boolean {
+  return /^(?:any|internship|internships|job|jobs|general|open|any internship)$/i.test((field || '').trim())
+}
+
 export function atsTitleMatchesQuery(title: string, poll: JobPoll): boolean {
+  if (isBroadField(poll.field)) return true
+  if (
+    /\bmarketing\b/i.test(poll.field) &&
+    /\b(?:marketing|brand|seo|sem|content|social media|communications?)\b/i.test(title)
+  ) {
+    return true
+  }
   const variants = queryVariants(poll.field, poll.kind)
   const hay = title.toLowerCase()
   if (variants.some((variant) => hay.includes(variant))) return true
+  if (
+    poll.kind === 'internship' &&
+    /\bintern(?:ship)?\b|\battachment\b/i.test(title) &&
+    /\b(?:software|developer|engineer|engineering|backend|frontend|full[\s-]?stack|coding|technology|tech|it|firmware|qa)\b/i.test(
+      `${poll.field} ${title}`
+    ) &&
+    /\b(?:software|developer|engineer|engineering|backend|frontend|full[\s-]?stack|coding|technology|tech|firmware)\b/i.test(
+      poll.field
+    )
+  ) {
+    return true
+  }
   const tokens = poll.field
     .toLowerCase()
     .split(/[^a-z0-9+#.]+/i)
@@ -145,8 +213,16 @@ function titleMatchesQuery(title: string, poll: JobPoll): boolean {
   return atsTitleMatchesQuery(title, poll)
 }
 
+function listingNamesOtherCountry(location: string, searchCountry: JobCountryCode): boolean {
+  const countries: JobCountryCode[] = ['SG', 'MY', 'ID', 'PH', 'TH', 'VN', 'IN']
+  return countries.some((code) => code !== searchCountry && placeMentionsCountry(location, code))
+}
+
 function locationMatchesRegion(location: string, regions: JobCountryCode[], search: ResolvedLocation): boolean {
   const place = location.toLowerCase()
+  if (search.countryCode !== 'OTHER' && listingNamesOtherCountry(place, search.countryCode)) {
+    return false
+  }
   if (search.countryCode === 'SG') {
     return /\bsingapore\b|\bsg\b/i.test(place) || regions.includes('SG')
   }
@@ -154,6 +230,9 @@ function locationMatchesRegion(location: string, regions: JobCountryCode[], sear
     if (INDIA_PLACE.test(place)) return true
     // Keep multi-office listings that explicitly include India cities.
     return regions.includes('IN') && INDIA_PLACE.test(place)
+  }
+  if (search.countryCode === 'MY' || search.countryCode === 'ID' || search.countryCode === 'PH' || search.countryCode === 'TH' || search.countryCode === 'VN') {
+    if (placeMentionsCountry(place, search.countryCode)) return true
   }
   if (search.city && place.includes(search.city.toLowerCase())) return true
   if (search.region && place.includes(search.region.toLowerCase())) return true
@@ -230,7 +309,13 @@ function boardsForSearch(search: ResolvedLocation, poll: JobPoll): AtsBoardSeed[
       a.preferIndiaCity - b.preferIndiaCity ||
       a.index - b.index
   )
-  const cap = search.countryCode === 'IN' ? 36 : search.countryCode === 'SG' ? 16 : 18
+  const sea =
+    search.countryCode === 'MY' ||
+    search.countryCode === 'ID' ||
+    search.countryCode === 'PH' ||
+    search.countryCode === 'TH' ||
+    search.countryCode === 'VN'
+  const cap = search.countryCode === 'IN' ? 36 : search.countryCode === 'SG' ? 28 : sea ? 24 : 18
   return scored.slice(0, cap).map((row) => row.board)
 }
 
@@ -336,6 +421,66 @@ async function fetchLeverBoard(
   return out
 }
 
+async function fetchWorkableBoard(
+  seed: AtsBoardSeed,
+  poll: JobPoll,
+  search: ResolvedLocation,
+  fetchImpl: typeof fetch
+): Promise<AtsJobCandidate[]> {
+  // Public careers-widget feed for one employer. jobs.workable.com search is not used.
+  const url = `https://apply.workable.com/api/v1/widget/accounts/${encodeURIComponent(seed.slug)}?details=true`
+  const response = await fetchImpl(url, {
+    headers: { Accept: 'application/json', 'User-Agent': 'CatalystJobResearch/1.0' },
+    signal: AbortSignal.timeout(5_000),
+  })
+  if (!response.ok) throw new Error(`workable ${seed.slug} ${response.status}`)
+  const payload = (await response.json()) as {
+    jobs?: Array<{
+      title?: string
+      city?: string
+      state?: string
+      country?: string
+      url?: string
+      shortlink?: string
+      description?: string
+      employment_type?: string
+      telecommuting?: boolean
+      published_on?: string
+      created_at?: string
+    }>
+  }
+  const jobs = Array.isArray(payload.jobs) ? payload.jobs : []
+  const out: AtsJobCandidate[] = []
+  for (const job of jobs) {
+    const title = String(job.title || '').trim()
+    const absolute = String(job.url || job.shortlink || '').trim()
+    if (!title || !absolute) continue
+    if (!internshipOk(title, poll.kind)) continue
+    if (!titleMatchesQuery(title, poll)) continue
+    const location = [job.city, job.state, job.country].filter(Boolean).join(', ')
+    if (location && !locationMatchesRegion(location, seed.regions, search) && !job.telecommuting) {
+      continue
+    }
+    out.push({
+      title,
+      company: seed.company,
+      location: location || search.label,
+      description: String(job.description || '')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 600) || `${title} at ${seed.company}.`,
+      url: absolute,
+      jobType: job.employment_type || (poll.kind === 'internship' ? 'internship' : null),
+      source: 'workable',
+      datePosted: job.published_on || job.created_at,
+      verifiedRemote: Boolean(job.telecommuting),
+    })
+    if (out.length >= 20) break
+  }
+  return out
+}
+
 async function fetchSmartRecruitersBoard(
   seed: AtsBoardSeed,
   poll: JobPoll,
@@ -346,8 +491,17 @@ async function fetchSmartRecruitersBoard(
     `https://api.smartrecruiters.com/v1/companies/${encodeURIComponent(seed.slug)}/postings`
   )
   url.searchParams.set('limit', '100')
-  if (search.countryCode === 'IN') url.searchParams.set('country', 'in')
-  if (search.countryCode === 'SG') url.searchParams.set('country', 'sg')
+  const smartRecruitersCountry: Partial<Record<JobCountryCode, string>> = {
+    IN: 'in',
+    SG: 'sg',
+    MY: 'my',
+    ID: 'id',
+    PH: 'ph',
+    TH: 'th',
+    VN: 'vn',
+  }
+  const countryParam = smartRecruitersCountry[search.countryCode]
+  if (countryParam) url.searchParams.set('country', countryParam)
   const response = await fetchImpl(url.toString(), {
     headers: { Accept: 'application/json', 'User-Agent': 'CatalystJobResearch/1.0' },
     signal: AbortSignal.timeout(5_000),
@@ -386,6 +540,17 @@ async function fetchSmartRecruitersBoard(
         continue
       }
       if (search.countryCode === 'SG' && !/\bsingapore\b|\bsg\b/i.test(location)) continue
+      if (
+        (search.countryCode === 'MY' ||
+          search.countryCode === 'ID' ||
+          search.countryCode === 'PH' ||
+          search.countryCode === 'TH' ||
+          search.countryCode === 'VN') &&
+        !placeMentionsCountry(location, search.countryCode) &&
+        String(loc?.country || '').toLowerCase() !== countryParam
+      ) {
+        continue
+      }
     }
     const companySlug = seed.slug
     out.push({
@@ -473,6 +638,7 @@ function runBoardFetch(
   if (seed.provider === 'greenhouse') return fetchGreenhouseBoard(seed, poll, search, fetchImpl)
   if (seed.provider === 'ashby') return fetchAshbyBoard(seed, poll, search, fetchImpl)
   if (seed.provider === 'smartrecruiters') return fetchSmartRecruitersBoard(seed, poll, search, fetchImpl)
+  if (seed.provider === 'workable') return fetchWorkableBoard(seed, poll, search, fetchImpl)
   return fetchLeverBoard(seed, poll, search, fetchImpl)
 }
 
@@ -511,57 +677,66 @@ export async function fetchMyCareersFutureCandidates(
   const fetchImpl = options.fetchImpl ?? fetch
   // When filtering by Internship/Attachment, omit the redundant "internship" keyword
   // (MCF returns empty for "software engineer internship" + that employment type).
-  const query =
+  const field = (poll.field || 'software engineer').trim()
+  const queries =
     poll.kind === 'internship'
-      ? (poll.field || 'software engineer').trim()
-      : pollToSearchQuery(poll) || poll.field
+      ? [...new Set([field, field.split(/\s+/)[0] || field, 'intern'].filter(Boolean))]
+      : [pollToSearchQuery(poll) || field]
   const runner = async () => {
-    const url = new URL('https://api.mycareersfuture.gov.sg/v2/jobs')
-    url.searchParams.set('search', query)
-    url.searchParams.set('limit', '20')
-    if (poll.kind === 'internship') {
-      // MyCareersFuture rejects bare "Internship"; Attachment is the accepted enum.
-      url.searchParams.set('employmentTypes', 'Internship/Attachment')
-    }
-    const response = await fetchImpl(url.toString(), {
-      headers: { Accept: 'application/json', 'User-Agent': 'CatalystJobResearch/1.0' },
-      signal: AbortSignal.timeout(5_000),
-    })
-    if (!response.ok) throw new Error(`mycareersfuture ${response.status}`)
-    const payload = (await response.json()) as {
-      results?: Array<{
-        uuid?: string
-        title?: string
-        description?: string
-        postedCompany?: { name?: string }
-        address?: { postalCode?: string; block?: string; street?: string }
-        metadata?: { totalNumberOfView?: number }
-        status?: string
-      }>
-    }
-    const results = Array.isArray(payload.results) ? payload.results : []
+    const seen = new Set<string>()
     const out: AtsJobCandidate[] = []
-    for (const job of results) {
-      const title = String(job.title || '').trim()
-      const uuid = String(job.uuid || '').trim()
-      if (!title || !uuid) continue
-      if (!internshipOk(title, poll.kind) && poll.kind === 'internship') continue
-      const company = String(job.postedCompany?.name || '').trim() || 'See listing'
-      const description = String(job.description || '')
-        .replace(/<[^>]+>/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 600)
-      out.push({
-        title,
-        company,
-        location: 'Singapore',
-        description: description || `${title} at ${company} in Singapore.`,
-        url: `https://www.mycareersfuture.gov.sg/job/${uuid}`,
-        jobType: poll.kind === 'internship' ? 'internship' : null,
-        source: 'mycareersfuture',
+    for (const query of queries) {
+      const url = new URL('https://api.mycareersfuture.gov.sg/v2/jobs')
+      url.searchParams.set('search', query)
+      url.searchParams.set('limit', '40')
+      if (poll.kind === 'internship') {
+        // MyCareersFuture rejects bare "Internship"; Attachment is the accepted enum.
+        url.searchParams.set('employmentTypes', 'Internship/Attachment')
+      }
+      const response = await fetchImpl(url.toString(), {
+        headers: { Accept: 'application/json', 'User-Agent': 'CatalystJobResearch/1.0' },
+        signal: AbortSignal.timeout(5_000),
       })
-      if (out.length >= 16) break
+      if (!response.ok) throw new Error(`mycareersfuture ${response.status}`)
+      const payload = (await response.json()) as {
+        results?: Array<{
+          uuid?: string
+          title?: string
+          description?: string
+          postedCompany?: { name?: string }
+          address?: { postalCode?: string; block?: string; street?: string; districts?: Array<{ location?: string }> }
+          metadata?: { totalNumberOfView?: number; newPostingDate?: string }
+          status?: string
+        }>
+      }
+      const results = Array.isArray(payload.results) ? payload.results : []
+      for (const job of results) {
+        const title = String(job.title || '').trim()
+        const uuid = String(job.uuid || '').trim()
+        if (!title || !uuid || seen.has(uuid)) continue
+        if (poll.kind === 'internship' && !internshipOk(title, poll.kind)) continue
+        if (poll.kind === 'internship' && !isBroadField(field) && !atsTitleMatchesQuery(title, poll)) continue
+        seen.add(uuid)
+        const company = String(job.postedCompany?.name || '').trim() || 'See listing'
+        const district = job.address?.districts?.map((row) => row.location).filter(Boolean).join(', ')
+        const street = [job.address?.block, job.address?.street].filter(Boolean).join(' ')
+        const description = String(job.description || '')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 600)
+        out.push({
+          title,
+          company,
+          location: district || street ? `${district || street}, Singapore` : 'Singapore',
+          description: description || `${title} at ${company} in Singapore.`,
+          url: `https://www.mycareersfuture.gov.sg/job/${uuid}`,
+          jobType: poll.kind === 'internship' ? 'internship' : null,
+          source: 'mycareersfuture',
+          datePosted: job.metadata?.newPostingDate,
+        })
+        if (out.length >= 32) return out
+      }
     }
     return out
   }

@@ -38,6 +38,7 @@ export interface JobSourceEnv {
   adzunaAppId: string
   adzunaApiKey: string
   joobleApiKey: string
+  joobleApiKeys: Partial<Record<string, string>>
   reedApiKey: string
   findworkApiKey: string
   usajobsApiKey: string
@@ -88,6 +89,15 @@ export function jobSourceEnvFromProcess(env: NodeJS.ProcessEnv = process.env): J
     adzunaAppId: env.ADZUNA_APP_ID?.trim() || '',
     adzunaApiKey: env.ADZUNA_API_KEY?.trim() || '',
     joobleApiKey: env.JOOBLE_API_KEY?.trim() || '',
+    joobleApiKeys: {
+      sg: env.JOOBLE_API_KEY_SG?.trim() || '',
+      my: env.JOOBLE_API_KEY_MY?.trim() || '',
+      id: env.JOOBLE_API_KEY_ID?.trim() || '',
+      ph: env.JOOBLE_API_KEY_PH?.trim() || '',
+      in: env.JOOBLE_API_KEY_IN?.trim() || '',
+      th: env.JOOBLE_API_KEY_TH?.trim() || '',
+      vn: env.JOOBLE_API_KEY_VN?.trim() || '',
+    },
     reedApiKey: env.REED_API_KEY?.trim() || '',
     findworkApiKey: env.FINDWORK_API_KEY?.trim() || '',
     usajobsApiKey: env.USAJOBS_API_KEY?.trim() || '',
@@ -98,9 +108,23 @@ export function jobSourceEnvFromProcess(env: NodeJS.ProcessEnv = process.env): J
   }
 }
 
-function keyedReady(source: RoutedJobSource, env: JobSourceEnv): boolean {
-  if (source === 'adzuna') return Boolean(env.adzunaAppId && env.adzunaApiKey)
-  if (source === 'jooble') return Boolean(env.joobleApiKey)
+const ADZUNA_COUNTRIES = new Set(['SG', 'IN', 'US', 'GB', 'AU', 'CA'])
+
+function joobleKeyForCountry(country: JobCountryCode, env: JobSourceEnv): string {
+  const code = country.toLowerCase()
+  const specific = env.joobleApiKeys?.[code]?.trim() || ''
+  if (specific) return specific
+  // The generic key only applies when it was issued for this country.
+  // jooble.org keys are US-only; other countries need JOOBLE_API_KEY_XX.
+  if (country === 'US' || country === 'OTHER') return env.joobleApiKey
+  return ''
+}
+
+function keyedReady(source: RoutedJobSource, env: JobSourceEnv, country: JobCountryCode): boolean {
+  if (source === 'adzuna') {
+    return Boolean(env.adzunaAppId && env.adzunaApiKey) && (country === 'OTHER' || ADZUNA_COUNTRIES.has(country))
+  }
+  if (source === 'jooble') return Boolean(joobleKeyForCountry(country, env) || (country === 'OTHER' && env.joobleApiKey))
   if (source === 'reed') return Boolean(env.reedApiKey)
   if (source === 'findwork') return Boolean(env.findworkApiKey)
   if (source === 'usajobs') return Boolean(env.usajobsApiKey && env.usajobsUserAgent)
@@ -141,7 +165,7 @@ export function selectJobSources(input: SourceRouteInput): RoutedJobSource[] {
   const selected: RoutedJobSource[] = []
 
   const add = (source: RoutedJobSource) => {
-    if (!selected.includes(source) && keyedReady(source, env)) selected.push(source)
+    if (!selected.includes(source) && keyedReady(source, env, country)) selected.push(source)
   }
 
   // Broad aggregators: useful in every country when a key exists.
@@ -206,9 +230,19 @@ export const KEYED_JOB_SOURCE_SIGNUPS: Array<{
   },
   {
     source: 'jooble',
-    env: ['JOOBLE_API_KEY'],
-    signup: 'https://jooble.org/api/about',
-    notes: 'Request a REST API key from the Jooble form.',
+    env: [
+      'JOOBLE_API_KEY',
+      'JOOBLE_API_KEY_SG',
+      'JOOBLE_API_KEY_MY',
+      'JOOBLE_API_KEY_ID',
+      'JOOBLE_API_KEY_PH',
+      'JOOBLE_API_KEY_IN',
+      'JOOBLE_API_KEY_TH',
+      'JOOBLE_API_KEY_VN',
+    ],
+    signup: 'https://sg.jooble.org/api/about',
+    notes:
+      'Each Jooble country site issues its own key. Request SG, MY, ID, PH, IN, TH, and VN keys from that country subdomain. JOOBLE_API_KEY is used only for the US site unless JOOBLE_API_URL points at another country host.',
   },
   {
     source: 'reed',

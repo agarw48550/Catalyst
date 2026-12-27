@@ -8,6 +8,7 @@ import {
   inferWorkplace,
   jobSearchEnvFromProcess,
   joobleConfigured,
+  joobleEndpointForLocation,
   parseSalaryAmount,
   sortListings,
   stripHtml,
@@ -184,9 +185,10 @@ async function searchJooble(
   fetchImpl: typeof fetch,
   timeoutMs?: number
 ): Promise<JobListing[]> {
-  if (!joobleConfigured(env)) return []
-  const apiUrl = env.joobleApiUrl.replace(/\/+$/, '')
-  const fullUrl = `${apiUrl}/${env.joobleApiKey}`
+  const endpoint = joobleEndpointForLocation(filters.location, env)
+  if (!endpoint) return []
+  const apiUrl = endpoint.apiUrl.replace(/\/+$/, '')
+  const fullUrl = `${apiUrl}/${endpoint.apiKey}`
   const payload = (await fetchJson(
     fetchImpl,
     fullUrl,

@@ -9,7 +9,125 @@ import {
 import type { JobWidenNote } from './widen-note'
 import { formatWidenNotesEnglish } from './widen-note'
 
-export type JobCountryCode = 'SG' | 'IN' | 'US' | 'GB' | 'AU' | 'CA' | 'OTHER'
+export type JobCountryCode =
+  | 'SG'
+  | 'MY'
+  | 'ID'
+  | 'PH'
+  | 'TH'
+  | 'VN'
+  | 'IN'
+  | 'US'
+  | 'GB'
+  | 'AU'
+  | 'CA'
+  | 'OTHER'
+
+/** Singapore planning areas and neighbourhoods people type instead of "Singapore". */
+export const SINGAPORE_NEIGHBOURHOODS = [
+  'jurong',
+  'jurong east',
+  'jurong west',
+  'tampines',
+  'woodlands',
+  'bedok',
+  'yishun',
+  'ang mo kio',
+  'clementi',
+  'one north',
+  'one-north',
+  'changi',
+  'cbd',
+  'raffles place',
+  'marina bay',
+  'orchard',
+  'bugis',
+  'paya lebar',
+  'toa payoh',
+  'bishan',
+  'hougang',
+  'sengkang',
+  'punggol',
+  'pasir ris',
+  'bukit batok',
+  'bukit panjang',
+  'choa chu kang',
+  'queenstown',
+  'tiong bahru',
+  'harbourfront',
+  'sentosa',
+  'tuas',
+  'seletar',
+  'novena',
+  'newton',
+  'lavender',
+  'kallang',
+  'geylang',
+  'marine parade',
+  'katong',
+  'east coast',
+  'science park',
+  'buona vista',
+  'dover',
+  'commonwealth',
+  'redhill',
+  'outram',
+  'chinatown',
+  'little india',
+  'serangoon',
+  'kovan',
+  'admiralty',
+  'sembawang',
+  'canberra',
+  'marsiling',
+  'pioneer',
+  'boon lay',
+  'lakeside',
+  'chinese garden',
+  'beauty world',
+  'holland village',
+  'bukit timah',
+  'upper thomson',
+  'macpherson',
+  'tai seng',
+  'ubi',
+  'eunos',
+  'kembangan',
+  'simei',
+  'tanah merah',
+  'expo',
+  'changi business park',
+  'one north',
+  'fusionopolis',
+  'mediapolis',
+  'mapletree',
+  'ayer rajah',
+  'international business park',
+  'cleantech park',
+] as const
+
+const SG_NEIGHBOURHOOD_RE = new RegExp(
+  `\\b(?:${SINGAPORE_NEIGHBOURHOODS.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\\s+/g, '\\s+')).join('|')})\\b`,
+  'i'
+)
+
+const MY_PLACE_RE =
+  /\b(?:malaysia|kuala\s*lumpur|\bkl\b|george\s*town|penang|pulau\s*pinang|johor(?:\s*bahru)?|selangor|cyberjaya|putrajaya|petaling\s*jaya|shah\s*alam|subang(?:\s*jaya)?|klang|puchong|cheras|bangsar|mont\s*kiara|damansara|sunway|sepang|nilai|seremban|melaka|malacca|ipoh|kuching|kota\s*kinabalu|miri|kuantan|alor\s*setar|iskandar)\b/i
+
+const ID_PLACE_RE =
+  /\b(?:indonesia|jakarta|bandung|surabaya|medan|semarang|yogyakarta|jogja|denpasar|bali|makassar|palembang|bekasi|tangerang|depok|bogor|batam|malang|solo|surakarta)\b/i
+
+const PH_PLACE_RE =
+  /\b(?:philippines|manila|makati|taguig|pasig|quezon\s*city|cebu|davao|bgc|bonifacio|ortigas|alabang|pasay|mandaluyong)\b/i
+
+const TH_PLACE_RE =
+  /\b(?:thailand|bangkok|chiang\s*mai|phuket|nonthaburi|chonburi|pattaya|khon\s*kaen)\b/i
+
+const VN_PLACE_RE =
+  /\b(?:vietnam|viet\s*nam|ho\s*chi\s*minh|saigon|hanoi|ha\s*noi|da\s*nang|hai\s*phong|can\s*tho)\b/i
+
+const IN_PLACE_RE =
+  /\b(?:india|bharat|hindustan|bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram|ahmedabad|jaipur|kochi|lucknow|indore|bhubaneswar|coimbatore|madurai|nagpur|surat|patna|ranchi|guwahati|mysuru|mysore|mangalore|hosur|hosahalli|visakhapatnam|vijayawada|vadodara|nashik|thane|navi\s*mumbai|faridabad|ghaziabad|chandigarh|mohali|trivandrum|thiruvananthapuram|kozhikode|thrissur|hubli|hubballi|belagavi|mangaluru|tiruchirappalli|trichy|salem|warangal|raipur|dehradun|shimla|gangtok|imphal|shillong|agartala|puducherry|pondicherry|karnataka|maharashtra|tamil\s*nadu|telangana|kerala|gujarat|rajasthan|uttar\s*pradesh|west\s*bengal|haryana|punjab|odisha|bihar|madhya\s*pradesh|andhra\s*pradesh|assam|goa|jharkhand|chhattisgarh|uttarakhand|himachal\s*pradesh|jammu|kashmir)\b/i
 
 export interface ResolvedLocation {
   raw: string
@@ -60,6 +178,11 @@ export interface GeoHeaders {
 
 const COUNTRY_CURRENCY: Record<JobCountryCode, { currency: string; symbol: string }> = {
   SG: { currency: 'SGD', symbol: 'S$' },
+  MY: { currency: 'MYR', symbol: 'RM' },
+  ID: { currency: 'IDR', symbol: 'Rp' },
+  PH: { currency: 'PHP', symbol: '₱' },
+  TH: { currency: 'THB', symbol: '฿' },
+  VN: { currency: 'VND', symbol: '₫' },
   IN: { currency: 'INR', symbol: '₹' },
   US: { currency: 'USD', symbol: '$' },
   GB: { currency: 'GBP', symbol: '£' },
@@ -75,13 +198,15 @@ function moneyFor(code: JobCountryCode) {
 export function countryCodeFromText(value: string | undefined | null): JobCountryCode {
   const text = (value || '').trim().toLowerCase()
   if (!text) return 'OTHER'
-  if (/^(sg|singapore)$/i.test(text) || /\bsingapore\b|\bsg\b/.test(text)) return 'SG'
-  if (
-    /^(in|india)$/i.test(text) ||
-    /\b(india|bharat|hindustan|bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram|ahmedabad|jaipur|kochi|lucknow|indore|bhubaneswar|coimbatore|madurai|nagpur|surat|patna|ranchi|guwahati|mysuru|mysore|mangalore|hosur|hosahalli|karnataka|maharashtra|tamil\s*nadu|telangana|kerala|gujarat|rajasthan|uttar\s*pradesh|west\s*bengal|haryana|punjab|odisha)\b/.test(
-      text
-    )
-  ) {
+  if (/^(sg|singapore)$/i.test(text) || /\bsingapore\b|\bsg\b/.test(text) || SG_NEIGHBOURHOOD_RE.test(text)) {
+    return 'SG'
+  }
+  if (/^(my|malaysia)$/i.test(text) || MY_PLACE_RE.test(text)) return 'MY'
+  if (/^(id|indonesia)$/i.test(text) || ID_PLACE_RE.test(text)) return 'ID'
+  if (/^(ph|philippines)$/i.test(text) || PH_PLACE_RE.test(text)) return 'PH'
+  if (/^(th|thailand)$/i.test(text) || TH_PLACE_RE.test(text)) return 'TH'
+  if (/^(vn|vietnam)$/i.test(text) || VN_PLACE_RE.test(text)) return 'VN'
+  if (/^(in|india)$/i.test(text) || IN_PLACE_RE.test(text)) {
     return 'IN'
   }
   if (/^(gb|uk)$/i.test(text) || /\b(united kingdom|england|scotland|wales|london)\b/.test(text)) {
@@ -98,6 +223,11 @@ export function countryCodeFromText(value: string | undefined | null): JobCountr
 export function countryCodeFromIso(iso: string | undefined | null): JobCountryCode {
   const code = (iso || '').trim().toUpperCase()
   if (code === 'SG') return 'SG'
+  if (code === 'MY') return 'MY'
+  if (code === 'ID') return 'ID'
+  if (code === 'PH') return 'PH'
+  if (code === 'TH') return 'TH'
+  if (code === 'VN') return 'VN'
   if (code === 'IN') return 'IN'
   if (code === 'GB' || code === 'UK') return 'GB'
   if (code === 'US') return 'US'
@@ -267,6 +397,150 @@ const KNOWN_CITY_FALLBACKS: Record<
     latitude: 1.3521,
     longitude: 103.8198,
     population: 5_000_000,
+  },
+  tampines: {
+    name: 'Singapore',
+    admin2: 'Tampines',
+    country: 'Singapore',
+    countryCode: 'SG',
+    latitude: 1.3496,
+    longitude: 103.9568,
+    population: 230_000,
+  },
+  jurong: {
+    name: 'Singapore',
+    admin2: 'Jurong',
+    country: 'Singapore',
+    countryCode: 'SG',
+    latitude: 1.3329,
+    longitude: 103.7436,
+    population: 260_000,
+  },
+  'one-north': {
+    name: 'Singapore',
+    admin2: 'One-North',
+    country: 'Singapore',
+    countryCode: 'SG',
+    latitude: 1.2996,
+    longitude: 103.7874,
+    population: 20_000,
+  },
+  onenorth: {
+    name: 'Singapore',
+    admin2: 'One-North',
+    country: 'Singapore',
+    countryCode: 'SG',
+    latitude: 1.2996,
+    longitude: 103.7874,
+    population: 20_000,
+  },
+  changi: {
+    name: 'Singapore',
+    admin2: 'Changi',
+    country: 'Singapore',
+    countryCode: 'SG',
+    latitude: 1.3644,
+    longitude: 103.9915,
+    population: 2_000,
+  },
+  woodlands: {
+    name: 'Singapore',
+    admin2: 'Woodlands',
+    country: 'Singapore',
+    countryCode: 'SG',
+    latitude: 1.4382,
+    longitude: 103.789,
+    population: 250_000,
+  },
+  kualalumpur: {
+    name: 'Kuala Lumpur',
+    admin1: 'Kuala Lumpur',
+    country: 'Malaysia',
+    countryCode: 'MY',
+    latitude: 3.139,
+    longitude: 101.6869,
+    population: 1_800_000,
+  },
+  kl: {
+    name: 'Kuala Lumpur',
+    admin1: 'Kuala Lumpur',
+    country: 'Malaysia',
+    countryCode: 'MY',
+    latitude: 3.139,
+    longitude: 101.6869,
+    population: 1_800_000,
+  },
+  penang: {
+    name: 'George Town',
+    admin1: 'Penang',
+    country: 'Malaysia',
+    countryCode: 'MY',
+    latitude: 5.4141,
+    longitude: 100.3288,
+    population: 700_000,
+  },
+  johorbahru: {
+    name: 'Johor Bahru',
+    admin1: 'Johor',
+    country: 'Malaysia',
+    countryCode: 'MY',
+    latitude: 1.4927,
+    longitude: 103.7414,
+    population: 800_000,
+  },
+  petalingjaya: {
+    name: 'Petaling Jaya',
+    admin1: 'Selangor',
+    country: 'Malaysia',
+    countryCode: 'MY',
+    latitude: 3.1073,
+    longitude: 101.6067,
+    population: 600_000,
+  },
+  cyberjaya: {
+    name: 'Cyberjaya',
+    admin1: 'Selangor',
+    country: 'Malaysia',
+    countryCode: 'MY',
+    latitude: 2.9213,
+    longitude: 101.6559,
+    population: 80_000,
+  },
+  jakarta: {
+    name: 'Jakarta',
+    admin1: 'Jakarta',
+    country: 'Indonesia',
+    countryCode: 'ID',
+    latitude: -6.2088,
+    longitude: 106.8456,
+    population: 10_000_000,
+  },
+  bandung: {
+    name: 'Bandung',
+    admin1: 'West Java',
+    country: 'Indonesia',
+    countryCode: 'ID',
+    latitude: -6.9175,
+    longitude: 107.6191,
+    population: 2_500_000,
+  },
+  surabaya: {
+    name: 'Surabaya',
+    admin1: 'East Java',
+    country: 'Indonesia',
+    countryCode: 'ID',
+    latitude: -7.2575,
+    longitude: 112.7521,
+    population: 2_800_000,
+  },
+  bali: {
+    name: 'Denpasar',
+    admin1: 'Bali',
+    country: 'Indonesia',
+    countryCode: 'ID',
+    latitude: -8.6705,
+    longitude: 115.2126,
+    population: 700_000,
   },
 }
 
@@ -812,7 +1086,11 @@ export function proximityScore(input: {
   }
   if (region && (place.includes(region) || listingMatchesState(input.listingLocation || '', region))) return 55
   if (country && place.includes(country)) return 35
-  if (input.search.countryCode === 'SG' && /\bsingapore\b|\bsg\b/i.test(place)) return 90
+  if (input.search.countryCode === 'SG' && (/\bsingapore\b|\bsg\b/i.test(place) || SG_NEIGHBOURHOOD_RE.test(place))) {
+    return 90
+  }
+  const listingCountry = countryCodeFromText(place)
+  if (listingCountry !== 'OTHER' && listingCountry === input.search.countryCode) return 40
   if (input.search.countryCode === 'IN' && /\bindia\b/i.test(place)) return 30
   return 0
 }

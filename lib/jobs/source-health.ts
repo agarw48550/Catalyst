@@ -5,6 +5,7 @@ export type JobSourceName =
   | 'lever'
   | 'ashby'
   | 'smartrecruiters'
+  | 'workable'
   | 'mycareersfuture'
   | 'remotive'
   | 'himalayas'

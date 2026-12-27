@@ -797,11 +797,16 @@ export function filterCandidatesWithStats(
       pushDrop(stats, 'authWall', candidate)
       continue
     }
+    const liveBoard = /^(?:greenhouse|lever|ashby|smartrecruiters|workable|mycareersfuture|internshala)$/.test(
+      candidate.source || ''
+    )
     if (
       isClosedOrStaleListing({
         title: candidate.title,
         description: candidate.description,
-        datePosted: candidate.datePosted,
+        // A role still published on the employer's live board is open even if
+        // it was first posted more than 90 days ago.
+        datePosted: liveBoard ? undefined : candidate.datePosted,
         validThrough: candidate.validThrough,
       })
     ) {
@@ -1097,6 +1102,12 @@ async function boardCandidates(
   const env = jobSearchEnvFromProcess()
   const pollCountry = adzunaCountryFromLocation(poll.location)
   if (pollCountry) env.adzunaCountry = pollCountry
+  else if (poll.location?.trim() && !/\bremote\b/i.test(poll.location)) {
+    // Adzuna has no Malaysia / Indonesia / Philippines / Thailand / Vietnam index.
+    // Do not fall back to the default India country for those searches.
+    env.adzunaAppId = ''
+    env.adzunaApiKey = ''
+  }
 
   const board = await searchLiveJobs(
     {
@@ -1418,7 +1429,16 @@ export async function gatherJobCandidatesDetailed(
 
   // Progressive location widen: city → radius → district → state → country → remote.
   // Each step keeps ONLY its own tier; first step that meets the floor wins.
-  const candidateFloor = locatedPoll.kind === 'internship' ? 8 : MATCH_CANDIDATE_FLOOR
+  const regional =
+    activeLocation.countryCode === 'SG' ||
+    activeLocation.countryCode === 'MY' ||
+    activeLocation.countryCode === 'ID' ||
+    activeLocation.countryCode === 'PH' ||
+    activeLocation.countryCode === 'TH' ||
+    activeLocation.countryCode === 'VN' ||
+    activeLocation.countryCode === 'IN'
+  const candidateFloor =
+    locatedPoll.kind === 'internship' || regional ? 8 : MATCH_CANDIDATE_FLOOR
   const widenSteps = pollRemote
     ? [
         {

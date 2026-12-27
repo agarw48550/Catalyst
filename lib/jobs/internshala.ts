@@ -107,6 +107,9 @@ function fieldSlugs(poll: JobPoll): { internship: string; fresher: string } {
   for (const row of FIELD_SLUGS) {
     if (row.match.test(field)) return { internship: row.internship, fresher: row.fresher }
   }
+  if (/^(?:any|internship|internships|job|jobs|general|open|any internship)$/i.test(field.trim())) {
+    return { internship: '', fresher: '' }
+  }
   return { internship: 'software-development', fresher: 'computer-science' }
 }
 
@@ -346,10 +349,14 @@ function internshalaUrls(poll: JobPoll, slug: string): string[] {
             : []
 
   if (poll.kind === 'internship') {
-    urls.push(`https://internshala.com/internships/${fields.internship}-internship-in-${slug}`)
+    if (fields.internship) {
+      urls.push(`https://internshala.com/internships/${fields.internship}-internship-in-${slug}`)
+    }
     urls.push(`https://internshala.com/internships/internship-in-${slug}`)
     for (const city of nearby) {
-      urls.push(`https://internshala.com/internships/${fields.internship}-internship-in-${city}`)
+      if (fields.internship) {
+        urls.push(`https://internshala.com/internships/${fields.internship}-internship-in-${city}`)
+      }
       urls.push(`https://internshala.com/internships/internship-in-${city}`)
     }
   } else {

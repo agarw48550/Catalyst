@@ -6,6 +6,7 @@ const emptyKeys = {
   adzunaAppId: '',
   adzunaApiKey: '',
   joobleApiKey: '',
+  joobleApiKeys: {},
   reedApiKey: '',
   findworkApiKey: '',
   usajobsApiKey: '',

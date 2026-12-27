@@ -58,6 +58,8 @@ export interface JobSearchEnv {
   jobicyApiUrl: string
   joobleApiKey: string
   joobleApiUrl: string
+  /** Country-specific Jooble keys. A key only works on the Jooble site that issued it. */
+  joobleApiKeys?: Partial<Record<string, string>>
 }
 
 const SENIOR = /\b(senior|sr\.?|lead|principal|staff|director|head)\b/i
@@ -89,9 +91,15 @@ export function countryCode(value: string | undefined): string {
 export function adzunaCountryFromLocation(location: string | undefined): string | null {
   const value = (location || '').trim().toLowerCase()
   if (!value || /\bremote\b/.test(value)) return null
-  if (/\bsingapore\b|\bsg\b/.test(value)) return 'sg'
   if (
-    /\b(india|bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram|ahmedabad|jaipur|kochi|lucknow|indore|bhubaneswar|bhubaneshwar|cuttack)\b/.test(
+    /\bsingapore\b|\bsg\b|\b(?:jurong|tampines|woodlands|bedok|yishun|clementi|one[\s-]?north|changi|orchard|raffles place|marina bay)\b/.test(
+      value
+    )
+  ) {
+    return 'sg'
+  }
+  if (
+    /\b(india|bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram|ahmedabad|jaipur|kochi|lucknow|indore|bhubaneswar|bhubaneshwar|cuttack|karnataka|maharashtra|tamil\s*nadu|telangana|kerala|gujarat|rajasthan|thane|navi\s*mumbai|surat|vadodara|visakhapatnam|chandigarh)\b/.test(
       value
     )
   ) {
@@ -118,6 +126,75 @@ export function jobSearchEnvFromProcess(env: NodeJS.ProcessEnv = process.env): J
     jobicyApiUrl: env.JOBICY_API_URL?.trim() || 'https://jobicy.com/api/v2/remote-jobs',
     joobleApiKey: env.JOOBLE_API_KEY?.trim() || '',
     joobleApiUrl: env.JOOBLE_API_URL?.trim() || 'https://jooble.org/api',
+    joobleApiKeys: {
+      sg: env.JOOBLE_API_KEY_SG?.trim() || '',
+      my: env.JOOBLE_API_KEY_MY?.trim() || '',
+      id: env.JOOBLE_API_KEY_ID?.trim() || '',
+      ph: env.JOOBLE_API_KEY_PH?.trim() || '',
+      in: env.JOOBLE_API_KEY_IN?.trim() || '',
+      th: env.JOOBLE_API_KEY_TH?.trim() || '',
+      vn: env.JOOBLE_API_KEY_VN?.trim() || '',
+      gb: env.JOOBLE_API_KEY_GB?.trim() || env.JOOBLE_API_KEY_UK?.trim() || '',
+      us: env.JOOBLE_API_KEY_US?.trim() || '',
+    },
+  }
+}
+
+const JOOBLE_HOST: Record<string, string> = {
+  us: 'https://jooble.org/api',
+  gb: 'https://uk.jooble.org/api',
+  sg: 'https://sg.jooble.org/api',
+  my: 'https://my.jooble.org/api',
+  id: 'https://id.jooble.org/api',
+  ph: 'https://ph.jooble.org/api',
+  in: 'https://in.jooble.org/api',
+  th: 'https://th.jooble.org/api',
+  vn: 'https://vn.jooble.org/api',
+}
+
+/** Jooble keys are issued per country site. Returns null when that country has no key. */
+export function joobleEndpointForLocation(
+  location: string | undefined,
+  env: JobSearchEnv
+): { apiUrl: string; apiKey: string; country: string } | null {
+  const mapped = adzunaCountryFromLocation(location)
+  const fromText = (location || '').toLowerCase()
+  let country = mapped
+  if (!country) {
+    if (/\bmalaysia\b|\bkuala\s*lumpur\b|\bpenang\b|\bjohor\b|\bselangor\b/.test(fromText)) country = 'my'
+    else if (/\bindonesia\b|\bjakarta\b|\bbandung\b|\bsurabaya\b|\bbali\b/.test(fromText)) country = 'id'
+    else if (/\bphilippines\b|\bmanila\b|\bmakati\b|\btaguig\b|\bcebu\b/.test(fromText)) country = 'ph'
+    else if (/\bthailand\b|\bbangkok\b/.test(fromText)) country = 'th'
+    else if (/\bvietnam\b|\bho\s*chi\s*minh\b|\bhanoi\b|\bsaigon\b/.test(fromText)) country = 'vn'
+  }
+  if (!country) {
+    // Keep the historical default host when the search has no country.
+    if (env.joobleApiKey) {
+      return { apiUrl: env.joobleApiUrl, apiKey: env.joobleApiKey, country: 'us' }
+    }
+    return null
+  }
+  const specific = env.joobleApiKeys?.[country]?.trim() || ''
+  const genericCountry = joobleCountryFromUrl(env.joobleApiUrl)
+  const generic = genericCountry === country ? env.joobleApiKey : ''
+  const apiKey = specific || generic
+  if (!apiKey) return null
+  return {
+    apiUrl: JOOBLE_HOST[country] || env.joobleApiUrl,
+    apiKey,
+    country,
+  }
+}
+
+function joobleCountryFromUrl(apiUrl: string): string {
+  try {
+    const host = new URL(apiUrl).hostname.toLowerCase()
+    if (host === 'jooble.org' || host === 'www.jooble.org') return 'us'
+    const match = host.match(/^([a-z]{2})\.jooble\.org$/)
+    if (!match) return ''
+    return match[1] === 'uk' ? 'gb' : match[1]
+  } catch {
+    return ''
   }
 }
 
@@ -126,7 +203,8 @@ export function adzunaConfigured(env: JobSearchEnv): boolean {
 }
 
 export function joobleConfigured(env: JobSearchEnv): boolean {
-  return Boolean(env.joobleApiKey)
+  if (env.joobleApiKey) return true
+  return Object.values(env.joobleApiKeys || {}).some((key) => Boolean(key && key.trim()))
 }
 
 export function postedWithinDays(value: PostedWithin): number | null {

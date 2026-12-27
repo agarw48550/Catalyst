@@ -19,7 +19,54 @@ export const CITY_ALIASES: Record<string, string[]> = {
   vadodara: ['vadodara', 'baroda'],
   kochi: ['kochi', 'cochin'],
   varanasi: ['varanasi', 'banaras', 'benaras'],
-  singapore: ['singapore', 'sg'],
+  singapore: [
+    'singapore',
+    'sg',
+    'jurong',
+    'tampines',
+    'woodlands',
+    'bedok',
+    'yishun',
+    'ang mo kio',
+    'clementi',
+    'one north',
+    'one-north',
+    'changi',
+    'cbd',
+    'raffles place',
+    'marina bay',
+    'orchard',
+    'paya lebar',
+    'toa payoh',
+    'bishan',
+    'hougang',
+    'sengkang',
+    'punggol',
+    'pasir ris',
+    'buona vista',
+    'science park',
+    'changi business park',
+  ],
+  'kuala lumpur': ['kuala lumpur', 'kl', 'petaling jaya', 'bangsar', 'mont kiara', 'cheras', 'ampang'],
+  'george town': ['george town', 'penang', 'pulau pinang', 'bayan lepas'],
+  'johor bahru': ['johor bahru', 'johor', 'iskandar', 'jb'],
+  'petaling jaya': ['petaling jaya', 'pj', 'damansara', 'sunway'],
+  'shah alam': ['shah alam'],
+  'subang jaya': ['subang jaya', 'subang', 'usj'],
+  cyberjaya: ['cyberjaya'],
+  putrajaya: ['putrajaya'],
+  jakarta: ['jakarta', 'dki jakarta'],
+  bandung: ['bandung'],
+  surabaya: ['surabaya'],
+  denpasar: ['denpasar', 'bali'],
+  medan: ['medan'],
+  yogyakarta: ['yogyakarta', 'jogja'],
+  manila: ['manila', 'metro manila'],
+  makati: ['makati'],
+  taguig: ['taguig', 'bgc', 'bonifacio'],
+  bangkok: ['bangkok', 'krung thep'],
+  'ho chi minh city': ['ho chi minh city', 'ho chi minh', 'saigon', 'hcmc'],
+  hanoi: ['hanoi', 'ha noi'],
 }
 
 /** Seed / ATS slug → display company name. */
@@ -291,6 +338,37 @@ export const CITY_TO_STATE: Record<string, string> = {
   chandigarh: 'chandigarh',
   lucknow: 'uttar pradesh',
   indore: 'madhya pradesh',
+  'kuala lumpur': 'kuala lumpur',
+  'petaling jaya': 'selangor',
+  'shah alam': 'selangor',
+  'subang jaya': 'selangor',
+  cyberjaya: 'selangor',
+  putrajaya: 'putrajaya',
+  'george town': 'penang',
+  penang: 'penang',
+  'johor bahru': 'johor',
+  jakarta: 'jakarta',
+  bandung: 'west java',
+  surabaya: 'east java',
+  denpasar: 'bali',
+  bali: 'bali',
+  medan: 'north sumatra',
+  yogyakarta: 'yogyakarta',
+  manila: 'metro manila',
+  makati: 'metro manila',
+  taguig: 'metro manila',
+  bangkok: 'bangkok',
+  'ho chi minh city': 'ho chi minh',
+  hanoi: 'hanoi',
+  thane: 'maharashtra',
+  'navi mumbai': 'maharashtra',
+  nashik: 'maharashtra',
+  visakhapatnam: 'andhra pradesh',
+  vijayawada: 'andhra pradesh',
+  kozhikode: 'kerala',
+  thrissur: 'kerala',
+  vadodara: 'gujarat',
+  surat: 'gujarat',
 }
 
 export function listingMatchesState(listingLocation: string, state: string): boolean {
@@ -344,10 +422,42 @@ export interface LocationFitOptions {
 function countryCodeFromText(value: string | undefined | null): string {
   const text = (value || '').trim().toLowerCase()
   if (!text) return 'OTHER'
-  if (/^(sg|singapore)$/i.test(text) || /\bsingapore\b|\bsg\b/.test(text)) return 'SG'
+  if (
+    /^(sg|singapore)$/i.test(text) ||
+    /\bsingapore\b|\bsg\b/.test(text) ||
+    /\b(?:jurong|tampines|woodlands|bedok|yishun|ang mo kio|clementi|one[\s-]?north|changi|raffles place|marina bay|orchard|paya lebar|toa payoh|bishan|hougang|sengkang|punggol|pasir ris|buona vista|science park)\b/.test(
+      text
+    )
+  ) {
+    return 'SG'
+  }
+  if (
+    /^(my|malaysia)$/i.test(text) ||
+    /\b(?:malaysia|kuala\s*lumpur|penang|johor|selangor|cyberjaya|putrajaya|petaling\s*jaya|shah\s*alam|subang|george\s*town)\b/.test(
+      text
+    )
+  ) {
+    return 'MY'
+  }
+  if (
+    /^(id|indonesia)$/i.test(text) ||
+    /\b(?:indonesia|jakarta|bandung|surabaya|medan|semarang|yogyakarta|denpasar|bali)\b/.test(text)
+  ) {
+    return 'ID'
+  }
+  if (/^(ph|philippines)$/i.test(text) || /\b(?:philippines|manila|makati|taguig|cebu|quezon)\b/.test(text)) {
+    return 'PH'
+  }
+  if (/^(th|thailand)$/i.test(text) || /\b(?:thailand|bangkok|chiang\s*mai|phuket)\b/.test(text)) return 'TH'
+  if (
+    /^(vn|vietnam)$/i.test(text) ||
+    /\b(?:vietnam|ho\s*chi\s*minh|saigon|hanoi|da\s*nang)\b/.test(text)
+  ) {
+    return 'VN'
+  }
   if (
     /^(in|india)$/i.test(text) ||
-    /\b(india|bharat|bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram|coimbatore|mysuru|mysore|hosahalli|karnataka|maharashtra|tamil\s*nadu|telangana|kerala)\b/.test(
+    /\b(india|bharat|bengaluru|bangalore|mumbai|delhi|hyderabad|pune|chennai|kolkata|noida|gurgaon|gurugram|coimbatore|mysuru|mysore|hosahalli|karnataka|maharashtra|tamil\s*nadu|telangana|kerala|thane|nashik|surat|vadodara)\b/.test(
       text
     )
   ) {
@@ -383,7 +493,9 @@ export function listingFitsLocationTier(input: {
   const wanted = input.wanted.trim()
   const search = options.search
   const sgWanted =
-    /\bsingapore\b|\bsg\b/i.test(wanted) || search?.countryCode === 'SG'
+    /\bsingapore\b|\bsg\b/i.test(wanted) ||
+    search?.countryCode === 'SG' ||
+    countryCodeFromText(wanted) === 'SG'
   const wantedCountry = search?.countryCode || countryCodeFromText(wanted)
 
   const isRemote =
@@ -405,6 +517,15 @@ export function listingFitsLocationTier(input: {
       }
       if (wantedCountry === 'SG' || sgWanted) {
         return /\bsingapore\b|\bsg\b|asia|apac|worldwide|anywhere|global/i.test(place) || !place
+      }
+      if (wantedCountry === 'MY' || wantedCountry === 'ID' || wantedCountry === 'PH' || wantedCountry === 'TH' || wantedCountry === 'VN') {
+        const listingCountry = countryCodeFromText(place)
+        return (
+          !place ||
+          /^(remote|worldwide|anywhere|global)$/i.test(place) ||
+          listingCountry === wantedCountry ||
+          /\basia\b|\bapac\b|southeast asia|south east asia/i.test(place)
+        )
       }
       if (wantedCountry === 'GB') {
         return (
@@ -480,6 +601,16 @@ export function listingFitsLocationTier(input: {
       if (wantedCountry !== 'OTHER' && placeCountry === wantedCountry) return true
       if (wantedCountry === 'IN' && /\bindia\b/i.test(place)) return true
       if ((wantedCountry === 'SG' || sgWanted) && /\bsingapore\b|\bsg\b/i.test(place)) return true
+      if (
+        (wantedCountry === 'MY' ||
+          wantedCountry === 'ID' ||
+          wantedCountry === 'PH' ||
+          wantedCountry === 'TH' ||
+          wantedCountry === 'VN') &&
+        countryCodeFromText(place) === wantedCountry
+      ) {
+        return true
+      }
       return false
     }
     case 'remote':
