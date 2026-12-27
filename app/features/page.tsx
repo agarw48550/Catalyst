@@ -29,7 +29,7 @@ export default function FeaturesPage() {
         <section className="hm-section hm-section--band" aria-labelledby="features-live-heading">
           <div className="hm-wrap">
             <h2 id="features-live-heading" className="visually-hidden">{t('home.live.label')}</h2>
-            <div className="hm-bento">
+            <div className="hm-bento hm-bento--features">
               <ScrollReveal as="article" className="hm-card hm-bento__wide" delay={60}>
                 <span className="hm-chip">{t('common.liveNow')}</span>
                 <h3>{t('dash.resumeBuilder')}</h3>
@@ -53,10 +53,13 @@ export default function FeaturesPage() {
                 </div>
               </ScrollReveal>
 
-              <ScrollReveal as="article" className="hm-card hm-bento__tall" delay={100}>
+              <ScrollReveal as="article" className="hm-card hm-bento__half" delay={100}>
                 <span className="hm-chip">{t('common.liveNow')}</span>
                 <h3>{t('home.value3.title')}</h3>
                 <p>{t('featuresPage.point4.desc')}</p>
+                <div className="hm-roadmap">
+                  <Link href="/interview">{t('nav.interview')}</Link>
+                </div>
               </ScrollReveal>
 
               <ScrollReveal as="article" className="hm-card hm-bento__half" delay={140}>
@@ -64,7 +67,7 @@ export default function FeaturesPage() {
                 <h3>{t('featuresPage.jobs.title')}</h3>
                 <p>{t('featuresPage.jobs.desc')}</p>
                 <div className="hm-roadmap">
-                  <Link href="/jobs">{t('jobs.search')}</Link>
+                  <Link href="/jobs">{t('nav.jobs')}</Link>
                 </div>
               </ScrollReveal>
 

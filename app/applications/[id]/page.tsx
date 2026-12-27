@@ -152,10 +152,12 @@ function ApplicationPageInner() {
 
   if (loading) {
     return (
-      <div className="hm-dash hm-dash--status" role="status">
-        <Loader2 className="h-8 w-8 animate-spin" aria-hidden="true" />
-        <p>{t('dash.loading')}</p>
-      </div>
+      <AppShell>
+        <div className="hm-dash hm-dash--status" role="status">
+          <Loader2 className="h-8 w-8 animate-spin" aria-hidden="true" />
+          <p>{t('dash.loading')}</p>
+        </div>
+      </AppShell>
     )
   }
 
@@ -374,9 +376,11 @@ export default function ApplicationPage() {
   return (
     <Suspense
       fallback={
-        <div className="hm-dash hm-dash--status" role="status">
-          <Loader2 className="h-8 w-8 animate-spin" aria-hidden="true" />
-        </div>
+        <AppShell>
+          <div className="hm-dash hm-dash--status" role="status">
+            <Loader2 className="h-8 w-8 animate-spin" aria-hidden="true" />
+          </div>
+        </AppShell>
       }
     >
       <ApplicationPageInner />

@@ -90,7 +90,7 @@ export function FollowUpsBanner() {
                 {t('tracker.followUpOpen')}
               </Button>
               <Link href={item.href} className="hm-btn hm-btn--ghost">
-                Open
+                {t('tracker.openItem')}
               </Link>
             </div>
           </li>

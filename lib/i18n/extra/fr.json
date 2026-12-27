@@ -812,4 +812,19 @@
   "resume.parsingRead": "Lecture de la mise en page et du texte du CV...",
   "resume.parsingStructure": "Remplissage des rubriques du CV...",
   "resume.parsingSlow": "Cela prend un peu plus de temps. Laissez cette page ouverte."
+,
+  "notFound.jobs": "Chercher des offres",
+  "notFound.features": "Voir les fonctions",
+  "notFound.pitch": "Voir la présentation du produit",
+  "jobs.idleTitle": "Lancez une recherche pour voir les offres",
+  "jobs.idle": "Saisissez un poste ou des mots-clés, puis touchez Trouver un emploi/stage. Les résultats s’afficheront ici.",
+  "nav.pitch": "Présentation",
+  "tracker.openItem": "Ouvrir",
+  "tracker.loadError": "Impossible de charger le suivi. Vérifiez la connexion et réessayez.",
+  "tracker.retry": "Réessayer",
+  "error.title": "Un problème est survenu",
+  "error.retry": "Réessayer",
+  "loading.page": "Chargement de Catalyst…",
+  "compose.loading": "Ouverture du brouillon d’e-mail"
+
 }

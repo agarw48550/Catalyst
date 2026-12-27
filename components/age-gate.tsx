@@ -70,7 +70,13 @@ export function AgeGate({ children }: { children: React.ReactNode }) {
     }
   }
 
-  if (!isLoaded) return null
+  if (!isLoaded) {
+    return (
+      <div className="hm-dash hm-dash--status" role="status" aria-live="polite">
+        <p>{t('dash.opening')}</p>
+      </div>
+    )
+  }
   if (!user || readyAge != null) return <>{children}</>
 
   return (

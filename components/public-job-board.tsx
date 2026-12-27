@@ -593,6 +593,13 @@ export function PublicJobBoard() {
             </div>
           ) : null}
 
+          {!eligibilityBlocked && !searching && !searched ? (
+            <div className="hm-jobs__state" role="status">
+              <h3>{t('jobs.idleTitle')}</h3>
+              <p>{t('jobs.idle')}</p>
+            </div>
+          ) : null}
+
           {!eligibilityBlocked && !searching && searched && jobs.length === 0 ? (
             <div className="hm-jobs__state" role="status">
               <h3>{t('jobs.emptyTitle')}</h3>

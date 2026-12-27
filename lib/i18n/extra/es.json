@@ -812,4 +812,19 @@
   "resume.parsingRead": "Leyendo el diseño y el texto del currículum...",
   "resume.parsingStructure": "Completando las secciones del currículum...",
   "resume.parsingSlow": "Esto está tardando un poco más. Deja esta página abierta."
+,
+  "notFound.jobs": "Buscar empleos",
+  "notFound.features": "Ver funciones",
+  "notFound.pitch": "Ver el recorrido del producto",
+  "jobs.idleTitle": "Busca para ver puestos coincidentes",
+  "jobs.idle": "Escribe un puesto o palabras clave y pulsa Buscar empleo/prácticas. Los resultados aparecerán aquí.",
+  "nav.pitch": "Presentación",
+  "tracker.openItem": "Abrir",
+  "tracker.loadError": "No se pudo cargar el seguimiento. Revisa la conexión e inténtalo de nuevo.",
+  "tracker.retry": "Intentar de nuevo",
+  "error.title": "Algo salió mal",
+  "error.retry": "Intentar de nuevo",
+  "loading.page": "Cargando Catalyst…",
+  "compose.loading": "Abriendo el borrador del correo"
+
 }

@@ -812,4 +812,19 @@
   "resume.parsingRead": "جارٍ قراءة تخطيط السيرة الذاتية ونصها...",
   "resume.parsingStructure": "جارٍ تعبئة أقسام السيرة الذاتية...",
   "resume.parsingSlow": "يستغرق هذا وقتاً أطول قليلاً. يرجى إبقاء هذه الصفحة مفتوحة."
+,
+  "notFound.jobs": "ابحث عن وظائف",
+  "notFound.features": "اطلع على الميزات",
+  "notFound.pitch": "شاهد عرض المنتج",
+  "jobs.idleTitle": "ابحث لترى الأدوار المطابقة",
+  "jobs.idle": "أدخل دورًا أو كلمات مفتاحية ثم اضغط ابحث عن وظيفة/تدريب. ستظهر النتائج هنا.",
+  "nav.pitch": "العرض",
+  "tracker.openItem": "افتح",
+  "tracker.loadError": "تعذّر تحميل المتتبّع. تحقق من الاتصال وحاول مرة أخرى.",
+  "tracker.retry": "حاول مرة أخرى",
+  "error.title": "حدث خطأ ما",
+  "error.retry": "حاول مرة أخرى",
+  "loading.page": "جارٍ تحميل Catalyst…",
+  "compose.loading": "جارٍ فتح مسودة البريد"
+
 }

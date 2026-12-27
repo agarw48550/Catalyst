@@ -39,7 +39,7 @@ function SignInTicketInner() {
   }, [clerk.loaded, params, router, signIn])
 
   return (
-    <main className="mx-auto flex min-h-[50vh] max-w-md flex-col justify-center gap-3 p-6">
+    <main id="main-content" className="mx-auto flex min-h-[50vh] max-w-md flex-col justify-center gap-3 p-6">
       <h1 className="text-xl font-semibold">Signing in</h1>
       <p className="text-sm text-muted-foreground">
         {error || 'Finishing sign-in…'}
@@ -50,7 +50,7 @@ function SignInTicketInner() {
 
 export default function SignInTicketPage() {
   return (
-    <Suspense fallback={<main className="p-6">Signing in…</main>}>
+    <Suspense fallback={<main id="main-content" className="p-6" role="status">Signing in…</main>}>
       <SignInTicketInner />
     </Suspense>
   )

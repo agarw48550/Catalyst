@@ -117,6 +117,7 @@ export function MarketingFooter() {
           <Link href="/features">{t('nav.features')}</Link>
           <Link href="/about">{t('nav.about')}</Link>
           <Link href="/jobs">{t('nav.jobs')}</Link>
+          <Link href="/pitch">{t('nav.pitch')}</Link>
           <MarketingFooterAuth />
         </div>
         <p className="hm-footer__meta">

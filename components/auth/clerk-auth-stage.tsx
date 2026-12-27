@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { useClerk, useSignIn, useSignUp } from '@clerk/nextjs'
 import { AlertCircle, ArrowLeft, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { useLanguage } from '@/lib/i18n/context'
@@ -42,7 +41,6 @@ function clerkErrorMessage(error: unknown, fallback: string) {
 
 export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
   const { t } = useLanguage()
-  const router = useRouter()
   const clerk = useClerk()
   const { signIn, fetchStatus: signInStatus } = useSignIn()
   const { signUp, fetchStatus: signUpStatus } = useSignUp()
@@ -687,9 +685,6 @@ export function ClerkAuthStage({ mode }: { mode: AuthMode }) {
               {isSignUp ? t('auth.signup.signIn') : t('auth.login.signUp')}
             </Link>
           </p>
-          <button type="button" className="hm-auth__skip" onClick={() => router.push('/')}>
-            {t('auth.backHome')}
-          </button>
         </section>
       </div>
     </div>

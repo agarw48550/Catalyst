@@ -53,15 +53,19 @@ export function TrackerBoard() {
   const [jobs, setJobs] = useState<JobRow[]>([])
   const [drafts, setDrafts] = useState<DraftRow[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
+    setLoadError(null)
     try {
       const [appsRes, draftsRes] = await Promise.all([
         fetch('/api/applications'),
         fetch('/api/jobs/cold-email-drafts'),
       ])
-      if (appsRes.ok) {
+      if (!appsRes.ok) {
+        setLoadError(t('tracker.loadError'))
+      } else {
         const payload = await appsRes.json()
         setJobs(Array.isArray(payload.applications) ? payload.applications : [])
       }
@@ -69,10 +73,12 @@ export function TrackerBoard() {
         const payload = await draftsRes.json()
         setDrafts(Array.isArray(payload.drafts) ? payload.drafts : [])
       }
+    } catch {
+      setLoadError(t('tracker.loadError'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     void load()
@@ -166,7 +172,20 @@ export function TrackerBoard() {
         ))}
       </div>
 
-      {loading ? <p className="hm-dash__note">{t('dash.loading')}</p> : null}
+      {loading ? (
+        <p className="hm-dash__note" role="status">
+          {t('dash.loading')}
+        </p>
+      ) : null}
+
+      {loadError ? (
+        <div className="hm-dash__empty" role="alert">
+          <p>{loadError}</p>
+          <button type="button" className="hm-btn" onClick={() => void load()}>
+            {t('tracker.retry')}
+          </button>
+        </div>
+      ) : null}
 
       {empty ? (
         <div className="hm-dash__empty">

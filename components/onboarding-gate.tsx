@@ -66,9 +66,11 @@ export function OnboardingGate({ children }: { children: React.ReactNode }) {
 
   if (!isLoaded || (user && age != null && status === 'loading' && !isOnboardingPath(pathname))) {
     return (
-      <p className="hm-onboarding__gate-status" role="status" aria-live="polite">
-        {t('onboarding.title')}
-      </p>
+      <div className="hm-app-shell">
+        <p className="hm-onboarding__gate-status" role="status" aria-live="polite">
+          {t('onboarding.title')}
+        </p>
+      </div>
     )
   }
 

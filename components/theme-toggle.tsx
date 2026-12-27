@@ -14,7 +14,7 @@ export function ThemeToggle() {
 
     if (!mounted) {
         return (
-            <button className="p-2 rounded-full border border-border/50 text-muted-foreground" aria-label={t('tooltip.toggleTheme')}>
+            <button className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-border/50 text-muted-foreground" aria-label={t('tooltip.toggleTheme')}>
                 <Monitor className="h-4 w-4" />
             </button>
         )
@@ -29,7 +29,7 @@ export function ThemeToggle() {
     return (
         <button
             onClick={cycleTheme}
-            className="p-2 rounded-full border border-border/50 hover:bg-accent transition-colors"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-border/50 hover:bg-accent transition-colors"
             aria-label={`${t('tooltip.currentTheme')}: ${theme}. ${t('tooltip.toggleTheme')}.`}
             title={`${t('tooltip.currentTheme')}: ${theme}`}
         >

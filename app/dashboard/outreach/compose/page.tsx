@@ -4,6 +4,7 @@ import { Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { AppShell } from '@/components/app-shell'
 import { ColdEmailCompose } from '@/components/cold-email-compose'
+import { useLanguage } from '@/lib/i18n/context'
 
 function ComposeInner() {
   const params = useSearchParams()
@@ -24,10 +25,19 @@ function ComposeInner() {
   )
 }
 
+function ComposeFallback() {
+  const { t } = useLanguage()
+  return (
+    <div className="hm-wrap hm-cold" role="status">
+      <p>{t('compose.loading')}</p>
+    </div>
+  )
+}
+
 export default function ColdEmailComposePage() {
   return (
     <AppShell>
-      <Suspense fallback={<div className="hm-wrap hm-cold"><p>…</p></div>}>
+      <Suspense fallback={<ComposeFallback />}>
         <ComposeInner />
       </Suspense>
     </AppShell>

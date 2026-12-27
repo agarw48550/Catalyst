@@ -812,4 +812,19 @@
   "resume.parsingRead": "正在读取简历版式和文字...",
   "resume.parsingStructure": "正在填入简历栏目...",
   "resume.parsingSlow": "这次稍慢一些。请先不要关闭此页。"
+,
+  "notFound.jobs": "搜索职位",
+  "notFound.features": "查看功能",
+  "notFound.pitch": "观看产品演示",
+  "jobs.idleTitle": "搜索后即可看到匹配职位",
+  "jobs.idle": "输入职位或关键词，然后点“查找工作/实习”。结果会显示在这里。",
+  "nav.pitch": "路演",
+  "tracker.openItem": "打开",
+  "tracker.loadError": "无法加载进度板。请检查网络后重试。",
+  "tracker.retry": "重试",
+  "error.title": "出了点问题",
+  "error.retry": "重试",
+  "loading.page": "正在加载 Catalyst…",
+  "compose.loading": "正在打开邮件草稿"
+
 }

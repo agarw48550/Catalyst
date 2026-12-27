@@ -85,6 +85,9 @@ const translationsBase = {
         'comingSoon.backToHome': 'Back to home',
         'notFound.title': 'Page not found',
         'notFound.message': 'That link does not go anywhere on Catalyst. Head back home and try again.',
+        'notFound.jobs': 'Search jobs',
+        'notFound.features': 'See features',
+        'notFound.pitch': 'Watch the product walkthrough',
 
         'home.live.label': "What's live",
         'home.live.title': 'Save a job, draft a resume, then practice.',
@@ -495,6 +498,8 @@ const translationsBase = {
         'jobs.saved': 'Preferences saved on this device.',
         'jobs.clear': 'Clear filters',
         'jobs.results': 'Matching roles',
+        'jobs.idleTitle': 'Search to see matching roles',
+        'jobs.idle': 'Enter a role or keywords, then tap Find a job/internship. Results will show here.',
         'jobs.empty': 'No listings matched after filtering. Broaden the location, or try a related title.',
         'jobs.emptySuggestions': 'Try one of these:',
         'jobs.apply': 'Open listing',
@@ -870,6 +875,14 @@ const translationsBase = {
         'eligibility.jobsNeedAdult': 'Jobs and internships open at age 12.',
         'eligibility.ageRequired': 'Add your age before searching for jobs or internships.',
         'layout.skip': 'Skip to content',
+        'nav.pitch': 'Pitch',
+        'tracker.openItem': 'Open',
+        'tracker.loadError': 'Could not load the tracker. Check your connection and try again.',
+        'tracker.retry': 'Try again',
+        'error.title': 'Something went wrong',
+        'error.retry': 'Try again',
+        'loading.page': 'Loading Catalyst…',
+        'compose.loading': 'Opening the email draft',
     },
 } as const
 

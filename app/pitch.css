@@ -1,0 +1,265 @@
+/* Investor pitch deck — uses Catalyst tokens, respects reduced motion. */
+
+.pitch-stage {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background:
+    radial-gradient(1200px 480px at 10% -10%, hsl(84 78% 48% / 0.18), transparent 55%),
+    radial-gradient(900px 420px at 110% 0%, hsl(152 40% 28% / 0.16), transparent 50%),
+    hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+.pitch-stage.is-presenting,
+.pitch-stage:fullscreen {
+  background: hsl(var(--background));
+}
+
+.pitch-bar,
+.pitch-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.1rem;
+}
+
+.pitch-bar {
+  border-bottom: 1px solid hsl(var(--border));
+  background: hsl(var(--card) / 0.86);
+  backdrop-filter: blur(10px);
+}
+
+.pitch-bar__brand {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.pitch-bar__brand span {
+  color: hsl(var(--muted-foreground));
+  font-weight: 600;
+}
+
+.pitch-bar__count,
+.pitch-hint,
+.pitch-kicker,
+.pitch-note,
+.pitch-card__kicker,
+.pitch-progress {
+  color: hsl(var(--muted-foreground));
+  font-size: 0.92rem;
+}
+
+.pitch-bar__actions,
+.pitch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.pitch-main {
+  width: min(68rem, calc(100% - 2rem));
+  margin: 0 auto;
+  padding: 1.25rem 0 1.5rem;
+  display: grid;
+  align-content: center;
+}
+
+.pitch-kicker {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+  margin-bottom: 0.4rem;
+}
+
+.pitch-slide h1 {
+  font-size: clamp(1.8rem, 4vw, 3rem);
+  line-height: 1.12;
+  max-width: 18ch;
+}
+
+.pitch-lead {
+  margin-top: 0.85rem;
+  max-width: 46ch;
+  font-size: 1.08rem;
+  line-height: 1.5;
+}
+
+.pitch-note,
+.pitch-empty {
+  margin-top: 0.85rem;
+  max-width: 48ch;
+}
+
+.pitch-list,
+.pitch-steps {
+  margin-top: 1.1rem;
+  display: block;
+  max-width: 48rem;
+  padding-left: 1.35rem;
+}
+
+.pitch-list {
+  list-style: disc;
+}
+
+.pitch-steps {
+  list-style: decimal;
+}
+
+.pitch-list li,
+.pitch-steps li {
+  margin: 0.55rem 0;
+  line-height: 1.45;
+}
+
+.pitch-demo {
+  margin-top: 0.9rem;
+  display: grid;
+  gap: 0.9rem;
+}
+
+.pitch-demo-badge {
+  display: inline-flex;
+  width: fit-content;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  background: hsl(var(--primary) / 0.22);
+  color: hsl(var(--foreground));
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.pitch-demo__form {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.pitch-demo__form label,
+.pitch-tracker label {
+  display: grid;
+  gap: 0.3rem;
+  font-weight: 600;
+}
+
+.pitch-demo__form input,
+.pitch-demo__form textarea,
+.pitch-tracker select {
+  min-height: 44px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.8rem;
+  padding: 0.55rem 0.75rem;
+  background: hsl(var(--card));
+  color: inherit;
+  font: inherit;
+}
+
+.pitch-demo__results ul,
+.pitch-tracker {
+  display: grid;
+  gap: 0.75rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.pitch-card {
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: 1rem;
+  padding: 1rem;
+  box-shadow: var(--shadow-card);
+}
+
+.pitch-card h3 {
+  margin: 0.15rem 0 0.35rem;
+}
+
+.pitch-card pre {
+  white-space: pre-wrap;
+  font: inherit;
+  margin: 0.5rem 0 0.8rem;
+}
+
+.pitch-card__why {
+  margin-top: 0.4rem;
+}
+
+.pitch-split {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.pitch-controls {
+  border-top: 1px solid hsl(var(--border));
+  background: hsl(var(--card) / 0.9);
+}
+
+.pitch-controls .hm-btn:disabled {
+  opacity: 0.45;
+}
+
+@media (min-width: 48rem) {
+  .pitch-demo__form {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+    align-items: end;
+  }
+
+  .pitch-split,
+  .pitch-tracker {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pitch-tracker {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .pitch-hint {
+    width: 100%;
+    order: 3;
+    text-align: center;
+  }
+
+  .pitch-slide h1 {
+    max-width: none;
+  }
+
+  .pitch-bar__actions {
+    width: 100%;
+  }
+
+  .pitch-bar__actions .hm-btn {
+    flex: 1 1 auto;
+  }
+
+  .pitch-main {
+    align-content: start;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pitch-slide {
+    animation: pitch-in 0.28s ease-out;
+  }
+}
+
+@keyframes pitch-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pitch-slide {
+    animation: none;
+  }
+}

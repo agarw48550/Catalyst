@@ -196,12 +196,12 @@ export default function DashboardPage() {
 
   if (!isLoaded) {
     return (
-      <div className="hm-app-shell">
+      <AppShell>
         <div className="hm-dash hm-dash--status" role="status">
           <Loader2 className="h-8 w-8 animate-spin" aria-hidden="true" />
           <p>{t('dash.opening')}</p>
         </div>
-      </div>
+      </AppShell>
     )
   }
 

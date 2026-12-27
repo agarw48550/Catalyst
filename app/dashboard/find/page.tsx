@@ -11,8 +11,8 @@ export default function FindJobsPage() {
   const { t } = useLanguage()
 
   return (
-    <AppShell mainClassName="">
-      <div className="hm-wrap pt-6">
+    <AppShell>
+      <div className="hm-dash__back">
         <Link href="/dashboard" className="hm-btn hm-btn--ghost">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           {t('apps.backToDashboard')}

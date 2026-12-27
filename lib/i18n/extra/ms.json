@@ -812,4 +812,19 @@
   "resume.parsingRead": "Membaca susun atur dan teks resume...",
   "resume.parsingStructure": "Mengisi bahagian resume...",
   "resume.parsingSlow": "Ini mengambil masa lebih lama sedikit. Sila biarkan halaman ini terbuka."
+,
+  "notFound.jobs": "Cari kerja",
+  "notFound.features": "Lihat ciri",
+  "notFound.pitch": "Tonton panduan produk",
+  "jobs.idleTitle": "Cari untuk melihat peranan yang sepadan",
+  "jobs.idle": "Masukkan peranan atau kata kunci, kemudian ketik Cari kerja/latihan industri. Hasil akan muncul di sini.",
+  "nav.pitch": "Pembentangan",
+  "tracker.openItem": "Buka",
+  "tracker.loadError": "Penjejak tidak dapat dimuatkan. Semak sambungan dan cuba lagi.",
+  "tracker.retry": "Cuba lagi",
+  "error.title": "Ada yang tidak kena",
+  "error.retry": "Cuba lagi",
+  "loading.page": "Memuatkan Catalyst…",
+  "compose.loading": "Membuka draf e-mel"
+
 }

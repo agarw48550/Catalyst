@@ -10,7 +10,9 @@ export default function SSOCallbackPage() {
 
   return (
     <div className="hm-site hm-auth">
-      <p id="main-content" className="hm-auth__lead" role="status">{t('callback.completing')}</p>
+      <main id="main-content" className="hm-auth__wrap">
+        <p className="hm-auth__lead" role="status">{t('callback.completing')}</p>
+      </main>
       <HandleSSOCallback
         navigateToApp={({ session, decorateUrl }) => {
           if (session?.currentTask) return

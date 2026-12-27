@@ -812,4 +812,19 @@
   "resume.parsingRead": "रेझ्युमेचा लेआउट आणि मजकूर वाचला जात आहे...",
   "resume.parsingStructure": "रेझ्युमेचे विभाग भरले जात आहेत...",
   "resume.parsingSlow": "याला थोडा जास्त वेळ लागत आहे. कृपया हे पान उघडे ठेवा."
+,
+  "notFound.jobs": "नोकऱ्या शोधा",
+  "notFound.features": "वैशिष्ट्ये पहा",
+  "notFound.pitch": "प्रॉडक्ट वॉकथ्रू पहा",
+  "jobs.idleTitle": "जुळणाऱ्या भूमिका पाहण्यासाठी शोधा",
+  "jobs.idle": "भूमिका किंवा कीवर्ड लिहा, मग नोकरी/इंटर्नशिप शोधा दाबा. निकाल येथे दिसतील.",
+  "nav.pitch": "पिच",
+  "tracker.openItem": "उघडा",
+  "tracker.loadError": "ट्रॅकर लोड झाला नाही. कनेक्शन तपासा आणि पुन्हा प्रयत्न करा.",
+  "tracker.retry": "पुन्हा प्रयत्न करा",
+  "error.title": "काहीतरी चुकले",
+  "error.retry": "पुन्हा प्रयत्न करा",
+  "loading.page": "Catalyst लोड होत आहे…",
+  "compose.loading": "ईमेल मसुदा उघडत आहे"
+
 }

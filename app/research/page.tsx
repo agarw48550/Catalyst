@@ -11,5 +11,9 @@ export default function ResearchPage() {
     router.replace('/dashboard/tracker')
   }, [router])
 
-  return null
+  return (
+    <main id="main-content" className="hm-wrap" style={{ paddingBlock: '4rem' }}>
+      <p role="status">Opening the application tracker…</p>
+    </main>
+  )
 }
