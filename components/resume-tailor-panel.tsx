@@ -28,7 +28,7 @@ import {
   TAILOR_TIMEOUT_MS,
 } from '@/lib/resume/fetch-timeout'
 import { guessResumeName, resumeDocxFilename, resumePdfFilename } from '@/lib/resume/pdf-filename'
-import { resumeParseStageLabel, useResumePdfParse } from '@/hooks/use-resume-pdf-parse'
+import { pollMineruResumeJob, resumeParseStageLabel, useResumePdfParse } from '@/hooks/use-resume-pdf-parse'
 import {
   applyTailorChanges,
   changesFromResumeDiff,
@@ -102,6 +102,7 @@ export function ResumeTailorPanel({
   const { pdfLoading, setPdfLoading, parseStage, slow } = useResumePdfParse()
   const [savedPdfLoading, setSavedPdfLoading] = useState(false)
   const [pdfFileName, setPdfFileName] = useState<string | null>(null)
+  const [mineruStatus, setMineruStatus] = useState<'idle' | 'improving' | 'upgraded'>('idle')
   const [pageCount, setPageCount] = useState<number | null>(null)
   const [dragOver, setDragOver] = useState(false)
   const [docsUrl, setDocsUrl] = useState('')
@@ -281,11 +282,32 @@ export function ResumeTailorPanel({
       }
       const payload = await response.json()
       const text = String(payload.text || '').slice(0, RESUME_INPUT_MAX_CHARS)
+      const jobId = typeof payload.mineruJobId === 'string' ? payload.mineruJobId : ''
       setPageCount(typeof payload.pageCount === 'number' ? payload.pageCount : null)
-      queueImport(text)
+      if (!text.trim() && !jobId) {
+        throw new Error(t('resume.errorParseFailed'))
+      }
+      if (text.trim()) {
+        queueImport(text)
+        setPdfLoading(false)
+      }
+      if (jobId) {
+        setMineruStatus('improving')
+        const upgraded = await pollMineruResumeJob(jobId)
+        if (upgraded?.upgraded && upgraded.text.trim()) {
+          const next = upgraded.text.trim().slice(0, RESUME_INPUT_MAX_CHARS)
+          setPendingImport((current) => (current === null || current === text ? next : current))
+          setMineruStatus('upgraded')
+        } else if (!text.trim()) {
+          throw new Error(t('resume.errorParseFailed'))
+        } else {
+          setMineruStatus('idle')
+        }
+      }
     } catch (uploadError: unknown) {
       setError(uploadError instanceof Error ? uploadError.message : t('resume.errorParseFailed'))
       setPdfFileName(null)
+      setMineruStatus('idle')
     } finally {
       setPdfLoading(false)
       if (fileInputRef.current) fileInputRef.current.value = ''
@@ -788,6 +810,16 @@ export function ResumeTailorPanel({
                     label={slow ? t('resume.parsingSlow') : resumeParseStageLabel(parseStage, t)}
                   />
                 </div>
+              )}
+              {mineruStatus === 'improving' && (
+                <p className="text-xs text-muted-foreground" aria-live="polite">
+                  {t('resume.mineruImproving')}
+                </p>
+              )}
+              {mineruStatus === 'upgraded' && (
+                <p className="text-xs text-muted-foreground" aria-live="polite">
+                  {t('resume.mineruUpgraded')}
+                </p>
               )}
               {canvaImportOn ? (
                 <div className="space-y-2">

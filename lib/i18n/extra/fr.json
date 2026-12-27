@@ -811,8 +811,7 @@
   "resume.parsingUpload": "Envoi de votre CV...",
   "resume.parsingRead": "Lecture de la mise en page et du texte du CV...",
   "resume.parsingStructure": "Remplissage des rubriques du CV...",
-  "resume.parsingSlow": "Cela prend un peu plus de temps. Laissez cette page ouverte."
-,
+  "resume.parsingSlow": "Cela prend un peu plus de temps. Laissez cette page ouverte.",
   "notFound.jobs": "Chercher des offres",
   "notFound.features": "Voir les fonctions",
   "notFound.pitch": "Voir la présentation du produit",
@@ -825,6 +824,7 @@
   "error.title": "Un problème est survenu",
   "error.retry": "Réessayer",
   "loading.page": "Chargement de Catalyst…",
-  "compose.loading": "Ouverture du brouillon d’e-mail"
-
+  "compose.loading": "Ouverture du brouillon d’e-mail",
+  "resume.mineruImproving": "Amélioration de la lecture de la mise en page en arrière-plan. Vous pouvez modifier ce texte maintenant.",
+  "resume.mineruUpgraded": "Le texte du CV a été mis à jour avec une lecture de mise en page plus claire."
 }

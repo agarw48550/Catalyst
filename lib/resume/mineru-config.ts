@@ -1,7 +1,7 @@
 const DEFAULT_HOSTED_URL = 'https://mineru.net'
-const DEFAULT_TIMEOUT_MS = 18_000
-const MIN_TIMEOUT_MS = 3_000
-const MAX_TIMEOUT_MS = 45_000
+const DEFAULT_TIMEOUT_MS = 90_000
+const MIN_TIMEOUT_MS = 15_000
+const MAX_TIMEOUT_MS = 110_000
 
 export type MineruMode = 'hosted' | 'self-hosted'
 

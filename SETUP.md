@@ -147,14 +147,14 @@ The system tries each API in order (NCS → Jooble → Adzuna) until one succeed
 
 ### MinerU resume PDF reading (Optional)
 
-Resume PDFs can be sent to MinerU so the AI receives layout-aware markdown. This is off until you add a key or a self-hosted URL. If MinerU is missing, slow, or fails, Catalyst keeps the current local PDF parser.
+Resume PDFs are read locally first. MinerU runs in the background only when that local reading looks weak, such as a scan or mixed columns. This is off until you add a key or a self-hosted URL. Apply `config/migrations/010_resume_pdf_parse_jobs.sql` so background upgrades can be stored. If MinerU is missing, slow, or fails, Catalyst keeps the local text.
 
 ```env
 # Hosted MinerU: create a token at https://mineru.net/apiManage
 MINERU_API_TOKEN=your-mineru-token-here
 # Optional self-hosted MinerU service instead of mineru.net
 # MINERU_API_URL=https://your-mineru-host.example
-# MINERU_TIMEOUT_MS=18000
+# MINERU_TIMEOUT_MS=90000
 ```
 
 See `.env.local.example` for the full optional MinerU settings.

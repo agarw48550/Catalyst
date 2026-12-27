@@ -811,8 +811,7 @@
   "resume.parsingUpload": "Memuat naik resume anda...",
   "resume.parsingRead": "Membaca susun atur dan teks resume...",
   "resume.parsingStructure": "Mengisi bahagian resume...",
-  "resume.parsingSlow": "Ini mengambil masa lebih lama sedikit. Sila biarkan halaman ini terbuka."
-,
+  "resume.parsingSlow": "Ini mengambil masa lebih lama sedikit. Sila biarkan halaman ini terbuka.",
   "notFound.jobs": "Cari kerja",
   "notFound.features": "Lihat ciri",
   "notFound.pitch": "Tonton panduan produk",
@@ -825,6 +824,7 @@
   "error.title": "Ada yang tidak kena",
   "error.retry": "Cuba lagi",
   "loading.page": "Memuatkan Catalyst…",
-  "compose.loading": "Membuka draf e-mel"
-
+  "compose.loading": "Membuka draf e-mel",
+  "resume.mineruImproving": "Bacaan susun atur sedang diperbaiki di latar belakang. Anda boleh edit teks ini sekarang.",
+  "resume.mineruUpgraded": "Teks resume dikemas kini dengan bacaan susun atur yang lebih jelas."
 }

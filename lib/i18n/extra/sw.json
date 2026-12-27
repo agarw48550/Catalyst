@@ -811,8 +811,7 @@
   "resume.parsingUpload": "Inapakia wasifu wako...",
   "resume.parsingRead": "Inasoma mpangilio na maandishi ya wasifu...",
   "resume.parsingStructure": "Inajaza sehemu za wasifu...",
-  "resume.parsingSlow": "Hii inachukua muda kidogo zaidi. Tafadhali acha ukurasa huu wazi."
-,
+  "resume.parsingSlow": "Hii inachukua muda kidogo zaidi. Tafadhali acha ukurasa huu wazi.",
   "notFound.jobs": "Tafuta kazi",
   "notFound.features": "Angalia vipengele",
   "notFound.pitch": "Tazama mwongozo wa bidhaa",
@@ -825,6 +824,7 @@
   "error.title": "Hitilafu imetokea",
   "error.retry": "Jaribu tena",
   "loading.page": "Inapakia Catalyst…",
-  "compose.loading": "Inafungua rasimu ya barua pepe"
-
+  "compose.loading": "Inafungua rasimu ya barua pepe",
+  "resume.mineruImproving": "Usomaji wa mpangilio unaboreshwa chinichini. Unaweza kuhariri maandishi haya sasa.",
+  "resume.mineruUpgraded": "Maandishi ya wasifu yamesasishwa kwa usomaji wa mpangilio ulio wazi zaidi."
 }

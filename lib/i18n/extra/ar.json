@@ -811,8 +811,7 @@
   "resume.parsingUpload": "جارٍ رفع سيرتك الذاتية...",
   "resume.parsingRead": "جارٍ قراءة تخطيط السيرة الذاتية ونصها...",
   "resume.parsingStructure": "جارٍ تعبئة أقسام السيرة الذاتية...",
-  "resume.parsingSlow": "يستغرق هذا وقتاً أطول قليلاً. يرجى إبقاء هذه الصفحة مفتوحة."
-,
+  "resume.parsingSlow": "يستغرق هذا وقتاً أطول قليلاً. يرجى إبقاء هذه الصفحة مفتوحة.",
   "notFound.jobs": "ابحث عن وظائف",
   "notFound.features": "اطلع على الميزات",
   "notFound.pitch": "شاهد عرض المنتج",
@@ -825,6 +824,7 @@
   "error.title": "حدث خطأ ما",
   "error.retry": "حاول مرة أخرى",
   "loading.page": "جارٍ تحميل Catalyst…",
-  "compose.loading": "جارٍ فتح مسودة البريد"
-
+  "compose.loading": "جارٍ فتح مسودة البريد",
+  "resume.mineruImproving": "يجري تحسين قراءة التخطيط في الخلفية. يمكنك تعديل هذا النص الآن.",
+  "resume.mineruUpgraded": "تم تحديث نص السيرة الذاتية بقراءة أوضح للتخطيط."
 }

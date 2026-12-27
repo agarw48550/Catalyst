@@ -13,7 +13,7 @@ import type { ResumeBuilderData } from '@/lib/resume/builder-schema'
 import { guessResumeName, resumeDocxFilename, resumePdfFilename } from '@/lib/resume/pdf-filename'
 import { RESUME_INPUT_MAX_CHARS, type ResumeOutputLanguage } from '@/lib/validations'
 import { useLanguage } from '@/lib/i18n/context'
-import { resumeParseStageLabel, useResumePdfParse } from '@/hooks/use-resume-pdf-parse'
+import { pollMineruResumeJob, resumeParseStageLabel, useResumePdfParse } from '@/hooks/use-resume-pdf-parse'
 
 const MAX_PDF_BYTES = 5 * 1024 * 1024
 
@@ -46,6 +46,7 @@ export function JobResumeStep({
     initialResumeText.trim() ? 'ready' : 'choose',
   )
   const [pdfFileName, setPdfFileName] = useState<string | null>(null)
+  const [mineruStatus, setMineruStatus] = useState<'idle' | 'improving' | 'upgraded'>('idle')
   const [dragOver, setDragOver] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -135,17 +136,37 @@ export function JobResumeStep({
       }
       const payload = await response.json()
       const extracted = String(payload.text || '').trim().slice(0, RESUME_INPUT_MAX_CHARS)
-      if (!extracted) {
+      const jobId = typeof payload.mineruJobId === 'string' ? payload.mineruJobId : ''
+      if (!extracted && !jobId) {
         throw new Error(t('resume.errorParseFailed'))
       }
-      setResumeText(extracted)
-      if (payload.structured && typeof payload.structured === 'object') {
-        setBuilderSeed(payload.structured as ResumeBuilderData)
+      if (extracted) {
+        setResumeText(extracted)
+        if (payload.structured && typeof payload.structured === 'object') {
+          setBuilderSeed(payload.structured as ResumeBuilderData)
+        }
+        setMode('have')
+        setPdfLoading(false)
       }
-      setMode('have')
+      if (jobId) {
+        setMineruStatus('improving')
+        const upgraded = await pollMineruResumeJob(jobId)
+        if (upgraded?.upgraded && upgraded.text.trim()) {
+          const next = upgraded.text.trim().slice(0, RESUME_INPUT_MAX_CHARS)
+          setResumeText((current) => (!current.trim() || current.trim() === extracted ? next : current))
+          if (upgraded.structured) setBuilderSeed(upgraded.structured)
+          setMode('have')
+          setMineruStatus('upgraded')
+        } else if (!extracted) {
+          throw new Error(t('resume.errorParseFailed'))
+        } else {
+          setMineruStatus('idle')
+        }
+      }
     } catch (uploadError: unknown) {
       setError(uploadError instanceof Error ? uploadError.message : t('resume.errorParseFailed'))
       setPdfFileName(null)
+      setMineruStatus('idle')
     } finally {
       setPdfLoading(false)
       if (fileInputRef.current) fileInputRef.current.value = ''
@@ -375,6 +396,16 @@ export function JobResumeStep({
                 label={slow ? t('resume.parsingSlow') : resumeParseStageLabel(parseStage, t)}
               />
             </div>
+          )}
+          {mineruStatus === 'improving' && (
+            <p className="text-xs text-muted-foreground" aria-live="polite">
+              {t('resume.mineruImproving')}
+            </p>
+          )}
+          {mineruStatus === 'upgraded' && (
+            <p className="text-xs text-muted-foreground" aria-live="polite">
+              {t('resume.mineruUpgraded')}
+            </p>
           )}
           <textarea
             id="job-resume-text"

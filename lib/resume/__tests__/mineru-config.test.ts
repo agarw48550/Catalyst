@@ -38,11 +38,11 @@ describe('getMineruConfig', () => {
     expect(config.baseUrl).toBe('https://mineru.example.edu')
   })
 
-  it('clamps the timeout to a tight window', () => {
-    process.env.MINERU_TIMEOUT_MS = '60000'
-    expect(getMineruConfig().timeoutMs).toBe(45_000)
+  it('clamps the background timeout to the Vercel function budget', () => {
+    process.env.MINERU_TIMEOUT_MS = '180000'
+    expect(getMineruConfig().timeoutMs).toBe(110_000)
     process.env.MINERU_TIMEOUT_MS = '500'
-    expect(getMineruConfig().timeoutMs).toBe(3_000)
+    expect(getMineruConfig().timeoutMs).toBe(15_000)
   })
 })
 

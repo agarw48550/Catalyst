@@ -313,6 +313,8 @@ const translationsBase = {
         'resume.parsingRead': 'Reading the resume layout and text...',
         'resume.parsingStructure': 'Filling in resume sections...',
         'resume.parsingSlow': 'This is taking a little longer. Please keep this page open.',
+        'resume.mineruImproving': 'Improving the layout reading in the background. You can edit this text now.',
+        'resume.mineruUpgraded': 'Updated the resume text with a clearer layout reading.',
         'resume.atsScoreTitle': 'ATS Score',
         'resume.scoreBreakdown': 'Score breakdown',
         'resume.scoreKeywords': 'Keywords',

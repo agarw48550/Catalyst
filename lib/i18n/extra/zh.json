@@ -811,8 +811,7 @@
   "resume.parsingUpload": "正在上传你的简历...",
   "resume.parsingRead": "正在读取简历版式和文字...",
   "resume.parsingStructure": "正在填入简历栏目...",
-  "resume.parsingSlow": "这次稍慢一些。请先不要关闭此页。"
-,
+  "resume.parsingSlow": "这次稍慢一些。请先不要关闭此页。",
   "notFound.jobs": "搜索职位",
   "notFound.features": "查看功能",
   "notFound.pitch": "观看产品演示",
@@ -825,6 +824,7 @@
   "error.title": "出了点问题",
   "error.retry": "重试",
   "loading.page": "正在加载 Catalyst…",
-  "compose.loading": "正在打开邮件草稿"
-
+  "compose.loading": "正在打开邮件草稿",
+  "resume.mineruImproving": "正在后台改进版式识别。你现在就可以编辑这段文字。",
+  "resume.mineruUpgraded": "已用更清晰的版式识别更新简历文字。"
 }

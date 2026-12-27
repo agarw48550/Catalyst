@@ -8,6 +8,8 @@ const {
   mockRequireClerkUserId,
   mockGetMineruConfig,
   mockExtractResumeWithMineru,
+  mockCreatePdfParseJob,
+  mockProcessPdfParseJob,
 } = vi.hoisted(() => ({
   mockGenerateGeminiOnlyWithContents: vi.fn(),
   mockExtractText: vi.fn(),
@@ -15,6 +17,8 @@ const {
   mockRequireClerkUserId: vi.fn(),
   mockGetMineruConfig: vi.fn(),
   mockExtractResumeWithMineru: vi.fn(),
+  mockCreatePdfParseJob: vi.fn(),
+  mockProcessPdfParseJob: vi.fn(),
 }))
 
 vi.mock('@/lib/ai/gemini', () => ({
@@ -41,6 +45,21 @@ vi.mock('@/lib/resume/mineru', () => ({
   extractResumeWithMineru: mockExtractResumeWithMineru,
 }))
 
+vi.mock('@/lib/resume/mineru-jobs', () => ({
+  createPdfParseJob: mockCreatePdfParseJob,
+  processPdfParseJob: mockProcessPdfParseJob,
+}))
+
+vi.mock('next/server', async () => {
+  const actual = await vi.importActual<typeof import('next/server')>('next/server')
+  return {
+    ...actual,
+    after: (fn: () => void) => {
+      void fn()
+    },
+  }
+})
+
 import { POST } from '../parse-pdf/route'
 
 /** Minimal bytes that pass the `%PDF-` magic-byte gate. */
@@ -65,7 +84,9 @@ describe('POST /api/resume/parse-pdf', () => {
     vi.clearAllMocks()
     mockRequireClerkUserId.mockResolvedValue('user_test')
     mockGetDocumentProxy.mockResolvedValue({})
-    mockGetMineruConfig.mockReturnValue({ enabled: false, timeoutMs: 12_000 })
+    mockGetMineruConfig.mockReturnValue({ enabled: false, timeoutMs: 90_000 })
+    mockCreatePdfParseJob.mockResolvedValue({ unavailable: true })
+    mockProcessPdfParseJob.mockResolvedValue(undefined)
   })
 
   it('returns 400 when no file is uploaded', async () => {
@@ -125,7 +146,7 @@ describe('POST /api/resume/parse-pdf', () => {
   })
 
   it('extracts text locally via unpdf without calling the vision model', async () => {
-    const extracted = ['  Jane Doe\nSoftware Engineer\n5 years of experience building web applications.  ']
+    const extracted = ['  Jane Doe\nSoftware Engineer\nEXPERIENCE\nIntern at Acme\nSKILLS\nPython, SQL  ']
     mockExtractText.mockResolvedValue({ totalPages: 1, text: extracted })
 
     const file = pdfFile()
@@ -241,39 +262,42 @@ describe('POST /api/resume/parse-pdf', () => {
     })
   })
 
-  it('uses MinerU markdown when the service is configured and succeeds', async () => {
-    mockGetMineruConfig.mockReturnValue({ enabled: true, timeoutMs: 12_000 })
-    mockExtractResumeWithMineru.mockResolvedValue({
-      markdown: '# Jane Doe\n\n## Experience\nSoftware intern building campus tools for students.',
-      text: 'Jane Doe\n\nExperience\nSoftware intern building campus tools for students.',
-      pageCount: 1,
-    })
-
-    const response = await POST(makeRequest(pdfFile()))
-    const payload = await response.json()
-
-    expect(response.status).toBe(200)
-    expect(payload.text).toContain('Jane Doe')
-    expect(payload.markdown).toContain('# Jane Doe')
-    expect(payload.extractionMethod).toBe('mineru')
-    expect(response.headers.get('X-Extraction-Method')).toBe('mineru')
-  })
-
-  it('falls back to the local parser when MinerU fails', async () => {
-    mockGetMineruConfig.mockReturnValue({ enabled: true, timeoutMs: 12_000 })
-    mockExtractResumeWithMineru.mockRejectedValue(new Error('MinerU timed out'))
+  it('returns a clean local parse immediately and does not start MinerU', async () => {
+    mockGetMineruConfig.mockReturnValue({ enabled: true, timeoutMs: 90_000 })
     mockExtractText.mockResolvedValue({
       totalPages: 1,
-      text: ['Jane Doe\nSoftware Engineer\n5 years of experience building web applications.'],
+      text: ['Jane Doe\nEXPERIENCE\nIntern at Acme\nSKILLS\nPython, SQL'],
     })
 
     const response = await POST(makeRequest(pdfFile()))
     const payload = await response.json()
 
     expect(response.status).toBe(200)
-    expect(payload.text).toContain('Jane Doe')
-    expect(response.headers.get('X-Extraction-Method')).toBe('local')
-    expect(mockExtractText).toHaveBeenCalled()
+    expect(payload.extractionMethod).toBe('local')
+    expect(payload.mineruJobId).toBeNull()
+    expect(mockCreatePdfParseJob).not.toHaveBeenCalled()
+    expect(mockExtractResumeWithMineru).not.toHaveBeenCalled()
+  })
+
+  it('returns mixed-column local text first and starts a background MinerU job', async () => {
+    mockGetMineruConfig.mockReturnValue({ enabled: true, timeoutMs: 90_000 })
+    mockCreatePdfParseJob.mockResolvedValue({
+      job: { id: '11111111-1111-1111-1111-111111111111' },
+    })
+    mockExtractText.mockResolvedValue({
+      totalPages: 1,
+      text: ['CONTACT Priya Shah\nemail Student builder\n+91 98765 43210 EXPERIENCE\nNew Delhi Intern'],
+    })
+
+    const response = await POST(makeRequest(pdfFile()))
+    const payload = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(payload.text).toContain('CONTACT Priya Shah')
+    expect(payload.extractionMethod).toBe('local')
+    expect(payload.mineruJobId).toBe('11111111-1111-1111-1111-111111111111')
+    expect(mockCreatePdfParseJob).toHaveBeenCalled()
+    expect(mockExtractResumeWithMineru).not.toHaveBeenCalled()
   })
 
   it('rejects non-PDF magic bytes even when type says application/pdf', async () => {

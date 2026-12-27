@@ -291,10 +291,12 @@ export async function extractResumeWithMineru(opts: {
   bytes: Uint8Array
   fileName: string
   language?: string
+  timeoutMs?: number
 }): Promise<MineruExtractResult> {
   const config = getMineruConfig()
   if (!config.enabled) throw new MineruError('MinerU is not configured')
-  const deadline = Date.now() + config.timeoutMs
+  const timeoutMs = opts.timeoutMs ?? config.timeoutMs
+  const deadline = Date.now() + timeoutMs
   const language = mineruLanguageFor(opts.language)
   const fileName = opts.fileName.toLowerCase().endsWith('.pdf') ? opts.fileName : 'resume.pdf'
 
@@ -308,7 +310,7 @@ export async function extractResumeWithMineru(opts: {
   const result = await Promise.race([
     work,
     new Promise<never>((_, reject) => {
-      setTimeout(() => reject(new MineruError('MinerU timed out')), config.timeoutMs)
+      setTimeout(() => reject(new MineruError('MinerU timed out')), timeoutMs)
     }),
   ])
 

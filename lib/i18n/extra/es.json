@@ -811,8 +811,7 @@
   "resume.parsingUpload": "Subiendo tu currículum...",
   "resume.parsingRead": "Leyendo el diseño y el texto del currículum...",
   "resume.parsingStructure": "Completando las secciones del currículum...",
-  "resume.parsingSlow": "Esto está tardando un poco más. Deja esta página abierta."
-,
+  "resume.parsingSlow": "Esto está tardando un poco más. Deja esta página abierta.",
   "notFound.jobs": "Buscar empleos",
   "notFound.features": "Ver funciones",
   "notFound.pitch": "Ver el recorrido del producto",
@@ -825,6 +824,7 @@
   "error.title": "Algo salió mal",
   "error.retry": "Intentar de nuevo",
   "loading.page": "Cargando Catalyst…",
-  "compose.loading": "Abriendo el borrador del correo"
-
+  "compose.loading": "Abriendo el borrador del correo",
+  "resume.mineruImproving": "Mejorando la lectura del diseño en segundo plano. Puedes editar este texto ahora.",
+  "resume.mineruUpgraded": "Se actualizó el texto del currículum con una lectura de diseño más clara."
 }

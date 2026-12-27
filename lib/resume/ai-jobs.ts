@@ -2,7 +2,7 @@ import { supabaseAdmin } from '@/config/supabase'
 import type { ResumeCheckerResult } from '@/lib/resume/checker-schema'
 import { runTailorPipeline, type TailorPipelineInput } from '@/lib/resume/run-tailor'
 
-export type ResumeAiJobKind = 'resume_tailor' | 'resume_review'
+export type ResumeAiJobKind = 'resume_tailor' | 'resume_review' | 'resume_pdf_parse'
 export type ResumeAiJobStatus = 'pending' | 'processing' | 'complete' | 'failed' | 'cancelled'
 
 export type ResumeAiJobRow = {
@@ -12,7 +12,7 @@ export type ResumeAiJobRow = {
   kind: ResumeAiJobKind
   status: ResumeAiJobStatus
   input: Record<string, unknown>
-  result: ResumeCheckerResult | null
+  result: ResumeCheckerResult | Record<string, unknown> | null
   error_code: string | null
   error_message: string | null
   model: string | null
